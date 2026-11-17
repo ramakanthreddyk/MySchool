@@ -1,0 +1,124 @@
+TAP version 13
+# Subtest: Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+ok 1 - Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+  ---
+  duration_ms: 7037.1615
+  type: 'test'
+  ...
+# Subtest: Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+ok 2 - Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+  ---
+  duration_ms: 5146.2283
+  type: 'test'
+  ...
+# Subtest: Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+ok 3 - Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+  ---
+  duration_ms: 6208.7681
+  type: 'test'
+  ...
+# Subtest: Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+ok 4 - Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+  ---
+  duration_ms: 6172.2305
+  type: 'test'
+  ...
+# Subtest: Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+ok 5 - Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+  ---
+  duration_ms: 6294.1601
+  type: 'test'
+  ...
+# Subtest: Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+ok 6 - Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+  ---
+  duration_ms: 5786.6423
+  type: 'test'
+  ...
+# Subtest: Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+ok 7 - Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+  ---
+  duration_ms: 4503.7482
+  type: 'test'
+  ...
+# Subtest: Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+ok 8 - Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+  ---
+  duration_ms: 2646.5168
+  type: 'test'
+  ...
+# Subtest: Pending guardian links: exact safe retries, typed projection, versions, no-op and atomic registered history
+ok 9 - Pending guardian links: exact safe retries, typed projection, versions, no-op and atomic registered history
+  ---
+  duration_ms: 3875.3565
+  type: 'test'
+  ...
+# Subtest: A school cannot bootstrap guardian access from a new pending link or a route; parents remain immutable
+ok 10 - A school cannot bootstrap guardian access from a new pending link or a route; parents remain immutable
+  ---
+  duration_ms: 2421.5508
+  type: 'test'
+  ...
+# Subtest: Link personal IDs and writes require one parent/action/field binding; shared school denials cannot be bypassed
+ok 11 - Link personal IDs and writes require one parent/action/field binding; shared school denials cannot be bypassed
+  ---
+  duration_ms: 2210.0826
+  type: 'test'
+  ...
+# Subtest: Link collection enforces policy, typed inputs, overlap, retained quotas and proof-free pending edits
+ok 12 - Link collection enforces policy, typed inputs, overlap, retained quotas and proof-free pending edits
+  ---
+  duration_ms: 2598.3346
+  type: 'test'
+  ...
+# Subtest: Link paging, scopes, current parent authority and transport never cross tenant or expose proof data
+ok 13 - Link paging, scopes, current parent authority and transport never cross tenant or expose proof data
+  ---
+  duration_ms: 2697.6124
+  type: 'test'
+  ...
+# Subtest: Link save rolls back history/receipt/owner together and runtime cannot alter status, proof, parents or account grants
+ok 14 - Link save rolls back history/receipt/owner together and runtime cannot alter status, proof, parents or account grants
+  ---
+  duration_ms: 3006.8898
+  type: 'test'
+  ...
+# Subtest: Registry placement checks same-tenant mismatches, parent edits and atomic compatible correction
+ok 15 - Registry placement checks same-tenant mismatches, parent edits and atomic compatible correction
+  ---
+  duration_ms: 3463.5699
+  type: 'test'
+  ...
+# Subtest: Student identity preserves tenant references, finite birth dates, merge shape and acyclic history
+ok 16 - Student identity preserves tenant references, finite birth dates, merge shape and acyclic history
+  ---
+  duration_ms: 2490.4288
+  type: 'test'
+  ...
+# Subtest: Guardian/family/contact relations remain distinct, attributed and date bounded
+ok 17 - Guardian/family/contact relations remain distinct, attributed and date bounded
+  ---
+  duration_ms: 2725.4742
+  type: 'test'
+  ...
+# Subtest: Registry owner grants stay restricted and tenant-safe; deferred checks retain original tenant at commit
+ok 18 - Registry owner grants stay restricted and tenant-safe; deferred checks retain original tenant at commit
+  ---
+  duration_ms: 2542.2663
+  type: 'test'
+  ...
+# Subtest: Later registry migrations upgrade nine-migration activation database without rewriting accepted intent
+ok 19 - Later registry migrations upgrade nine-migration activation database without rewriting accepted intent
+  ---
+  duration_ms: 1967.6888
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 83579.6511

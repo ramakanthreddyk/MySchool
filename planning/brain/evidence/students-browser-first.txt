@@ -1,0 +1,35 @@
+TAP version 13
+# Subtest: Desktop/phone student registry: safe lost-response retry, conflict, routes, personal revocation and logout
+not ok 1 - Desktop/phone student registry: safe lost-response retry, conflict, routes, personal revocation and logout
+  ---
+  duration_ms: 11586.4519
+  type: 'test'
+  location: 'C:\\Users\\r.kowdampalli\\Documents\\MyProjects\\MySchool\\tests\\browser\\students.test.mjs:10:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert.ok(page.url().endsWith('/students/new'))
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/tests/browser/students.test.mjs:21:11)
+    runNextTicks (node:internal/process/task_queues:65:5)
+    process.processImmediate (node:internal/timers:453:9)
+    process.callbackTrampoline (node:internal/async_hooks:130:17)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 14596.4458

@@ -1,0 +1,43 @@
+{
+  "task_id": "BASE.objects",
+  "task_spec_hash": "13e0ddb962e0d6b6568222e305d2354d19b48a8d18498a739ef4573350dde3ba",
+  "contract_hashes": {
+    "access-runtime.json": "89257a6f709c29ef8ba9d807616531856077ee48c0965e68bf947c467e748fe7",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "7c7e847719384f9fbe8a09fc28d5a62fc514ced9d92b3667195318ab7878a7be",
+    "openapi.json": "01979418f24a2885872470f848fc39b19fa4b43a5f64c5f0fc64286bbbec8a70",
+    "route-guards.json": "ed580f7bef32f4cba56a473081880722010126c490bb1e2daf47b96457079e12",
+    "field-policy.json": "384eefa8ef93eb9ac476ccf1b1748ec41c58c8bcb32ad3a06934132197bee066"
+  },
+  "build_id": "9c951486a4783e8483dd0b75793309b2fcec1e35439712e8f45f791dce62ba97",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "execution-core-reviewed-unit-tests",
+    "execution-core-reviewed-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/execution-core-reviewed-tests.txt",
+    "planning/brain/evidence/execution-core-reviewed-browser.txt",
+    "planning/brain/evidence/execution-core-reviewed-openapi.txt",
+    "planning/brain/evidence/execution-core-reviewed-build.json",
+    "planning/brain/evidence/execution-core-reviewed-login-desktop.png",
+    "planning/brain/evidence/execution-core-reviewed-login-phone.png",
+    "planning/brain/evidence/execution-core-reviewed-setup-desktop.png",
+    "planning/brain/evidence/execution-core-reviewed-setup-phone.png",
+    "planning/brain/evidence/execution-core-reviewed-calendar-desktop.png",
+    "planning/brain/evidence/execution-core-reviewed-calendar-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "execution-core-reviewed-unit-tests",
+      "execution-core-reviewed-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-14T04:30:54.489Z"
+}

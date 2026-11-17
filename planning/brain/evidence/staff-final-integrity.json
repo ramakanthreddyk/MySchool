@@ -1,0 +1,13 @@
+{
+  "checkpoint": "guardian-staff-verified",
+  "build_id": "463a4d396dc032efe9e5b56adeb8055d6d438a860091a02d46b017d03e36a761",
+  "source_hashes_match": true,
+  "published_migrations_preserved": 12,
+  "partial_records": 10,
+  "states": {
+    "in_progress": 89,
+    "needs_review": 23,
+    "planned": 1611
+  },
+  "review": "Codex implementation review; independent deployment/domain acceptance remains pending"
+}

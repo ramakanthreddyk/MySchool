@@ -1,0 +1,1 @@
+PASS: 290 tables, 3330 columns, 970 relationships, 1151 APIs, 200 routes/components, 1729 tasks and 24 login-to-feature journeys; no structural coverage or dependency gaps detected. Runtime evidence remains pending.

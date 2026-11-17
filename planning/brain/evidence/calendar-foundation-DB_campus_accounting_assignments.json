@@ -1,0 +1,41 @@
+{
+  "task_id": "DB.campus_accounting_assignments",
+  "task_spec_hash": "ac4ee181f4b791903b711de89588c691f09954bcb203cba314861e9641d288d0",
+  "contract_hashes": {
+    "access-runtime.json": "cddf5d955932c8abb98d2f74ba42d9c33961fcb87bd7613ea1980c1d878dd015",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "7c7e847719384f9fbe8a09fc28d5a62fc514ced9d92b3667195318ab7878a7be",
+    "openapi.json": "d1eafe8ce8568e140a67af551db01ed90077aa4a4a97a29c95af5d90dfd3ba40",
+    "route-guards.json": "e570231f13d29093df13088039f9528c147d689540a47c1eb099e1de2b7b9f0e",
+    "field-policy.json": "384eefa8ef93eb9ac476ccf1b1748ec41c58c8bcb32ad3a06934132197bee066"
+  },
+  "build_id": "7b4a7bedd316e8bdf0b856dbb010dece4ead6ef03dabc040ea6e23558a58a034",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "calendar-foundation-unit-tests",
+    "calendar-foundation-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/calendar-foundation-tests.txt",
+    "planning/brain/evidence/calendar-foundation-browser.txt",
+    "planning/brain/evidence/calendar-foundation-openapi.txt",
+    "planning/brain/evidence/calendar-foundation-build.json",
+    "planning/brain/evidence/calendar-foundation-login-desktop.png",
+    "planning/brain/evidence/calendar-foundation-login-phone.png",
+    "planning/brain/evidence/calendar-foundation-setup-desktop.png",
+    "planning/brain/evidence/calendar-foundation-setup-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "calendar-foundation-unit-tests",
+      "calendar-foundation-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex",
+  "reviewed_at": "2026-10-13T17:11:01.331Z"
+}

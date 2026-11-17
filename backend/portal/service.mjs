@@ -1,0 +1,107 @@
+import {AuthError} from '../auth/store.mjs';
+import {setupAuthority} from '../setup/service.mjs';
+import {authorize,profileAllows} from '../access/policy.mjs';
+import {canonical,hash} from '../auth/crypto.mjs';
+const denied=()=>{throw new AuthError('NOT_FOUND',404);};
+export function guardianPortalService({tx}){return{async children({tenant,token,studentId=null,limit=50,cursor=null}){
+ return tx(tenant,async c=>{
+  const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1::uuid,$2::uuid)',[tenant,state.who.membership_id]);
+  if(state.who.organisation_status!=='active')denied();
+  // A blocked module is unavailable, not an empty family relationship. Apply
+  // the same all-binding module gate as authorize before reading child sources.
+  if(!profileAllows(state.bindings,['portal.children']))denied();
+  const rows=(await c.query('SELECT app.guardian_portal_children_source($1::uuid,$2::uuid,$3::uuid) AS source',[tenant,state.who.membership_id,studentId])).rows[0].source;
+  if(rows.length>1000)throw new AuthError('CAPACITY_EXCEEDED',409);
+  const can=school=>authorize(state.bindings,{permission:'portal.children',resource:{tenant_id:tenant,school_id:school},capability:'students.students.view',grants:state.grants,authLevel:state.who.auth_level,relationship:true,workflow:true,policy:true,operationReady:true});
+  // A portal role never contributes staff field clearances. The closed DTO
+  // below is the only family projection even for dual staff/guardian users.
+  const visible=rows.filter(r=>can(r.school_id));
+  if(studentId&&!visible.length)denied();
+  const unique=[...new Map(visible.map(r=>[r.id,r])).values()].sort((a,b)=>a.id.localeCompare(b.id));
+  const fingerprint=hash(canonical({tenant,member:state.who.membership_id,studentId,bindings:state.bindings,grants:state.grants,sources:visible})).toString('hex');
+  let after=null;
+  if(cursor){try{const decoded=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));if(Object.keys(decoded).length!==2||decoded.f!==fingerprint||!unique.some(r=>r.id===decoded.id))throw Error();after=decoded.id;}catch{throw new AuthError('VALIDATION_FAILED',422);}}
+  const remaining=unique.filter(r=>!after||r.id>after),page=remaining.slice(0,limit);
+  // Enrich only children already cleared by the guardian source and school-scoped permission check.
+  const details=page.length?(await c.query(`SELECT permitted.id,s.name AS school_name,placement.class_name,placement.section_name
+   FROM jsonb_to_recordset($2::jsonb) AS permitted(id uuid,school_id uuid)
+   JOIN app.schools s ON s.tenant_id=$1 AND s.id=permitted.school_id
+   LEFT JOIN LATERAL (
+    SELECT g.name AS class_name,x.name AS section_name
+    FROM app.enrolments e
+    JOIN app.academic_years y ON y.tenant_id=e.tenant_id AND y.id=e.academic_year_id AND y.school_id=e.school_id
+    JOIN app.sections x ON x.tenant_id=e.tenant_id AND x.id=e.section_id AND x.academic_year_id=e.academic_year_id
+    JOIN app.grades g ON g.tenant_id=e.tenant_id AND g.id=x.grade_id AND g.school_id=e.school_id
+    WHERE e.tenant_id=$1 AND e.student_id=permitted.id AND e.school_id=permitted.school_id
+     AND e.status='active' AND e.effective_from<=(now() AT TIME ZONE s.calendar_timezone)::date
+     AND (e.effective_to IS NULL OR e.effective_to>=(now() AT TIME ZONE s.calendar_timezone)::date)
+    ORDER BY e.effective_from DESC,e.id DESC LIMIT 1
+   ) placement ON true`,[tenant,JSON.stringify(page.map(({id,school_id})=>({id,school_id})))] )).rows:[];
+  const byChild=new Map(details.map(row=>[row.id,row]));
+  return{items:page.map(({id,display_name,school_id})=>({id,display_name,school_id,school_name:byChild.get(id)?.school_name??null,class_name:byChild.get(id)?.class_name??null,section_name:byChild.get(id)?.section_name??null})),next_cursor:remaining.length>limit?Buffer.from(JSON.stringify({f:fingerprint,id:page.at(-1).id})).toString('base64url'):null};
+ });
+},
+ /** Published daily attendance only; the SQL source rechecks the child's current attendance purpose on every page. */
+ async attendance({tenant,token,studentId,limit=50,cursor=null}){
+  return tx(tenant,async c=>{
+   const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1::uuid,$2::uuid)',[tenant,state.who.membership_id]);
+   if(state.who.organisation_status!=='active')denied();
+   const source=(await c.query('SELECT app.guardian_portal_children_source($1::uuid,$2::uuid,$3::uuid) AS source',[tenant,state.who.membership_id,studentId])).rows[0]?.source;
+   const school=source?.[0]?.school_id;
+   if(!school||!authorize(state.bindings,{permission:'portal.attendance',resource:{tenant_id:tenant,school_id:school},capability:'students.students.view',grants:state.grants,authLevel:state.who.auth_level,relationship:true,workflow:true,policy:true,operationReady:true}))denied();
+   const fingerprint=hash(canonical({tenant,member:state.who.membership_id,studentId,bindings:state.bindings,grants:state.grants,source})).toString('hex');
+   let beforeDate=null,beforeItem=null;
+   if(cursor){try{
+    const decoded=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));
+    if(Object.keys(decoded).length!==3||decoded.f!==fingerprint||typeof decoded.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(decoded.date)||!Number.isFinite(Date.parse(decoded.date))||new Date(decoded.date).toISOString().slice(0,10)!==decoded.date||typeof decoded.id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(decoded.id))throw Error();
+    beforeDate=decoded.date;beforeItem=decoded.id;
+   }catch{throw new AuthError('VALIDATION_FAILED',422);}}
+   const rows=(await c.query('SELECT app.guardian_portal_attendance_page($1::uuid,$2::uuid,$3::uuid,$4::date,$5::uuid,$6::integer) AS page',[tenant,state.who.membership_id,studentId,beforeDate,beforeItem,limit])).rows[0]?.page;
+   if(!rows)denied();
+   const page=rows.slice(0,limit),last=page.at(-1);
+   return{items:page.map(({local_date,code})=>({local_date,code})),next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,date:last.local_date,id:last.id})).toString('base64url'):null};
+  });
+ },
+ /** Published assessment marks/grades only; every page rechecks the current academic purpose. */
+ async results({tenant,token,studentId,limit=50,cursor=null}){
+  return tx(tenant,async c=>{
+   const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1::uuid,$2::uuid)',[tenant,state.who.membership_id]);
+   if(state.who.organisation_status!=='active')denied();
+   const source=(await c.query('SELECT app.guardian_portal_children_source($1::uuid,$2::uuid,$3::uuid) AS source',[tenant,state.who.membership_id,studentId])).rows[0]?.source;
+   const school=source?.[0]?.school_id;
+   if(!school||!authorize(state.bindings,{permission:'portal.results',resource:{tenant_id:tenant,school_id:school},capability:'students.students.view',grants:state.grants,authLevel:state.who.auth_level,relationship:true,workflow:true,policy:true,operationReady:true}))denied();
+   const fingerprint=hash(canonical({tenant,member:state.who.membership_id,studentId,bindings:state.bindings,grants:state.grants,source})).toString('hex');
+   let beforeDate=null,beforeItem=null;
+   if(cursor){try{
+    const decoded=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));
+    if(Object.keys(decoded).length!==3||decoded.f!==fingerprint||typeof decoded.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(decoded.date)||!Number.isFinite(Date.parse(decoded.date))||new Date(decoded.date).toISOString().slice(0,10)!==decoded.date||typeof decoded.id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(decoded.id))throw Error();
+    beforeDate=decoded.date;beforeItem=decoded.id;
+   }catch{throw new AuthError('VALIDATION_FAILED',422);}}
+   const rows=(await c.query('SELECT app.guardian_portal_results_page($1::uuid,$2::uuid,$3::uuid,$4::date,$5::uuid,$6::integer) AS page',[tenant,state.who.membership_id,studentId,beforeDate,beforeItem,limit])).rows[0]?.page;
+   if(!rows)denied();
+   const page=rows.slice(0,limit),last=page.at(-1);
+   return{items:page.map(({id,subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})=>({subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})),next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,date:last.assessed_on,id:last.id})).toString('base64url'):null};
+  });
+ },
+ // Generated by GitHub Copilot - Oct-23-2026
+ /** Release only the current linked child's closed identity and placement projection. */
+ async childOverview({tenant,token,studentId}){
+  if(!studentId)denied();
+  const {items}=await this.children({tenant,token,studentId,limit:1});
+  if(items.length!==1)denied();
+  const {id,display_name,school_name,class_name,section_name}=items[0];
+  return{child:{id,display_name,school_name,class_name,section_name}};
+ },
+ /** Portal notices (fee reminders, report notes) for the guardian's currently linked children only. */
+ async notices({tenant,token,studentId=null,limit=50}){
+  return tx(tenant,async c=>{
+   const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1::uuid,$2::uuid)',[tenant,state.who.membership_id]);
+   if(state.who.organisation_status!=='active')denied();
+   if(!profileAllows(state.bindings,['portal.children']))denied();
+   const rows=(await c.query('SELECT app.guardian_portal_notices_source($1::uuid,$2::uuid,$3::uuid) AS source',[tenant,state.who.membership_id,studentId])).rows[0].source;
+   const can=school=>authorize(state.bindings,{permission:'portal.children',resource:{tenant_id:tenant,school_id:school},capability:'students.students.view',grants:state.grants,authLevel:state.who.auth_level,relationship:true,workflow:true,policy:true,operationReady:true});
+   const visible=rows.filter(r=>can(r.school_id));
+   return{items:visible.slice(0,limit).map(({id,title,body,purpose,sent_at,student_id})=>({id,title,body,purpose,sent_at,student_id})),next_cursor:null};
+  });
+ }
+ };}

@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: Readiness grants reject superuser and give runtime no domain access
+ok 1 - Readiness grants reject superuser and give runtime no domain access
+  ---
+  duration_ms: 1669.2397
+  type: 'test'
+  ...
+# Subtest: Auth config is all-or-nothing; HTTPS/keys/cookies cannot silently weaken
+ok 2 - Auth config is all-or-nothing; HTTPS/keys/cookies cannot silently weaken
+  ---
+  duration_ms: 2.6723
+  type: 'test'
+  ...
+# Subtest: Signed OIDC login gives only own current memberships; revocation and scope checks are current
+ok 3 - Signed OIDC login gives only own current memberships; revocation and scope checks are current
+  ---
+  duration_ms: 1774.6639
+  type: 'test'
+  ...
+# Subtest: Callback rejects wrong state/browser, replay, issuer/audience/nonce/signature/expiry and unlinked subject
+ok 4 - Callback rejects wrong state/browser, replay, issuer/audience/nonce/signature/expiry and unlinked subject
+  ---
+  duration_ms: 1821.0099
+  type: 'test'
+  ...
+# Subtest: Zero membership and dated platform roles do not create tenant owners
+ok 5 - Zero membership and dated platform roles do not create tenant owners
+  ---
+  duration_ms: 2937.7955
+  type: 'test'
+  ...
+# Subtest: Login state is encrypted, expires before exchange and bounded by rate limit
+ok 6 - Login state is encrypted, expires before exchange and bounded by rate limit
+  ---
+  duration_ms: 2971.0085
+  type: 'test'
+  ...
+# Subtest: Logout requires origin/header/key, is replay-safe and permanently denies old local session
+ok 7 - Logout requires origin/header/key, is replay-safe and permanently denies old local session
+  ---
+  duration_ms: 2962.5815
+  type: 'test'
+  ...
+# Subtest: Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+ok 8 - Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+  ---
+  duration_ms: 1.1043
+  type: 'test'
+  ...
+# Subtest: HTTP readiness, database failure, CORS and private routes fail closed
+ok 9 - HTTP readiness, database failure, CORS and private routes fail closed
+  ---
+  duration_ms: 47.5677
+  type: 'test'
+  ...
+# Subtest: Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+ok 10 - Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+  ---
+  duration_ms: 1655.7401
+  type: 'test'
+  ...
+# Subtest: Full target DDL compiles and executes without silently omitting FK or checks
+ok 11 - Full target DDL compiles and executes without silently omitting FK or checks
+  ---
+  duration_ms: 5988.6383
+  type: 'test'
+  ...
+# Subtest: Web serves runtime backend URL and shell without disclosing database credentials
+ok 12 - Web serves runtime backend URL and shell without disclosing database credentials
+  ---
+  duration_ms: 239.5862
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 23496.4893

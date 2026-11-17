@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: Pending guardian links: exact safe retries, typed projection, versions, no-op and atomic registered history
+ok 1 - Pending guardian links: exact safe retries, typed projection, versions, no-op and atomic registered history
+  ---
+  duration_ms: 4717.0836
+  type: 'test'
+  ...
+# Subtest: A school cannot bootstrap guardian access from a new pending link or a route; parents remain immutable
+ok 2 - A school cannot bootstrap guardian access from a new pending link or a route; parents remain immutable
+  ---
+  duration_ms: 3394.6386
+  type: 'test'
+  ...
+# Subtest: Link personal IDs and writes require one parent/action/field binding; shared school denials cannot be bypassed
+ok 3 - Link personal IDs and writes require one parent/action/field binding; shared school denials cannot be bypassed
+  ---
+  duration_ms: 2952.9516
+  type: 'test'
+  ...
+# Subtest: Link collection enforces policy, typed inputs, overlap, retained quotas and proof-free pending edits
+ok 4 - Link collection enforces policy, typed inputs, overlap, retained quotas and proof-free pending edits
+  ---
+  duration_ms: 3930.6674
+  type: 'test'
+  ...
+# Subtest: Link paging, scopes, current parent authority and transport never cross tenant or expose proof data
+ok 5 - Link paging, scopes, current parent authority and transport never cross tenant or expose proof data
+  ---
+  duration_ms: 3913.7466
+  type: 'test'
+  ...
+# Subtest: Link save rolls back history/receipt/owner together and runtime cannot alter status, proof, parents or account grants
+ok 6 - Link save rolls back history/receipt/owner together and runtime cannot alter status, proof, parents or account grants
+  ---
+  duration_ms: 7537.447
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 27385.8653

@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: School/year activation implements authorized effects, exact retry, versions and atomic audit
+ok 1 - School/year activation implements authorized effects, exact retry, versions and atomic audit
+  ---
+  duration_ms: 3186.8056
+  type: 'test'
+  ...
+# Subtest: Activation requires real policy bindings, independent current approvals, assignment and same-binding authority
+ok 2 - Activation requires real policy bindings, independent current approvals, assignment and same-binding authority
+  ---
+  duration_ms: 2200.6787
+  type: 'test'
+  ...
+# Subtest: Future activation remains draft, executes a pinned due owner job, and rejects stale worker replay
+ok 3 - Future activation remains draft, executes a pinned due owner job, and rejects stale worker replay
+  ---
+  duration_ms: 3592.2092
+  type: 'test'
+  ...
+# Subtest: Activation binds clean internal evidence to approved policy and rolls back failed events
+ok 4 - Activation binds clean internal evidence to approved policy and rolls back failed events
+  ---
+  duration_ms: 5040.8316
+  type: 'test'
+  ...
+# Subtest: Scheduled activation rechecks policy and supports guarded retry without exposing private intent
+ok 5 - Scheduled activation rechecks policy and supports guarded retry without exposing private intent
+  ---
+  duration_ms: 2892.4944
+  type: 'test'
+  ...
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+ok 6 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 64.4093
+  type: 'test'
+  ...
+# Subtest: Activation backlog pins real owner prerequisites and scheduled execution acceptance
+ok 7 - Activation backlog pins real owner prerequisites and scheduled execution acceptance
+  ---
+  duration_ms: 17.9319
+  type: 'test'
+  ...
+# Subtest: Worker configuration requires separate role, same database and a valid audit key
+ok 8 - Worker configuration requires separate role, same database and a valid audit key
+  ---
+  duration_ms: 2.0869
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19277.8656

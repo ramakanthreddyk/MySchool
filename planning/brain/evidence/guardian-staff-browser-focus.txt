@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation
+not ok 1 - Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation
+  ---
+  duration_ms: 36330.6109
+  type: 'test'
+  location: 'C:\\Users\\r.kowdampalli\\Documents\\MyProjects\\MySchool\\tests\\browser\\guardians.test.mjs:10:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    locator.waitFor: Timeout 30000ms exceeded.
+    Call log:
+    [2m  - waiting for locator('#login') to be visible[22m
+    [2m    62 × locator resolved to hidden <button hidden="" id="login" type="button">Sign in</button>[22m
+    
+  code: 'ERR_TEST_FAILURE'
+  name: 'TimeoutError'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\r.kowdampalli\Documents\MyProjects\MySchool\tests\browser\guardians.test.mjs:19:74)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 39145.9751

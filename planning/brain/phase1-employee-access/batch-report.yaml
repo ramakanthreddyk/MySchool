@@ -1,0 +1,128 @@
+batch_id: phase1-employee-access-2026-10-23
+status: partial
+completed_tasks: []
+in_progress_tasks:
+  - task_id: T005
+    completed_subtasks:
+      - Existing-linked-member reviewed school-role context and grant/revoke consumer.
+      - Canonical generated typed routes and bounded member/role projections.
+      - Stable uncertain-request retry and private-state clearing on access/context loss.
+    remaining: Employee invitation, identity linking and actual staff-profile source.
+  - task_id: T006
+    completed_subtasks:
+      - Current same-binding authority, explicit deny and wrong-school/tenant tests.
+      - Exact member/role version, duplicate, rollback and current-policy/reviewer tests.
+      - Immediate access invalidation and revoked-source replay denial.
+    remaining: Complete employee journey and real-server concurrent grant/revoke/version evidence.
+pending_scope:
+  - T003 complete legitimate school bootstrap and activation acceptance.
+  - T004 verified employee invitation, account identity/membership and staff owner.
+  - T007-T012 student/enrolment journey, attendance acceptance and published results.
+  - T013-T017 tuition/service fee mapping, manual payments, corrections and receipts.
+  - T018-T021 actual guardian proof and parent academic/financial projections.
+  - T022-T024 complete source-sealed Phase 1 acceptance and gap closure.
+files_changed:
+  owner:
+    - backend/access/employees.mjs
+    - backend/access/employee-http.mjs
+    - backend/auth/http.mjs
+    - database/access.mjs
+    - database/employee-access.sql
+    - database/generate-employee-access.mjs
+    - database/migrations/0040_employee_access.sql
+  consumer:
+    - frontend/employee-access.js
+    - frontend/app.js
+    - frontend/server.mjs
+    - frontend/api-client.js
+    - frontend/api-routes.js
+    - frontend/api-types.d.ts
+    - scripts/generate-identity-client.mjs
+  canonical:
+    - planning/contracts/employee-access-contracts.cjs
+    - planning/contracts/receipt-contracts.cjs
+    - planning/contracts/Finalize-Delivery-Plan.cjs
+  tests:
+    - tests/helpers/employee-fixture.mjs
+    - tests/employee-access.test.mjs
+    - tests/browser/employee-access.test.mjs
+    - tests/feature-audit.test.mjs
+contract_delta:
+  operations: [employee_access_context, employee_role_grant, employee_role_revoke]
+  models: [EmployeeAccessContext, EmployeeAccessReceipt, EmployeeRoleGrantInput, EmployeeRoleRevokeInput]
+  permissions: Existing role_bindings.view/create/revoke; no new automatic permission assignment.
+  tables: None added or reshaped.
+  migrations: Only new forward helper migration 0040; predecessors 0001-0039 unchanged.
+  events: F02.role_bindings.grant.v1 and F02.role_bindings.revoke.v1 attributed to actual authorisation owner.
+  receipts: Closed role_bindings id/version-only profile; no private account labels.
+  consumer: shared.employee_access school-employee-access component.
+  specifications: Canonically regenerated; no broad task acceptance or brain snapshot refresh.
+security_boundaries:
+  - Current signed MFA session and active school/member/organisation.
+  - Same owner/security binding must cover both action and view; current denials win.
+  - Independent effective D04 policy, exact member allowlist and complete approved role-content hash.
+  - Existing linked active member only; no identity/email matching or suspended-member activation.
+  - School-only catalogue-compatible nonadministrative roles; no self-grant/revoke.
+  - No direct runtime RBAC writes; helper-only school mutation.
+  - Binding, member access/version invalidation, HMAC audit, declared event and closed receipt are transactional.
+  - Retry reauthorizes current policy/role/source; revoked grants cannot replay as active success.
+required_endpoints:
+  - method: GET
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/grants
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/grants/{id}/revoke
+    source: canonical OpenAPI
+    status: implemented
+endpoint_probes:
+  - method: GET
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access
+    status: 200
+    result: PASS
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/grants
+    status: 200
+    result: PASS
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/grants/{id}/revoke
+    status: 200
+    result: PASS
+tests:
+  automated:
+    command: npm test
+    passed: 113
+    failed: 0
+    skipped: 0
+    notes: Final uninterrupted unchanged-source/specification rerun; earlier interrupted run is not acceptance.
+  focused:
+    command: node --test tests/employee-access.test.mjs tests/feature-audit.test.mjs
+    passed: 6
+    failed: 0
+  browser:
+    command: node --test tests/browser/employee-access.test.mjs
+    passed: 1
+    failed: 0
+    viewports: [desktop_1280x900, phone_360x800]
+    evidence: Actual signed fixture login, HTTP and isolated SQL; committed-response loss/stable key/body retry, grant/revoke, focus/no horizontal overflow and revoked-manager private-state clearing.
+  contracts:
+    openapi: pass
+    implementation_contracts: pass
+    delivery_plan: fail
+warnings:
+  - severity: HIGH
+    message: Broader delivery-plan validator reports existing guardian grant/revoke policy_bindings task dependency omissions and guardian_purpose_context/F03.guardian_links consumer mismatch; mutation cases were not run after that failed chained gate.
+  - severity: HIGH
+    message: PGlite serial tests do not establish real PostgreSQL multi-connection concurrency; full employee identity/invitation/staff source remains unfinished.
+  - severity: MEDIUM
+    message: Prior calendar/pending-link browser failures were not rerun or closed by this browser scenario.
+deviations:
+  - frontend/employee-access.js deliberately names the bounded role-only consumer rather than implying complete frontend/employees.js onboarding.
+  - T004 prerequisites are not fabricated; existing independently linked accounts and independent policy approval remain explicit synthetic test prerequisites.
+protocol_violation: false
+infrastructure_setup: none
+phase_1_complete: false

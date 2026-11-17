@@ -1,0 +1,11 @@
+file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/scripts/record-checkpoint.mjs:14
+if(fs.readdirSync(dir).some(n=>n.startsWith(label+'-')))throw Error('Checkpoint label already used; choose a new label to preserve prior artifacts');
+                                                              ^
+
+Error: Checkpoint label already used; choose a new label to preserve prior artifacts
+    at file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/scripts/record-checkpoint.mjs:14:63
+    at ModuleJob.run (node:internal/modules/esm/module_job:345:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:665:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5)
+
+Node.js v22.20.0

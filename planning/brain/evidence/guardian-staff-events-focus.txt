@@ -1,0 +1,78 @@
+TAP version 13
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+not ok 1 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 53.1639
+  type: 'test'
+  location: 'C:\\Users\\r.kowdampalli\\Documents\\MyProjects\\MySchool\\tests\\feature-audit.test.mjs:5:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing owner event schools_create'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/tests/feature-audit.test.mjs:19:159)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: Activation backlog pins real owner prerequisites and scheduled execution acceptance
+ok 2 - Activation backlog pins real owner prerequisites and scheduled execution acceptance
+  ---
+  duration_ms: 9.927
+  type: 'test'
+  ...
+# Subtest: Guardian collection is atomic, append-only and safe on retry, conflict and no-op
+ok 3 - Guardian collection is atomic, append-only and safe on retry, conflict and no-op
+  ---
+  duration_ms: 2892.4622
+  type: 'test'
+  ...
+# Subtest: Guardian transport accepts the full bounded UTF-8 contact contract and rejects oversized requests
+ok 4 - Guardian transport accepts the full bounded UTF-8 contact contract and rejects oversized requests
+  ---
+  duration_ms: 1819.4598
+  type: 'test'
+  ...
+# Subtest: Guardian school reads require a live verified actual student link; pending, expired, merged and foreign paths cannot grant access
+ok 5 - Guardian school reads require a live verified actual student link; pending, expired, merged and foreign paths cannot grant access
+  ---
+  duration_ms: 1796.2881
+  type: 'test'
+  ...
+# Subtest: Guardian projection and children never compose split clearance; related school hard denials also mask organisation readers
+ok 6 - Guardian projection and children never compose split clearance; related school hard denials also mask organisation readers
+  ---
+  duration_ms: 1678.7129
+  type: 'test'
+  ...
+# Subtest: Guardian policy, typed child input, retained identity and contact grants reject unsupported changes
+ok 7 - Guardian policy, typed child input, retained identity and contact grants reject unsupported changes
+  ---
+  duration_ms: 1713.7591
+  type: 'test'
+  ...
+# Subtest: Twelve-to-thirteen guardian upgrade preserves legacy contacts/receipts and rejects new duplicate/channel/primary writes
+ok 8 - Twelve-to-thirteen guardian upgrade preserves legacy contacts/receipts and rejects new duplicate/channel/primary writes
+  ---
+  duration_ms: 1465.1201
+  type: 'test'
+  ...
+# Subtest: Guardian contact/owner/history/receipt rollback together; transport, replay and SQL grants remain narrow
+ok 9 - Guardian contact/owner/history/receipt rollback together; transport, replay and SQL grants remain narrow
+  ---
+  duration_ms: 1785.7596
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 8
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 15755.6012

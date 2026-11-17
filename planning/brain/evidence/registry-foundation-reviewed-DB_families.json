@@ -1,0 +1,48 @@
+{
+  "task_id": "DB.families",
+  "task_spec_hash": "232582c2febdfb2ec9fd3e51d1eacb0e2240a02eab31036f8e59331f6d2f17be",
+  "contract_hashes": {
+    "access-runtime.json": "b12606c45f3363aba27239d96209ae04cbf6568055586a66775c61959aeafa13",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "e378572ab96674c2b92d0b6b975a80af1ad2fe692b9571a49d0b8f5e5f839366",
+    "openapi.json": "65218086938d3fc6f3c3733413a37a1d97ab63cda851a5492726a6aaedd909ec",
+    "route-guards.json": "2fa835f94bcdb02cf1261dae2729daac1b843993830ac172a3d91ffb21e48cfc",
+    "field-policy.json": "b95ff68b245c6dc533790a6caaab3cb375e6de0b8918bfaedbe8c3394edf632c"
+  },
+  "build_id": "fd7e40afa6d642b27e02a19680e1427878c37d22a04fda17fa950d263066e767",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "registry-foundation-reviewed-unit-tests",
+    "registry-foundation-reviewed-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/registry-foundation-reviewed-tests.txt",
+    "planning/brain/evidence/registry-foundation-reviewed-browser.txt",
+    "planning/brain/evidence/registry-foundation-reviewed-openapi.txt",
+    "planning/brain/evidence/registry-foundation-reviewed-contracts.txt",
+    "planning/brain/evidence/registry-foundation-reviewed-plan.txt",
+    "planning/brain/evidence/registry-foundation-reviewed-plan-negative.txt",
+    "planning/brain/evidence/registry-foundation-reviewed-build.json",
+    "planning/brain/evidence/registry-foundation-reviewed-login-desktop.png",
+    "planning/brain/evidence/registry-foundation-reviewed-login-phone.png",
+    "planning/brain/evidence/registry-foundation-reviewed-setup-desktop.png",
+    "planning/brain/evidence/registry-foundation-reviewed-setup-phone.png",
+    "planning/brain/evidence/registry-foundation-reviewed-calendar-desktop.png",
+    "planning/brain/evidence/registry-foundation-reviewed-calendar-phone.png",
+    "planning/brain/evidence/registry-foundation-reviewed-activation-desktop.png",
+    "planning/brain/evidence/registry-foundation-reviewed-activation-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "registry-foundation-reviewed-unit-tests",
+      "registry-foundation-reviewed-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-14T08:16:53.010Z"
+}

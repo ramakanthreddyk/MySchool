@@ -1,0 +1,49 @@
+{
+  "name": "myschool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.20.0 <23"
+  },
+  "scripts": {
+    "plan:audit": "node scripts/audit-feature-gaps.mjs",
+    "worker": "node --env-file=.env.runtime backend/jobs/start.mjs",
+    "db:grant-worker": "node --env-file=.env.runtime database/grant-worker.mjs",
+    "db:generate": "node database/generate.mjs",
+    "db:migrate": "node --env-file=.env.runtime database/cli.mjs",
+    "db:setup": "node --env-file=.env.runtime database/setup.mjs",
+    "db:seed:e2e": "node --env-file=.env.runtime scripts/seed-e2e-data.mjs",
+    "db:grant:school-admin": "node --env-file=.env.runtime scripts/provision-school-admin-multi-school.mjs",
+    "db:provision:live-journey": "node --env-file=.env.runtime scripts/provision-live-school-journey.mjs",
+    "db:bootstrap:org": "node --env-file=.env.runtime scripts/bootstrap-org-with-admin.mjs",
+    "audit:org-scope": "node --env-file=.env.runtime scripts/audit-org-scope.mjs",
+    "audit:integration": "node --env-file=.env.runtime scripts/audit-platform-school-integration.mjs",
+    "deploy:check": "node --env-file=.env.runtime scripts/deploy-readiness.mjs",
+    "start": "node --env-file=.env.runtime backend/start.mjs",
+    "auth:configure": "node --env-file=.env.runtime scripts/local-auth-config.mjs",
+    "auth:setup": "node --env-file=.env.runtime scripts/local-auth-setup.mjs",
+    "auth:prepare-operator": "node --env-file=.env.runtime scripts/platform-candidate-setup.mjs",
+    "auth:bootstrap-operator": "node --env-file=.env.runtime scripts/platform-operator-bootstrap.mjs",
+    "web": "node --env-file=.env.runtime frontend/server.mjs",
+    "preview:manual": "npm run dev",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "contracts:parse": "node scripts/parse-contract.mjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser/*.test.mjs",
+    "test:browser:smoke": "node --test --test-concurrency=1 tests/browser/school-operations.test.mjs tests/browser/family-overview.test.mjs",
+    "client:generate": "node scripts/generate-identity-client.mjs",
+    "db:review-onboarding": "node --env-file=.env.runtime database/review-onboarding.mjs",
+    "db:grant-evidence": "node --env-file=.env.runtime database/grant-evidence.mjs",
+    "dev": "node --env-file=.env.runtime scripts/manual-preview.mjs"
+  },
+  "dependencies": {
+    "openid-client": "6.8.8",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "13.1.0",
+    "@electric-sql/pglite": "0.5.9",
+    "ajv": "8.20.0",
+    "playwright-core": "1.64.0"
+  }
+}

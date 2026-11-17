@@ -1,0 +1,2857 @@
+{
+  "review_date": "2026-10-19",
+  "reviewer": "Codex implementation review",
+  "scope": "Academic setup technical contract review only; no runtime test, policy approval or production acceptance",
+  "before_reconstruction": "All twelve reconstructed before-contract hashes exactly match the previously reviewed brain snapshot",
+  "reason": "Twelve existing academic setup owners; internal configuration names; immutable actual placement identities and derived section school; positive bounded capacity/progression and parallel gate; current scoped D09 approval; explicit parent consumers, cookie CSRF/version headers, three minimal receipt profiles and six registered atomic events; migration 0015 and selected web columns. No role assignment or business policy approval.",
+  "files": [
+    {
+      "name": "access-runtime.json",
+      "before": "53025ff526c0b6bd65a7455782913e44184806d6d2dcab3213da8c1d541e60a6",
+      "after": "b5ccd23135ef0d4122813cdc187fc274bf1cefb815d85d68c6f132edfeb1e7f8",
+      "changed_values": 2
+    },
+    {
+      "name": "implementation-schema.json",
+      "before": "315988226fc56bf46dea155393201c5fbde8e3a36f3d1e179bbdf9a30d4a3dd8",
+      "after": "d2483748c3dafae755ef84c480dec43a4e8c13001177973c75f4877dbc7b0478",
+      "changed_values": 12
+    },
+    {
+      "name": "openapi.json",
+      "before": "fea961a92c639c86587fed770b1607b716ae372662474a04a6bf5468791a6814",
+      "after": "c7e22c1572ae4808ee9e1253a2f308a4cd1bc8792403c222920cb6445cd555ad",
+      "changed_values": 124
+    },
+    {
+      "name": "operations.json",
+      "before": "326a4671affa49b5966a29cef13aa854b0957698f5fc3e599cddb3f1b4099d2a",
+      "after": "b94ee443e607b031b28f41b7ba0f7401fb1915a0d1364a8cfa6fc64cafdac29b",
+      "changed_values": 46
+    },
+    {
+      "name": "modules-ui.json",
+      "before": "e1b3c07e5fc273c1dc80251aa08805a37cc95b0edc127c4be819f16ce9748666",
+      "after": "27f1961d24d2e1c1635298cc6b8109ae4661244b943892e2455c6ebadd9d213a",
+      "changed_values": 13
+    },
+    {
+      "name": "field-policy.json",
+      "before": "31c1452087afae714bf8d62c22cb75c835d2aef95b754aae1fe84ec7bec121d5",
+      "after": "5847ea86870fbad2c6b5fea812c75a3a4afc2e0f26c015d2c798c0a0f8827452",
+      "changed_values": 3
+    },
+    {
+      "name": "payload-registry.json",
+      "before": "703c27e070c2c356e6eb603d1cb77768a42943c603e711f7f1f320fc1f370d66",
+      "after": "f1e1143cb54e471e0d83bc35b25f2ac4d2356fc646d0b7f4f5f6ab30ec2468ca",
+      "changed_values": 12
+    },
+    {
+      "name": "events.json",
+      "before": "e2f6b899866426fa85ab84072e7ce5d50bc8a9ccb1ded8fd5b106f6bfc3a9d9b",
+      "after": "e5a1ce543728cfcfbeaf5087741772c5a08c9569204316c89cf12d3fd03dd33a",
+      "changed_values": 6
+    },
+    {
+      "name": "route-guards.json",
+      "before": "9ac9c89e3bb7883efdb5f377b5c03446952a18d04b1a2eac99b3a1009341e1b5",
+      "after": "daea305b1c062840a4a4a66860245d9453229a1d6fc44c6ee7d9f83be6069fee",
+      "changed_values": 10
+    }
+  ],
+  "deltas": [
+    {
+      "path": "access-runtime.json/migrations/10",
+      "before": {
+        "absent": true
+      },
+      "after": "0015_academic_setup.sql"
+    },
+    {
+      "path": "access-runtime.json/academic_setup",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "migration": "0015_academic_setup.sql",
+        "operations": [
+          "programmes_list",
+          "programmes_view",
+          "programmes_create",
+          "programmes_edit",
+          "grades_list",
+          "grades_view",
+          "grades_create",
+          "grades_edit",
+          "sections_list",
+          "sections_view",
+          "sections_create",
+          "sections_edit"
+        ],
+        "authority": "Actual immutable school/programme/grade/year/campus source identity; same-binding record action/view, current capability, current separately authorized parent selectors and scoped hard denials",
+        "policy": "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 defines school states and bounded programme/grade/section/capacity limits; parallel D10 owner remains gated",
+        "writes": "Selected columns only; programmes/grades active configuration defaults; sections draft only; immutable parent/code/parallel identity; retained usage gates on capacity/progression; minimal id/version receipts and registered atomic history",
+        "remaining": "Section activation and retirement, parallel placement owner, actual enrolment/capacity/history owners, concrete restricted evidence owners, final runtime/browser validation and independent release approval"
+      }
+    },
+    {
+      "path": "implementation-schema.json/tables/29/columns/7/classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "implementation-schema.json/tables/29/columns/9/default",
+      "before": {
+        "absent": true
+      },
+      "after": "active"
+    },
+    {
+      "path": "implementation-schema.json/tables/29/implementation_constraints/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "programmes.setup.identity",
+        "kind": "owner_deferred_constraint",
+        "expression": "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here; Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+        "contract": "42_Academic_Setup_Owners.md"
+      }
+    },
+    {
+      "path": "implementation-schema.json/tables/29/implementation_constraints/3",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "programmes.programme_parallel_owner_required",
+        "kind": "sql_check",
+        "expression": "NOT parallel_allowed",
+        "validation": "NOT VALID on upgrade; every new/updated row enforced; legacy rows retained",
+        "contract": "42_Academic_Setup_Owners.md"
+      }
+    },
+    {
+      "path": "implementation-schema.json/tables/30/columns/8/classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "implementation-schema.json/tables/30/columns/10/default",
+      "before": {
+        "absent": true
+      },
+      "after": "active"
+    },
+    {
+      "path": "implementation-schema.json/tables/30/implementation_constraints/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "grades.setup.identity",
+        "kind": "owner_deferred_constraint",
+        "expression": "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here; Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+        "contract": "42_Academic_Setup_Owners.md"
+      }
+    },
+    {
+      "path": "implementation-schema.json/tables/30/implementation_constraints/3",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "grades.grade_positive_progression",
+        "kind": "sql_check",
+        "expression": "progression_sequence IS NULL OR progression_sequence BETWEEN 1 AND 1000",
+        "validation": "NOT VALID on upgrade; every new/updated row enforced; legacy rows retained",
+        "contract": "42_Academic_Setup_Owners.md"
+      }
+    },
+    {
+      "path": "implementation-schema.json/tables/31/columns/9/classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "implementation-schema.json/tables/31/columns/11/default",
+      "before": {
+        "absent": true
+      },
+      "after": "draft"
+    },
+    {
+      "path": "implementation-schema.json/tables/31/implementation_constraints/4",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "sections.setup.identity",
+        "kind": "owner_deferred_constraint",
+        "expression": "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here; Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+        "contract": "42_Academic_Setup_Owners.md"
+      }
+    },
+    {
+      "path": "implementation-schema.json/tables/31/implementation_constraints/5",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "sections.section_positive_capacity",
+        "kind": "sql_check",
+        "expression": "capacity BETWEEN 1 AND 1000",
+        "validation": "NOT VALID on upgrade; every new/updated row enforced; legacy rows retained",
+        "contract": "42_Academic_Setup_Owners.md"
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/campuses/get/x-consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/campuses/{id}/get/x-consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/academic-years/get/x-consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/academic-years/{id}/get/x-consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/get/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/get/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/get/x-consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.grades"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/get/x-consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/get/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/get/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/parameters/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/parameters/3",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "MySchool"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/responses/201/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/post/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/responses/200/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/x-consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.grades"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/x-consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/get/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/parameters/4",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/parameters/5",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "MySchool"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/responses/200/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/programmes/{id}/patch/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/get/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/get/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/get/parameters/6",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "programme_id",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Current authorized source filter; no scope grant"
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/get/x-consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/get/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/get/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/parameters/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/parameters/3",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "MySchool"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/responses/201/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/post/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/get/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/get/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/get/responses/200/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/get/x-consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": "F04.sections"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/get/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/get/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/parameters/4",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/parameters/5",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "MySchool"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/responses/200/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/grades/{id}/patch/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/parameters/6",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "school_id",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Current authorized source filter; no scope grant"
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/parameters/7",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "programme_id",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Current authorized source filter; no scope grant"
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/parameters/8",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "grade_id",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Current authorized source filter; no scope grant"
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/get/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/parameters/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/parameters/3",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "MySchool"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/responses/201/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/post/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/get/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/get/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/get/responses/200/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/get/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/get/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/security/0/bearerAuth",
+      "before": [],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/security/0/browserSession",
+      "before": {
+        "absent": true
+      },
+      "after": []
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/parameters/4",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/parameters/5",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "name": "X-Requested-With",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "MySchool"
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/responses/200/headers",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "ETag": {
+          "description": "Owner version; send unchanged as If-Match",
+          "schema": {
+            "type": "string",
+            "pattern": "^\"[1-9][0-9]*\"$"
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/x-implementation-stage",
+      "before": {
+        "absent": true
+      },
+      "after": "Scoped programme/grade configuration and draft sections; enrolment/activation/retained usage acceptance remains separate"
+    },
+    {
+      "path": "openapi.json/paths//api/v1/tenants/{tenantId}/sections/{id}/patch/x-additional-capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "openapi.json/components/schemas/programmesRead/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/programmesCreate/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/programmesUpdate/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesRead/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesRead/properties/progression_sequence/anyOf/0/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesRead/properties/progression_sequence/anyOf/0/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 1000
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesCreate/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesCreate/properties/progression_sequence/anyOf/0/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesCreate/properties/progression_sequence/anyOf/0/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 1000
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesUpdate/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesUpdate/properties/progression_sequence/anyOf/0/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "openapi.json/components/schemas/gradesUpdate/properties/progression_sequence/anyOf/0/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 1000
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsRead/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsRead/properties/capacity/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsRead/properties/capacity/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 1000
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsRead/properties/school_id",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "string",
+        "format": "uuid",
+        "x-owner-derived-from": "programmes.school_id through immutable sections.programme_id"
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsCreate/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsCreate/properties/capacity/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsCreate/properties/capacity/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 1000
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsUpdate/properties/name/x-classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsUpdate/properties/capacity/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "openapi.json/components/schemas/sectionsUpdate/properties/capacity/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 1000
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/properties/entries/items/oneOf/0/properties/text/anyOf/9/const",
+      "before": "job_runs",
+      "after": "programmes"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/properties/entries/items/oneOf/0/properties/text/anyOf/10",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "const": "grades"
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/properties/entries/items/oneOf/0/properties/text/anyOf/11",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "const": "sections"
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/properties/entries/items/oneOf/0/properties/text/anyOf/12",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "const": "job_runs"
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/items/oneOf/0/properties/text/const",
+      "before": "job_runs",
+      "after": "programmes"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/items/oneOf/2/required/2",
+      "before": "text",
+      "after": "decimal"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/items/oneOf/2/properties/key/const",
+      "before": "status",
+      "after": "version"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/items/oneOf/2/properties/value_type/const",
+      "before": "text",
+      "after": "decimal"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/items/oneOf/2/properties/text",
+      "before": {
+        "type": "string",
+        "enum": [
+          "queued"
+        ]
+      },
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/items/oneOf/2/properties/decimal",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,9}$",
+        "maxLength": 10
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/allOf/0/contains/properties/text/const",
+      "before": "job_runs",
+      "after": "programmes"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/allOf/2/contains/required/2",
+      "before": "text",
+      "after": "decimal"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/allOf/2/contains/properties/key/const",
+      "before": "status",
+      "after": "version"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/allOf/2/contains/properties/value_type/const",
+      "before": "text",
+      "after": "decimal"
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/allOf/2/contains/properties/text",
+      "before": {
+        "type": "string",
+        "enum": [
+          "queued"
+        ]
+      },
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/9/properties/entries/allOf/2/contains/properties/decimal",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]{0,9}$",
+        "maxLength": 10
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/10",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "properties": {
+          "entries": {
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_type"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "const": "grades"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "uuid"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_id"
+                    },
+                    "value_type": {
+                      "const": "uuid"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "decimal"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "version"
+                    },
+                    "value_type": {
+                      "const": "decimal"
+                    },
+                    "decimal": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,9}$",
+                      "maxLength": 10
+                    }
+                  }
+                }
+              ]
+            },
+            "allOf": [
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_type"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "const": "grades"
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "uuid"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_id"
+                    },
+                    "value_type": {
+                      "const": "uuid"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "decimal"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "version"
+                    },
+                    "value_type": {
+                      "const": "decimal"
+                    },
+                    "decimal": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,9}$",
+                      "maxLength": 10
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/11",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "properties": {
+          "entries": {
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_type"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "const": "sections"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "uuid"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_id"
+                    },
+                    "value_type": {
+                      "const": "uuid"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "decimal"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "version"
+                    },
+                    "value_type": {
+                      "const": "decimal"
+                    },
+                    "decimal": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,9}$",
+                      "maxLength": 10
+                    }
+                  }
+                }
+              ]
+            },
+            "allOf": [
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_type"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "const": "sections"
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "uuid"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_id"
+                    },
+                    "value_type": {
+                      "const": "uuid"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "decimal"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "version"
+                    },
+                    "value_type": {
+                      "const": "decimal"
+                    },
+                    "decimal": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,9}$",
+                      "maxLength": 10
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "openapi.json/components/schemas/Payload_command_requests_safe_result/allOf/0/oneOf/12",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "properties": {
+          "entries": {
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_type"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "const": "job_runs"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "uuid"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_id"
+                    },
+                    "value_type": {
+                      "const": "uuid"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "status"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "type": "string",
+                      "enum": [
+                        "queued"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "allOf": [
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_type"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "const": "job_runs"
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "uuid"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "resource_id"
+                    },
+                    "value_type": {
+                      "const": "uuid"
+                    },
+                    "uuid": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "value_type",
+                    "text"
+                  ],
+                  "properties": {
+                    "key": {
+                      "const": "status"
+                    },
+                    "value_type": {
+                      "const": "text"
+                    },
+                    "text": {
+                      "type": "string",
+                      "enum": [
+                        "queued"
+                      ]
+                    }
+                  }
+                },
+                "minContains": 1,
+                "maxContains": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "operations.json/operations/7/consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/8/consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/115/consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/116/consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/123/consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.grades",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/grades"
+      }
+    },
+    {
+      "path": "operations.json/operations/123/consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/123/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/123/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/123/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/124/consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.grades",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/grades"
+      }
+    },
+    {
+      "path": "operations.json/operations/124/consumers/2",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/124/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/124/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/124/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/125/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/125/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/125/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/126/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/126/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/126/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.programmes.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/127/consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/127/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/127/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/127/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/128/consumers/1",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "id": "F04.sections",
+        "kind": "ui_screen",
+        "route": "/tenants/:tenantId/schools/:schoolId/sections"
+      }
+    },
+    {
+      "path": "operations.json/operations/128/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/128/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/128/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/129/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/129/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/129/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/130/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/130/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/130/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.grades.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/131/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/131/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/131/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/132/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/132/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/132/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/133/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/133/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/133/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "operations.json/operations/134/rbac_relations",
+      "before": "Current same-binding tenant/school scope plus compatible owner parent path; separate field clearance",
+      "after": "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win"
+    },
+    {
+      "path": "operations.json/operations/134/implementation_prerequisites",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "tables": [
+          "schools",
+          "programmes",
+          "grades",
+          "sections",
+          "academic_years",
+          "campuses",
+          "policy_versions",
+          "policy_bindings",
+          "workflow_instances",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current same-binding action/view and exact school/campus capability; actual source parents determine scope; parent selector list/view permissions remain independently required and parent hard denials win",
+          "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 bounds school states, programmes, grades, sections and capacity; no startup policy or subscription grants",
+          "Programme and grade names are configuration metadata, not person names; sections expose only a read-only school_id derived through their immutable actual programme",
+          "Immutable school/code/parallel/placement parents; new programmes/grades active configuration only, new sections draft; parallel programmes require a separate reviewed D10 owner and are gated here",
+          "Generic section edits require draft status; positive bounded capacity/progression; parent school/programme/grade/year/campus compatibility; retained usage owners required before capacity/progression changes after downstream installation",
+          "Exact retry reauthorizes current source action/view/policy, minimal registered id/version receipt, scoped authority-bound cursor, atomic owner/audit/events/receipt and responsive typed-parent forms; full acceptance deferred"
+        ]
+      }
+    },
+    {
+      "path": "operations.json/operations/134/additional_capabilities",
+      "before": {
+        "absent": true
+      },
+      "after": [
+        "academic-structure.sections.view"
+      ]
+    },
+    {
+      "path": "modules-ui.json/screens/33/operations/4",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_list"
+    },
+    {
+      "path": "modules-ui.json/screens/33/operations/5",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_view"
+    },
+    {
+      "path": "modules-ui.json/screens/34/roles/2",
+      "before": {
+        "absent": true
+      },
+      "after": "owner"
+    },
+    {
+      "path": "modules-ui.json/screens/34/roles/3",
+      "before": {
+        "absent": true
+      },
+      "after": "school_admin"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/4",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_list"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/5",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_view"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/6",
+      "before": {
+        "absent": true
+      },
+      "after": "grades_list"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/7",
+      "before": {
+        "absent": true
+      },
+      "after": "grades_view"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/8",
+      "before": {
+        "absent": true
+      },
+      "after": "academic_years_list"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/9",
+      "before": {
+        "absent": true
+      },
+      "after": "academic_years_view"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/10",
+      "before": {
+        "absent": true
+      },
+      "after": "campuses_list"
+    },
+    {
+      "path": "modules-ui.json/screens/34/operations/11",
+      "before": {
+        "absent": true
+      },
+      "after": "campuses_view"
+    },
+    {
+      "path": "modules-ui.json/screens/34/read_fields/12",
+      "before": {
+        "absent": true
+      },
+      "after": "school_id"
+    },
+    {
+      "path": "field-policy.json/tables/29/fields/7/classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "field-policy.json/tables/30/fields/8/classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "field-policy.json/tables/31/fields/9/classification",
+      "before": "personal",
+      "after": "internal"
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/owner",
+      "before": "job_runs",
+      "after": "programmes"
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/legacy",
+      "before": true,
+      "after": false
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/property",
+      "before": "status",
+      "after": "version"
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/key",
+      "before": "status",
+      "after": "version"
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/type",
+      "before": "text",
+      "after": "decimal"
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/value_schema/type",
+      "before": "string",
+      "after": "integer"
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/value_schema/enum",
+      "before": [
+        "queued"
+      ],
+      "after": {
+        "absent": true
+      }
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/value_schema/minimum",
+      "before": {
+        "absent": true
+      },
+      "after": 1
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/9/fields/1/value_schema/maximum",
+      "before": {
+        "absent": true
+      },
+      "after": 2147483647
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/10",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "owner": "grades",
+        "legacy": false,
+        "context_fields": [],
+        "fields": [
+          {
+            "property": "id",
+            "key": "resource_id",
+            "type": "uuid",
+            "nullable": false,
+            "value_schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "property": "version",
+            "key": "version",
+            "type": "decimal",
+            "nullable": false,
+            "value_schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/11",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "owner": "sections",
+        "legacy": false,
+        "context_fields": [],
+        "fields": [
+          {
+            "property": "id",
+            "key": "resource_id",
+            "type": "uuid",
+            "nullable": false,
+            "value_schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "property": "version",
+            "key": "version",
+            "type": "decimal",
+            "nullable": false,
+            "value_schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "payload-registry.json/slots/49/owner_profiles/12",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "owner": "job_runs",
+        "legacy": true,
+        "context_fields": [],
+        "fields": [
+          {
+            "property": "id",
+            "key": "resource_id",
+            "type": "uuid",
+            "nullable": false,
+            "value_schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "property": "status",
+            "key": "status",
+            "type": "text",
+            "nullable": false,
+            "value_schema": {
+              "type": "string",
+              "enum": [
+                "queued"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "path": "events.json/events/398",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "F04.programmes.create.v1",
+        "producer": "academic-structure",
+        "source_workflow": null,
+        "source_operation": "programmes_create",
+        "source_operations": [
+          "programmes_create"
+        ],
+        "source_kind": "owner_operation",
+        "payload_schema": "Payload_outbox_events_minimal_payload",
+        "sequence": "Per tenant/aggregate version under owner and registry/audit locks",
+        "atomic": "Owner/child changes, audit, outbox and closed retry receipt commit together",
+        "consumers": [
+          "authorized current owner projections"
+        ],
+        "privacy": "Owner IDs/version/state and authorized school/entity context only; no identity/contact values or receipt snapshots",
+        "emission": "Persistent change only; no-op or exact-key replay emits none"
+      }
+    },
+    {
+      "path": "events.json/events/399",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "F04.programmes.edit.v1",
+        "producer": "academic-structure",
+        "source_workflow": null,
+        "source_operation": "programmes_edit",
+        "source_operations": [
+          "programmes_edit"
+        ],
+        "source_kind": "owner_operation",
+        "payload_schema": "Payload_outbox_events_minimal_payload",
+        "sequence": "Per tenant/aggregate version under owner and registry/audit locks",
+        "atomic": "Owner/child changes, audit, outbox and closed retry receipt commit together",
+        "consumers": [
+          "authorized current owner projections"
+        ],
+        "privacy": "Owner IDs/version/state and authorized school/entity context only; no identity/contact values or receipt snapshots",
+        "emission": "Persistent change only; no-op or exact-key replay emits none"
+      }
+    },
+    {
+      "path": "events.json/events/400",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "F04.grades.create.v1",
+        "producer": "academic-structure",
+        "source_workflow": null,
+        "source_operation": "grades_create",
+        "source_operations": [
+          "grades_create"
+        ],
+        "source_kind": "owner_operation",
+        "payload_schema": "Payload_outbox_events_minimal_payload",
+        "sequence": "Per tenant/aggregate version under owner and registry/audit locks",
+        "atomic": "Owner/child changes, audit, outbox and closed retry receipt commit together",
+        "consumers": [
+          "authorized current owner projections"
+        ],
+        "privacy": "Owner IDs/version/state and authorized school/entity context only; no identity/contact values or receipt snapshots",
+        "emission": "Persistent change only; no-op or exact-key replay emits none"
+      }
+    },
+    {
+      "path": "events.json/events/401",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "F04.grades.edit.v1",
+        "producer": "academic-structure",
+        "source_workflow": null,
+        "source_operation": "grades_edit",
+        "source_operations": [
+          "grades_edit"
+        ],
+        "source_kind": "owner_operation",
+        "payload_schema": "Payload_outbox_events_minimal_payload",
+        "sequence": "Per tenant/aggregate version under owner and registry/audit locks",
+        "atomic": "Owner/child changes, audit, outbox and closed retry receipt commit together",
+        "consumers": [
+          "authorized current owner projections"
+        ],
+        "privacy": "Owner IDs/version/state and authorized school/entity context only; no identity/contact values or receipt snapshots",
+        "emission": "Persistent change only; no-op or exact-key replay emits none"
+      }
+    },
+    {
+      "path": "events.json/events/402",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "F04.sections.create.v1",
+        "producer": "academic-structure",
+        "source_workflow": null,
+        "source_operation": "sections_create",
+        "source_operations": [
+          "sections_create"
+        ],
+        "source_kind": "owner_operation",
+        "payload_schema": "Payload_outbox_events_minimal_payload",
+        "sequence": "Per tenant/aggregate version under owner and registry/audit locks",
+        "atomic": "Owner/child changes, audit, outbox and closed retry receipt commit together",
+        "consumers": [
+          "authorized current owner projections"
+        ],
+        "privacy": "Owner IDs/version/state and authorized school/entity context only; no identity/contact values or receipt snapshots",
+        "emission": "Persistent change only; no-op or exact-key replay emits none"
+      }
+    },
+    {
+      "path": "events.json/events/403",
+      "before": {
+        "absent": true
+      },
+      "after": {
+        "type": "F04.sections.edit.v1",
+        "producer": "academic-structure",
+        "source_workflow": null,
+        "source_operation": "sections_edit",
+        "source_operations": [
+          "sections_edit"
+        ],
+        "source_kind": "owner_operation",
+        "payload_schema": "Payload_outbox_events_minimal_payload",
+        "sequence": "Per tenant/aggregate version under owner and registry/audit locks",
+        "atomic": "Owner/child changes, audit, outbox and closed retry receipt commit together",
+        "consumers": [
+          "authorized current owner projections"
+        ],
+        "privacy": "Owner IDs/version/state and authorized school/entity context only; no identity/contact values or receipt snapshots",
+        "emission": "Persistent change only; no-op or exact-key replay emits none"
+      }
+    },
+    {
+      "path": "route-guards.json/routes/33/operations/4",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_list"
+    },
+    {
+      "path": "route-guards.json/routes/33/operations/5",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_view"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/4",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_list"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/5",
+      "before": {
+        "absent": true
+      },
+      "after": "programmes_view"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/6",
+      "before": {
+        "absent": true
+      },
+      "after": "grades_list"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/7",
+      "before": {
+        "absent": true
+      },
+      "after": "grades_view"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/8",
+      "before": {
+        "absent": true
+      },
+      "after": "academic_years_list"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/9",
+      "before": {
+        "absent": true
+      },
+      "after": "academic_years_view"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/10",
+      "before": {
+        "absent": true
+      },
+      "after": "campuses_list"
+    },
+    {
+      "path": "route-guards.json/routes/34/operations/11",
+      "before": {
+        "absent": true
+      },
+      "after": "campuses_view"
+    }
+  ]
+}

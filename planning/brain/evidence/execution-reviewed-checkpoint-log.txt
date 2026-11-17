@@ -1,0 +1,8 @@
+Recorded pass evidence for DB.job_runs; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.objects; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.object_scan_results; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.object_access_links; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.retry; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.objects; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.transactions; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Partial checkpoint recorded. Refresh derived contracts, review snapshot delta and update HANDOFF/CHANGELOG; no task automatically completed.

@@ -1,0 +1,39 @@
+{
+  "task_id": "DB.onboarding_reviews",
+  "task_spec_hash": "94b88e8f1ebcf86ec7c9784c1e3da20f4c3a5144f8e0e06e5505f21236103e5b",
+  "contract_hashes": {
+    "access-runtime.json": "5a67ff770a9148b31b73d4e4fb83c88bfb96c9012105ab65569410ce0bf9360b",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "5b9c93773e8286e5e5a5da44ae87bf7bc2d0cef39240fca01f39b87632efc1ca",
+    "openapi.json": "66d84e2b47e19953b17a27cadb8279233ca855c1660aee9a46ee4704c298f9b8",
+    "route-guards.json": "e570231f13d29093df13088039f9528c147d689540a47c1eb099e1de2b7b9f0e",
+    "field-policy.json": "384eefa8ef93eb9ac476ccf1b1748ec41c58c8bcb32ad3a06934132197bee066"
+  },
+  "build_id": "ed720f5c9c771d1f10b6add2a01456972a0369808467aa45d74ca34c494bee35",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "access-final-unit-tests",
+    "access-final-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser test pass. Real provider/external DB, MFA/recovery, full column/guard/feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/access-final-tests.txt",
+    "planning/brain/evidence/access-final-browser.txt",
+    "planning/brain/evidence/access-final-openapi.txt",
+    "planning/brain/evidence/access-final-build.json",
+    "planning/brain/evidence/access-final-login-desktop.png",
+    "planning/brain/evidence/access-final-login-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "identity-unit-tests",
+      "identity-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review; independent release review pending",
+  "reviewed_at": "2026-10-13T12:09:52.925Z"
+}

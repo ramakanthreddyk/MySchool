@@ -1,0 +1,65 @@
+metadata:
+  generated: "2026-10-23"
+  source_tasks: planning/60_Phase1_School_ERP_Plan.md
+  scope: Restricted immediate enrolment lifecycle; not full school/student/Phase 1 acceptance
+summary:
+  total_tasks: 3
+  completed_tasks: 0
+  in_progress_tasks: 3
+tasks:
+  - task_id: T008
+    status: in-progress
+    requirements: [REQ-004, REQ-010]
+    plan_item: "3.2"
+    implementation:
+      - backend/registry/enrolments.mjs
+      - backend/setup/service.mjs
+      - backend/setup/capabilities.mjs
+      - backend/setup/catalogue.mjs
+      - database/enrolment-lifecycle.sql
+      - database/migrations/0042_enrolment_lifecycle.sql
+      - planning/contracts/enrolment-lifecycle-contracts.cjs
+    remaining: Clean setup/registration prerequisites, future execution, transfer/correction and real-server concurrent authority/version/capacity evidence.
+  - task_id: T009
+    status: in-progress
+    requirements: [REQ-004, REQ-009, REQ-010]
+    plan_item: "3.3"
+    implementation:
+      - frontend/enrolment-lifecycle.js
+      - frontend/setup.js
+      - frontend/api-client.js
+      - scripts/generate-identity-client.mjs
+      - tests/browser/enrolment-lifecycle.test.mjs
+    remaining: Complete student/guardian/placement responsive acceptance rather than fixture-active sources.
+  - task_id: T022
+    status: in-progress
+    requirements: [REQ-004, REQ-009, REQ-010]
+    plan_item: "7.1"
+    implementation:
+      - tests/enrolment-lifecycle.test.mjs
+      - tests/helpers/enrolment-fixture.mjs
+      - tests/browser/enrolment-lifecycle.test.mjs
+      - planning/brain/phase1-enrolment-lifecycle/source-manifest.json
+    verification:
+      automated_passed: 124
+      automated_failed: 0
+      automated_skipped: 0
+      browser_scenarios_passed: 4
+      browser_viewports: [desktop, phone]
+      openapi: pass
+      implementation_contracts: pass
+      delivery_plan: pass
+      planning_validation_cases_passed_standalone: 34
+      unchanged_source_and_task_specification_hashes: 276
+    remaining: All Phase 1 owners and complete staff-to-parent source-sealed acceptance.
+validation:
+  passed: false
+  bounded_slice_checks_passed: true
+  warnings:
+    - All application/task-specification hashes remained unchanged during final full-suite/browser/contract testing.
+    - Initial chained mutation VM timeout passed on a standalone unchanged-source rerun.
+    - No broad task completion or brain contract snapshot refresh.
+    - Isolated active-parent, student and policy fixtures do not establish real setup/governance/provider acceptance.
+  blocking_issues:
+    - Full legitimate school/new-employee/student/guardian source journeys remain unfinished.
+    - Scoped attendance, published results, finance and parent academic/financial journeys remain unfinished.

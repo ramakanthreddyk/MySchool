@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation
+ok 1 - Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation
+  ---
+  duration_ms: 21032.1732
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21970.5634

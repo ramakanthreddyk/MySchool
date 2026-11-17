@@ -1,0 +1,594 @@
+{
+  "version": 1,
+  "migration": "0003_access.sql",
+  "installed_tables": [
+    "currencies",
+    "organisations",
+    "users",
+    "tenant_memberships",
+    "schools",
+    "external_identities",
+    "sessions",
+    "service_principals",
+    "platform_operator_bindings",
+    "platform_audit_records",
+    "auth_login_transactions",
+    "local_credentials",
+    "local_auth_buckets",
+    "local_password_changes",
+    "local_auth_bootstrap",
+    "platform_local_account_issues",
+    "school_local_account_issues",
+    "school_local_password_resets",
+    "local_totp_factors",
+    "campuses",
+    "accounting_entities",
+    "permissions",
+    "roles",
+    "scope_bindings",
+    "role_bindings",
+    "role_permissions",
+    "policy_versions",
+    "workflow_instances",
+    "capability_definitions",
+    "plan_versions",
+    "platform_billing_accounts",
+    "subscription_contracts",
+    "subscription_items",
+    "entitlement_grants",
+    "onboarding_reviews",
+    "command_requests",
+    "audit_records",
+    "outbox_events",
+    "academic_years",
+    "terms",
+    "campus_accounting_assignments",
+    "job_runs",
+    "objects",
+    "object_scan_results",
+    "object_access_links",
+    "policy_bindings",
+    "programmes",
+    "grades",
+    "sections",
+    "students",
+    "student_aliases",
+    "families",
+    "family_students",
+    "guardians",
+    "guardian_contacts",
+    "guardian_links",
+    "student_contact_authorities",
+    "guardian_user_bindings",
+    "guardian_access_grants",
+    "object_uploads",
+    "guardian_contact_proofs",
+    "guardian_account_invitations",
+    "guardian_binding_proofs",
+    "guardian_binding_proof_generations",
+    "enquiries",
+    "applications",
+    "enrolments",
+    "enrolment_amendments",
+    "capacity_reservations",
+    "subjects",
+    "teaching_groups",
+    "attendance_sessions",
+    "attendance_roster_items",
+    "attendance_entries",
+    "attendance_amendments",
+    "absence_followups",
+    "application_evaluations",
+    "application_documents",
+    "offers",
+    "curriculum_versions",
+    "notices",
+    "audience_snapshots",
+    "message_jobs",
+    "message_deliveries",
+    "acknowledgements",
+    "staff_profiles",
+    "staff_user_bindings",
+    "employee_access_invitations",
+    "assessments",
+    "assessment_results",
+    "assessment_result_corrections",
+    "fee_items",
+    "fee_assignments",
+    "student_charges",
+    "fee_receipt_sequences",
+    "fee_payments",
+    "fee_payment_allocations",
+    "retention_policy_versions",
+    "legal_holds",
+    "admissions_consent_evidence",
+    "tenant_access_profiles",
+    "school_employee_role_sets",
+    "school_employee_role_options",
+    "school_employee_direct_role_assignments"
+  ],
+  "supported_scope_kinds": [
+    "organisation",
+    "school",
+    "campus",
+    "entity"
+  ],
+  "deferred_references": [
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "section_id"
+      ],
+      "target": "sections",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_ed0c3e3ea549990cb455",
+      "future_fk": "fk_7687db0e6b8d2ecc9d0e"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "student_id"
+      ],
+      "target": "students",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_cbb7e4f13cb297099136",
+      "future_fk": "fk_6180a55fc96923a4d622"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "teaching_group_id"
+      ],
+      "target": "teaching_groups",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_28d6c0d8f3bc658d2d19",
+      "future_fk": "fk_53ffff10d272c77e84e4"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "route_id"
+      ],
+      "target": "routes",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_7d8ed7f57b2536683d06",
+      "future_fk": "fk_8231f67cf631f8af7b48"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "boarding_unit_id"
+      ],
+      "target": "boarding_units",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_b4e5145dce3319471069",
+      "future_fk": "fk_b41219b15f35b18de14a"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "case_id"
+      ],
+      "target": "parent_cases",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_8c4ced7dbf96ebc3a740",
+      "future_fk": "fk_24de3842bbcfe67d32b5"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "stock_location_id"
+      ],
+      "target": "stock_locations",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_b47dffc884df3b55cab4",
+      "future_fk": "fk_76e6e3c342ffb20f4841"
+    },
+    {
+      "table": "scope_bindings",
+      "columns": [
+        "tenant_id",
+        "task_id"
+      ],
+      "target": "handover_tasks",
+      "target_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "physical_guard": "Nullable reference must remain NULL; unsupported scope kind rejected",
+      "required_before_use": "Add target module migration, install FK and reviewed scope/relationship policy, remove only its null guard, extend typed scope shape, run SQL/API negatives",
+      "task": "DB.scope_bindings",
+      "deferred_check": "deferred_f7b3f5d873610b4027da",
+      "future_fk": "fk_e106dfc09fb519f3964d"
+    }
+  ],
+  "activation": "RBAC scaffolding does not activate later modules or commercial billing",
+  "onboarding": "Independent reviewed exact request, strong current operator, bounded owner, atomic consume/audit; no fixture bootstrap in production",
+  "migrations": [
+    "0001_foundation.sql",
+    "0002_identity.sql",
+    "0003_access.sql",
+    "0004_onboarding.sql",
+    "0005_command_foundation.sql",
+    "0006_setup_authority.sql",
+    "0007_calendar_foundation.sql",
+    "0008_execution_foundation.sql",
+    "0009_activation.sql",
+    "0010_registry_foundation.sql",
+    "0011_student_owner.sql",
+    "0012_guardian_authority.sql",
+    "0013_guardian_staff.sql",
+    "0014_pending_guardian_links.sql",
+    "0015_academic_setup.sql",
+    "0016_evidence_transport.sql",
+    "0017_guardian_link_verification.sql",
+    "0018_contact_verification.sql",
+    "0019_guardian_link_lifecycle.sql",
+    "0020_account_invitations.sql",
+    "0021_account_binding.sql",
+    "0022_account_revocation.sql",
+    "0023_admissions_enquiries_foundation.sql",
+    "0024_admissions_applications_foundation.sql",
+    "0025_enrolments_foundation.sql",
+    "0026_enrolment_capacity_history.sql",
+    "0027_curriculum_attendance_prerequisites.sql",
+    "0028_attendance_foundation.sql",
+    "0029_absence_followups_foundation.sql",
+    "0030_application_evaluations_foundation.sql",
+    "0031_application_documents_foundation.sql",
+    "0032_offers_foundation.sql",
+    "0033_curriculum_versions_foundation.sql",
+    "0034_enrolment_mvp_constraints.sql",
+    "0035_enrolment_capacity_guard.sql",
+    "0036_communication_foundation.sql",
+    "0037_guardian_purpose_owner.sql",
+    "0038_guardian_purpose_context.sql",
+    "0039_guardian_account_renewal.sql",
+    "0040_employee_access.sql",
+    "0041_employee_invitations.sql",
+    "0042_enrolment_lifecycle.sql",
+    "0043_school_erp_phase1.sql",
+    "0044_fee_assignment_regeneration.sql",
+    "0045_retention_governance_foundation.sql",
+    "0046_admissions_hold_target_guard.sql",
+    "0047_guardian_attendance_history.sql",
+    "0048_guardian_results_history.sql",
+    "0049_admissions_consent_evidence.sql",
+    "0050_admissions_consent_evidence_upload.sql",
+    "0051_admissions_consent_owner_eligibility.sql",
+    "0052_local_credentials.sql",
+    "0053_platform_local_account.sql",
+    "0054_local_mfa.sql",
+    "0055_guardian_history_school_source.sql",
+    "0056_school_local_account.sql",
+    "0057_school_local_password_reset.sql",
+    "0058_platform_access_profiles.sql",
+    "0059_local_session_proof.sql",
+    "0060_platform_local_assurance.sql",
+    "0061_platform_local_owners.sql",
+    "0062_employee_local_identity.sql",
+    "0063_school_employee_roles.sql"
+  ],
+  "onboarding_review_table": "onboarding_reviews",
+  "strong_auth": "Trusted basic-session writer cannot INSERT/UPDATE auth_level; reviewed provider mapping deferred, fixture strong evidence only",
+  "context": "Flat permission/capability keys are advisory; same-binding details and scoped denials prevent union-based action grants",
+  "scope_shape_constraint": "scope_foundation_shape",
+  "owner_default_permissions": [
+    "organisations.view",
+    "organisations.edit",
+    "schools.list",
+    "schools.view",
+    "schools.create",
+    "schools.edit",
+    "campuses.list",
+    "campuses.view",
+    "campuses.create",
+    "campuses.edit",
+    "accounting_entities.list",
+    "accounting_entities.view",
+    "accounting_entities.create",
+    "accounting_entities.edit"
+  ],
+  "owner_defaults": "No purchased capability, platform operator, salary or clinical grant; owner logs in independently",
+  "command_foundation": "Tenant retry/audit/outbox tables installed; guarded trusted owner services use column-level writes, SERIALIZABLE transactions, current authority locks, HMAC audit and minimal events",
+  "setup": {
+    "resources": [
+      "schools",
+      "campuses",
+      "accounting_entities",
+      "academic_years",
+      "terms",
+      "campus_accounting_assignments"
+    ],
+    "actions": [
+      "list",
+      "view",
+      "create",
+      "edit"
+    ],
+    "transport": "Opaque browser session, exact Origin/custom header on writes, Idempotency-Key and If-Match",
+    "policy": "Explicit effective setup.metadata policy, D01 metadata_only_v1, dated independent current owner approval and pinned workflow; no automatic approval/grant",
+    "impact_changes": "Campus school reassignment and entity currency changes require later dependency migration; runtime cannot UPDATE these columns",
+    "database_trust": "Runtime DB credentials belong only to trusted backend owner services, never users or clients; no generic SQL/CRUD gateway",
+    "external_gate": "Real PostgreSQL multi-connection serialization, TLS/restore and actual provider/domain release review pending",
+    "capability_dependencies_and_limits": "Released setup actions only, action+view grants, recursively required compatible dependencies, integer table.count quotas 1-1000, hard tenant/resource cap 1000; unsupported meters/overage denied"
+  },
+  "calendar_foundation": {
+    "status": "Draft calendar and future assignment owner CRUD APIs/UI implemented; activation remains gated",
+    "tables": [
+      "academic_years",
+      "terms",
+      "campus_accounting_assignments"
+    ],
+    "constraints": "Finite date endpoints, positive/unique term sequence, deferred bidirectional term/year containment, inclusive campus/category interval exclusion, parent locks and forced tenant RLS",
+    "runtime_access": "Selected trusted-owner columns granted; status, tenant, parent and assignment category UPDATE denied",
+    "next": "Controlled academic-year/school activation after domain approvals, evidence/scheduling and history prerequisites",
+    "external_gate": "Real PostgreSQL multi-connection locking/serialization acceptance pending",
+    "owner_policies": "setup.calendar/D09/draft_calendar_v1 and setup.campus_accounting/D06/future_assignments_v1; independent current approved policy/workflow required, never auto-seeded",
+    "owner_guards": "Actual parent school scope; one organisation binding covers assignment campus/entity; active calendar/current assignment/parent reassignments gated; typed date-only JSON and integer DTOs"
+  },
+  "execution_foundation": {
+    "status": "SQL evidence and durable local owner-worker engine implemented; owner/API/provider integration remains pending",
+    "tables": [
+      "job_runs",
+      "objects",
+      "object_scan_results",
+      "object_access_links"
+    ],
+    "workers": "Separate non-owner worker credential, explicitly tenant-bound active service principal and database-role binding; current registered local owner permission/capability/scope/actor checks, fenced leases and atomic owner effect/completion; no public generic queue or external-outcome execution",
+    "evidence": "SHA-256 and frozen finalized storage identity, append-only strictly ordered scans, deferred current-clean validation, explicit state transitions, forced tenant RLS and no web storage grants",
+    "activation": "School/year status commands remain disabled until approved domain records, source-owner evidence authorization and registered owner jobs are implemented",
+    "external_gate": "Real PostgreSQL multi-connection contention, configured storage/scanner and live worker/domain acceptance pending"
+  },
+  "registry_foundation": {
+    "status": "Canonical registry and placement prerequisites installed; personal-data API/UI and enrolment owner commands remain pending",
+    "migration": "0010_registry_foundation.sql",
+    "tables": [
+      "programmes",
+      "grades",
+      "sections",
+      "students",
+      "student_aliases",
+      "families",
+      "family_students",
+      "guardians",
+      "guardian_contacts",
+      "guardian_links",
+      "student_contact_authorities"
+    ],
+    "runtime_access": "No web/worker table grants or new scope kinds; family/contact/link records do not grant login, guardian access, consent, billing responsibility or enrolment",
+    "constraints": "Actual tenant FKs, deferred bidirectional school/programme/grade/year/campus compatibility, bounded finite identity/relationship dates, attributed verified links, acyclic retained merge identities; root tenant lock serializes graph writes",
+    "deferred_owner_references": [
+      {
+        "table": "students",
+        "column": "photo_asset_id",
+        "target": "media_assets",
+        "physical_guard": "Must remain NULL until media owner/FK installed"
+      },
+      {
+        "table": "student_aliases",
+        "column": "source_connection_id",
+        "target": "integration_connections",
+        "physical_guard": "Must remain NULL until integration owner/FK installed"
+      }
+    ],
+    "next": "Scoped classified student owner APIs/UI, guardian verification/purpose access and reviewed enrolment/retained-impact adapters before attendance",
+    "external_gate": "PostgreSQL multi-connection contention, retention/domain approval and production field-level acceptance remain pending"
+  },
+  "activation_owner": {
+    "status": "School/year immediate and future owner commands, job status/retry and responsive activation controls implemented in isolated fixtures",
+    "request_context": "Immutable typed command_requests.request_payload pins actual actor/target/version, school/timezone and current approved scoped policy IDs/versions/content hashes; future jobs retain the draft owner state",
+    "policies": "Explicit current independently approved scoped activation.school/D01, activation.calendar/D09 and activation.accounting/D06 versioned profiles; no startup approval or purchase seeds",
+    "worker": "Separate configured worker database role; reviewed tenant-bound service principal, real source scopes/permissions/capabilities, local owner reauthorization and fenced due execution; npm run worker, db:grant-worker",
+    "impact_gate": "Downstream enrolment/attendance/charge/result tables require registered retained-usage checks before further activation; current absent stages do not infer history approval",
+    "evidence": "Only current clean internal objects referenced by the relevant approved policy; no raw storage metadata in responses",
+    "external_gate": "Real PostgreSQL contention, selected provider/domain approvals and deployment/worker acceptance remain pending"
+  },
+  "student_owner": {
+    "status": "Scoped student list/view/create/edit and responsive staff forms implemented; full registry workflows remain staged",
+    "migration": "0011_student_owner.sql",
+    "privacy": "D11 scoped independently approved registry.identity JSON profile sets collected optional fields and permitted draft/active school states; separate students.view.personal must share the action/view binding, hard denial masks personal projection and prohibits personal search/writes",
+    "identity": "Prospect default only; selected runtime INSERT/UPDATE columns exclude status/school/reference/merge/photo changes; legal/preferred previous names retained as personal aliases; verified guardian/contact evidence changes gated",
+    "retries": "Original id/version-only receipt with no personal response snapshot; current source actor/scope/policy/capability reauthorization, atomic alias/owner/HMAC audit/event/receipt",
+    "runtime": "Trusted web service has student/alias owner columns and guardian/contact tenant/student/status presence only; worker gets no student or alias data; no public child/guardian/merge/login workflow released",
+    "external_gate": "External PostgreSQL contention/TLS/restore, real privacy/domain approvals and later enrolment/guardian retained-usage adapters pending"
+  },
+  "guardian_foundation": {
+    "status": "Account/purpose tables installed; verification/grant/portal owners remain unreleased",
+    "migration": "0012_guardian_authority.sql",
+    "privacy": "Guardian contact/name/link and contact-authority identifiers are personal with separate same-binding field clearance; four eligible declarations assign no roles",
+    "source": "Exact current verified account binding and independently attributed active link, current user/membership/guardian/school/tenant, purpose/restriction/review and link-local lifetime; fresh account verification cannot silently restore old grants",
+    "integrity": "Forced RLS/tenant FKs, immutable sources, serialized nonoverlapping unrevoked grants, finite dates/access versions, unique purpose/deny grammar and mandatory review_on",
+    "runtime": "Private account/purpose tables and purpose helper remain denied to web/worker. Staff owner has only guardian/contact columns and a narrow current school/identity-presence helper.",
+    "next": "Guardian scoped staff owners, contact/link proof and real restricted evidence/storage/scanner; then programme/grade/section and enrolment retained-usage owners",
+    "external_gate": "Provider choice, independent privacy/domain review and external PostgreSQL concurrency/TLS/restore pending"
+  },
+  "guardian_staff": {
+    "migration": "0013_guardian_staff.sql",
+    "operations": [
+      "guardians_list",
+      "guardians_view",
+      "guardians_create",
+      "guardians_edit",
+      "guardians_guardian_contacts_list"
+    ],
+    "authority": "Organisation writes with same-binding action/view/personal and collected-contact clearance; verified live student links derive school reads; actual related-school denials win for shared identity",
+    "policy": "Current independent approved organisation registry.guardians/D11 guardian_collection_v1 defines bounded kinds/purposes/count; no startup policy seed",
+    "writes": "Active identity default; append-only contacts with channel_allowed false and no verified_at write; immutable visibility and retained verified name guard; id/version-only receipts and atomic history",
+    "remaining": "Link creation/verification, contact/account proof, clean restricted storage/scanner, purpose grant/revoke, portal, external PostgreSQL and domain release"
+  },
+  "guardian_link_owner": {
+    "migration": "0014_pending_guardian_links.sql",
+    "operations": [
+      "guardian_links_list",
+      "guardian_links_view",
+      "guardian_links_create",
+      "guardian_links_edit"
+    ],
+    "authority": "Actual student school and shared guardian sources; same binding link action/view/personal and parent view/personal; writes require parent lists too; shared guardian hard denials retained",
+    "policy": "Current independent approved scoped registry.guardian_links/D05 guardian_link_collection_v1 defines school states, relationships and per-student retained count",
+    "writes": "Pending default only, frozen parent identities, inclusive nonterminal pair overlap checks, no status/proof/verifier/account/purpose writes, proof-free pending edits only, minimal receipts and registered atomic events",
+    "remaining": "Actual contact/link/account proof, restricted clean storage/scanner, purpose and portal owners, external PostgreSQL/domain acceptance"
+  },
+  "academic_setup": {
+    "migration": "0015_academic_setup.sql",
+    "operations": [
+      "programmes_list",
+      "programmes_view",
+      "programmes_create",
+      "programmes_edit",
+      "grades_list",
+      "grades_view",
+      "grades_create",
+      "grades_edit",
+      "sections_list",
+      "sections_view",
+      "sections_create",
+      "sections_edit"
+    ],
+    "authority": "Actual immutable school/programme/grade/year/campus source identity; same-binding record action/view, current capability, current separately authorized parent selectors and scoped hard denials",
+    "policy": "Current independently approved scoped academics.placement_setup/D09 placement_setup_v1 defines school states and bounded programme/grade/section/capacity limits; parallel D10 owner remains gated",
+    "writes": "Selected columns only; programmes/grades active configuration defaults; sections draft only; immutable parent/code/parallel identity; retained usage gates on capacity/progression; minimal id/version receipts and registered atomic history",
+    "remaining": "Section activation and retirement, parallel placement owner, actual enrolment/capacity/history owners, concrete restricted evidence owners, final runtime/browser validation and independent release approval"
+  },
+  "evidence_transport": {
+    "migration": "0016_evidence_transport.sql",
+    "operations": [
+      "object_upload",
+      "object_complete",
+      "object_download",
+      "object_content_put",
+      "object_content_get"
+    ],
+    "owner": "Only actual immutable pending guardian_links through exact object_uploads FK; retained source/policy versions, uploader membership and completed command association",
+    "authority": "Current safeguarding same-binding source verify/view/personal plus parent clearance, actual policy-required MFA/strong session; current scoped capability; separate NOINHERIT evidence database role and exact current tenant worker principal",
+    "policy": "Independently approved scoped registry.guardian_evidence/D11 guardian_evidence_v1 bounds types/bytes/quotas/lifetimes/retention/auth and pins scanner engine/minimum signature version; no startup approval or principal",
+    "lifecycle": "Encrypted fixed-identity upload; quarantined finalization; synchronous bounded scanner with durable quarantine and command/object version fence; exact retries; expiring hash-only URLs reauthorize actual session/source at redemption",
+    "remaining": "Actual contact/link/account verification and independent approval, grant/revoke, portal and final runtime/browser/real scanner/storage/database acceptance"
+  },
+  "guardian_link_verification": {
+    "operations": [
+      "guardian_links_verify",
+      "guardian_links_evidence_list"
+    ],
+    "migration": "0017_guardian_link_verification.sql",
+    "authority": "Same-binding source/parent/personal safeguarding reviewer, current MFA/strong, exact evidence principal permission, independent uploader/source author and current D05/D11 policy",
+    "effect": "Pending to verified only; exact clean source/version evidence, reviewed download, immutable evidence/verifier and atomic history/event/closed receipt; no account/purpose/portal/active authority",
+    "remaining": "Actual contact/account verification, purpose, activation/restriction/revocation and portal owners; final runtime acceptance"
+  },
+  "contact_verification": {
+    "operations": [
+      "guardians_verify-contact",
+      "guardian_contacts_evidence_list"
+    ],
+    "migration": "0018_contact_verification.sql",
+    "source": "Exclusive exact guardian_contact_id upload binding; immutable private contact/version/evidence/verifier/command proof",
+    "authority": "Organisation safeguarding same-binding verify-contact/view/personal/contact personal, related-school hard denials, actual MFA/strong, independent source audit actor/uploader, current D11 evidence/verification policy and exact evidence-principal organisation permission/capability",
+    "effect": "Contact verified_at/version only; current clean exact-source evidence and audited download, private policy-pinned reason and atomic proof/history/audit/event/closed receipt; channel_allowed stays false",
+    "remaining": "Actual account proof, channel permissions, purpose/portal and final functional/database/scanner/browser acceptance"
+  },
+  "link_lifecycle": {
+    "operations": [
+      "guardian_links_activate",
+      "guardian_links_restrict",
+      "guardian_links_revoke"
+    ],
+    "migration": "0019_guardian_link_lifecycle.sql",
+    "authority": "Organisation same-binding safeguarding action/view/parent personal, current scoped capability/MFA, current independent D05 lifecycle policy and exact evidence principal",
+    "effect": "Verified to active only with current clean pinned proof/date window; restrict/revoke permanently invalidate every purpose grant in one owner/audit/event/receipt transaction; no restoration/account/portal release",
+    "remaining": "Independent invitation/authenticated ownership claim and binding proof; purpose and portal owners; final functional/database/browser acceptance"
+  },
+  "account_invitations": {
+    "operations": [
+      "guardian_account_invitation_create",
+      "guardian_account_invitation_list",
+      "guardian_account_invitation_revoke",
+      "guardian_account_invitation_claim"
+    ],
+    "migration": "0020_account_invitations.sql",
+    "authority": "Current organisation safeguarding account-invite/view/personal/contact personal, exact source versions, current D11 policy and actual MFA; separate evidence principal and current live issuer session at redemption",
+    "effect": "Hash-only expiring invite, one authenticated different-user current membership claim, explicit revoke and closed atomic receipts/audit/events; no user/member/role/account binding/purpose/portal assignment",
+    "remaining": "Independent account identity evidence and reviewed binding command, purpose and portal owners; final runtime/database/browser acceptance"
+  },
+  "account_binding": {
+    "operations": [
+      "guardian_account_cases",
+      "guardian_account_evidence",
+      "guardian_account_bind"
+    ],
+    "migration": "0021_account_binding.sql",
+    "authority": "Organisation safeguarding same-binding guardian bind/view/personal/contact personal plus separate account-field clearance, current scoped capability/MFA and independent account evidence/binding D11 policy; exact current evidence principal",
+    "source": "Exact still-live claimed invitation with current original issuer and current active claimed account identity; separate immutable identity object source and retained binding proof/version/command",
+    "effect": "Independent manual document review attestation; decider differs from issuer/claimant/uploader, clean current identity proof and audited download; new binding plus private proof/audit/event/receipt atomic; no user/member/role/purpose/portal assignment",
+    "remaining": "Binding renewal, purpose grants/portal and final functional/database/browser/identity-document acceptance; legacy fixture maintenance"
+  },
+  "account_revocation": {
+    "operations": [
+      "guardian_account_bindings",
+      "guardian_account_revoke"
+    ],
+    "migration": "0022_account_revocation.sql",
+    "authority": "Current organisation safeguarding same-binding revoke/view/personal/contact/account clearance, actual MFA/capability and independent D11 revocation policy; exact trusted principal",
+    "effect": "Exact active binding to revoked; unchanged identity proof/stamp; permanent invalidation of every actual guardian/member unrevoked purpose grant, atomic history/audit/events/receipt; no restoration",
+    "remaining": "Renewal/append-only proof generations, purpose/portal and final runtime acceptance"
+  },
+  "account_renewal": {
+    "operations": [
+      "guardian_account_renew"
+    ],
+    "migration": "0039_guardian_account_renewal.sql",
+    "authority": "Current same-binding organisation safeguarding renewal/view/personal/contact/account-label clearance, actual MFA/capability and exact trusted evidence principal; separately approved D11 renewal profile",
+    "source": "Fresh live claimed invitation and independent clean identity evidence for the same active guardian and exact membership/user pair; exact invitation and binding versions",
+    "effect": "Append-only proof generation and active binding verified_at/version renewal in one audit/event/receipt transaction; never reactivate revoked bindings or restore purpose grants",
+    "remaining": "Prior-proof invitation-to-evidence integration and full isolated runtime/browser acceptance"
+  }
+}

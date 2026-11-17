@@ -1,0 +1,86 @@
+{
+  "baseline": "guardian-staff-verified",
+  "reviewer": "Codex implementation review",
+  "checks": [
+    {
+      "path": "database/migrations/0001_foundation.sql",
+      "prior": "6ee163387a3a469a52088b877e1e0ed0dc984cd0c8270de7c4aa9bb7052e701d",
+      "current": "6ee163387a3a469a52088b877e1e0ed0dc984cd0c8270de7c4aa9bb7052e701d",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0002_identity.sql",
+      "prior": "4823b81f958843ccd00977ef5dd2155eb33ea09bf0b55a481e3ac883832e25c2",
+      "current": "4823b81f958843ccd00977ef5dd2155eb33ea09bf0b55a481e3ac883832e25c2",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0003_access.sql",
+      "prior": "dc22fc8d55710a09acc4be6e4614de63483f835f457fd98cab97de91554fc156",
+      "current": "dc22fc8d55710a09acc4be6e4614de63483f835f457fd98cab97de91554fc156",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0004_onboarding.sql",
+      "prior": "56cb114ca53ecb4aa368d96464f477bd03009dcc495ba7b5bc52af3236df03c6",
+      "current": "56cb114ca53ecb4aa368d96464f477bd03009dcc495ba7b5bc52af3236df03c6",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0005_command_foundation.sql",
+      "prior": "4741f9bb9875bda023e80d47213a5da57c87a2f92521b30234e8994d80f76419",
+      "current": "4741f9bb9875bda023e80d47213a5da57c87a2f92521b30234e8994d80f76419",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0006_setup_authority.sql",
+      "prior": "73bf133d867b2dd291623bd505e3ae5b1b3971815db2985bececb38c03a32e2c",
+      "current": "73bf133d867b2dd291623bd505e3ae5b1b3971815db2985bececb38c03a32e2c",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0007_calendar_foundation.sql",
+      "prior": "049bdd5c3459734098e1c396f1d6985cfd259fccc96931024d624e80c30de35a",
+      "current": "049bdd5c3459734098e1c396f1d6985cfd259fccc96931024d624e80c30de35a",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0008_execution_foundation.sql",
+      "prior": "2eaae8a3f82a4ed75047a2acd74456feebbc9ae12621dc2e2ac646569de13a2e",
+      "current": "2eaae8a3f82a4ed75047a2acd74456feebbc9ae12621dc2e2ac646569de13a2e",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0009_activation.sql",
+      "prior": "7c6795ff82442d1849c76817246a051cfad57dacf66b3d30e1cdfb9d73d35859",
+      "current": "7c6795ff82442d1849c76817246a051cfad57dacf66b3d30e1cdfb9d73d35859",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0010_registry_foundation.sql",
+      "prior": "d23149f974250c0561301296e677b2933e60a161bdb40e07c48c145001ef07db",
+      "current": "d23149f974250c0561301296e677b2933e60a161bdb40e07c48c145001ef07db",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0011_student_owner.sql",
+      "prior": "cd6995ecaf3d5572293fa4721046304d38cda649a9361ba54088ad8c3d315b41",
+      "current": "cd6995ecaf3d5572293fa4721046304d38cda649a9361ba54088ad8c3d315b41",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0012_guardian_authority.sql",
+      "prior": "037414f21f81d90689564563be5579aa6ef5c2ec189b875df1390280324fc2a5",
+      "current": "037414f21f81d90689564563be5579aa6ef5c2ec189b875df1390280324fc2a5",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0013_guardian_staff.sql",
+      "prior": "05be3e21f2ac9ad13861d808d55c3eba7a5d306d449d83ba7f6cca8e86dacbe5",
+      "current": "05be3e21f2ac9ad13861d808d55c3eba7a5d306d449d83ba7f6cca8e86dacbe5",
+      "unchanged": true
+    }
+  ],
+  "new_migration": "database/migrations/0014_pending_guardian_links.sql",
+  "new_checksum": "5f36b154ab00984fa61d1b3a618e80ded20868e27c42ca48bab2c66bb93fb4be"
+}

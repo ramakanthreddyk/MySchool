@@ -1,0 +1,48 @@
+{
+  "task_id": "DB.policy_bindings",
+  "task_spec_hash": "8ef88b90062747c136ebf7b34ad81e9a79730579a7f50d47c2d0322a403d22bb",
+  "contract_hashes": {
+    "access-runtime.json": "591598c8356ec7ed1b169c268cf77eb4bdb47b51216afdf6fc328f773130fbec",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "e378572ab96674c2b92d0b6b975a80af1ad2fe692b9571a49d0b8f5e5f839366",
+    "openapi.json": "65218086938d3fc6f3c3733413a37a1d97ab63cda851a5492726a6aaedd909ec",
+    "route-guards.json": "2fa835f94bcdb02cf1261dae2729daac1b843993830ac172a3d91ffb21e48cfc",
+    "field-policy.json": "b95ff68b245c6dc533790a6caaab3cb375e6de0b8918bfaedbe8c3394edf632c"
+  },
+  "build_id": "92f238e4165a55abdef14d8df01a460c944a1480954fd72a32e57c6af07caa22",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "activation-parent-verified-unit-tests",
+    "activation-parent-verified-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/activation-parent-verified-tests.txt",
+    "planning/brain/evidence/activation-parent-verified-browser.txt",
+    "planning/brain/evidence/activation-parent-verified-openapi.txt",
+    "planning/brain/evidence/activation-parent-verified-contracts.txt",
+    "planning/brain/evidence/activation-parent-verified-plan.txt",
+    "planning/brain/evidence/activation-parent-verified-plan-negative.txt",
+    "planning/brain/evidence/activation-parent-verified-build.json",
+    "planning/brain/evidence/activation-parent-verified-login-desktop.png",
+    "planning/brain/evidence/activation-parent-verified-login-phone.png",
+    "planning/brain/evidence/activation-parent-verified-setup-desktop.png",
+    "planning/brain/evidence/activation-parent-verified-setup-phone.png",
+    "planning/brain/evidence/activation-parent-verified-calendar-desktop.png",
+    "planning/brain/evidence/activation-parent-verified-calendar-phone.png",
+    "planning/brain/evidence/activation-parent-verified-activation-desktop.png",
+    "planning/brain/evidence/activation-parent-verified-activation-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "activation-parent-verified-unit-tests",
+      "activation-parent-verified-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-14T07:55:40.347Z"
+}

@@ -1,0 +1,27 @@
+{
+  "build_id": "1ea3330ec609cb1e441620aa6a41006a6de855235928147686e173b3ec563fe3",
+  "sources": {
+    "database/access.mjs": "107a5dbaea514ecd065da423c158360bba8d705feb71b899ed6dcbed40aa9c15",
+    "database/cli.mjs": "05c1db20523a5c5661bcf96d9f2ab84eee6b9cbcb1a14c5aab0557cfc36ee77f",
+    "database/generate.mjs": "ae018159be20cf548bf82311e1f0de1419ca67b4bda27d361261fe151c2028f4",
+    "database/migrate.mjs": "e57fc030cd995d03d71d91f157d965bc042de7474c2523bf2168ce9023609637",
+    "database/setup.mjs": "4f941a924aad3cb145aa55b94450f204bc7a99a3cd20d882193d3bdfea755ac7",
+    "database/transaction.mjs": "c89066a7403ed1583c31dc95c05d23b338872f34f606c07128b168d832d10fe3",
+    "backend/app.mjs": "9d1c017f9b83c06cb0e85dc861a690e5818ecba9bb5c7e752505c50bd089724d",
+    "backend/config.mjs": "c902777aab7315c5cecef00ceaad969d70956f70daf386287f9f997efa34e29e",
+    "backend/start.mjs": "bb5913091141249b1ea19246919335e886011ace6cfda273360057be0bd9f985",
+    "frontend/app.js": "756bbbb7c2e2347e0fb7fa5fc6fc4773f01bb902e47a3734c1f35018f9cb4a95",
+    "frontend/index.html": "89c47c10f9daf1553b387ea3de2b6ed804371a3715c6c7d6156ecc68344ecdb4",
+    "frontend/server.mjs": "dc79399c049f14f65c1b002c7d96c930158f55e09c1d9928c2453fce5c5513d1",
+    "frontend/style.css": "73a44023bd95f6b18f6232d7714f25a55634d41674faf031ba5be9d2839071a9",
+    "tests/access.test.mjs": "0b2cba46ef1ec0c93a6b055df6fe8caa98d079c5740bead69712a07694c2f075",
+    "tests/backend.test.mjs": "4ef739a3eb0f23aec6671a0f1156040eca19e32c4a118bc8072af847b5b79adb",
+    "tests/database.test.mjs": "d628d6e33b5e276fe3b80442bb9b972cb1bd3e522ec99c9bae2085f092d1a46f",
+    "tests/frontend.test.mjs": "7bfabbd33fd6692d43a18c99d6acd05026e3adcd93a0847ed11e8a5157155788",
+    "scripts/parse-contract.mjs": "99c9a81759c41523257ff9301070bfdfd601dcd8c0dcfb999aee5750d66dee64",
+    "database/migrations/0001_foundation.sql": "6ee163387a3a469a52088b877e1e0ed0dc984cd0c8270de7c4aa9bb7052e701d",
+    "package-lock.json": "7b5a960a3f2fd5fffd141ff4e804d988419caaa94a9930b9beb23687b6944701"
+  },
+  "test_engine": "PGlite 0.5.9; no external PostgreSQL",
+  "review": "Codex implementation review; independent release review pending"
+}

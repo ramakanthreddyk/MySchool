@@ -1,0 +1,310 @@
+TAP version 13
+# Subtest: Readiness grants reject superuser and give runtime no domain access
+ok 1 - Readiness grants reject superuser and give runtime no domain access
+  ---
+  duration_ms: 3343.1689
+  type: 'test'
+  ...
+# Subtest: Activation input accepts school-facing multiline reasons and rejects invalid dates or owner snapshots
+ok 2 - Activation input accepts school-facing multiline reasons and rejects invalid dates or owner snapshots
+  ---
+  duration_ms: 4.6691
+  type: 'test'
+  ...
+# Subtest: School/year activation implements authorized effects, exact retry, versions and atomic audit
+ok 3 - School/year activation implements authorized effects, exact retry, versions and atomic audit
+  ---
+  duration_ms: 4323.9593
+  type: 'test'
+  ...
+# Subtest: Activation requires real policy bindings, independent current approvals, assignment and same-binding authority
+ok 4 - Activation requires real policy bindings, independent current approvals, assignment and same-binding authority
+  ---
+  duration_ms: 3861.286
+  type: 'test'
+  ...
+# Subtest: Future activation remains draft, executes a pinned due owner job, and rejects stale worker replay
+ok 5 - Future activation remains draft, executes a pinned due owner job, and rejects stale worker replay
+  ---
+  duration_ms: 4381.178
+  type: 'test'
+  ...
+# Subtest: Activation binds clean internal evidence to approved policy and rolls back failed events
+ok 6 - Activation binds clean internal evidence to approved policy and rolls back failed events
+  ---
+  duration_ms: 5518.9763
+  type: 'test'
+  ...
+# Subtest: Scheduled activation rechecks policy and supports guarded retry without exposing private intent
+ok 7 - Scheduled activation rechecks policy and supports guarded retry without exposing private intent
+  ---
+  duration_ms: 4898.6518
+  type: 'test'
+  ...
+# Subtest: Retry cannot requeue a calendar intent after its parent school context changed
+ok 8 - Retry cannot requeue a calendar intent after its parent school context changed
+  ---
+  duration_ms: 2984.2383
+  type: 'test'
+  ...
+# Subtest: Calendar retry preserves and accepts the unchanged approved parent context
+ok 9 - Calendar retry preserves and accepts the unchanged approved parent context
+  ---
+  duration_ms: 3094.2325
+  type: 'test'
+  ...
+# Subtest: Auth config is all-or-nothing; HTTPS/keys/cookies cannot silently weaken
+ok 10 - Auth config is all-or-nothing; HTTPS/keys/cookies cannot silently weaken
+  ---
+  duration_ms: 3.2171
+  type: 'test'
+  ...
+# Subtest: Signed OIDC login gives only own current memberships; revocation and scope checks are current
+ok 11 - Signed OIDC login gives only own current memberships; revocation and scope checks are current
+  ---
+  duration_ms: 3157.9877
+  type: 'test'
+  ...
+# Subtest: Callback rejects wrong state/browser, replay, issuer/audience/nonce/signature/expiry and unlinked subject
+ok 12 - Callback rejects wrong state/browser, replay, issuer/audience/nonce/signature/expiry and unlinked subject
+  ---
+  duration_ms: 1999.4988
+  type: 'test'
+  ...
+# Subtest: Zero membership and dated platform roles do not create tenant owners
+ok 13 - Zero membership and dated platform roles do not create tenant owners
+  ---
+  duration_ms: 2017.2864
+  type: 'test'
+  ...
+# Subtest: Login state is encrypted, expires before exchange and bounded by rate limit
+ok 14 - Login state is encrypted, expires before exchange and bounded by rate limit
+  ---
+  duration_ms: 2512.9719
+  type: 'test'
+  ...
+# Subtest: Logout requires origin/header/key, is replay-safe and permanently denies old local session
+ok 15 - Logout requires origin/header/key, is replay-safe and permanently denies old local session
+  ---
+  duration_ms: 2370.6648
+  type: 'test'
+  ...
+# Subtest: Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+ok 16 - Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+  ---
+  duration_ms: 2.3616
+  type: 'test'
+  ...
+# Subtest: HTTP readiness, database failure, CORS and private routes fail closed
+ok 17 - HTTP readiness, database failure, CORS and private routes fail closed
+  ---
+  duration_ms: 93.5794
+  type: 'test'
+  ...
+# Subtest: Calendar APIs implement typed create/edit/list/view, exact retries, version guards and commit rollback
+ok 18 - Calendar APIs implement typed create/edit/list/view, exact retries, version guards and commit rollback
+  ---
+  duration_ms: 4833.1661
+  type: 'test'
+  ...
+# Subtest: Calendar policies are independent; scope/role/dual-parent and active/history edits remain guarded
+ok 19 - Calendar policies are independent; scope/role/dual-parent and active/history edits remain guarded
+  ---
+  duration_ms: 2560.1896
+  type: 'test'
+  ...
+# Subtest: Calendar SQL enforces term containment in both directions and permits atomic draft shifts
+ok 20 - Calendar SQL enforces term containment in both directions and permits atomic draft shifts
+  ---
+  duration_ms: 2085.6721
+  type: 'test'
+  ...
+# Subtest: Assignment intervals reject inclusive/open-ended overlap, preserve tenant FKs and support atomic correction
+ok 21 - Assignment intervals reject inclusive/open-ended overlap, preserve tenant FKs and support atomic correction
+  ---
+  duration_ms: 1505.3739
+  type: 'test'
+  ...
+# Subtest: Calendar runtime cannot reassign/status-change rows; deferred checks survive changed RLS context at commit
+ok 22 - Calendar runtime cannot reassign/status-change rows; deferred checks survive changed RLS context at commit
+  ---
+  duration_ms: 1522.0136
+  type: 'test'
+  ...
+# Subtest: Checkpoint rejects untested source/contract changes and validates task IDs before running tests
+ok 23 - Checkpoint rejects untested source/contract changes and validates task IDs before running tests
+  ---
+  duration_ms: 294.5994
+  type: 'test'
+  ...
+# Subtest: Execution migration upgrades the seven-migration database without changing existing records
+ok 24 - Execution migration upgrades the seven-migration database without changing existing records
+  ---
+  duration_ms: 2366.6356
+  type: 'test'
+  ...
+# Subtest: Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+ok 25 - Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+  ---
+  duration_ms: 1595.693
+  type: 'test'
+  ...
+# Subtest: Full target DDL compiles and executes without silently omitting FK or checks
+ok 26 - Full target DDL compiles and executes without silently omitting FK or checks
+  ---
+  duration_ms: 3124.8675
+  type: 'test'
+  ...
+# Subtest: Evidence requires finalized, immutable SHA-256-bound bytes and a clean latest scan
+ok 27 - Evidence requires finalized, immutable SHA-256-bound bytes and a clean latest scan
+  ---
+  duration_ms: 2091.2544
+  type: 'test'
+  ...
+# Subtest: Scan history cannot be backdated, replaced, tied, applied to foreign or unfinished objects
+ok 28 - Scan history cannot be backdated, replaced, tied, applied to foreign or unfinished objects
+  ---
+  duration_ms: 1595.1827
+  type: 'test'
+  ...
+# Subtest: Deferred evidence validation uses final tenant state and web credentials cannot access storage
+ok 29 - Deferred evidence validation uses final tenant state and web credentials cannot access storage
+  ---
+  duration_ms: 1400.3403
+  type: 'test'
+  ...
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+ok 30 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 46.2625
+  type: 'test'
+  ...
+# Subtest: Activation backlog pins real owner prerequisites and scheduled execution acceptance
+ok 31 - Activation backlog pins real owner prerequisites and scheduled execution acceptance
+  ---
+  duration_ms: 11.6437
+  type: 'test'
+  ...
+# Subtest: Web serves runtime backend URL and shell without disclosing database credentials
+ok 32 - Web serves runtime backend URL and shell without disclosing database credentials
+  ---
+  duration_ms: 193.1021
+  type: 'test'
+  ...
+# Subtest: Worker executes due work once with an atomic fenced owner effect and immutable retry identity
+ok 33 - Worker executes due work once with an atomic fenced owner effect and immutable retry identity
+  ---
+  duration_ms: 2121.9357
+  type: 'test'
+  ...
+# Subtest: Expired claim is reclaimed with a new fence; future/expired/unknown work is not executed
+ok 34 - Expired claim is reclaimed with a new fence; future/expired/unknown work is not executed
+  ---
+  duration_ms: 1559.0832
+  type: 'test'
+  ...
+# Subtest: Current authority and rollback prevent partial or unauthorized worker effects
+ok 35 - Current authority and rollback prevent partial or unauthorized worker effects
+  ---
+  duration_ms: 1413.4828
+  type: 'test'
+  ...
+# Subtest: Worker credential/tenant/scope boundaries and SQL invariants cannot be bypassed
+ok 36 - Worker credential/tenant/scope boundaries and SQL invariants cannot be bypassed
+  ---
+  duration_ms: 1379.6833
+  type: 'test'
+  ...
+# Subtest: Onboarding requires strong operator and independent pinned review; creates bounded owner once
+ok 37 - Onboarding requires strong operator and independent pinned review; creates bounded owner once
+  ---
+  duration_ms: 2183.8255
+  type: 'test'
+  ...
+# Subtest: Mismatched/expired/self reviews and failed audit leave no partial organisation or review consumption
+ok 38 - Mismatched/expired/self reviews and failed audit leave no partial organisation or review consumption
+  ---
+  duration_ms: 1750.06
+  type: 'test'
+  ...
+# Subtest: RBAC never composes permission/scope/fields across bindings; denial and ceilings are hard boundaries
+ok 39 - RBAC never composes permission/scope/fields across bindings; denial and ceilings are hard boundaries
+  ---
+  duration_ms: 1.6787
+  type: 'test'
+  ...
+# Subtest: Access context exposes only assigned school/entity labels; SQL rejects incompatible or deferred scopes
+ok 40 - Access context exposes only assigned school/entity labels; SQL rejects incompatible or deferred scopes
+  ---
+  duration_ms: 2009.7124
+  type: 'test'
+  ...
+# Subtest: Capability projection cannot widen a school-specific item or revive an inactive contract
+ok 41 - Capability projection cannot widen a school-specific item or revive an inactive contract
+  ---
+  duration_ms: 1452.7208
+  type: 'test'
+  ...
+# Subtest: Setup APIs: create/edit/list/view, retry/version, audit/event atomicity and restricted SQL grants
+ok 42 - Setup APIs: create/edit/list/view, retry/version, audit/event atomicity and restricted SQL grants
+  ---
+  duration_ms: 2621.042
+  type: 'test'
+  ...
+# Subtest: Setup fails closed on near-expiry authority, malformed/expired policy and failed audit
+ok 43 - Setup fails closed on near-expiry authority, malformed/expired policy and failed audit
+  ---
+  duration_ms: 1609.4862
+  type: 'test'
+  ...
+# Subtest: Setup capabilities resolve released dependencies and enforce scoped count quotas
+ok 44 - Setup capabilities resolve released dependencies and enforce scoped count quotas
+  ---
+  duration_ms: 1875.2145
+  type: 'test'
+  ...
+# Subtest: Setup scope, same-binding field policy, current denials, policy review and pagination
+ok 45 - Setup scope, same-binding field policy, current denials, policy review and pagination
+  ---
+  duration_ms: 1786.3119
+  type: 'test'
+  ...
+# Subtest: Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+ok 46 - Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+  ---
+  duration_ms: 2.9057
+  type: 'test'
+  ...
+# Subtest: Setup UI advisory guards match scope/field composition, denial and capability boundaries
+ok 47 - Setup UI advisory guards match scope/field composition, denial and capability boundaries
+  ---
+  duration_ms: 0.4345
+  type: 'test'
+  ...
+# Subtest: Setup DTOs reject authority fields, invalid locales/timezones and stale-version syntax
+ok 48 - Setup DTOs reject authority fields, invalid locales/timezones and stale-version syntax
+  ---
+  duration_ms: 24.7483
+  type: 'test'
+  ...
+# Subtest: Command foundation enforces actor/hash/sequence/completion integrity and tenant isolation
+ok 49 - Command foundation enforces actor/hash/sequence/completion integrity and tenant isolation
+  ---
+  duration_ms: 2641.0661
+  type: 'test'
+  ...
+# Subtest: Worker configuration requires separate role, same database and a valid audit key
+ok 50 - Worker configuration requires separate role, same database and a valid audit key
+  ---
+  duration_ms: 2.408
+  type: 'test'
+  ...
+1..50
+# tests 50
+# suites 0
+# pass 50
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 99445.7462

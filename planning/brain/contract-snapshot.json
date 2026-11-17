@@ -1,0 +1,19 @@
+{
+  "reviewed_on": "2026-10-20",
+  "review": "evidence/account-revocation-contract-review.json",
+  "review_scope": "Technical exact contract delta only; no runtime acceptance or policy approval",
+  "hashes": {
+    "access-runtime.json": "48d6c2c1372b9b82a264a86596610f6d42b9b90ed19c99e6222ed8312be47669",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "66272248c828df86499d67add3e6ba28285963d42881520c2df3093c41c4e3ae",
+    "openapi.json": "3c7564d56dfb1feeb874f715e8eb4f8bd51a70904c2f7165e36f3ffb9d1c3166",
+    "operations.json": "efbe177f467ad5786da36bf9385031339f14aee9b53a9684c28d848f1f27b1e7",
+    "modules-ui.json": "60b309cebb4e4b2ca0d1f795058060bf97e73ff98d60c4bb83b7dece303463c0",
+    "workflow-contracts.json": "346349ff43b2b46ef8d7f9b058a092cb3922f4c7341f2aaf87ed02f4c2f0e022",
+    "field-policy.json": "9d16f6f18d452f549c0db606c9f4811015d371f692e81697f514c2ef931cebe7",
+    "payload-registry.json": "2fbddbf03f15628c0535b4e944ead8b067beeaab7e00fed6f20f46b066843106",
+    "events.json": "46781b2383948b64daab7b2e0d335351a88b8744b6431fbb1cb3a0f314145b37",
+    "route-guards.json": "852395c49f30bd16d96391f6078850304bd6aaae6f3632ab2af6d094572080c1",
+    "rbac-matrix.json": "7796038fd0b0a8939dd8c9bcdf6390b3f665a4b80e1b5a9a534105c8d23641b3"
+  }
+}

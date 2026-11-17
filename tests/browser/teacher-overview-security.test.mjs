@@ -1,0 +1,93 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {spawn} from 'node:child_process';
+import net from 'node:net';
+import {chromium} from 'playwright-core';
+import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
+import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
+import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
+import {setupBinding} from '../helpers/setup-fixture.mjs';
+import {phase1Actions,capabilityKey} from '../../backend/setup/catalogue.mjs';
+import {devAccessRelaxed} from '../../backend/access/policy.mjs';
+import {waitForWeb} from '../helpers/web-fixture.mjs';
+
+/** Reserve a loopback port for the isolated browser fixture. */
+async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
+
+/** Set up a Teacher with one English assignment and three unrelated assessments. */
+async function teacherSchool(f){
+ const seed=await prepareEnrolment(f);await browserSetupPrerequisites(f,{profile:'complete'});
+ await setupBinding(f,{template:'academic_head',keys:['assessments.list','assessments.view','assessments.create'],kind:'school',school:seed.school});
+ await setupBinding(f,{template:'attendance_admin',keys:['attendance_sessions.list','attendance_sessions.view','attendance_sessions.generate'],kind:'school',school:seed.school});
+ const role=await setupBinding(f,{template:'teacher',keys:['assessments.list','assessments.view','assessments.create','assessments.edit','assessments.enter-results','attendance_sessions.list','attendance_sessions.view','teaching_assignments.list','timetable_slots.list'],kind:'school',school:seed.school});
+ return f.admin(async db=>{
+  const keys=Object.entries(phase1Actions).flatMap(([resource,actions])=>actions.map(action=>capabilityKey(resource,action)));
+  await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) SELECT $1,$2,id,now()-interval '1 day','active',$3,1 FROM app.capability_definitions WHERE key=ANY($4)",[tenantA,seed.item,{schema_version:1,kind:'manifest',entries:[]},keys]);
+  const teacher=(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES('Scope Teacher','active','en',1) RETURNING id")).rows[0].id;
+  await db.query('INSERT INTO app.external_identities(user_id,issuer,subject,verified_at) VALUES($1,$2,$3,now())',[teacher,f.settings.issuer,'scope-teacher']);
+  const membership=(await db.query("INSERT INTO app.tenant_memberships(tenant_id,user_id,status,effective_from,access_version) VALUES($1,$2,'active',now()-interval '1 day',1) RETURNING id",[tenantA,teacher])).rows[0].id;
+  await db.query("INSERT INTO app.role_bindings(tenant_id,membership_id,role_id,scope_id,effective_from,granted_by_user_id) VALUES($1,$2,$3,$4,now()-interval '1 day',$5)",[tenantA,membership,role.role,role.scope,f.user]);
+  const profile=(await db.query("INSERT INTO app.staff_profiles(tenant_id,legal_name,staff_reference,status) VALUES($1,'Scope Teacher','SCOPE-TEACHER','active') RETURNING id",[tenantA])).rows[0].id;
+  const binding=(await db.query("INSERT INTO app.staff_user_bindings(tenant_id,staff_id,membership_id,verified_at,status) VALUES($1,$2,$3,clock_timestamp(),'active') RETURNING id",[tenantA,profile,membership])).rows[0].id;
+  const english=(await db.query("INSERT INTO app.subjects(tenant_id,school_id,code,name,status) VALUES($1,$2,'ENG','English','active') RETURNING id",[tenantA,seed.school])).rows[0].id;
+  const maths=(await db.query("INSERT INTO app.subjects(tenant_id,school_id,code,name,status) VALUES($1,$2,'MATH','Mathematics','active') RETURNING id",[tenantA,seed.school])).rows[0].id;
+  const otherSection=(await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) SELECT tenant_id,academic_year_id,grade_id,programme_id,campus_id,'Other',20,'active' FROM app.sections WHERE tenant_id=$1 AND id=$2 RETURNING id",[tenantA,seed.section])).rows[0].id;
+  const assignment=(await db.query("INSERT INTO app.teacher_assignments(tenant_id,school_id,staff_binding_id,academic_year_id,section_id,subject_id,starts_on,assigned_by_membership_id) VALUES($1,$2,$3,$4,$5,$6,current_date-10,$7) RETURNING id",[tenantA,seed.school,binding,seed.year,seed.section,english,f.member])).rows[0].id;
+  const assessments={};
+  for(const [kind,section,subject,name] of [['assigned',seed.section,english,'English'],['otherSubject',seed.section,maths,'Mathematics'],['otherSection',otherSection,english,'English'],['classLevel',seed.section,null,'Class']]){
+   assessments[kind]=(await db.query('INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,subject_id,subject_name,title,assessed_on,max_mark) VALUES($1,$2,$3,$4,$5,$6,$7,current_date,100) RETURNING id',[tenantA,seed.school,seed.year,section,subject,name,kind+' scope check'])).rows[0].id;
+  }
+  return{...seed,teacher,membership,binding,assignment,english,maths,otherSection,assessments};
+ });
+}
+
+/** Request a school owner using the same authenticated fixture cookie. */
+async function schoolRequest(f,cookie,path,{body,version}={}){
+ const response=await fetch(f.base+`/api/v1/tenants/${tenantA}/`+path,{method:body?'POST':'GET',headers:{Cookie:cookie,...(body?{Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()}:{}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ return{status:response.status,data:await response.json()};
+}
+
+test('Teacher Overview sends only supported requests and assessment access ends with the membership',async()=>{
+ assert.equal(devAccessRelaxed(),false,'acceptance fixture must not bypass authorisation');
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let web,browser,context;
+ try{
+  const seed=await teacherSchool(f),teacherCookie=(await f.login({overrides:{sub:'scope-teacher'}})).session,adminCookie=(await f.login()).session;
+  assert.ok(teacherCookie&&adminCookie);
+  const list=await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}`);
+  assert.equal(list.status,200,JSON.stringify(list.data));
+  assert.deepEqual(list.data.data.map(item=>item.id),[seed.assessments.assigned]);
+  assert.equal((await schoolRequest(f,teacherCookie,`assessments/${seed.assessments.assigned}`)).status,200);
+  for(const id of [seed.assessments.otherSubject,seed.assessments.otherSection,seed.assessments.classLevel]){
+   assert.equal((await schoolRequest(f,teacherCookie,`assessments/${id}`)).status,404);
+   assert.equal((await schoolRequest(f,teacherCookie,`assessments/${id}/commands/edit`,{body:{title:'Denied edit'},version:1})).status,404);
+  }
+  assert.equal((await schoolRequest(f,teacherCookie,'assessments',{body:{section_id:seed.section,subject_id:seed.maths,subject_name:'Mathematics',title:'Denied create',assessed_on:seed.today,max_mark:'100'}})).status,404);
+  assert.equal((await schoolRequest(f,teacherCookie,'assessments',{body:{section_id:seed.otherSection,subject_id:seed.english,subject_name:'English',title:'Denied other class',assessed_on:seed.today,max_mark:'100'}})).status,404);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+  context=await browser.newContext({viewport:{width:1280,height:900}});
+  await context.addCookies([{name:'myschool_session',value:teacherCookie.split('=')[1],url:f.base}]);
+  const page=await context.newPage(),failed=[],requested=[];page.on('pageerror',error=>failed.push(error.message));
+  page.on('response',response=>{const path=new URL(response.url()).pathname;if(path.includes('/api/v1/tenants/')){requested.push(path);if([403,404].includes(response.status()))failed.push(response.status()+' '+path);}});
+  const route=await page.goto(origin).then(()=>page.evaluate(async({tenant,school})=>(await import('/workspace-routing.js')).workspacePath(tenant,{view:'dashboard',schoolId:school}),{tenant:tenantA,school:seed.school}));
+  await page.goto(origin+route);
+  const overview=page.getByRole('region',{name:'School dashboard'});await overview.waitFor();
+  await overview.getByText('Assigned classes',{exact:true}).first().waitFor();
+  await overview.locator('[aria-busy="true"]').waitFor({state:'hidden',timeout:10000}).catch(()=>{});
+  assert.equal(requested.some(path=>path.endsWith('/teacher-candidates')),false,'Teacher Overview must not request administrator candidates');
+  assert.deepEqual(failed,[]);
+  const before=await schoolRequest(f,adminCookie,`teaching-assignments?schoolId=${seed.school}`);
+  assert.equal(before.status,200);assert.equal(before.data.items.find(item=>item.id===seed.assignment).status,'active');
+  await f.admin(db=>db.query("UPDATE app.tenant_memberships SET status='ended' WHERE tenant_id=$1 AND id=$2",[tenantA,seed.membership]));
+  const after=await schoolRequest(f,adminCookie,`teaching-assignments?schoolId=${seed.school}`);
+  assert.equal(after.status,200,JSON.stringify(after.data));
+  const stale=after.data.items.find(item=>item.id===seed.assignment);
+  assert.equal(stale.status,'ended');assert.equal(stale.stored_status,'active');
+  assert.notEqual((await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}`)).status,200,'ended membership must lose effective access');
+  assert.equal((await schoolRequest(f,adminCookie,`timetable-slots`,{body:{assignment_id:seed.assignment,weekday:6,start_minute:480,end_minute:525}})).status,404,'stale assignment cannot receive a slot');
+  assert.equal((await schoolRequest(f,adminCookie,`timetable-generation/commands/preview`,{body:{school_id:seed.school,sections:[{section_id:seed.section,weekdays:[6],day_start:480,period_minutes:45,period_count:2,break_periods:[]}],lessons:[{assignment_id:seed.assignment,lessons_per_week:1,block_periods:1}]}})).status,404,'stale assignment cannot be generated');
+  await f.admin(db=>db.query("UPDATE app.teacher_assignments SET status='ended',ends_on=GREATEST(starts_on,current_date),version=version+1 WHERE tenant_id=$1 AND id=$2 AND status='active'",[tenantA,seed.assignment]));
+  await f.admin(db=>db.query("UPDATE app.sections SET status='closed' WHERE tenant_id=$1 AND id=$2 AND status='active'",[tenantA,seed.otherSection]));
+ }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
+});

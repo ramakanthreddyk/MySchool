@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: Desktop/phone activation: retained conflict draft, immediate school/year activation, refresh and logout
+ok 1 - Desktop/phone activation: retained conflict draft, immediate school/year activation, refresh and logout
+  ---
+  duration_ms: 21818.824
+  type: 'test'
+  ...
+# Subtest: Calendar desktop/phone: parent selectors, typed forms, validation/conflict drafts, refresh and logout
+ok 2 - Calendar desktop/phone: parent selectors, typed forms, validation/conflict drafts, refresh and logout
+  ---
+  duration_ms: 23579.4946
+  type: 'test'
+  ...
+# Subtest: Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation
+ok 3 - Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation
+  ---
+  duration_ms: 20558.0792
+  type: 'test'
+  ...
+# Subtest: Desktop and phone browser: managed login, tenant display, revocation and logout
+ok 4 - Desktop and phone browser: managed login, tenant display, revocation and logout
+  ---
+  duration_ms: 13090.7791
+  type: 'test'
+  ...
+# Subtest: Desktop/phone setup forms: lost-response retry, draft/version conflict, modules, deep guards and logout
+ok 5 - Desktop/phone setup forms: lost-response retry, draft/version conflict, modules, deep guards and logout
+  ---
+  duration_ms: 21128.9721
+  type: 'test'
+  ...
+# Subtest: Desktop/phone student registry: safe lost-response retry, conflict, routes, personal revocation and logout
+ok 6 - Desktop/phone student registry: safe lost-response retry, conflict, routes, personal revocation and logout
+  ---
+  duration_ms: 20727.2945
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 125732.3934

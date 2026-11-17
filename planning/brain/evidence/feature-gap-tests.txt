@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+ok 1 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 41.4251
+  type: 'test'
+  ...
+# Subtest: Activation backlog pins real owner prerequisites and scheduled execution acceptance
+ok 2 - Activation backlog pins real owner prerequisites and scheduled execution acceptance
+  ---
+  duration_ms: 10.8669
+  type: 'test'
+  ...
+# Subtest: Web serves runtime backend URL and shell without disclosing database credentials
+ok 3 - Web serves runtime backend URL and shell without disclosing database credentials
+  ---
+  duration_ms: 177.7627
+  type: 'test'
+  ...
+# Subtest: Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+ok 4 - Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+  ---
+  duration_ms: 2.1775
+  type: 'test'
+  ...
+# Subtest: Setup UI advisory guards match scope/field composition, denial and capability boundaries
+ok 5 - Setup UI advisory guards match scope/field composition, denial and capability boundaries
+  ---
+  duration_ms: 0.3054
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 325.7662

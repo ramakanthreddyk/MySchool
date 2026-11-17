@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+ok 1 - Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+  ---
+  duration_ms: 2670.2045
+  type: 'test'
+  ...
+# Subtest: Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+ok 2 - Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+  ---
+  duration_ms: 2291.2793
+  type: 'test'
+  ...
+# Subtest: Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+ok 3 - Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+  ---
+  duration_ms: 2125.1705
+  type: 'test'
+  ...
+# Subtest: Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+ok 4 - Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+  ---
+  duration_ms: 2358.729
+  type: 'test'
+  ...
+# Subtest: Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+ok 5 - Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+  ---
+  duration_ms: 1864.3314
+  type: 'test'
+  ...
+# Subtest: Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+ok 6 - Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+  ---
+  duration_ms: 2172.0499
+  type: 'test'
+  ...
+# Subtest: Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+ok 7 - Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+  ---
+  duration_ms: 2218.131
+  type: 'test'
+  ...
+# Subtest: Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+ok 8 - Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+  ---
+  duration_ms: 1948.5309
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18014.2436

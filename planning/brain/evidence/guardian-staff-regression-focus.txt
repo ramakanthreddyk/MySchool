@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: Readiness grants reject superuser and give runtime no domain access
+ok 1 - Readiness grants reject superuser and give runtime no domain access
+  ---
+  duration_ms: 2282.7348
+  type: 'test'
+  ...
+# Subtest: Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+ok 2 - Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+  ---
+  duration_ms: 1.0083
+  type: 'test'
+  ...
+# Subtest: HTTP readiness, database failure, CORS and private routes fail closed
+ok 3 - HTTP readiness, database failure, CORS and private routes fail closed
+  ---
+  duration_ms: 64.0853
+  type: 'test'
+  ...
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+ok 4 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 44.3122
+  type: 'test'
+  ...
+# Subtest: Activation backlog pins real owner prerequisites and scheduled execution acceptance
+ok 5 - Activation backlog pins real owner prerequisites and scheduled execution acceptance
+  ---
+  duration_ms: 11.0962
+  type: 'test'
+  ...
+# Subtest: All released receipt profiles match independent JSON Schema and preserve exact values/legacy outcomes
+ok 6 - All released receipt profiles match independent JSON Schema and preserve exact values/legacy outcomes
+  ---
+  duration_ms: 41.1798
+  type: 'test'
+  ...
+# Subtest: Closed receipt grammar rejects wrong owner fields, duplicates, missing/null values and unrestricted snapshots
+ok 7 - Closed receipt grammar rejects wrong owner fields, duplicates, missing/null values and unrestricted snapshots
+  ---
+  duration_ms: 38.2758
+  type: 'test'
+  ...
+# Subtest: Receipt decoding binds current tenant/resource/parent and version, and fails closed on corrupt legacy fields
+ok 8 - Receipt decoding binds current tenant/resource/parent and version, and fails closed on corrupt legacy fields
+  ---
+  duration_ms: 0.5468
+  type: 'test'
+  ...
+# Subtest: Metadata APIs preserve six legacy receipts after upgrades/edits and reject corrupt replay without side effects
+ok 9 - Metadata APIs preserve six legacy receipts after upgrades/edits and reject corrupt replay without side effects
+  ---
+  duration_ms: 3098.8711
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6832.8923

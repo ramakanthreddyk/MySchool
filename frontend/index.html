@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MySchool · Workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/components.css">
+</head>
+<body>
+<main class="app-shell">
+  <header class="masthead">
+    <a class="brand" href="/">MySchool<span>School management</span></a>
+    <div class="header-tools">
+      <div id="tenant-picker-slot"></div>
+      <details id="account-menu" hidden>
+        <summary id="account-link" aria-label="Account settings"><svg aria-hidden="true" viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.25"></circle><path d="M5.5 20a6.5 6.5 0 0 1 13 0"></path></svg><span id="account-label">Account</span></summary>
+        <section id="settings" aria-label="Account settings" hidden>
+          <h2>Account settings</h2>
+          <p id="account-identity" class="note"></p>
+          <div id="account-roles" aria-label="Assigned roles"></div>
+          <p class="note">Authentication and sign-out controls for the current account.</p>
+          <div id="settings-auth"></div>
+        </section>
+      </details>
+    </div>
+  </header>
+
+  <div class="entry-layout">
+    <div class="welcome">
+      <p class="eyebrow" id="entry-eyebrow">YOUR SCHOOL WORKSPACE</p>
+      <h1 id="entry-title">Welcome to MySchool.</h1>
+      <p id="entry-description">Sign in to work with your schools, students, staff and families.</p>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-sheet hero-sheet-back"></div>
+        <div class="hero-sheet hero-sheet-front">
+          <span class="hero-sheet-heading"></span>
+          <span class="hero-sheet-row"><i></i><b></b></span>
+          <span class="hero-sheet-row"><i></i><b></b></span>
+          <span class="hero-sheet-row"><i></i><b></b></span>
+        </div>
+        <span class="hero-sun"></span>
+      </div>
+    </div>
+
+    <div class="entry-content">
+      <div id="service-notice" class="service-notice" hidden>
+        <p id="status" role="status" aria-live="polite"></p>
+        <button id="retry" class="ui-action ui-action--secondary" type="button" hidden>Try again</button>
+      </div>
+      <section class="workspace-card" aria-labelledby="access">
+        <div class="workspace-card-heading">
+          <p class="card-eyebrow" id="card-eyebrow">YOUR WORKSPACE</p>
+          <h2 id="access">Your workspace</h2>
+          <p id="account" role="status" aria-live="polite"></p>
+        </div>
+        <div id="tenants" aria-label="Authorized organisations"></div>
+        <div class="workspace-actions">
+          <div id="local-identity" hidden></div>
+          <button id="login" class="ui-action ui-action--primary" type="button" hidden>Sign in with your organisation</button>
+          <button id="logout" class="ui-action ui-action--secondary" type="button" hidden>Sign out</button>
+        </div>
+        <div id="selection" aria-label="Current organisation workspace"></div>
+      </section>
+    </div>
+  </div>
+
+  <section id="setup" aria-label="Organisation setup" hidden></section>
+  <section id="onboarding" aria-label="Platform school onboarding" hidden></section>
+  <footer>MySchool · Your school workspace.</footer>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

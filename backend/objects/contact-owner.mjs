@@ -1,0 +1,31 @@
+import {AuthError} from '../auth/store.mjs';
+import {canonical,hash} from '../auth/crypto.mjs';
+import {setupAuthority} from '../setup/service.mjs';
+import {readCapabilities} from '../access/context.mjs';
+import {readySetupGrants} from '../setup/capabilities.mjs';
+import {guardianStaffCan,guardianStaffSources} from '../registry/guardians.mjs';
+import {approvedScopedPolicy} from '../setup/activation.mjs';
+import {workerManifest} from '../jobs/engine.mjs';
+import {scopeMatches} from '../access/policy.mjs';
+import {evidenceProfile} from './guardian-owner.mjs';
+const fail=(code='NOT_FOUND',status=404)=>{throw new AuthError(code,status);};
+export const contactCapability='students.guardians.verify-contact';
+export async function contactEvidenceAuthority(c,{token,tenant,id,action},{replay=false}={}){
+ const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1,$2)',[tenant,state.who.membership_id]);
+ if(state.who.organisation_status==='restricted')fail();
+ state.grants=readySetupGrants(await readCapabilities(c,tenant,{current:true}),{additional:[contactCapability]});
+ const row=(await c.query('SELECT * FROM app.guardian_contacts WHERE tenant_id=$1 AND id=$2',[tenant,id])).rows[0];if(!row)fail();
+ const guardian=(await c.query('SELECT * FROM app.guardians WHERE tenant_id=$1 AND id=$2',[tenant,row.guardian_id])).rows[0];if(!guardian||guardian.status!=='active'||row.channel_allowed||row.verified_at&&!replay)fail('DEPENDENT_CHANGE_REQUIRED',409);
+ const sources=await guardianStaffSources(c,tenant,guardian.id);
+ if(!guardianStaffCan(state,tenant,'verify-contact',guardian,sources,{personal:true,contacts:true})||!state.bindings.some(b=>b.kind==='organisation'&&b.template_key==='safeguarding_reviewer'&&guardianStaffCan({...state,bindings:[b]},tenant,'verify-contact',guardian,sources,{personal:true,contacts:true})))fail();
+ const policy=await approvedScopedPolicy(c,state,tenant,null,{key:'registry.guardian_contact_evidence',decision:'D11',parse:evidenceProfile}),p=policy.profile;
+ if(policy.rules.evidence_object_id&&!(await c.query('SELECT app.lock_activation_evidence($1,$2) AS evidence',[tenant,policy.rules.evidence_object_id])).rows[0].evidence)fail('POLICY_NOT_APPROVED',409);
+ if((({basic:0,mfa:1,strong:2})[state.who.auth_level]??-1)<({mfa:1,strong:2})[p.required_auth])fail('FORBIDDEN',403);
+ if(typeof p.scanner_engine!=='string'||p.scanner_engine.length>32||! /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9_.-]+)?$/.test(p.scanner_engine)||!Number.isInteger(p.minimum_signature_version)||p.minimum_signature_version<1||p.minimum_signature_version>2147483647||!Number.isInteger(p.max_scans_per_object)||p.max_scans_per_object<1||p.max_scans_per_object>20)fail('POLICY_NOT_APPROVED',409);
+ const candidates=(await c.query("SELECT id FROM app.service_principals WHERE tenant_id=$1 AND kind='worker' AND status='active' AND credential_secret_ref='postgres-role:'||current_user::text LIMIT 2",[tenant])).rows;if(candidates.length!==1)fail('UNAVAILABLE',503);
+ const principal=(await c.query('SELECT app.lock_job_authority($1,NULL) AS principal',[candidates[0].id])).rows[0].principal,manifest=workerManifest(principal.scope_manifest);
+ const scopes=(await c.query('SELECT * FROM app.scope_bindings WHERE tenant_id=$1 AND id=ANY($2::uuid[])',[tenant,manifest.scopes])).rows;
+ if(!manifest.permissions.includes(action)||!manifest.capabilities.includes(contactCapability)||scopes.length!==new Set(manifest.scopes).size||!scopes.some(s=>s.kind==='organisation'&&scopeMatches(s,{tenant_id:tenant})))fail();
+ const digestFor=version=>hash(canonical({ownerType:'guardian_contacts',owner:id,version,guardian:guardian.id,guardianVersion:guardian.version,policy:policy.id,policyVersion:policy.version,policyHash:policy.digest,policyBinding:policy.binding_id,principal:principal.id}));
+ return{state,data:{record:{...row,school_id:null},guardian},policy,profile:p,principalId:principal.id,digest:digestFor(row.version),replayDigest:digestFor(row.verified_at&&replay?row.version-1:row.version)};
+}

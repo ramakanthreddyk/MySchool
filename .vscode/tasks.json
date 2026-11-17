@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "MySchool: Start frontend and backend",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "MySchool: Reset configured test password",
+      "type": "shell",
+      "command": "npm",
+      "args": [
+        "run",
+        "auth:setup",
+        "--",
+        "--test-user",
+        "${input:testRole}"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "testRole",
+      "type": "pickString",
+      "description": "Account from .env.runtime to reset (explicit action; never part of startup)",
+      "options": [
+        "platform",
+        "orgadmin",
+        "staff",
+        "parent"
+      ],
+      "default": "platform"
+    }
+  ]
+}

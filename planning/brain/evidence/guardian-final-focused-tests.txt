@@ -1,0 +1,124 @@
+TAP version 13
+# Subtest: Later migrations upgrade the seven-migration database without changing existing records
+ok 1 - Later migrations upgrade the seven-migration database without changing existing records
+  ---
+  duration_ms: 2346.2474
+  type: 'test'
+  ...
+# Subtest: Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+ok 2 - Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+  ---
+  duration_ms: 2008.8116
+  type: 'test'
+  ...
+# Subtest: Full target DDL compiles and executes without silently omitting FK or checks
+ok 3 - Full target DDL compiles and executes without silently omitting FK or checks
+  ---
+  duration_ms: 3473.752
+  type: 'test'
+  ...
+# Subtest: Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+ok 4 - Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+  ---
+  duration_ms: 2456.8746
+  type: 'test'
+  ...
+# Subtest: Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+ok 5 - Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+  ---
+  duration_ms: 1985.3649
+  type: 'test'
+  ...
+# Subtest: Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+ok 6 - Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+  ---
+  duration_ms: 2128.3127
+  type: 'test'
+  ...
+# Subtest: Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+ok 7 - Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+  ---
+  duration_ms: 2695.4155
+  type: 'test'
+  ...
+# Subtest: Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+ok 8 - Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+  ---
+  duration_ms: 2223.3914
+  type: 'test'
+  ...
+# Subtest: Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+ok 9 - Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+  ---
+  duration_ms: 2047.1424
+  type: 'test'
+  ...
+# Subtest: Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+ok 10 - Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+  ---
+  duration_ms: 3218.4373
+  type: 'test'
+  ...
+# Subtest: Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+ok 11 - Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+  ---
+  duration_ms: 1671.5983
+  type: 'test'
+  ...
+# Subtest: Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+ok 12 - Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+  ---
+  duration_ms: 3348.9527
+  type: 'test'
+  ...
+# Subtest: Student personal projections/search and writes require the same scoped action/view/clearance binding
+ok 13 - Student personal projections/search and writes require the same scoped action/view/clearance binding
+  ---
+  duration_ms: 2457.6197
+  type: 'test'
+  ...
+# Subtest: Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+ok 14 - Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+  ---
+  duration_ms: 2409.8911
+  type: 'test'
+  ...
+# Subtest: Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+ok 15 - Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+  ---
+  duration_ms: 2773.5593
+  type: 'test'
+  ...
+# Subtest: Student owner/alias/receipt/audit effects roll back together when event persistence fails
+ok 16 - Student owner/alias/receipt/audit effects roll back together when event persistence fails
+  ---
+  duration_ms: 2249.5329
+  type: 'test'
+  ...
+# Subtest: Student transport and replay reauthorize current authority and cannot use browser bearer or CSRF bypass
+ok 17 - Student transport and replay reauthorize current authority and cannot use browser bearer or CSRF bypass
+  ---
+  duration_ms: 2061.1054
+  type: 'test'
+  ...
+# Subtest: Student SQL grants default prospect and prohibit status/reference/tenant/photo/merge writes or history rewriting
+ok 18 - Student SQL grants default prospect and prohibit status/reference/tenant/photo/merge writes or history rewriting
+  ---
+  duration_ms: 2224.0388
+  type: 'test'
+  ...
+# Subtest: Student retry rejects corrupt or unregistered saved results without exposing their payload
+ok 19 - Student retry rejects corrupt or unregistered saved results without exposing their payload
+  ---
+  duration_ms: 2271.6375
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 47361.8884

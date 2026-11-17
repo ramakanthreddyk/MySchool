@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: Guardian collection is atomic, append-only and safe on retry, conflict and no-op
+ok 1 - Guardian collection is atomic, append-only and safe on retry, conflict and no-op
+  ---
+  duration_ms: 2739.8307
+  type: 'test'
+  ...
+# Subtest: Guardian school reads require a live verified actual student link; pending, expired, merged and foreign paths cannot grant access
+ok 2 - Guardian school reads require a live verified actual student link; pending, expired, merged and foreign paths cannot grant access
+  ---
+  duration_ms: 2055.652
+  type: 'test'
+  ...
+# Subtest: Guardian projection and children never compose split clearance; related school hard denials also mask organisation readers
+ok 3 - Guardian projection and children never compose split clearance; related school hard denials also mask organisation readers
+  ---
+  duration_ms: 1975.1854
+  type: 'test'
+  ...
+# Subtest: Guardian policy, typed child input, retained identity and contact grants reject unsupported changes
+ok 4 - Guardian policy, typed child input, retained identity and contact grants reject unsupported changes
+  ---
+  duration_ms: 2101.9533
+  type: 'test'
+  ...
+# Subtest: Twelve-to-thirteen guardian upgrade preserves legacy contacts/receipts and rejects new duplicate/channel/primary writes
+ok 5 - Twelve-to-thirteen guardian upgrade preserves legacy contacts/receipts and rejects new duplicate/channel/primary writes
+  ---
+  duration_ms: 1683.7892
+  type: 'test'
+  ...
+# Subtest: Guardian contact/owner/history/receipt rollback together; transport, replay and SQL grants remain narrow
+ok 6 - Guardian contact/owner/history/receipt rollback together; transport, replay and SQL grants remain narrow
+  ---
+  duration_ms: 1941.2829
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 18845.9553

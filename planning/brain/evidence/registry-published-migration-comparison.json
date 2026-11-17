@@ -1,0 +1,50 @@
+{
+  "baseline": "activation-parent-verified",
+  "checked": [
+    {
+      "path": "database/migrations/0001_foundation.sql",
+      "sha256": "6ee163387a3a469a52088b877e1e0ed0dc984cd0c8270de7c4aa9bb7052e701d",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0002_identity.sql",
+      "sha256": "4823b81f958843ccd00977ef5dd2155eb33ea09bf0b55a481e3ac883832e25c2",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0003_access.sql",
+      "sha256": "dc22fc8d55710a09acc4be6e4614de63483f835f457fd98cab97de91554fc156",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0004_onboarding.sql",
+      "sha256": "56cb114ca53ecb4aa368d96464f477bd03009dcc495ba7b5bc52af3236df03c6",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0005_command_foundation.sql",
+      "sha256": "4741f9bb9875bda023e80d47213a5da57c87a2f92521b30234e8994d80f76419",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0006_setup_authority.sql",
+      "sha256": "73bf133d867b2dd291623bd505e3ae5b1b3971815db2985bececb38c03a32e2c",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0007_calendar_foundation.sql",
+      "sha256": "049bdd5c3459734098e1c396f1d6985cfd259fccc96931024d624e80c30de35a",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0008_execution_foundation.sql",
+      "sha256": "2eaae8a3f82a4ed75047a2acd74456feebbc9ae12621dc2e2ac646569de13a2e",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0009_activation.sql",
+      "sha256": "7c6795ff82442d1849c76817246a051cfad57dacf66b3d30e1cdfb9d73d35859",
+      "unchanged": true
+    }
+  ]
+}

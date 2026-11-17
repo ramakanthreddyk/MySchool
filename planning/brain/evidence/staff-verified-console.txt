@@ -1,0 +1,11 @@
+Recorded pass evidence for DB.guardians; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.guardian_contacts; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.guardians_list; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.guardians_view; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.guardians_create; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.guardians_edit; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.guardians_guardian_contacts_list; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for UI.F03.guardians; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.retry; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.rbac; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Partial checkpoint recorded. Refresh derived contracts, review snapshot delta and update HANDOFF/CHANGELOG; no task automatically completed.

@@ -1,0 +1,86 @@
+TAP version 13
+# Subtest: Execution migration upgrades the seven-migration database without changing existing records
+ok 1 - Execution migration upgrades the seven-migration database without changing existing records
+  ---
+  duration_ms: 2757.2053
+  type: 'test'
+  ...
+# Subtest: Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+ok 2 - Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+  ---
+  duration_ms: 2096.0016
+  type: 'test'
+  ...
+# Subtest: Full target DDL compiles and executes without silently omitting FK or checks
+ok 3 - Full target DDL compiles and executes without silently omitting FK or checks
+  ---
+  duration_ms: 3659.3027
+  type: 'test'
+  ...
+# Subtest: Evidence requires finalized, immutable SHA-256-bound bytes and a clean latest scan
+ok 4 - Evidence requires finalized, immutable SHA-256-bound bytes and a clean latest scan
+  ---
+  duration_ms: 2860.3816
+  type: 'test'
+  ...
+# Subtest: Scan history cannot be backdated, replaced, tied, applied to foreign or unfinished objects
+ok 5 - Scan history cannot be backdated, replaced, tied, applied to foreign or unfinished objects
+  ---
+  duration_ms: 2116.8743
+  type: 'test'
+  ...
+# Subtest: Deferred evidence validation uses final tenant state and web credentials cannot access storage
+ok 6 - Deferred evidence validation uses final tenant state and web credentials cannot access storage
+  ---
+  duration_ms: 1907.1985
+  type: 'test'
+  ...
+# Subtest: Worker executes due work once with an atomic fenced owner effect and immutable retry identity
+ok 7 - Worker executes due work once with an atomic fenced owner effect and immutable retry identity
+  ---
+  duration_ms: 2880.0167
+  type: 'test'
+  ...
+# Subtest: Expired claim is reclaimed with a new fence; future/expired/unknown work is not executed
+not ok 8 - Expired claim is reclaimed with a new fence; future/expired/unknown work is not executed
+  ---
+  duration_ms: 2244.6616
+  type: 'test'
+  location: 'C:\\Users\\r.kowdampalli\\Documents\\MyProjects\\MySchool\\tests\\jobs.test.mjs:42:1'
+  failureType: 'testCodeFailure'
+  error: 'new row for relation "job_runs" violates check constraint "job_lease_shape"'
+  code: '23514'
+  name: 'error'
+  stack: |-
+    pe.Ue (file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/node_modules/@electric-sql/pglite/dist/chunk-2BOC2OMW.js:1:17959)
+    pe.tt (file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/node_modules/@electric-sql/pglite/dist/chunk-2BOC2OMW.js:1:15347)
+    pe.parse (file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/node_modules/@electric-sql/pglite/dist/chunk-2BOC2OMW.js:1:14021)
+    D.Ne (file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/node_modules/@electric-sql/pglite/dist/index.js:5:1763)
+    file:///C:/Users/r.kowdampalli/Documents/MyProjects/MySchool/node_modules/@electric-sql/pglite/dist/index.js:5:1155
+    wasm://wasm/0269e01e:wasm-function[10979]:0x5ad057
+    wasm://wasm/0269e01e:wasm-function[3598]:0x281dd2
+    wasm://wasm/0269e01e:wasm-function[3640]:0x289ccf
+    wasm://wasm/0269e01e:wasm-function[3650]:0x289f2b
+    wasm://wasm/0269e01e:wasm-function[9956]:0x556968
+  ...
+# Subtest: Current authority and rollback prevent partial or unauthorized worker effects
+ok 9 - Current authority and rollback prevent partial or unauthorized worker effects
+  ---
+  duration_ms: 1928.3499
+  type: 'test'
+  ...
+# Subtest: Worker credential/tenant/scope boundaries and SQL invariants cannot be bypassed
+ok 10 - Worker credential/tenant/scope boundaries and SQL invariants cannot be bypassed
+  ---
+  duration_ms: 1521.8115
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 9
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8876.0496

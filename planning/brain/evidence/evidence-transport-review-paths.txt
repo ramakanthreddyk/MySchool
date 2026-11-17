@@ -1,0 +1,133 @@
+[
+  {
+    "file": "access-runtime.json",
+    "changes": 3,
+    "paths": [
+      "/installed_tables",
+      "/migrations",
+      "/evidence_transport"
+    ]
+  },
+  {
+    "file": "auth-web.json",
+    "changes": 0,
+    "paths": []
+  },
+  {
+    "file": "implementation-schema.json",
+    "changes": 2,
+    "paths": [
+      "/tables/@name/object_uploads",
+      "/tables/@order"
+    ]
+  },
+  {
+    "file": "openapi.json",
+    "changes": 27,
+    "paths": [
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/security",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/parameters/@name/Origin",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/parameters/@name/X-Requested-With",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/parameters/@name/If-Match",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/parameters/@order",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/x-consumers",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1upload/post/x-implementation-stage",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/security",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/parameters/@name/Origin",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/parameters/@name/X-Requested-With",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/parameters/@order",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/responses/200/content/application~1json/schema/$ref",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/requestBody/content/application~1json/schema/$ref",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/x-consumers",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1complete/post/x-implementation-stage",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1download/get/security",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1download/get/x-consumers",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1download/get/x-implementation-stage",
+      "/paths/~1api~1v1~1tenants~1{tenantId}~1objects~1{id}~1content",
+      "/components/schemas/Error/properties/code/enum",
+      "/components/schemas/Payload_command_requests_safe_result/properties/entries/items/oneOf",
+      "/components/schemas/Payload_command_requests_safe_result/allOf",
+      "/components/schemas/object_uploadsRead",
+      "/components/schemas/object_uploadsChildInput",
+      "/components/schemas/ObjectBytes",
+      "/components/schemas/ObjectCompletion",
+      "/components/schemas/ObjectCompleteInput"
+    ]
+  },
+  {
+    "file": "operations.json",
+    "changes": 18,
+    "paths": [
+      "/operations/@id/object_upload/consumers/@id/F03.guardian_links",
+      "/operations/@id/object_upload/consumers/@order",
+      "/operations/@id/object_upload/rbac_relations",
+      "/operations/@id/object_upload/implementation_prerequisites",
+      "/operations/@id/object_complete/request",
+      "/operations/@id/object_complete/response",
+      "/operations/@id/object_complete/consumers/@id/F03.guardian_links",
+      "/operations/@id/object_complete/consumers/@order",
+      "/operations/@id/object_complete/rbac_relations",
+      "/operations/@id/object_complete/implementation_prerequisites",
+      "/operations/@id/object_download/consumers/@id/F03.guardian_links",
+      "/operations/@id/object_download/consumers/@order",
+      "/operations/@id/object_download/rbac_relations",
+      "/operations/@id/object_download/implementation_prerequisites",
+      "/operations/@id/object_content_put",
+      "/operations/@id/object_content_get",
+      "/operations/@order",
+      "/permissions"
+    ]
+  },
+  {
+    "file": "modules-ui.json",
+    "changes": 4,
+    "paths": [
+      "/screens/@id/F03.guardian_links/roles",
+      "/screens/@id/F03.guardian_links/operations",
+      "/shared_routes/@id/shared.upload/operations",
+      "/shared_routes/@id/shared.download/operations"
+    ]
+  },
+  {
+    "file": "workflow-contracts.json",
+    "changes": 0,
+    "paths": []
+  },
+  {
+    "file": "field-policy.json",
+    "changes": 1,
+    "paths": [
+      "/tables"
+    ]
+  },
+  {
+    "file": "payload-registry.json",
+    "changes": 1,
+    "paths": [
+      "/slots"
+    ]
+  },
+  {
+    "file": "events.json",
+    "changes": 1,
+    "paths": [
+      "/events"
+    ]
+  },
+  {
+    "file": "route-guards.json",
+    "changes": 3,
+    "paths": [
+      "/routes/@id/F03.guardian_links/operations",
+      "/routes/@id/shared.upload/operations",
+      "/routes/@id/shared.download/operations"
+    ]
+  },
+  {
+    "file": "rbac-matrix.json",
+    "changes": 1,
+    "paths": [
+      "/policies"
+    ]
+  }
+]

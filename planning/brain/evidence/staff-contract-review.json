@@ -1,0 +1,42 @@
+{
+  "reviewer": "Codex implementation review",
+  "reviewed_at": "2026-10-15T03:35:34.774Z",
+  "reason": "Guardian staff collection: active default and contact guards, bounded closed children, organisation route, current verified-school projection, concrete D11 collection prerequisites and narrow runtime grants, id/version-only registered receipts. No proof/purpose/portal or business approval inferred.",
+  "changes": [
+    {
+      "name": "access-runtime.json",
+      "before": "b40e81d30f249e830ed65301649ff94df6be82d127b15d586ce2d4625f3c26a5",
+      "after": "05daf86458432c623355916618111ebe1960aa121dcca3702938b3f1062bce84"
+    },
+    {
+      "name": "implementation-schema.json",
+      "before": "d477f487d907b1bf23c4684c81fa4bab2d69774248c650858e36ff079ad338a8",
+      "after": "65c83cc45c51f35bb0521fa5a142fbfb08cb4792cabf9fb33099b7a605bc7ee8"
+    },
+    {
+      "name": "openapi.json",
+      "before": "4bc7b9edf0c67e41e9b13b779326ecae0433e9d2994a4e480b253060cad67b7d",
+      "after": "2729faedc1cd21a08313d3e7731968553603db0c921ba62eaa19c4455964da17"
+    },
+    {
+      "name": "operations.json",
+      "before": "8fff93ea7534c43878bd2fac4d7a5be9b8f23d804c0c6806559e78e10c14cc41",
+      "after": "1238b34af3145f04ee93d3f79681df0249ea5af209669a65f9e7322d12eab2a9"
+    },
+    {
+      "name": "modules-ui.json",
+      "before": "60269ea8f37d428a735d73c86ddf524de5db3c34b0228a960d0dc26e69836ecb",
+      "after": "b1f07813c39bef7860d8f59a4413451227bc9fc284318bc8b45c246591816fea"
+    },
+    {
+      "name": "payload-registry.json",
+      "before": "cfd5b92862b31a293a0cbb8bef53b809eaf9e4983b2194105c97c28f046a12f7",
+      "after": "78e9750b7e025f45e3c9bbd296e8fde89e2ec05f2274a5a425fec33614437a6b"
+    },
+    {
+      "name": "route-guards.json",
+      "before": "2fa835f94bcdb02cf1261dae2729daac1b843993830ac172a3d91ffb21e48cfc",
+      "after": "8e872d0c2c2b66fc4a6aa2d26a62b826aa3db98e1bb463adeec9aaf0bd32674f"
+    }
+  ]
+}

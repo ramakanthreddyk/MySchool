@@ -1,0 +1,13 @@
+{
+  "checkpoint": "pending-links-reviewed",
+  "build_id": "623b4340fd80fde0aa49e0d5cdc42ee353bb3350e225fa5ca7e3b410f98f1176",
+  "source_hashes_match": true,
+  "published_migrations_preserved": 13,
+  "partial_records": 12,
+  "states": {
+    "in_progress": 89,
+    "needs_review": 28,
+    "planned": 1606
+  },
+  "review": "Codex implementation review; external provider/database/domain acceptance remains pending"
+}

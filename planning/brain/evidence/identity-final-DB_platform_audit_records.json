@@ -1,0 +1,38 @@
+{
+  "task_id": "DB.platform_audit_records",
+  "task_spec_hash": "4aaba6380086642ef18a5b36655da025b202b38114d74ecdd7815a61504efa81",
+  "contract_hashes": {
+    "auth-web.json": "e92b94a84e36b57856fdde3906fdcf62041b8fdedb841f85b43a2b7479b0c68e",
+    "implementation-schema.json": "93800892cb1bf59de4190ec1feeab2b28fade2fab4e2daee82c248ed369841b2",
+    "openapi.json": "e9eafafa47b21f15a9bdc6e64416aaa24a385ff19fc3cceb2e96f6e62c6fa955",
+    "route-guards.json": "e570231f13d29093df13088039f9528c147d689540a47c1eb099e1de2b7b9f0e",
+    "field-policy.json": "a42a9d78fbae49e8ec641600e0b17db6542abd715827a70012f852dd2d3c44ab"
+  },
+  "build_id": "d64d53bc1764b03eebdb6070cf99ff36a898de08c0f5cb5951dcdbba41af9614",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "identity-unit-tests",
+    "identity-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser test pass. Real provider/external DB, MFA/recovery, full column/guard/feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/identity-final-tests.txt",
+    "planning/brain/evidence/identity-final-browser.txt",
+    "planning/brain/evidence/identity-final-openapi.txt",
+    "planning/brain/evidence/identity-final-build.json",
+    "planning/brain/evidence/identity-final-login-desktop.png",
+    "planning/brain/evidence/identity-final-login-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "identity-unit-tests",
+      "identity-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review; independent release review pending",
+  "reviewed_at": "2026-10-13T11:21:18.929Z"
+}

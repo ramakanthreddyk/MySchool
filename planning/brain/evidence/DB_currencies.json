@@ -1,0 +1,32 @@
+{
+  "task_id": "DB.currencies",
+  "task_spec_hash": "fd8a349d4dd20fa0843c1b96d6794d5dc526a7cb5939b153e02c96895c15044c",
+  "contract_hashes": {
+    "implementation-schema.json": "5e3322c9e18767690d2eff7e2519c9d75c21713361b8a6de2a62e06e540772c1",
+    "openapi.json": "cc5c2d5f8844180388a349597e1266889ed5c569c93d34d0da6ac9e1be714fb2",
+    "route-guards.json": "e570231f13d29093df13088039f9528c147d689540a47c1eb099e1de2b7b9f0e",
+    "field-policy.json": "58ef85b53693084709a6cc221be8e553b09ae895f5ed7a3f747c56627cf5b57b"
+  },
+  "build_id": "1ea3330ec609cb1e441620aa6a41006a6de855235928147686e173b3ec563fe3",
+  "environment": "Node 22.20.0 isolated PGlite PostgreSQL tests and HTTP fixtures",
+  "scenario_ids": [
+    "foundation-tests",
+    "openapi-parser"
+  ],
+  "expected": "Partial foundation SQL/configuration/security checks pass; no full task completion claim",
+  "actual": "Six test groups pass and independent OpenAPI parser passes. External server, full column coverage, login/school/field/owner policies and independent release review pending.",
+  "artifact_links": [
+    "planning/brain/evidence/foundation-tests.txt",
+    "planning/brain/evidence/openapi-parse.txt",
+    "planning/brain/evidence/foundation-build.json"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "foundation-tests",
+      "openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review (not independent release approval)",
+  "reviewed_at": "2026-10-13T09:24:12.461Z"
+}

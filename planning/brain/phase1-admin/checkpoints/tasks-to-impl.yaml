@@ -1,0 +1,56 @@
+metadata:
+  generated: "2026-10-23"
+  source_tasks: planning/60_Phase1_School_ERP_Plan.md
+  last_updated: "2026-10-23"
+  scope: Admin-foundation sub-batch only, not a full Phase 1 sign-off
+summary:
+  total_tasks: 1
+  completed_tasks: 0
+  in_progress_tasks: 1
+  pending_tasks: 0
+  completion_percentage: 0
+tasks:
+  - task_id: T003
+    description: Complete controlled admin bootstrap without self-escalation
+    status: in-progress
+    implementation:
+      files_changed:
+        - file: backend/auth/oidc.mjs
+          description: Signed provider ACR assurance mapped only by reviewed configuration
+        - file: backend/auth/store.mjs
+          description: Trusted session creation persists verified assurance
+        - file: frontend/onboarding.js
+          description: Responsive reviewed onboarding with stable retry and private-state disposal
+    verification:
+      build_passed: null
+      test_results:
+        command: npm test
+        passed: 109
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: OpenAPI/implementation contracts and desktop/phone browser scenario pass; isolated synthetic prior ownership/provider prerequisites only.
+    upstream_trace:
+      plan_item: "2.1"
+      requirements: [REQ-001, REQ-009, REQ-010]
+      full_trace: REQ-001 -> Plan 2.1 -> T003 -> signed provider assurance and reviewed onboarding consumer
+pending_tasks:
+  - task_id: T003
+    description: Full school setup/activation and actual approved policy/capability prerequisites
+    blocked_by: []
+    priority: P1
+untracked_changes: []
+traceability_chain:
+  - chain_id: phase1-admin
+    requirement: REQ-001
+    plan_item: "2.1"
+    tasks: [T003]
+    files: [backend/auth/oidc.mjs, backend/auth/store.mjs, frontend/onboarding.js]
+    status: partial
+validation:
+  passed: false
+  errors: []
+  warnings:
+    - Passing tests establish only this admin-foundation sub-slice, not Phase 1 acceptance.
+  blocking_issues:
+    - Remaining employee, academic, finance and family workflows are unfinished.

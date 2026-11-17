@@ -1,0 +1,3487 @@
+{
+  "slots": [
+    {
+      "slot": "service_principals.scope_manifest",
+      "schema": "Payload_service_principals_scope_manifest",
+      "keys": [
+        {
+          "key": "scope_id",
+          "type": "uuid"
+        },
+        {
+          "key": "permission",
+          "type": "text"
+        },
+        {
+          "key": "capability",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "invitations.intended_scope",
+      "schema": "Payload_invitations_intended_scope",
+      "keys": [
+        {
+          "key": "scope_id",
+          "type": "uuid"
+        },
+        {
+          "key": "role_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "roles.permission_ceiling",
+      "schema": "Payload_roles_permission_ceiling",
+      "keys": [
+        {
+          "key": "permission",
+          "type": "text"
+        },
+        {
+          "key": "scope_kind",
+          "type": "text"
+        },
+        {
+          "key": "max_amount",
+          "type": "decimal"
+        },
+        {
+          "key": "currency",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "policy_versions.rules",
+      "schema": "Payload_policy_versions_rules",
+      "keys": [
+        {
+          "key": "decision_id",
+          "type": "text"
+        },
+        {
+          "key": "selected_option",
+          "type": "text"
+        },
+        {
+          "key": "approver_user_id",
+          "type": "uuid"
+        },
+        {
+          "key": "evidence_object_id",
+          "type": "uuid"
+        },
+        {
+          "key": "effective_on",
+          "type": "date"
+        },
+        {
+          "key": "review_on",
+          "type": "date"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "audit_records.safe_changes",
+      "schema": "Payload_audit_records_safe_changes",
+      "keys": [
+        {
+          "key": "field",
+          "type": "text"
+        },
+        {
+          "key": "before_version",
+          "type": "decimal"
+        },
+        {
+          "key": "after_version",
+          "type": "decimal"
+        },
+        {
+          "key": "change_kind",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "guardian_access_grants.allowed_purposes",
+      "schema": "Payload_guardian_access_grants_allowed_purposes",
+      "keys": [
+        {
+          "key": "academic",
+          "type": "boolean"
+        },
+        {
+          "key": "attendance",
+          "type": "boolean"
+        },
+        {
+          "key": "communication",
+          "type": "boolean"
+        },
+        {
+          "key": "documents",
+          "type": "boolean"
+        },
+        {
+          "key": "care_summary",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 5,
+        "text": 4000
+      },
+      "validation": "Closed unique boolean purposes or deny flags with mandatory finite review_on; no unknown/duplicate keys, arbitrary expressions or implicit permission. Current source/account/link/date/policy/capability and field authorization are independent requirements."
+    },
+    {
+      "slot": "guardian_access_grants.restrictions",
+      "schema": "Payload_guardian_access_grants_restrictions",
+      "keys": [
+        {
+          "key": "deny_academic",
+          "type": "boolean"
+        },
+        {
+          "key": "deny_documents",
+          "type": "boolean"
+        },
+        {
+          "key": "deny_contact",
+          "type": "boolean"
+        },
+        {
+          "key": "review_on",
+          "type": "date"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 4,
+        "text": 4000
+      },
+      "validation": "Closed unique boolean purposes or deny flags with mandatory finite review_on; no unknown/duplicate keys, arbitrary expressions or implicit permission. Current source/account/link/date/policy/capability and field authorization are independent requirements."
+    },
+    {
+      "slot": "enrolment_amendments.before_snapshot",
+      "schema": "Payload_enrolment_amendments_before_snapshot",
+      "keys": [
+        {
+          "key": "section_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "programme_id",
+          "type": "uuid"
+        },
+        {
+          "key": "academic_year_id",
+          "type": "uuid"
+        },
+        {
+          "key": "effective_from",
+          "type": "date"
+        },
+        {
+          "key": "effective_to",
+          "type": "date"
+        },
+        {
+          "key": "status",
+          "type": "text"
+        },
+        {
+          "key": "version",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "enrolment_amendments.after_snapshot",
+      "schema": "Payload_enrolment_amendments_after_snapshot",
+      "keys": [
+        {
+          "key": "section_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "programme_id",
+          "type": "uuid"
+        },
+        {
+          "key": "academic_year_id",
+          "type": "uuid"
+        },
+        {
+          "key": "effective_from",
+          "type": "date"
+        },
+        {
+          "key": "effective_to",
+          "type": "date"
+        },
+        {
+          "key": "status",
+          "type": "text"
+        },
+        {
+          "key": "version",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "leave_policies.rule_payload",
+      "schema": "Payload_leave_policies_rule_payload",
+      "keys": [
+        {
+          "key": "unit",
+          "type": "text"
+        },
+        {
+          "key": "annual_allowance",
+          "type": "decimal"
+        },
+        {
+          "key": "carryover_max",
+          "type": "decimal"
+        },
+        {
+          "key": "accrual_frequency",
+          "type": "text"
+        },
+        {
+          "key": "negative_allowed",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "curriculum_subjects.prerequisites",
+      "schema": "Payload_curriculum_subjects_prerequisites",
+      "keys": [
+        {
+          "key": "subject_id",
+          "type": "uuid"
+        },
+        {
+          "key": "minimum_score",
+          "type": "decimal"
+        },
+        {
+          "key": "condition",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "rooms.resource_tags",
+      "schema": "Payload_rooms_resource_tags",
+      "keys": [
+        {
+          "key": "tag",
+          "type": "text"
+        },
+        {
+          "key": "quantity",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "grading_schemes.rules",
+      "schema": "Payload_grading_schemes_rules",
+      "keys": [
+        {
+          "key": "rounding",
+          "type": "text"
+        },
+        {
+          "key": "decimal_places",
+          "type": "decimal"
+        },
+        {
+          "key": "missing",
+          "type": "text"
+        },
+        {
+          "key": "absent",
+          "type": "text"
+        },
+        {
+          "key": "exempt",
+          "type": "text"
+        },
+        {
+          "key": "pass_percent",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "result_publications.approved_snapshot",
+      "schema": "Payload_result_publications_approved_snapshot",
+      "keys": [
+        {
+          "key": "student_id",
+          "type": "uuid"
+        },
+        {
+          "key": "assessment_id",
+          "type": "uuid"
+        },
+        {
+          "key": "attempt_id",
+          "type": "uuid"
+        },
+        {
+          "key": "scheme_id",
+          "type": "uuid"
+        },
+        {
+          "key": "total",
+          "type": "decimal"
+        },
+        {
+          "key": "maximum",
+          "type": "decimal"
+        },
+        {
+          "key": "percent",
+          "type": "decimal"
+        },
+        {
+          "key": "result",
+          "type": "text"
+        },
+        {
+          "key": "scheme_sequence",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "progression_decisions.evidence_snapshot",
+      "schema": "Payload_progression_decisions_evidence_snapshot",
+      "keys": [
+        {
+          "key": "publication_id",
+          "type": "uuid"
+        },
+        {
+          "key": "source_enrolment_id",
+          "type": "uuid"
+        },
+        {
+          "key": "selected_type",
+          "type": "text"
+        },
+        {
+          "key": "reviewer_note",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "support_plans.objectives",
+      "schema": "Payload_support_plans_objectives",
+      "keys": [
+        {
+          "key": "objective_id",
+          "type": "uuid"
+        },
+        {
+          "key": "responsible_staff_id",
+          "type": "uuid"
+        },
+        {
+          "key": "target_date",
+          "type": "date"
+        },
+        {
+          "key": "approved_summary",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "offers.conditions",
+      "schema": "Payload_offers_conditions",
+      "keys": [
+        {
+          "key": "deposit_charge_id",
+          "type": "uuid"
+        },
+        {
+          "key": "evidence_required",
+          "type": "boolean"
+        },
+        {
+          "key": "deadline",
+          "type": "date"
+        },
+        {
+          "key": "capacity_reservation_id",
+          "type": "uuid"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "notices.audience_definition",
+      "schema": "Payload_notices_audience_definition",
+      "keys": [
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "section_id",
+          "type": "uuid"
+        },
+        {
+          "key": "student_id",
+          "type": "uuid"
+        },
+        {
+          "key": "purpose",
+          "type": "text"
+        },
+        {
+          "key": "channel",
+          "type": "text"
+        },
+        {
+          "key": "include_staff",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "fee_schedule_versions.eligibility_rules",
+      "schema": "Payload_fee_schedule_versions_eligibility_rules",
+      "keys": [
+        {
+          "key": "programme_id",
+          "type": "uuid"
+        },
+        {
+          "key": "grade_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "academic_year_id",
+          "type": "uuid"
+        },
+        {
+          "key": "proration",
+          "type": "text"
+        },
+        {
+          "key": "late_fee_enabled",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "instalment_agreements.terms",
+      "schema": "Payload_instalment_agreements_terms",
+      "keys": [
+        {
+          "key": "starts_on",
+          "type": "date"
+        },
+        {
+          "key": "ends_on",
+          "type": "date"
+        },
+        {
+          "key": "reminder_pause",
+          "type": "boolean"
+        },
+        {
+          "key": "default_rule",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "provider_events.safe_payload",
+      "schema": "Payload_provider_events_safe_payload",
+      "keys": [
+        {
+          "key": "provider_event_id",
+          "type": "text"
+        },
+        {
+          "key": "provider_transaction_id",
+          "type": "text"
+        },
+        {
+          "key": "merchant_ref",
+          "type": "text"
+        },
+        {
+          "key": "amount",
+          "type": "decimal"
+        },
+        {
+          "key": "currency",
+          "type": "text"
+        },
+        {
+          "key": "outcome",
+          "type": "text"
+        },
+        {
+          "key": "occurred_at",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "media_assets.metadata",
+      "schema": "Payload_media_assets_metadata",
+      "keys": [
+        {
+          "key": "width",
+          "type": "decimal"
+        },
+        {
+          "key": "height",
+          "type": "decimal"
+        },
+        {
+          "key": "duration_seconds",
+          "type": "decimal"
+        },
+        {
+          "key": "orientation",
+          "type": "text"
+        },
+        {
+          "key": "location_removed",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "document_template_versions.layout_definition",
+      "schema": "Payload_document_template_versions_layout_definition",
+      "keys": [
+        {
+          "key": "template_kind",
+          "type": "text"
+        },
+        {
+          "key": "title",
+          "type": "text"
+        },
+        {
+          "key": "locale",
+          "type": "text"
+        },
+        {
+          "key": "font_family",
+          "type": "text"
+        },
+        {
+          "key": "font_size",
+          "type": "decimal"
+        },
+        {
+          "key": "orientation",
+          "type": "text"
+        },
+        {
+          "key": "source_field",
+          "type": "text"
+        },
+        {
+          "key": "footer",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "document_issuance_requests.source_snapshot",
+      "schema": "Payload_document_issuance_requests_source_snapshot",
+      "keys": [
+        {
+          "key": "source_id",
+          "type": "uuid"
+        },
+        {
+          "key": "source_version",
+          "type": "decimal"
+        },
+        {
+          "key": "publication_id",
+          "type": "uuid"
+        },
+        {
+          "key": "receipt_id",
+          "type": "uuid"
+        },
+        {
+          "key": "amount",
+          "type": "decimal"
+        },
+        {
+          "key": "currency",
+          "type": "text"
+        },
+        {
+          "key": "display_name",
+          "type": "text"
+        },
+        {
+          "key": "approved_summary",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "website_page_versions.approved_public_content",
+      "schema": "Payload_website_page_versions_approved_public_content",
+      "keys": [
+        {
+          "key": "title",
+          "type": "text"
+        },
+        {
+          "key": "paragraph",
+          "type": "text"
+        },
+        {
+          "key": "media_version_id",
+          "type": "uuid"
+        },
+        {
+          "key": "staff_profile_id",
+          "type": "uuid"
+        },
+        {
+          "key": "link_url",
+          "type": "text"
+        },
+        {
+          "key": "link_label",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "website_deployments.source_version_manifest",
+      "schema": "Payload_website_deployments_source_version_manifest",
+      "keys": [
+        {
+          "key": "page_version_id",
+          "type": "uuid"
+        },
+        {
+          "key": "media_version_id",
+          "type": "uuid"
+        },
+        {
+          "key": "domain_id",
+          "type": "uuid"
+        },
+        {
+          "key": "source_sequence",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "meal_menu_items.allergens",
+      "schema": "Payload_meal_menu_items_allergens",
+      "keys": [
+        {
+          "key": "allergen_code",
+          "type": "text"
+        },
+        {
+          "key": "contains",
+          "type": "boolean"
+        },
+        {
+          "key": "may_contain",
+          "type": "boolean"
+        },
+        {
+          "key": "verified_by_user_id",
+          "type": "uuid"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "pay_term_versions.rules",
+      "schema": "Payload_pay_term_versions_rules",
+      "keys": [
+        {
+          "key": "rule_catalogue_version",
+          "type": "text"
+        },
+        {
+          "key": "base_salary",
+          "type": "decimal"
+        },
+        {
+          "key": "currency",
+          "type": "text"
+        },
+        {
+          "key": "pay_frequency",
+          "type": "text"
+        },
+        {
+          "key": "allowance",
+          "type": "decimal"
+        },
+        {
+          "key": "deduction",
+          "type": "decimal"
+        },
+        {
+          "key": "statutory_rule_id",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "salary_lines.calculation_snapshot",
+      "schema": "Payload_salary_lines_calculation_snapshot",
+      "keys": [
+        {
+          "key": "pay_term_version_id",
+          "type": "uuid"
+        },
+        {
+          "key": "source_input_id",
+          "type": "uuid"
+        },
+        {
+          "key": "gross",
+          "type": "decimal"
+        },
+        {
+          "key": "deductions",
+          "type": "decimal"
+        },
+        {
+          "key": "net",
+          "type": "decimal"
+        },
+        {
+          "key": "rule_catalogue_version",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "posting_mapping_versions.mapping_rules",
+      "schema": "Payload_posting_mapping_versions_mapping_rules",
+      "keys": [
+        {
+          "key": "source_type",
+          "type": "text"
+        },
+        {
+          "key": "debit_account_id",
+          "type": "uuid"
+        },
+        {
+          "key": "credit_account_id",
+          "type": "uuid"
+        },
+        {
+          "key": "rounding_account_id",
+          "type": "uuid"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "financial_exports.manifest",
+      "schema": "Payload_financial_exports_manifest",
+      "keys": [
+        {
+          "key": "entity_id",
+          "type": "uuid"
+        },
+        {
+          "key": "from",
+          "type": "date"
+        },
+        {
+          "key": "to",
+          "type": "date"
+        },
+        {
+          "key": "line_count",
+          "type": "decimal"
+        },
+        {
+          "key": "source_version",
+          "type": "decimal"
+        },
+        {
+          "key": "checksum",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "metric_definitions.formula_definition",
+      "schema": "Payload_metric_definitions_formula_definition",
+      "keys": [
+        {
+          "key": "metric_kind",
+          "type": "text"
+        },
+        {
+          "key": "numerator_source",
+          "type": "text"
+        },
+        {
+          "key": "denominator_source",
+          "type": "text"
+        },
+        {
+          "key": "time_basis",
+          "type": "text"
+        },
+        {
+          "key": "exclusions",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "metric_definitions.approved_fields",
+      "schema": "Payload_metric_definitions_approved_fields",
+      "keys": [
+        {
+          "key": "field_key",
+          "type": "text"
+        },
+        {
+          "key": "classification",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "report_jobs.filters",
+      "schema": "Payload_report_jobs_filters",
+      "keys": [
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "entity_id",
+          "type": "uuid"
+        },
+        {
+          "key": "from",
+          "type": "date"
+        },
+        {
+          "key": "to",
+          "type": "date"
+        },
+        {
+          "key": "section_id",
+          "type": "uuid"
+        },
+        {
+          "key": "format",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "integration_connections.source_authority_manifest",
+      "schema": "Payload_integration_connections_source_authority_manifest",
+      "keys": [
+        {
+          "key": "resource_type",
+          "type": "text"
+        },
+        {
+          "key": "field_key",
+          "type": "text"
+        },
+        {
+          "key": "authority",
+          "type": "text"
+        },
+        {
+          "key": "connection_version",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "sync_quarantines.safe_details",
+      "schema": "Payload_sync_quarantines_safe_details",
+      "keys": [
+        {
+          "key": "source_reference",
+          "type": "text"
+        },
+        {
+          "key": "field_key",
+          "type": "text"
+        },
+        {
+          "key": "error_code",
+          "type": "text"
+        },
+        {
+          "key": "source_version",
+          "type": "decimal"
+        },
+        {
+          "key": "target_version",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "transfer_manifests.selected_records",
+      "schema": "Payload_transfer_manifests_selected_records",
+      "keys": [
+        {
+          "key": "resource_type",
+          "type": "text"
+        },
+        {
+          "key": "resource_id",
+          "type": "uuid"
+        },
+        {
+          "key": "source_version",
+          "type": "decimal"
+        },
+        {
+          "key": "recipient_organisation_id",
+          "type": "uuid"
+        },
+        {
+          "key": "expires_on",
+          "type": "date"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "outbox_events.minimal_payload",
+      "schema": "Payload_outbox_events_minimal_payload",
+      "keys": [
+        {
+          "key": "resource_id",
+          "type": "uuid"
+        },
+        {
+          "key": "resource_version",
+          "type": "decimal"
+        },
+        {
+          "key": "state",
+          "type": "text"
+        },
+        {
+          "key": "source_reference",
+          "type": "text"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "entity_id",
+          "type": "uuid"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "job_runs.checkpoint",
+      "schema": "Payload_job_runs_checkpoint",
+      "keys": [
+        {
+          "key": "last_source_reference",
+          "type": "text"
+        },
+        {
+          "key": "processed_count",
+          "type": "decimal"
+        },
+        {
+          "key": "rejected_count",
+          "type": "decimal"
+        },
+        {
+          "key": "object_id",
+          "type": "uuid"
+        },
+        {
+          "key": "provider_reference",
+          "type": "text"
+        },
+        {
+          "key": "outcome",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "retention_policy_versions.rules",
+      "schema": "Payload_retention_policy_versions_rules",
+      "keys": [
+        {
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "key": "trigger",
+          "type": "text"
+        },
+        {
+          "key": "duration_days",
+          "type": "decimal"
+        },
+        {
+          "key": "method",
+          "type": "text"
+        },
+        {
+          "key": "review_on",
+          "type": "date"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "data_requests.selected_scope",
+      "schema": "Payload_data_requests_selected_scope",
+      "keys": [
+        {
+          "key": "category",
+          "type": "text"
+        },
+        {
+          "key": "student_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "object_id",
+          "type": "uuid"
+        },
+        {
+          "key": "request_type",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "custom_field_definitions.constraints",
+      "schema": "Payload_custom_field_definitions_constraints",
+      "keys": [
+        {
+          "key": "required",
+          "type": "boolean"
+        },
+        {
+          "key": "max_length",
+          "type": "decimal"
+        },
+        {
+          "key": "minimum",
+          "type": "decimal"
+        },
+        {
+          "key": "maximum",
+          "type": "decimal"
+        },
+        {
+          "key": "choice",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "offline_devices.allowed_data_scope",
+      "schema": "Payload_offline_devices_allowed_data_scope",
+      "keys": [
+        {
+          "key": "attendance_session_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "expires_on",
+          "type": "date"
+        },
+        {
+          "key": "max_records",
+          "type": "decimal"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "capability_definitions.dependency_manifest",
+      "schema": "Payload_capability_definitions_dependency_manifest",
+      "keys": [
+        {
+          "key": "capability_key",
+          "type": "text"
+        },
+        {
+          "key": "dependency_kind",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "plan_capabilities.limits",
+      "schema": "Payload_plan_capabilities_limits",
+      "keys": [
+        {
+          "key": "meter",
+          "type": "text"
+        },
+        {
+          "key": "limit",
+          "type": "decimal"
+        },
+        {
+          "key": "overage_enabled",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "entitlement_grants.limits",
+      "schema": "Payload_entitlement_grants_limits",
+      "keys": [
+        {
+          "key": "meter",
+          "type": "text"
+        },
+        {
+          "key": "limit",
+          "type": "decimal"
+        },
+        {
+          "key": "overage_enabled",
+          "type": "boolean"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "runoff_grants.outstanding_manifest",
+      "schema": "Payload_runoff_grants_outstanding_manifest",
+      "keys": [
+        {
+          "key": "resource_type",
+          "type": "text"
+        },
+        {
+          "key": "resource_id",
+          "type": "uuid"
+        },
+        {
+          "key": "permitted_action",
+          "type": "text"
+        },
+        {
+          "key": "owner_membership_id",
+          "type": "uuid"
+        },
+        {
+          "key": "review_on",
+          "type": "date"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "usage_daily_snapshots.evidence_manifest",
+      "schema": "Payload_usage_daily_snapshots_evidence_manifest",
+      "keys": [
+        {
+          "key": "source_reference",
+          "type": "text"
+        },
+        {
+          "key": "source_version",
+          "type": "decimal"
+        },
+        {
+          "key": "quantity",
+          "type": "decimal"
+        },
+        {
+          "key": "timezone",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "platform_invoice_lines.usage_snapshot_manifest",
+      "schema": "Payload_platform_invoice_lines_usage_snapshot_manifest",
+      "keys": [
+        {
+          "key": "snapshot_id",
+          "type": "uuid"
+        },
+        {
+          "key": "quantity",
+          "type": "decimal"
+        },
+        {
+          "key": "unit_price",
+          "type": "decimal"
+        },
+        {
+          "key": "rounding",
+          "type": "text"
+        },
+        {
+          "key": "terms_version",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "command_requests.safe_result",
+      "schema": "Payload_command_requests_safe_result",
+      "keys": [
+        {
+          "key": "resource_id",
+          "type": "uuid"
+        },
+        {
+          "key": "tenant_id",
+          "type": "uuid"
+        },
+        {
+          "key": "created_at",
+          "type": "text"
+        },
+        {
+          "key": "updated_at",
+          "type": "text"
+        },
+        {
+          "key": "version",
+          "type": "decimal"
+        },
+        {
+          "key": "name",
+          "type": "text"
+        },
+        {
+          "key": "code",
+          "type": "text"
+        },
+        {
+          "key": "status",
+          "type": "text"
+        },
+        {
+          "key": "board_code",
+          "type": "text"
+        },
+        {
+          "key": "primary_language",
+          "type": "text"
+        },
+        {
+          "key": "calendar_timezone",
+          "type": "text"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "address",
+          "type": "text"
+        },
+        {
+          "key": "timezone",
+          "type": "text"
+        },
+        {
+          "key": "legal_identifier",
+          "type": "text"
+        },
+        {
+          "key": "currency",
+          "type": "text"
+        },
+        {
+          "key": "country_code",
+          "type": "text"
+        },
+        {
+          "key": "label",
+          "type": "text"
+        },
+        {
+          "key": "starts_on",
+          "type": "date"
+        },
+        {
+          "key": "ends_on",
+          "type": "date"
+        },
+        {
+          "key": "academic_year_id",
+          "type": "uuid"
+        },
+        {
+          "key": "sequence",
+          "type": "decimal"
+        },
+        {
+          "key": "campus_id",
+          "type": "uuid"
+        },
+        {
+          "key": "accounting_entity_id",
+          "type": "uuid"
+        },
+        {
+          "key": "charge_category",
+          "type": "text"
+        },
+        {
+          "key": "effective_from",
+          "type": "date"
+        },
+        {
+          "key": "effective_to",
+          "type": "date"
+        },
+        {
+          "key": "resource_type",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "Closed released-owner snapshot envelopes. Metadata outcomes retain their exact authorized DTO; students retain only id/version; job retries retain queued id/status. No unknown/duplicate keys or personal student snapshots. Legacy bare outcomes are decoded only for explicitly listed owners after current authorization.",
+      "owner_profiles": [
+        {
+          "owner": "schools",
+          "legacy": true,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "tenant_id",
+              "key": "tenant_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "created_at",
+              "key": "created_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "updated_at",
+              "key": "updated_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "name",
+              "key": "name",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 200,
+                "x-classification": "personal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "code",
+              "key": "code",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "active",
+                  "closing",
+                  "closed"
+                ],
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "board_code",
+              "key": "board_code",
+              "type": "text",
+              "nullable": true,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            {
+              "property": "primary_language",
+              "key": "primary_language",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "calendar_timezone",
+              "key": "calendar_timezone",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            }
+          ]
+        },
+        {
+          "owner": "campuses",
+          "legacy": true,
+          "context_fields": [
+            "school_id"
+          ],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "tenant_id",
+              "key": "tenant_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "created_at",
+              "key": "created_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "updated_at",
+              "key": "updated_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "school_id",
+              "key": "school_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "name",
+              "key": "name",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 200,
+                "x-classification": "personal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "code",
+              "key": "code",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "address",
+              "key": "address",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 4000,
+                "x-classification": "personal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "timezone",
+              "key": "timezone",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "closing",
+                  "closed"
+                ],
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            }
+          ]
+        },
+        {
+          "owner": "accounting_entities",
+          "legacy": true,
+          "context_fields": [
+            "currency"
+          ],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "tenant_id",
+              "key": "tenant_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "created_at",
+              "key": "created_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "updated_at",
+              "key": "updated_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "name",
+              "key": "name",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 200,
+                "x-classification": "personal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "legal_identifier",
+              "key": "legal_identifier",
+              "type": "text",
+              "nullable": true,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            {
+              "property": "currency",
+              "key": "currency",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 3,
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minLength": 3,
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            {
+              "property": "country_code",
+              "key": "country_code",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "closing",
+                  "closed"
+                ],
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            }
+          ]
+        },
+        {
+          "owner": "academic_years",
+          "legacy": true,
+          "context_fields": [
+            "school_id"
+          ],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "tenant_id",
+              "key": "tenant_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "created_at",
+              "key": "created_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "updated_at",
+              "key": "updated_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "school_id",
+              "key": "school_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "label",
+              "key": "label",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 200,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "starts_on",
+              "key": "starts_on",
+              "type": "date",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "ends_on",
+              "key": "ends_on",
+              "type": "date",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "active",
+                  "closed"
+                ],
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            }
+          ]
+        },
+        {
+          "owner": "terms",
+          "legacy": true,
+          "context_fields": [
+            "academic_year_id"
+          ],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "tenant_id",
+              "key": "tenant_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "created_at",
+              "key": "created_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "updated_at",
+              "key": "updated_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "academic_year_id",
+              "key": "academic_year_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "name",
+              "key": "name",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 200,
+                "x-classification": "personal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "sequence",
+              "key": "sequence",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "starts_on",
+              "key": "starts_on",
+              "type": "date",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "ends_on",
+              "key": "ends_on",
+              "type": "date",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "active",
+                  "closed"
+                ],
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            }
+          ]
+        },
+        {
+          "owner": "campus_accounting_assignments",
+          "legacy": true,
+          "context_fields": [
+            "campus_id",
+            "accounting_entity_id",
+            "charge_category"
+          ],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "tenant_id",
+              "key": "tenant_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "created_at",
+              "key": "created_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "updated_at",
+              "key": "updated_at",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date-time",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "x-classification": "internal",
+                "x-retention": "school_records",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "campus_id",
+              "key": "campus_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "accounting_entity_id",
+              "key": "accounting_entity_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "charge_category",
+              "key": "charge_category",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "maxLength": 64,
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "effective_from",
+              "key": "effective_from",
+              "type": "date",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "date",
+                "x-classification": "internal",
+                "x-retention": "school_records"
+              }
+            },
+            {
+              "property": "effective_to",
+              "key": "effective_to",
+              "type": "date",
+              "nullable": true,
+              "value_schema": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          ]
+        },
+        {
+          "owner": "employee_access_invitations",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "role_bindings",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "school_employee_role_sets",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "students",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "guardians",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "guardian_links",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "guardian_contacts",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "guardian_account_invitations",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "guardian_user_bindings",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "guardian_access_grants",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "enrolments",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "programmes",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "grades",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "sections",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "object_uploads",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "admissions_consent_evidence",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "attendance_sessions",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "attendance_entries",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "assessments",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "assessment_results",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "fee_items",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "fee_assignments",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "student_charges",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "fee_payments",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "teaching_assignments",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "teacher_timetable_slots",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
+        },
+        {
+          "owner": "objects",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "clean",
+                  "quarantined",
+                  "rejected"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "owner": "job_runs",
+          "legacy": true,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "status",
+              "key": "status",
+              "type": "text",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "enum": [
+                  "queued"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slot": "command_requests.request_payload",
+      "schema": "Payload_command_requests_request_payload",
+      "keys": [
+        {
+          "key": "target_id",
+          "type": "uuid"
+        },
+        {
+          "key": "expected_version",
+          "type": "decimal"
+        },
+        {
+          "key": "actor_membership_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_version",
+          "type": "decimal"
+        },
+        {
+          "key": "school_timezone",
+          "type": "text"
+        },
+        {
+          "key": "reason",
+          "type": "text"
+        },
+        {
+          "key": "effective_on",
+          "type": "date"
+        },
+        {
+          "key": "effective_on_explicit",
+          "type": "boolean"
+        },
+        {
+          "key": "evidence_object_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_policy_id",
+          "type": "uuid"
+        },
+        {
+          "key": "school_policy_version",
+          "type": "decimal"
+        },
+        {
+          "key": "school_policy_hash",
+          "type": "text"
+        },
+        {
+          "key": "school_binding_id",
+          "type": "uuid"
+        },
+        {
+          "key": "calendar_policy_id",
+          "type": "uuid"
+        },
+        {
+          "key": "calendar_policy_version",
+          "type": "decimal"
+        },
+        {
+          "key": "calendar_policy_hash",
+          "type": "text"
+        },
+        {
+          "key": "calendar_binding_id",
+          "type": "uuid"
+        },
+        {
+          "key": "accounting_policy_id",
+          "type": "uuid"
+        },
+        {
+          "key": "accounting_policy_version",
+          "type": "decimal"
+        },
+        {
+          "key": "accounting_policy_hash",
+          "type": "text"
+        },
+        {
+          "key": "accounting_binding_id",
+          "type": "uuid"
+        },
+        {
+          "key": "verification_policy_id",
+          "type": "uuid"
+        },
+        {
+          "key": "verification_policy_version",
+          "type": "decimal"
+        },
+        {
+          "key": "verification_policy_hash",
+          "type": "text"
+        },
+        {
+          "key": "verification_binding_id",
+          "type": "uuid"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "import_rows.safe_errors",
+      "schema": "Payload_import_rows_safe_errors",
+      "keys": [
+        {
+          "key": "field_key",
+          "type": "text"
+        },
+        {
+          "key": "error_code",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    },
+    {
+      "slot": "platform_audit_records.safe_changes",
+      "schema": "Payload_platform_audit_records_safe_changes",
+      "keys": [
+        {
+          "key": "field",
+          "type": "text"
+        },
+        {
+          "key": "before_version",
+          "type": "decimal"
+        },
+        {
+          "key": "after_version",
+          "type": "decimal"
+        },
+        {
+          "key": "change_kind",
+          "type": "text"
+        }
+      ],
+      "limits": {
+        "bytes": 65536,
+        "entries": 500,
+        "text": 4000
+      },
+      "validation": "References use INV-SCOPE; numeric rules and grammar cannot widen grants; only approved registered rule catalogue entries execute."
+    }
+  ]
+}

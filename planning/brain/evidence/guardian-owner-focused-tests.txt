@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+ok 1 - Guardian purpose/restriction payloads are closed, unique, typed and require true purpose plus dated review
+  ---
+  duration_ms: 2566.1784
+  type: 'test'
+  ...
+# Subtest: Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+ok 2 - Contacts alone never grant access; tenant FK and exact verified account/link binding precede grant
+  ---
+  duration_ms: 4235.1204
+  type: 'test'
+  ...
+# Subtest: Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+ok 3 - Guardian relationship source requires actual purpose/context and returns IDs/versions without personal payload
+  ---
+  duration_ms: 2055.0227
+  type: 'test'
+  ...
+# Subtest: Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+ok 4 - Current parent revocation/review/expiry immediately denies guardian source and fresh verification cannot revive old grants
+  ---
+  duration_ms: 2096.5687
+  type: 'test'
+  ...
+# Subtest: Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+ok 5 - Guardian grants retain immutable identities, finite verification/intervals and serialized exclusive overlaps
+  ---
+  duration_ms: 1705.8364
+  type: 'test'
+  ...
+# Subtest: Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+ok 6 - Guardian link lifetime uses school-local dates and deferred validation uses originating tenant at commit
+  ---
+  duration_ms: 1854.9344
+  type: 'test'
+  ...
+# Subtest: Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+ok 7 - Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments
+  ---
+  duration_ms: 1905.9963
+  type: 'test'
+  ...
+# Subtest: Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+ok 8 - Eleven-to-twelve upgrade preserves existing guardian data and command receipt exactly, then replays cleanly
+  ---
+  duration_ms: 2041.2822
+  type: 'test'
+  ...
+# Subtest: Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+ok 9 - Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+  ---
+  duration_ms: 3357.9424
+  type: 'test'
+  ...
+# Subtest: Student personal projections/search and writes require the same scoped action/view/clearance binding
+ok 10 - Student personal projections/search and writes require the same scoped action/view/clearance binding
+  ---
+  duration_ms: 2397.1492
+  type: 'test'
+  ...
+# Subtest: Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+ok 11 - Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+  ---
+  duration_ms: 2367.5884
+  type: 'test'
+  ...
+# Subtest: Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+ok 12 - Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+  ---
+  duration_ms: 2399.457
+  type: 'test'
+  ...
+# Subtest: Student owner/alias/receipt/audit effects roll back together when event persistence fails
+ok 13 - Student owner/alias/receipt/audit effects roll back together when event persistence fails
+  ---
+  duration_ms: 2303.865
+  type: 'test'
+  ...
+# Subtest: Student transport and replay reauthorize current authority and cannot use browser bearer or CSRF bypass
+ok 14 - Student transport and replay reauthorize current authority and cannot use browser bearer or CSRF bypass
+  ---
+  duration_ms: 2211.929
+  type: 'test'
+  ...
+# Subtest: Student SQL grants default prospect and prohibit status/reference/tenant/photo/merge writes or history rewriting
+ok 15 - Student SQL grants default prospect and prohibit status/reference/tenant/photo/merge writes or history rewriting
+  ---
+  duration_ms: 2159.3379
+  type: 'test'
+  ...
+# Subtest: Student retry rejects corrupt or unregistered saved results without exposing their payload
+ok 16 - Student retry rejects corrupt or unregistered saved results without exposing their payload
+  ---
+  duration_ms: 2288.3517
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 39915.3866

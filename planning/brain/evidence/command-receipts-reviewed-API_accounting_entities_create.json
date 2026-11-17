@@ -1,0 +1,50 @@
+{
+  "task_id": "API.accounting_entities_create",
+  "task_spec_hash": "88866d1f103523fecb7e04cdff10fa94459a47f3614fee29fdc7519d1f4dd217",
+  "contract_hashes": {
+    "access-runtime.json": "f4b92a14b426ec28cf3b6739acc1603bd073868171931f3e7fee278f2165325d",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "91f045298338248ca6ef3cfcfd3c24d324027f9ef3aac949ad415920634d3b91",
+    "openapi.json": "def40d66292860ff47983a673cb039ddc72a883d45bdd1a655774f0e8cb7455f",
+    "route-guards.json": "2fa835f94bcdb02cf1261dae2729daac1b843993830ac172a3d91ffb21e48cfc",
+    "field-policy.json": "b3a5285d954593774b91db8522a552a383da09b310d20a24a5ee5a12921c08dd"
+  },
+  "build_id": "ce13a1059e6baf95fd78debcaf9bf0c7e48d6ab9d47198930edf1871ee101d6e",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "command-receipts-reviewed-unit-tests",
+    "command-receipts-reviewed-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/command-receipts-reviewed-tests.txt",
+    "planning/brain/evidence/command-receipts-reviewed-browser.txt",
+    "planning/brain/evidence/command-receipts-reviewed-openapi.txt",
+    "planning/brain/evidence/command-receipts-reviewed-contracts.txt",
+    "planning/brain/evidence/command-receipts-reviewed-plan.txt",
+    "planning/brain/evidence/command-receipts-reviewed-plan-negative.txt",
+    "planning/brain/evidence/command-receipts-reviewed-build.json",
+    "planning/brain/evidence/command-receipts-reviewed-login-desktop.png",
+    "planning/brain/evidence/command-receipts-reviewed-login-phone.png",
+    "planning/brain/evidence/command-receipts-reviewed-setup-desktop.png",
+    "planning/brain/evidence/command-receipts-reviewed-setup-phone.png",
+    "planning/brain/evidence/command-receipts-reviewed-calendar-desktop.png",
+    "planning/brain/evidence/command-receipts-reviewed-calendar-phone.png",
+    "planning/brain/evidence/command-receipts-reviewed-activation-desktop.png",
+    "planning/brain/evidence/command-receipts-reviewed-activation-phone.png",
+    "planning/brain/evidence/command-receipts-reviewed-students-desktop.png",
+    "planning/brain/evidence/command-receipts-reviewed-students-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "command-receipts-reviewed-unit-tests",
+      "command-receipts-reviewed-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-14T16:37:25.532Z"
+}

@@ -1,0 +1,71 @@
+{
+  "prior_checkpoint": "command-receipts-reviewed",
+  "migrations": [
+    {
+      "file": "database/migrations/0001_foundation.sql",
+      "before": "6ee163387a3a469a52088b877e1e0ed0dc984cd0c8270de7c4aa9bb7052e701d",
+      "after": "6ee163387a3a469a52088b877e1e0ed0dc984cd0c8270de7c4aa9bb7052e701d",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0002_identity.sql",
+      "before": "4823b81f958843ccd00977ef5dd2155eb33ea09bf0b55a481e3ac883832e25c2",
+      "after": "4823b81f958843ccd00977ef5dd2155eb33ea09bf0b55a481e3ac883832e25c2",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0003_access.sql",
+      "before": "dc22fc8d55710a09acc4be6e4614de63483f835f457fd98cab97de91554fc156",
+      "after": "dc22fc8d55710a09acc4be6e4614de63483f835f457fd98cab97de91554fc156",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0004_onboarding.sql",
+      "before": "56cb114ca53ecb4aa368d96464f477bd03009dcc495ba7b5bc52af3236df03c6",
+      "after": "56cb114ca53ecb4aa368d96464f477bd03009dcc495ba7b5bc52af3236df03c6",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0005_command_foundation.sql",
+      "before": "4741f9bb9875bda023e80d47213a5da57c87a2f92521b30234e8994d80f76419",
+      "after": "4741f9bb9875bda023e80d47213a5da57c87a2f92521b30234e8994d80f76419",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0006_setup_authority.sql",
+      "before": "73bf133d867b2dd291623bd505e3ae5b1b3971815db2985bececb38c03a32e2c",
+      "after": "73bf133d867b2dd291623bd505e3ae5b1b3971815db2985bececb38c03a32e2c",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0007_calendar_foundation.sql",
+      "before": "049bdd5c3459734098e1c396f1d6985cfd259fccc96931024d624e80c30de35a",
+      "after": "049bdd5c3459734098e1c396f1d6985cfd259fccc96931024d624e80c30de35a",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0008_execution_foundation.sql",
+      "before": "2eaae8a3f82a4ed75047a2acd74456feebbc9ae12621dc2e2ac646569de13a2e",
+      "after": "2eaae8a3f82a4ed75047a2acd74456feebbc9ae12621dc2e2ac646569de13a2e",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0009_activation.sql",
+      "before": "7c6795ff82442d1849c76817246a051cfad57dacf66b3d30e1cdfb9d73d35859",
+      "after": "7c6795ff82442d1849c76817246a051cfad57dacf66b3d30e1cdfb9d73d35859",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0010_registry_foundation.sql",
+      "before": "d23149f974250c0561301296e677b2933e60a161bdb40e07c48c145001ef07db",
+      "after": "d23149f974250c0561301296e677b2933e60a161bdb40e07c48c145001ef07db",
+      "unchanged": true
+    },
+    {
+      "file": "database/migrations/0011_student_owner.sql",
+      "before": "cd6995ecaf3d5572293fa4721046304d38cda649a9361ba54088ad8c3d315b41",
+      "after": "cd6995ecaf3d5572293fa4721046304d38cda649a9361ba54088ad8c3d315b41",
+      "unchanged": true
+    }
+  ]
+}

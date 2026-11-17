@@ -1,0 +1,27 @@
+{
+  "reviewer": "Codex implementation review",
+  "reviewed_at": "2026-10-14T16:35:18.990Z",
+  "reason": "Closed released-owner saved-result grammar and explicit legacy replay; opaque command result/request JSON excluded from generic staff/author/export projection. No SQL/API/UI expansion or domain approval.",
+  "files": [
+    {
+      "file": "implementation-schema.json",
+      "before": "f215859f5e74a7fe29b01d674e0564dd5609c3e11a578d319dd097827d61d665",
+      "after": "91f045298338248ca6ef3cfcfd3c24d324027f9ef3aac949ad415920634d3b91"
+    },
+    {
+      "file": "openapi.json",
+      "before": "bfcba8e79c017eca6b403109ed968f6da21f60e874290abcf99405d468b150b9",
+      "after": "def40d66292860ff47983a673cb039ddc72a883d45bdd1a655774f0e8cb7455f"
+    },
+    {
+      "file": "field-policy.json",
+      "before": "7cac7a9c4dcb56263025dd75acee14392b16d040a054d9de478a480d0ec84dcd",
+      "after": "b3a5285d954593774b91db8522a552a383da09b310d20a24a5ee5a12921c08dd"
+    },
+    {
+      "file": "payload-registry.json",
+      "before": "0327dbc0ef41b2459cc9c2ba49bd12f6a89eb1b1079fc2e5df2ccb96c027103f",
+      "after": "1594a9a7f33f086d6ff57a81dc8a6e73ba36a1e46e11af1d80e9ebb8d5f4131c"
+    }
+  ]
+}

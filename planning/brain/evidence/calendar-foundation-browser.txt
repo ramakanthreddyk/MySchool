@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: Desktop and phone browser: managed login, tenant display, revocation and logout
+ok 1 - Desktop and phone browser: managed login, tenant display, revocation and logout
+  ---
+  duration_ms: 11604.4965
+  type: 'test'
+  ...
+# Subtest: Desktop/phone setup forms: lost-response retry, draft/version conflict, modules, deep guards and logout
+ok 2 - Desktop/phone setup forms: lost-response retry, draft/version conflict, modules, deep guards and logout
+  ---
+  duration_ms: 16813.3332
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30221.2199

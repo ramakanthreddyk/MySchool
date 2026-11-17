@@ -1,0 +1,43 @@
+{
+  "task_id": "BASE.rbac",
+  "task_spec_hash": "2ce33c3a0b936ef3bf4af74925b07035ba2428bc6fc4b6a3e456968ed65c0826",
+  "contract_hashes": {
+    "access-runtime.json": "9cbfc321000c18453354c49fc88bac6be50bb62a4a08effc8bb5682509d70185",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "7c7e847719384f9fbe8a09fc28d5a62fc514ced9d92b3667195318ab7878a7be",
+    "openapi.json": "01979418f24a2885872470f848fc39b19fa4b43a5f64c5f0fc64286bbbec8a70",
+    "route-guards.json": "ed580f7bef32f4cba56a473081880722010126c490bb1e2daf47b96457079e12",
+    "field-policy.json": "384eefa8ef93eb9ac476ccf1b1748ec41c58c8bcb32ad3a06934132197bee066"
+  },
+  "build_id": "5b01b75e5991e06cf7705f676969eed4a8eb9b7c1e9c9cdf9db3c620c10d34c9",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "calendar-owner-unit-tests",
+    "calendar-owner-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/calendar-owner-tests.txt",
+    "planning/brain/evidence/calendar-owner-browser.txt",
+    "planning/brain/evidence/calendar-owner-openapi.txt",
+    "planning/brain/evidence/calendar-owner-build.json",
+    "planning/brain/evidence/calendar-owner-login-desktop.png",
+    "planning/brain/evidence/calendar-owner-login-phone.png",
+    "planning/brain/evidence/calendar-owner-setup-desktop.png",
+    "planning/brain/evidence/calendar-owner-setup-phone.png",
+    "planning/brain/evidence/calendar-owner-calendar-desktop.png",
+    "planning/brain/evidence/calendar-owner-calendar-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "calendar-owner-unit-tests",
+      "calendar-owner-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex",
+  "reviewed_at": "2026-10-14T03:33:19.562Z"
+}

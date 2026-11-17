@@ -1,0 +1,164 @@
+batch_id: phase1-admin-foundation-2026-10-23
+status: partial
+completed_tasks: []
+in_progress_tasks:
+  - task_id: T003
+    completed_subtasks:
+      - Verified signed-provider assurance reaches existing strong onboarding gate.
+      - Reviewed operator onboarding consumes canonical typed request/result.
+      - Stable retry, independent owner login and access-loss disposal verified on desktop/phone.
+    remaining: Full school setup/activation journey with actual owner policy/capability prerequisites.
+blocked_tasks: []
+pending_scope:
+  - T004-T006 employee invitation, verified identity binding and role management
+  - T007-T012 student/enrolment completion, attendance acceptance and published academic results
+  - T013-T017 school fees, optional fee mapping, manual payments and receipts
+  - T018-T021 actual guardian proof journey and parent academic/financial views
+  - T022-T024 full Phase 1 acceptance and gap closure
+files_changed:
+  T003:
+    - file: backend/auth/config.mjs
+      change_type: modified
+      description: Validate explicit disjoint provider assurance identifiers.
+    - file: backend/auth/oidc.mjs
+      change_type: modified
+      description: Map verified fresh ACR claims without trusting AMR or browser input.
+    - file: backend/auth/store.mjs
+      change_type: modified
+      description: Persist trusted assurance on session creation and audit login.
+    - file: database/access.mjs
+      change_type: modified
+      description: Grant session auth_level INSERT only, not UPDATE.
+    - file: frontend/onboarding.js
+      change_type: created
+      description: Reviewed operator form with immutable uncertain-request retry and disposal.
+    - file: frontend/app.js
+      change_type: modified
+      description: Gate and dispose onboarding consumer from current operator session.
+    - file: frontend/index.html
+      change_type: modified
+      description: Initially hidden operator onboarding mount.
+    - file: frontend/server.mjs
+      change_type: modified
+      description: Serve canonical onboarding route and module without a generic filesystem surface.
+    - file: frontend/api-client.js
+      change_type: modified
+      description: Existing canonical onboarding request with cookies and stable caller key.
+    - file: scripts/generate-identity-client.mjs
+      change_type: modified
+      description: Include canonical onboarding models/route and typed method.
+    - file: planning/contracts/Finalize-Delivery-Plan.cjs
+      change_type: modified
+      description: Supply existing onboarding input as required OpenAPI request body.
+    - file: planning/contracts/openapi.json
+      change_type: modified
+      description: Canonically regenerated requestBody only.
+    - file: planning/contracts/implementation-tasks.json
+      change_type: modified
+      description: Canonical specification hashes and evidence review states regenerated.
+    - file: frontend/api-routes.js
+      change_type: modified
+      description: Generated onboarding route.
+    - file: frontend/api-types.d.ts
+      change_type: modified
+      description: Generated onboarding input/result and transport method types.
+    - file: tests/auth.test.mjs
+      change_type: modified
+      description: Configuration, freshness, signature and runtime assurance tests.
+    - file: tests/onboarding.test.mjs
+      change_type: modified
+      description: Use real signed strong fixture login rather than SQL session promotion.
+    - file: tests/helpers/auth-fixture.mjs
+      change_type: modified
+      description: Explicit optional test-provider assurance configuration.
+    - file: tests/helpers/onboarding-fixture.mjs
+      change_type: created
+      description: Isolated synthetic independent ownership prerequisites.
+    - file: tests/onboarding-client.test.mjs
+      change_type: created
+      description: Canonical request shape/route/key verification.
+    - file: tests/browser/onboarding.test.mjs
+      change_type: created
+      description: Desktop and phone actual HTTP/database onboarding and access-loss journey.
+    - file: .env.example
+      change_type: modified
+      description: Disabled provider-reviewed assurance mapping examples; no credentials provisioned.
+    - file: README.md
+      change_type: modified
+      description: Development-only scope, assurance semantics and restricted onboarding behavior.
+upstream_artifacts_consumed:
+  T003:
+    - artifact: planning/60_Phase1_School_ERP_Plan.md
+      used_for: REQ-001, REQ-002, REQ-009 and REQ-010 boundaries.
+    - artifact: planning/contracts/openapi.json
+      used_for: Existing operator onboarding request/result and session cookie contract.
+    - artifact: PROJECT_BRAIN.md
+      used_for: Preserve policy gates, migrations and development-only environment boundary.
+evidence_mapping:
+  T003:
+    - upstream: REQ-001 and Plan 2.1
+      output: backend/auth/oidc.mjs and frontend/onboarding.js
+      evidence: tests/auth.test.mjs, tests/onboarding.test.mjs and tests/browser/onboarding.test.mjs
+traceability:
+  - requirement: REQ-001
+    plan_item: "2.1"
+    task: T003
+    files: [backend/auth/oidc.mjs, backend/access/onboarding.mjs, frontend/onboarding.js]
+    status: partial
+  - requirement: REQ-009
+    plan_item: "2.1"
+    task: T003
+    files: [frontend/onboarding.js, tests/browser/onboarding.test.mjs]
+    status: partial
+  - requirement: REQ-010
+    plan_item: "2.1"
+    task: T003
+    files: [tests/helpers/auth-fixture.mjs, tests/helpers/onboarding-fixture.mjs]
+    status: respected_no_infrastructure_setup
+required_endpoints:
+  - method: POST
+    path: /api/v1/platform/organisations/onboard
+    source: canonical OpenAPI
+    status: implemented_existing_endpoint_consumer_verified
+endpoint_probes:
+  - method: POST
+    path: /api/v1/platform/organisations/onboard
+    status: 200
+    result: PASS
+    notes: Signed strong fixture operator; actual isolated SQL; same-key replay returns one committed owner effect.
+protocol_violation: false
+errors: []
+warnings:
+  - severity: HIGH
+    message: Phase 1 is incomplete. No complete T003 or broad API/DB task acceptance is asserted.
+  - severity: HIGH
+    message: Provider and independent review/operator prerequisites are synthetic fixtures; no real approvals or environment configured.
+  - severity: MEDIUM
+    message: Older calendar and guardian-link browser timeouts were not revalidated by this new browser scenario.
+test_results:
+  T003:
+    command: npm test
+    passed: 109
+    failed: 0
+    skipped: 0
+    failures: []
+  browser:
+    command: node --test tests/browser/onboarding.test.mjs
+    passed: 1
+    failed: 0
+    skipped: 0
+    failures: []
+    viewports: [1280x900, 360x800]
+  contracts:
+    commands:
+      - npm run contracts:parse
+      - node planning/contracts/Validate-Implementation-Contracts.cjs
+    result: PASS
+migrations:
+  added: []
+  modified: []
+environment:
+  live_database_or_server_configured: false
+  frontend_deployed: false
+  test_database: isolated_PGlite
+  provider: signed_isolated_fixture

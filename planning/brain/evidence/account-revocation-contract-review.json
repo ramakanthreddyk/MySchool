@@ -1,0 +1,1039 @@
+{
+  "review_date": "2026-10-20",
+  "reviewer": "Codex technical implementation review",
+  "scope": "Exact account revocation/list, private case state and permanent exact-pair purpose invalidation; no business approval or runtime acceptance",
+  "baseline_review": "evidence/account-binding-contract-review.json",
+  "baseline_hashes_verified": true,
+  "contracts": [
+    {
+      "file": "access-runtime.json",
+      "before_sha256": "ff81fbc2b672c570d30a3070f53817d71081165b5417cb5198bc038b5fad5baf",
+      "after_sha256": "48d6c2c1372b9b82a264a86596610f6d42b9b90ed19c99e6222ed8312be47669",
+      "changes": [
+        {
+          "path": "/migrations",
+          "before": [
+            "0003_access.sql",
+            "0004_onboarding.sql",
+            "0005_command_foundation.sql",
+            "0006_setup_authority.sql",
+            "0007_calendar_foundation.sql",
+            "0008_execution_foundation.sql",
+            "0009_activation.sql",
+            "0012_guardian_authority.sql",
+            "0013_guardian_staff.sql",
+            "0014_pending_guardian_links.sql",
+            "0015_academic_setup.sql",
+            "0016_evidence_transport.sql",
+            "0017_guardian_link_verification.sql",
+            "0018_contact_verification.sql",
+            "0019_guardian_link_lifecycle.sql",
+            "0020_account_invitations.sql",
+            "0021_account_binding.sql"
+          ],
+          "after": [
+            "0003_access.sql",
+            "0004_onboarding.sql",
+            "0005_command_foundation.sql",
+            "0006_setup_authority.sql",
+            "0007_calendar_foundation.sql",
+            "0008_execution_foundation.sql",
+            "0009_activation.sql",
+            "0012_guardian_authority.sql",
+            "0013_guardian_staff.sql",
+            "0014_pending_guardian_links.sql",
+            "0015_academic_setup.sql",
+            "0016_evidence_transport.sql",
+            "0017_guardian_link_verification.sql",
+            "0018_contact_verification.sql",
+            "0019_guardian_link_lifecycle.sql",
+            "0020_account_invitations.sql",
+            "0021_account_binding.sql",
+            "0022_account_revocation.sql"
+          ]
+        },
+        {
+          "path": "/account_binding/remaining",
+          "before": "Binding revoke/renewal, purpose grants/portal and final functional/database/browser/identity-document acceptance; stricter binding-source SQL requires legacy fixture maintenance at final testing",
+          "after": "Binding renewal, purpose grants/portal and final functional/database/browser/identity-document acceptance; legacy fixture maintenance"
+        },
+        {
+          "path": "/account_revocation",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "operations": [
+              "guardian_account_bindings",
+              "guardian_account_revoke"
+            ],
+            "migration": "0022_account_revocation.sql",
+            "authority": "Current organisation safeguarding same-binding revoke/view/personal/contact/account clearance, actual MFA/capability and independent D11 revocation policy; exact trusted principal",
+            "effect": "Exact active binding to revoked; unchanged identity proof/stamp; permanent invalidation of every actual guardian/member unrevoked purpose grant, atomic history/audit/events/receipt; no restoration",
+            "remaining": "Renewal/append-only proof generations, purpose/portal and final runtime acceptance"
+          }
+        }
+      ]
+    },
+    {
+      "file": "auth-web.json",
+      "before_sha256": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+      "after_sha256": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+      "changes": []
+    },
+    {
+      "file": "implementation-schema.json",
+      "before_sha256": "1a2c5470e11e06073a9881ca91722c027c97c01021fa212bf298d6c4a8eceb69",
+      "after_sha256": "66272248c828df86499d67add3e6ba28285963d42881520c2df3093c41c4e3ae",
+      "changes": [
+        {
+          "path": "/tables/[name=guardian_user_bindings]/implementation_constraints/[id=guardian.binding.revocation]",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "id": "guardian.binding.revocation",
+            "kind": "owner_deferred_constraint",
+            "expression": "Reviewed exact active-to-revoked command/version/audit; original verified_at and private proof immutable; no unrevoked actual guardian/member purpose grants at commit; renewal remains gated",
+            "contract": "50_Account_Revocation.md"
+          }
+        }
+      ]
+    },
+    {
+      "file": "openapi.json",
+      "before_sha256": "09d0bf3527b0fd99902c58f98baf8f8097bab1959bc666bc29da99edc393570f",
+      "after_sha256": "3c7564d56dfb1feeb874f715e8eb4f8bd51a70904c2f7165e36f3ffb9d1c3166",
+      "changes": [
+        {
+          "path": "/paths/~1api~1v1~1tenants~1{tenantId}~1guardians~1{id}~1account-claims/get/x-implementation-stage",
+          "before": "Reviewed independent account binding only; purpose/portal and binding lifecycle remain separate",
+          "after": "Reviewed independent account binding only; purpose/portal and binding revocation remain separate; renewal gated"
+        },
+        {
+          "path": "/paths/~1api~1v1~1tenants~1{tenantId}~1guardians~1{id}~1account-claims~1{invitationId}~1evidence/get/x-implementation-stage",
+          "before": "Reviewed independent account binding only; purpose/portal and binding lifecycle remain separate",
+          "after": "Reviewed independent account binding only; purpose/portal and binding revocation remain separate; renewal gated"
+        },
+        {
+          "path": "/paths/~1api~1v1~1tenants~1{tenantId}~1guardians~1{id}~1account-claims~1{invitationId}~1bind-account/post/x-implementation-stage",
+          "before": "Reviewed independent account binding only; purpose/portal and binding lifecycle remain separate",
+          "after": "Reviewed independent account binding only; purpose/portal and binding revocation remain separate; renewal gated"
+        },
+        {
+          "path": "/paths/~1api~1v1~1tenants~1{tenantId}~1guardians~1{id}~1account-bindings",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "get": {
+              "operationId": "guardian_account_bindings",
+              "tags": [
+                "infrastructure"
+              ],
+              "security": [
+                {
+                  "browserSession": []
+                }
+              ],
+              "parameters": [
+                {
+                  "name": "tenantId",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                {
+                  "name": "id",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "INV-ACCESS and document 19 owner scope checks",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/AccountBindings"
+                      }
+                    }
+                  }
+                },
+                "400": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "401": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "403": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "404": {
+                  "description": "Safe denial",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "409": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "412": {
+                  "description": "Stale version; no owner effect",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "422": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "429": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "503": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                }
+              },
+              "x-permission": "guardians.revoke-account",
+              "x-guards": [
+                "G-SESSION",
+                "G-MEMBERSHIP",
+                "G-CONTEXT",
+                "G-ACTION",
+                "G-FIELD",
+                "G-CAPABILITY",
+                "G-POLICY"
+              ],
+              "x-consumers": [
+                "F03.guardians"
+              ],
+              "x-capability": "students.guardians.revoke-account",
+              "x-field-permissions": [
+                "guardians.view.personal",
+                "guardian_contacts.view.personal",
+                "guardians.view.account"
+              ],
+              "x-implementation-stage": "Immediate account revocation with permanent exact-pair purpose invalidation; renewal remains gated"
+            }
+          }
+        },
+        {
+          "path": "/paths/~1api~1v1~1tenants~1{tenantId}~1guardians~1{id}~1account-bindings~1{bindingId}~1revoke",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "post": {
+              "operationId": "guardian_account_revoke",
+              "tags": [
+                "infrastructure"
+              ],
+              "security": [
+                {
+                  "browserSession": []
+                }
+              ],
+              "parameters": [
+                {
+                  "name": "tenantId",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                {
+                  "name": "id",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                {
+                  "name": "bindingId",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                {
+                  "name": "Idempotency-Key",
+                  "in": "header",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "minLength": 16,
+                    "maxLength": 100
+                  }
+                },
+                {
+                  "name": "If-Match",
+                  "in": "header",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "pattern": "^\"[0-9]+\"$"
+                  }
+                },
+                {
+                  "name": "Origin",
+                  "in": "header",
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "name": "X-Requested-With",
+                  "in": "header",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "const": "MySchool"
+                  }
+                },
+                {
+                  "name": "If-Match",
+                  "in": "header",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "pattern": "^\"[1-9][0-9]*\"$"
+                  },
+                  "description": "Exact binding version"
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "INV-ACCESS and document 19 owner scope checks",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/AccountInvitationReceipt"
+                      }
+                    }
+                  },
+                  "headers": {
+                    "ETag": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "400": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "401": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "403": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "404": {
+                  "description": "Safe denial",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "409": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "412": {
+                  "description": "Stale version; no owner effect",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "422": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "429": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                },
+                "503": {
+                  "description": "Common safe platform error; adapter ingress keeps its signed-wire response contract",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Error"
+                      }
+                    }
+                  }
+                }
+              },
+              "x-permission": "guardians.revoke-account",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "$ref": "#/components/schemas/AccountInvitationRevoke"
+                    }
+                  }
+                }
+              },
+              "x-guards": [
+                "G-SESSION",
+                "G-MEMBERSHIP",
+                "G-CONTEXT",
+                "G-ACTION",
+                "G-FIELD",
+                "G-CAPABILITY",
+                "G-POLICY",
+                "G-RETRY",
+                "G-WORKFLOW"
+              ],
+              "x-consumers": [
+                "F03.guardians"
+              ],
+              "x-capability": "students.guardians.revoke-account",
+              "x-field-permissions": [
+                "guardians.view.personal",
+                "guardian_contacts.view.personal",
+                "guardians.view.account"
+              ],
+              "x-implementation-stage": "Immediate account revocation with permanent exact-pair purpose invalidation; renewal remains gated"
+            }
+          }
+        },
+        {
+          "path": "/components/schemas/AccountBindingCases/properties/items/items/properties/status/enum",
+          "before": [
+            "pending_review",
+            "bound"
+          ],
+          "after": [
+            "pending_review",
+            "bound",
+            "revoked"
+          ]
+        },
+        {
+          "path": "/components/schemas/AccountBindings",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "version",
+                    "status",
+                    "account_label"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "status": {
+                      "enum": [
+                        "active",
+                        "revoked"
+                      ]
+                    },
+                    "account_label": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "x-classification": "personal",
+                      "x-permission": "guardians.view.account"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "file": "operations.json",
+      "before_sha256": "842b10c886775d0ebd44962c8012699eef09b60af80cbbe6a5ec1fa13abe2f76",
+      "after_sha256": "efbe177f467ad5786da36bf9385031339f14aee9b53a9684c28d848f1f27b1e7",
+      "changes": [
+        {
+          "path": "/operations/[id=guardian_account_cases]/rbac_relations",
+          "before": "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope; Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution; Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required; Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence; New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation/revocation remain gated; Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment",
+          "after": "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope; Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution; Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required; Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence; New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation remain gated; revocation uses a separate reviewed owner; Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+        },
+        {
+          "path": "/operations/[id=guardian_account_cases]/implementation_prerequisites/requirements",
+          "before": [
+            "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope",
+            "Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution",
+            "Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required",
+            "Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence",
+            "New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation/revocation remain gated",
+            "Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+          ],
+          "after": [
+            "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope",
+            "Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution",
+            "Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required",
+            "Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence",
+            "New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation remain gated; revocation uses a separate reviewed owner",
+            "Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+          ]
+        },
+        {
+          "path": "/operations/[id=guardian_account_evidence]/rbac_relations",
+          "before": "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope; Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution; Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required; Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence; New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation/revocation remain gated; Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment",
+          "after": "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope; Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution; Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required; Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence; New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation remain gated; revocation uses a separate reviewed owner; Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+        },
+        {
+          "path": "/operations/[id=guardian_account_evidence]/implementation_prerequisites/requirements",
+          "before": [
+            "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope",
+            "Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution",
+            "Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required",
+            "Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence",
+            "New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation/revocation remain gated",
+            "Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+          ],
+          "after": [
+            "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope",
+            "Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution",
+            "Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required",
+            "Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence",
+            "New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation remain gated; revocation uses a separate reviewed owner",
+            "Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+          ]
+        },
+        {
+          "path": "/operations/[id=guardian_account_bind]/rbac_relations",
+          "before": "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope; Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution; Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required; Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence; New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation/revocation remain gated; Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment",
+          "after": "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope; Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution; Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required; Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence; New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation remain gated; revocation uses a separate reviewed owner; Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+        },
+        {
+          "path": "/operations/[id=guardian_account_bind]/implementation_prerequisites/requirements",
+          "before": [
+            "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope",
+            "Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution",
+            "Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required",
+            "Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence",
+            "New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation/revocation remain gated",
+            "Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+          ],
+          "after": [
+            "Current organisation safeguarding same-binding bind-account/view/personal/contact personal plus separate guardians.view.account; actual related-school denials, current capability/MFA and separately provisioned exact evidence principal permission/capability/organisation scope",
+            "Current claimed invitation, original live issuer session/authority/D11 approval and exact guardian/contact proof/account identity versions; current active actual claimed member/user, never request-authored account IDs or contact/link evidence substitution",
+            "Independent shared organisation (membership-unbound) registry.guardian_account_evidence/D11 guardian_evidence_v1 profile and registry.guardian_account_binding/D11 guardian_account_binding_v1 profile: explicit independent_document_review, actual auth, bounded claim/scan age; human identity attestation required",
+            "Account-specific immutable object source/digest, finalized restricted clean scan/current provenance and reviewer download after latest scan; deciding user differs from issuer, claimant and evidence uploader; claimant cannot upload identity evidence",
+            "New exact guardian_user_bindings pair only with immutable private proof/command attribution and server verified_at; atomic binding/proof/audit/event/closed id-version receipt; stable key/claim If-Match and current replay authority/source/policy/clean proof; renewal/reactivation remain gated; revocation uses a separate reviewed owner",
+            "Private bounded account-case labels with separate field permission and responsive in-memory controls; bound invitation cancellation is gated, pending evidence closes after binding; no member/user/role/channel/purpose/portal assignment"
+          ]
+        },
+        {
+          "path": "/operations/[id=guardian_account_bindings]",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "id": "guardian_account_bindings",
+            "module": "shared",
+            "table": null,
+            "method": "get",
+            "path": "/api/v1/tenants/{tenantId}/guardians/{id}/account-bindings",
+            "permission": "guardians.revoke-account",
+            "request": null,
+            "response": "AccountBindings",
+            "transaction": "INV-ACCESS and document 19 owner scope checks",
+            "consumers": [
+              {
+                "id": "F03.guardians",
+                "kind": "ui_screen",
+                "route": "/tenants/:tenantId/admin/guardians"
+              }
+            ],
+            "guards": [
+              "G-SESSION",
+              "G-MEMBERSHIP",
+              "G-CONTEXT",
+              "G-ACTION",
+              "G-FIELD",
+              "G-CAPABILITY",
+              "G-POLICY"
+            ],
+            "rbac_relations": "Current organisation safeguarding same-binding guardian revoke-account/view/personal/contact-personal/account-field clearance, actual related-school denials, current capability and MFA/strong session; exact separately provisioned trusted principal permission/capability/organisation scope; Independent current registry.guardian_account_revocation/D11 guardian_account_revocation_v1 closed profile: schema_version=1, profile, required_auth=mfa|strong; current evidence approval if present; no role/policy/principal seeded; Actual binding guardian/member identity is immutable and derived server-side. Revocation works for inactive guardian/member and expired original invitation or issuer session; no old invitation/proof dependency can prevent withdrawal; Active-to-revoked only; exact binding If-Match and stable key, strict reason-only input, unchanged original verified_at and immutable proof. Current authority and pinned policy plus no remaining exact-pair grants on replay; no repeated effects; Every unrevoked grant for the actual guardian/member pair, including future/expired grants across all actual guardian links, permanently revoked with access-version/history/audit/events in the same SERIALIZABLE binding/command/result transaction; unrelated pairs excluded; Forward SQL requires exact completed audited revoke command and no retained unrevoked pair grants at commit; renewal and restoration remain physically gated. Private bounded account labels only, no member/evidence/provider IDs; no role/purpose/portal grants; Responsive current-version reason/decision controls reuse generated typed routes, pin unknown-result retries and clear/abort private state on context/session/view/access loss",
+            "service_or_ui": "One operation implementation/client; distinct scoped parent-child read paths are intentional views, not duplicate ledgers",
+            "evaluation": [
+              "authorized projection",
+              "forbidden role",
+              "wrong tenant",
+              "wrong relation",
+              "field masking",
+              "pagination",
+              "revoked authority"
+            ],
+            "capability": "students.guardians.revoke-account",
+            "async": false,
+            "implementation_prerequisites": {
+              "tables": [
+                "guardian_user_bindings",
+                "guardian_access_grants",
+                "guardian_links",
+                "guardians",
+                "tenant_memberships",
+                "users",
+                "sessions",
+                "schools",
+                "students",
+                "service_principals",
+                "policy_versions",
+                "policy_bindings",
+                "workflow_instances",
+                "command_requests",
+                "audit_records",
+                "outbox_events"
+              ],
+              "requirements": [
+                "Current organisation safeguarding same-binding guardian revoke-account/view/personal/contact-personal/account-field clearance, actual related-school denials, current capability and MFA/strong session; exact separately provisioned trusted principal permission/capability/organisation scope",
+                "Independent current registry.guardian_account_revocation/D11 guardian_account_revocation_v1 closed profile: schema_version=1, profile, required_auth=mfa|strong; current evidence approval if present; no role/policy/principal seeded",
+                "Actual binding guardian/member identity is immutable and derived server-side. Revocation works for inactive guardian/member and expired original invitation or issuer session; no old invitation/proof dependency can prevent withdrawal",
+                "Active-to-revoked only; exact binding If-Match and stable key, strict reason-only input, unchanged original verified_at and immutable proof. Current authority and pinned policy plus no remaining exact-pair grants on replay; no repeated effects",
+                "Every unrevoked grant for the actual guardian/member pair, including future/expired grants across all actual guardian links, permanently revoked with access-version/history/audit/events in the same SERIALIZABLE binding/command/result transaction; unrelated pairs excluded",
+                "Forward SQL requires exact completed audited revoke command and no retained unrevoked pair grants at commit; renewal and restoration remain physically gated. Private bounded account labels only, no member/evidence/provider IDs; no role/purpose/portal grants",
+                "Responsive current-version reason/decision controls reuse generated typed routes, pin unknown-result retries and clear/abort private state on context/session/view/access loss"
+              ]
+            }
+          }
+        },
+        {
+          "path": "/operations/[id=guardian_account_revoke]",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "id": "guardian_account_revoke",
+            "module": "shared",
+            "table": null,
+            "method": "post",
+            "path": "/api/v1/tenants/{tenantId}/guardians/{id}/account-bindings/{bindingId}/revoke",
+            "permission": "guardians.revoke-account",
+            "request": "AccountInvitationRevoke",
+            "response": "AccountInvitationReceipt",
+            "transaction": "INV-ACCESS and document 19 owner scope checks",
+            "consumers": [
+              {
+                "id": "F03.guardians",
+                "kind": "ui_screen",
+                "route": "/tenants/:tenantId/admin/guardians"
+              }
+            ],
+            "guards": [
+              "G-SESSION",
+              "G-MEMBERSHIP",
+              "G-CONTEXT",
+              "G-ACTION",
+              "G-FIELD",
+              "G-CAPABILITY",
+              "G-POLICY",
+              "G-RETRY",
+              "G-WORKFLOW"
+            ],
+            "rbac_relations": "Current organisation safeguarding same-binding guardian revoke-account/view/personal/contact-personal/account-field clearance, actual related-school denials, current capability and MFA/strong session; exact separately provisioned trusted principal permission/capability/organisation scope; Independent current registry.guardian_account_revocation/D11 guardian_account_revocation_v1 closed profile: schema_version=1, profile, required_auth=mfa|strong; current evidence approval if present; no role/policy/principal seeded; Actual binding guardian/member identity is immutable and derived server-side. Revocation works for inactive guardian/member and expired original invitation or issuer session; no old invitation/proof dependency can prevent withdrawal; Active-to-revoked only; exact binding If-Match and stable key, strict reason-only input, unchanged original verified_at and immutable proof. Current authority and pinned policy plus no remaining exact-pair grants on replay; no repeated effects; Every unrevoked grant for the actual guardian/member pair, including future/expired grants across all actual guardian links, permanently revoked with access-version/history/audit/events in the same SERIALIZABLE binding/command/result transaction; unrelated pairs excluded; Forward SQL requires exact completed audited revoke command and no retained unrevoked pair grants at commit; renewal and restoration remain physically gated. Private bounded account labels only, no member/evidence/provider IDs; no role/purpose/portal grants; Responsive current-version reason/decision controls reuse generated typed routes, pin unknown-result retries and clear/abort private state on context/session/view/access loss",
+            "service_or_ui": "One operation implementation/client; distinct scoped parent-child read paths are intentional views, not duplicate ledgers",
+            "evaluation": [
+              "authorized effect",
+              "forbidden role",
+              "wrong tenant",
+              "wrong school/entity",
+              "invalid payload/type",
+              "stale version",
+              "invalid transition",
+              "duplicate same key",
+              "changed same key",
+              "worker/provider uncertain outcome"
+            ],
+            "capability": "students.guardians.revoke-account",
+            "async": false,
+            "implementation_prerequisites": {
+              "tables": [
+                "guardian_user_bindings",
+                "guardian_access_grants",
+                "guardian_links",
+                "guardians",
+                "tenant_memberships",
+                "users",
+                "sessions",
+                "schools",
+                "students",
+                "service_principals",
+                "policy_versions",
+                "policy_bindings",
+                "workflow_instances",
+                "command_requests",
+                "audit_records",
+                "outbox_events"
+              ],
+              "requirements": [
+                "Current organisation safeguarding same-binding guardian revoke-account/view/personal/contact-personal/account-field clearance, actual related-school denials, current capability and MFA/strong session; exact separately provisioned trusted principal permission/capability/organisation scope",
+                "Independent current registry.guardian_account_revocation/D11 guardian_account_revocation_v1 closed profile: schema_version=1, profile, required_auth=mfa|strong; current evidence approval if present; no role/policy/principal seeded",
+                "Actual binding guardian/member identity is immutable and derived server-side. Revocation works for inactive guardian/member and expired original invitation or issuer session; no old invitation/proof dependency can prevent withdrawal",
+                "Active-to-revoked only; exact binding If-Match and stable key, strict reason-only input, unchanged original verified_at and immutable proof. Current authority and pinned policy plus no remaining exact-pair grants on replay; no repeated effects",
+                "Every unrevoked grant for the actual guardian/member pair, including future/expired grants across all actual guardian links, permanently revoked with access-version/history/audit/events in the same SERIALIZABLE binding/command/result transaction; unrelated pairs excluded",
+                "Forward SQL requires exact completed audited revoke command and no retained unrevoked pair grants at commit; renewal and restoration remain physically gated. Private bounded account labels only, no member/evidence/provider IDs; no role/purpose/portal grants",
+                "Responsive current-version reason/decision controls reuse generated typed routes, pin unknown-result retries and clear/abort private state on context/session/view/access loss"
+              ]
+            }
+          }
+        },
+        {
+          "path": "/permissions/[key=guardians.revoke-account]",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "key": "guardians.revoke-account",
+            "module": "F03",
+            "action": "revoke-account",
+            "roles": [
+              "safeguarding_reviewer"
+            ],
+            "scope": "Current organisation same-binding guardian revoke/view/personal/contact personal and guardians.view.account; all actual related-school denials win; actual MFA/current capability/independent D11 policy. Eligibility does not assign authority.",
+            "principal_types": [
+              "authenticated_human"
+            ],
+            "guard_contract": "G-ACTION",
+            "template_status": "eligible role templates, not an automatic permission assignment"
+          }
+        }
+      ]
+    },
+    {
+      "file": "modules-ui.json",
+      "before_sha256": "73fb4e79910cba4d15f72d944aa2dd5230045c59eb19e86da6f40611796c9859",
+      "after_sha256": "60b309cebb4e4b2ca0d1f795058060bf97e73ff98d60c4bb83b7dece303463c0",
+      "changes": [
+        {
+          "path": "/screens/[id=F03.guardians]/operations",
+          "before": [
+            "guardians_list",
+            "guardians_view",
+            "guardians_create",
+            "guardians_edit",
+            "guardians_verify-contact",
+            "guardians_guardian_contacts_list",
+            "guardians_guardian_links_list",
+            "guardian_contacts_evidence_list",
+            "object_upload",
+            "object_complete",
+            "object_download",
+            "object_content_put",
+            "object_content_get",
+            "guardian_account_invitation_create",
+            "guardian_account_invitation_list",
+            "guardian_account_invitation_revoke",
+            "guardian_account_cases",
+            "guardian_account_evidence",
+            "guardian_account_bind"
+          ],
+          "after": [
+            "guardians_list",
+            "guardians_view",
+            "guardians_create",
+            "guardians_edit",
+            "guardians_verify-contact",
+            "guardians_guardian_contacts_list",
+            "guardians_guardian_links_list",
+            "guardian_contacts_evidence_list",
+            "object_upload",
+            "object_complete",
+            "object_download",
+            "object_content_put",
+            "object_content_get",
+            "guardian_account_invitation_create",
+            "guardian_account_invitation_list",
+            "guardian_account_invitation_revoke",
+            "guardian_account_cases",
+            "guardian_account_evidence",
+            "guardian_account_bind",
+            "guardian_account_bindings",
+            "guardian_account_revoke"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "workflow-contracts.json",
+      "before_sha256": "346349ff43b2b46ef8d7f9b058a092cb3922f4c7341f2aaf87ed02f4c2f0e022",
+      "after_sha256": "346349ff43b2b46ef8d7f9b058a092cb3922f4c7341f2aaf87ed02f4c2f0e022",
+      "changes": []
+    },
+    {
+      "file": "field-policy.json",
+      "before_sha256": "9d16f6f18d452f549c0db606c9f4811015d371f692e81697f514c2ef931cebe7",
+      "after_sha256": "9d16f6f18d452f549c0db606c9f4811015d371f692e81697f514c2ef931cebe7",
+      "changes": []
+    },
+    {
+      "file": "payload-registry.json",
+      "before_sha256": "2fbddbf03f15628c0535b4e944ead8b067beeaab7e00fed6f20f46b066843106",
+      "after_sha256": "2fbddbf03f15628c0535b4e944ead8b067beeaab7e00fed6f20f46b066843106",
+      "changes": []
+    },
+    {
+      "file": "events.json",
+      "before_sha256": "bd97259b7b464cc52f56f2fe936b8a67c90a3b777a6c5458fb36f38192355193",
+      "after_sha256": "46781b2383948b64daab7b2e0d335351a88b8744b6431fbb1cb3a0f314145b37",
+      "changes": [
+        {
+          "path": "/events/[type=F03.guardian_access_grants.revoke.v1]/atomic",
+          "before": "Purpose invalidation and link lifecycle owner/audit/event/closed receipt share one transaction",
+          "after": "Purpose invalidation and link/account lifecycle owner/audit/event/closed receipt share one transaction"
+        },
+        {
+          "path": "/events/[type=F03.guardian_access_grants.revoke.v1]/source_operations",
+          "before": [
+            "guardian_access_grants_revoke",
+            "guardian_links_restrict",
+            "guardian_links_revoke"
+          ],
+          "after": [
+            "guardian_access_grants_revoke",
+            "guardian_links_restrict",
+            "guardian_links_revoke",
+            "guardian_account_revoke"
+          ]
+        },
+        {
+          "path": "/events/[type=F03.guardian_user_bindings.revoke.v1]",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "type": "F03.guardian_user_bindings.revoke.v1",
+            "producer": "students",
+            "source_workflow": null,
+            "source_operation": "guardian_account_revoke",
+            "source_kind": "account_revocation_owner",
+            "payload_schema": "Payload_outbox_events_minimal_payload",
+            "sequence": "Exact revoked binding version",
+            "atomic": "Binding/purpose invalidation/history/audit/events/command receipt commit together",
+            "consumers": [
+              "authorized binding projections"
+            ],
+            "privacy": "Binding ID/version/state only; no account/member/evidence/source IDs or reason",
+            "emission": "New revocation only; exact replay emits none"
+          }
+        }
+      ]
+    },
+    {
+      "file": "route-guards.json",
+      "before_sha256": "62be7d3e6a643b0d0592d7524c69cfa9d038ec43b0f2096a46ffe449761de332",
+      "after_sha256": "852395c49f30bd16d96391f6078850304bd6aaae6f3632ab2af6d094572080c1",
+      "changes": [
+        {
+          "path": "/routes/[id=F03.guardians]/operations",
+          "before": [
+            "guardians_list",
+            "guardians_view",
+            "guardians_create",
+            "guardians_edit",
+            "guardians_verify-contact",
+            "guardians_guardian_contacts_list",
+            "guardians_guardian_links_list",
+            "guardian_contacts_evidence_list",
+            "object_upload",
+            "object_complete",
+            "object_download",
+            "object_content_put",
+            "object_content_get",
+            "guardian_account_invitation_create",
+            "guardian_account_invitation_list",
+            "guardian_account_invitation_revoke",
+            "guardian_account_cases",
+            "guardian_account_evidence",
+            "guardian_account_bind"
+          ],
+          "after": [
+            "guardians_list",
+            "guardians_view",
+            "guardians_create",
+            "guardians_edit",
+            "guardians_verify-contact",
+            "guardians_guardian_contacts_list",
+            "guardians_guardian_links_list",
+            "guardian_contacts_evidence_list",
+            "object_upload",
+            "object_complete",
+            "object_download",
+            "object_content_put",
+            "object_content_get",
+            "guardian_account_invitation_create",
+            "guardian_account_invitation_list",
+            "guardian_account_invitation_revoke",
+            "guardian_account_cases",
+            "guardian_account_evidence",
+            "guardian_account_bind",
+            "guardian_account_bindings",
+            "guardian_account_revoke"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "rbac-matrix.json",
+      "before_sha256": "a516cadf6ca318016ca3889b5095ef81ae3f227c84de6c7d9d6d3f21e2534bc8",
+      "after_sha256": "7796038fd0b0a8939dd8c9bcdf6390b3f665a4b80e1b5a9a534105c8d23641b3",
+      "changes": [
+        {
+          "path": "/policies/[key=guardians.revoke-account]",
+          "before": {
+            "absent": true
+          },
+          "after": {
+            "key": "guardians.revoke-account",
+            "eligible_roles": [
+              "safeguarding_reviewer"
+            ],
+            "principal_types": [
+              "authenticated_human"
+            ],
+            "relation": "Current organisation same-binding guardian revoke/view/personal/contact personal and guardians.view.account; all actual related-school denials win; actual MFA/current capability/independent D11 policy. Eligibility does not assign authority.",
+            "guard": "G-ACTION",
+            "default_assignment": "deny unless specifically bound/proven; never grant all catalogue keys to a module role",
+            "independent_approval": false
+          }
+        }
+      ]
+    }
+  ]
+}

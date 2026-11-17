@@ -1,0 +1,2081 @@
+{
+  "status": "proposed_not_approved_not_deployable",
+  "date": "2026-10-13",
+  "source_contract_version": "1.0",
+  "description": "Candidate pilot records; requires scope-specific schema redesign and FK dependency resolution. Not a SQL migration or automatic subset.",
+  "groups": {
+    "R1A": [
+      "currencies",
+      "organisations",
+      "schools",
+      "campuses",
+      "accounting_entities",
+      "users",
+      "tenant_memberships",
+      "invitations",
+      "roles",
+      "role_permissions",
+      "role_bindings",
+      "permissions",
+      "scope_bindings",
+      "audit_records",
+      "academic_years",
+      "terms",
+      "programmes",
+      "grades",
+      "sections",
+      "subjects",
+      "students",
+      "guardians",
+      "guardian_contacts",
+      "guardian_links",
+      "guardian_access_grants",
+      "guardian_user_bindings",
+      "enrolments",
+      "enrolment_amendments",
+      "staff_profiles",
+      "staff_user_bindings",
+      "employment_periods",
+      "teaching_assignments",
+      "attendance_sessions",
+      "attendance_roster_items",
+      "attendance_entries",
+      "attendance_amendments"
+    ],
+    "R1B": [
+      "payer_accounts",
+      "payer_user_bindings",
+      "fee_schedule_versions",
+      "fee_schedule_lines",
+      "charge_batches",
+      "charges",
+      "payer_obligations",
+      "concessions",
+      "fee_adjustments",
+      "fee_disputes",
+      "merchant_accounts",
+      "payment_intents",
+      "intent_charges",
+      "payment_transactions",
+      "payment_allocations",
+      "receipt_series",
+      "receipts",
+      "refund_cases",
+      "chargeback_cases",
+      "provider_events",
+      "settlements",
+      "settlement_lines",
+      "financial_exceptions",
+      "cashier_sessions",
+      "cash_deposits",
+      "financial_exports"
+    ],
+    "R1C": [
+      "grading_schemes",
+      "assessment_definitions",
+      "assessment_components",
+      "assessment_attempts",
+      "marks",
+      "moderation_records",
+      "result_publications",
+      "progression_decisions",
+      "document_templates",
+      "document_template_versions",
+      "document_issuance_requests",
+      "issued_documents",
+      "notices",
+      "audience_snapshots",
+      "message_jobs",
+      "message_deliveries",
+      "acknowledgements"
+    ],
+    "Shared": [
+      "service_principals",
+      "policy_versions",
+      "workflow_instances",
+      "approval_steps",
+      "approval_decisions",
+      "objects",
+      "object_scan_results",
+      "outbox_events",
+      "inbox_events",
+      "job_runs"
+    ]
+  },
+  "tables": [
+    {
+      "name": "currencies",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "organisations",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "schools",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "campuses",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "accounting_entities",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "campus_accounting_assignments",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "users",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "external_identities",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "user_contacts",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "sessions",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "tenant_memberships",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "service_principals",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "invitations",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "ownership_recovery_cases",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "permissions",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "roles",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "role_permissions",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "scope_bindings",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "role_bindings",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "delegation_grants",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "policy_versions",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "policy_bindings",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "workflow_instances",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "approval_steps",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "approval_decisions",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "support_access_sessions",
+      "feature": "F02",
+      "owner": "authorisation",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "audit_records",
+      "feature": "F02",
+      "owner": "audit",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "academic_years",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "terms",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "programmes",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "grades",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "sections",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "subjects",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "students",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "student_aliases",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "families",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "family_students",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "guardians",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "guardian_contacts",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "guardian_links",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "guardian_access_grants",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "student_user_bindings",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "guardian_user_bindings",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "student_contact_authorities",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "duplicate_cases",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "enrolments",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "enrolment_amendments",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "capacity_reservations",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "lifecycle_requests",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "rollover_batches",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "rollover_items",
+      "feature": "F03",
+      "owner": "students",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "staff_profiles",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "staff_user_bindings",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "employment_periods",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "teaching_assignments",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "handover_tasks",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "leave_policies",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "leave_balances",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "leave_requests",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "leave_movements",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "staff_asset_assignments",
+      "feature": "F05",
+      "owner": "workforce",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "curriculum_versions",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "curriculum_subjects",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "teaching_groups",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "subject_enrolments",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "rooms",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "timetable_versions",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "timetable_slots",
+      "feature": "F04",
+      "owner": "academics",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "calendar_exceptions",
+      "feature": "F04",
+      "owner": "academic-structure",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "attendance_sessions",
+      "feature": "F06",
+      "owner": "attendance",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "attendance_roster_items",
+      "feature": "F06",
+      "owner": "attendance",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "attendance_entries",
+      "feature": "F06",
+      "owner": "attendance",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "attendance_amendments",
+      "feature": "F06",
+      "owner": "attendance",
+      "disposition": "pilot_candidate",
+      "stage": "R1A"
+    },
+    {
+      "name": "absence_followups",
+      "feature": "F06",
+      "owner": "attendance",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "grading_schemes",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "assessment_definitions",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "assessment_components",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "assessment_attempts",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "marks",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "moderation_records",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "result_publications",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "progression_decisions",
+      "feature": "F09",
+      "owner": "assessment",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "learning_objectives",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "observations",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "observation_evidence",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "support_plans",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "support_reviews",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "parent_summaries",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "summary_observations",
+      "feature": "F09",
+      "owner": "progress-support",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "enquiries",
+      "feature": "F12",
+      "owner": "admissions",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "applications",
+      "feature": "F12",
+      "owner": "admissions",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "application_documents",
+      "feature": "F12",
+      "owner": "admissions",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "application_evaluations",
+      "feature": "F12",
+      "owner": "admissions",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "offers",
+      "feature": "F12",
+      "owner": "admissions",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "offer_acceptances",
+      "feature": "F12",
+      "owner": "admissions",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "notices",
+      "feature": "F11",
+      "owner": "communication",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "audience_snapshots",
+      "feature": "F11",
+      "owner": "communication",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "message_jobs",
+      "feature": "F11",
+      "owner": "communication",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "message_deliveries",
+      "feature": "F11",
+      "owner": "communication",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "acknowledgements",
+      "feature": "F11",
+      "owner": "communication",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "parent_cases",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "case_assignments",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "case_responses",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "case_commitments",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "case_resolutions",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meetings",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meeting_participants",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "reenrolment_intentions",
+      "feature": "F13",
+      "owner": "parent-service",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "payer_accounts",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "payer_user_bindings",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "fee_schedule_versions",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "fee_schedule_lines",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "charge_batches",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "charges",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "payer_obligations",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "concessions",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "fee_adjustments",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "instalment_agreements",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "instalment_lines",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "fee_disputes",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "merchant_accounts",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "payment_intents",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "intent_charges",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "payment_transactions",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "payment_allocations",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "receipt_series",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "receipts",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "refund_cases",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "chargeback_cases",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "provider_events",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "settlements",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "settlement_lines",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "financial_exceptions",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "cashier_sessions",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "cash_deposits",
+      "feature": "F08",
+      "owner": "payments",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "service_contracts",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "service_restrictions",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "restriction_notices",
+      "feature": "F07",
+      "owner": "fees",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "learning_resources",
+      "feature": "F14",
+      "owner": "learning",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "learning_resource_versions",
+      "feature": "F14",
+      "owner": "learning",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "learning_assignments",
+      "feature": "F14",
+      "owner": "learning",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "assignment_recipients",
+      "feature": "F14",
+      "owner": "learning",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "submissions",
+      "feature": "F14",
+      "owner": "learning",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "feedback",
+      "feature": "F14",
+      "owner": "learning",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_assets",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_derivatives",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_albums",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_album_assets",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_subjects",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "publication_consents",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_consent_coverage",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "media_visibility_grants",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "public_media_versions",
+      "feature": "F15",
+      "owner": "media",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "document_templates",
+      "feature": "F10",
+      "owner": "documents",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "document_template_versions",
+      "feature": "F10",
+      "owner": "documents",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "document_issuance_requests",
+      "feature": "F10",
+      "owner": "documents",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "issued_documents",
+      "feature": "F10",
+      "owner": "documents",
+      "disposition": "pilot_candidate",
+      "stage": "R1C"
+    },
+    {
+      "name": "document_verification_tokens",
+      "feature": "F10",
+      "owner": "documents",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "website_domains",
+      "feature": "F15",
+      "owner": "website",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "website_pages",
+      "feature": "F15",
+      "owner": "website",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "website_page_versions",
+      "feature": "F15",
+      "owner": "website",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "website_media_references",
+      "feature": "F15",
+      "owner": "website",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "public_staff_profiles",
+      "feature": "F15",
+      "owner": "website",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "website_deployments",
+      "feature": "F15",
+      "owner": "website",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "suppliers",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "supplier_bank_versions",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "purchase_requisitions",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "requisition_lines",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "purchase_orders",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "purchase_order_lines",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "goods_receipts",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "goods_receipt_lines",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "supplier_invoices",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "supplier_invoice_matches",
+      "feature": "F16",
+      "owner": "procurement",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "inventory_items",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "stock_locations",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "stock_lots",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "stock_movements",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "material_lists",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "material_list_items",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "store_orders",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "store_order_lines",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "stock_reservations",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "fulfilments",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "stock_returns",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "inventory_counts",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "inventory_count_lines",
+      "feature": "F16",
+      "owner": "inventory",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "library_titles",
+      "feature": "F17",
+      "owner": "library",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "library_copies",
+      "feature": "F17",
+      "owner": "library",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "library_holds",
+      "feature": "F17",
+      "owner": "library",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "library_loans",
+      "feature": "F17",
+      "owner": "library",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "library_renewals",
+      "feature": "F17",
+      "owner": "library",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "library_fine_requests",
+      "feature": "F17",
+      "owner": "library",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "vehicles",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "routes",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "route_versions",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "route_stops",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "transport_assignments",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "trips",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "trip_manifest_items",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "trip_events",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "vehicle_locations",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "transport_incidents",
+      "feature": "F18",
+      "owner": "transport",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "boarding_units",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "boarding_rooms",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "beds",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "bed_allocations",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "boarding_rollcalls",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "boarding_rollcall_entries",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "boarding_leave_requests",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "boarding_handover_events",
+      "feature": "F19",
+      "owner": "boarding",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meal_menus",
+      "feature": "F19",
+      "owner": "meals",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meal_menu_items",
+      "feature": "F19",
+      "owner": "meals",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meal_plans",
+      "feature": "F19",
+      "owner": "meals",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meal_orders",
+      "feature": "F19",
+      "owner": "meals",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "meal_fulfilments",
+      "feature": "F19",
+      "owner": "meals",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "health_instructions",
+      "feature": "F20",
+      "owner": "health",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "health_acknowledgements",
+      "feature": "F20",
+      "owner": "health",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "health_incidents",
+      "feature": "F20",
+      "owner": "health",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "care_actions",
+      "feature": "F20",
+      "owner": "health",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "restricted_health_notes",
+      "feature": "F20",
+      "owner": "health",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "emergency_access_grants",
+      "feature": "F20",
+      "owner": "health",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "pay_term_versions",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "payroll_runs",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "payroll_inputs",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "salary_lines",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "payroll_bank_versions",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "payroll_disbursements",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "payroll_adjustments",
+      "feature": "F21",
+      "owner": "payroll",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "accounts",
+      "feature": "F21",
+      "owner": "accounting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "accounting_periods",
+      "feature": "F21",
+      "owner": "accounting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "posting_mapping_versions",
+      "feature": "F21",
+      "owner": "accounting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "journals",
+      "feature": "F21",
+      "owner": "accounting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "journal_lines",
+      "feature": "F21",
+      "owner": "accounting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "account_reconciliations",
+      "feature": "F21",
+      "owner": "accounting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "financial_exports",
+      "feature": "F21",
+      "owner": "accounting-adapter",
+      "disposition": "pilot_candidate",
+      "stage": "R1B"
+    },
+    {
+      "name": "metric_definitions",
+      "feature": "F22",
+      "owner": "reporting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "projection_checkpoints",
+      "feature": "F22",
+      "owner": "reporting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "report_jobs",
+      "feature": "F22",
+      "owner": "reporting",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "integration_connections",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "external_mappings",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "sync_runs",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "sync_cursors",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "sync_quarantines",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "transfer_manifests",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "transfer_import_items",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "sso_connections",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "objects",
+      "feature": "F10",
+      "owner": "storage",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "object_scan_results",
+      "feature": "F10",
+      "owner": "storage",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "object_access_links",
+      "feature": "F10",
+      "owner": "storage",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "outbox_events",
+      "feature": "F23",
+      "owner": "events",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "inbox_events",
+      "feature": "F23",
+      "owner": "events",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "job_runs",
+      "feature": "F23",
+      "owner": "jobs",
+      "disposition": "pilot_candidate",
+      "stage": "Shared"
+    },
+    {
+      "name": "dead_letters",
+      "feature": "F23",
+      "owner": "jobs",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "retention_policy_versions",
+      "feature": "F01",
+      "owner": "privacy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "legal_holds",
+      "feature": "F01",
+      "owner": "privacy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "data_requests",
+      "feature": "F01",
+      "owner": "privacy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "closure_requests",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "closure_tasks",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "custom_field_definitions",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "custom_field_values",
+      "feature": "F01",
+      "owner": "tenancy",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "offline_devices",
+      "feature": "F02",
+      "owner": "identity",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "offline_sync_batches",
+      "feature": "F23",
+      "owner": "integrations",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_operator_bindings",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_billing_accounts",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "plan_versions",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "capability_definitions",
+      "feature": "F24",
+      "owner": "entitlements",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "plan_capabilities",
+      "feature": "F24",
+      "owner": "entitlements",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "price_components",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "subscription_contracts",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "subscription_items",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "entitlement_grants",
+      "feature": "F24",
+      "owner": "entitlements",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "runoff_grants",
+      "feature": "F24",
+      "owner": "entitlements",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "usage_events",
+      "feature": "F24",
+      "owner": "entitlements",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "usage_daily_snapshots",
+      "feature": "F24",
+      "owner": "entitlements",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_invoices",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_invoice_lines",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_payments",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_billing_adjustments",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "platform_collection_attempts",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "commercial_cases",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    },
+    {
+      "name": "commercial_lifecycle_transitions",
+      "feature": "F24",
+      "owner": "platform-billing",
+      "disposition": "defer_from_pilot",
+      "stage": "future_or_reassess"
+    }
+  ]
+}

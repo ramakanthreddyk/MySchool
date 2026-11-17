@@ -1,0 +1,1194 @@
+{
+  "name": "job_runs",
+  "scope": "tenant",
+  "owner": "jobs",
+  "feature": "F23",
+  "primary_key": [
+    "tenant_id",
+    "id"
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "organisations",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "version",
+      "type": "integer",
+      "nullable": false,
+      "default": 1,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "kind",
+      "type": "varchar(64)",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "source_key",
+      "type": "varchar(64)",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "principal_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "service_principals",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "actor_membership_id",
+      "type": "uuid",
+      "nullable": true,
+      "reference": {
+        "table": "tenant_memberships",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "workflow_id",
+      "type": "uuid",
+      "nullable": true,
+      "reference": {
+        "table": "workflow_instances",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "nullable": false,
+      "allowed_values": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+        "waiting_external"
+      ],
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "scheduled_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "attempt_count",
+      "type": "integer",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "checkpoint",
+      "type": "jsonb",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields.",
+      "payload_schema": "Payload_job_runs_checkpoint"
+    },
+    {
+      "name": "expires_at",
+      "type": "timestamptz",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "claim_token",
+      "type": "uuid",
+      "nullable": true,
+      "classification": "system_only",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "claimed_by",
+      "type": "uuid",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "lease_expires_at",
+      "type": "timestamptz",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "heartbeat_at",
+      "type": "timestamptz",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "available_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "completed_at",
+      "type": "timestamptz",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    }
+  ],
+  "unique": [
+    [
+      "id"
+    ],
+    [
+      "tenant_id",
+      "kind",
+      "source_key"
+    ]
+  ],
+  "checks": [
+    "version >= 1"
+  ],
+  "history_mode": "versioned",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "referenced_table": "organisations",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "principal_id"
+      ],
+      "referenced_table": "service_principals",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "actor_membership_id"
+      ],
+      "referenced_table": "tenant_memberships",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "workflow_id"
+      ],
+      "referenced_table": "workflow_instances",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "claimed_by"
+      ],
+      "referenced_table": "service_principals",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": "INV-SCOPE verifies tenant-owned or explicitly authorized operator worker"
+    }
+  ],
+  "implementation_constraints": [
+    {
+      "id": "job_runs.legacy.1.1",
+      "kind": "sql_check",
+      "expression": "version >= 1",
+      "contract": "19_Implementation_Contract.md#invariants",
+      "applies_before": "every owner write and commit",
+      "failure": "VALIDATION_FAILED or CONFLICT; no partial effect"
+    },
+    {
+      "id": "job_runs.status.enum",
+      "kind": "sql_check",
+      "expression": "status IN ('queued','running','completed','failed','cancelled','waiting_external')"
+    }
+  ],
+  "unique_rules": [
+    {
+      "columns": [
+        "id"
+      ],
+      "nulls_not_distinct": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "kind",
+        "source_key"
+      ],
+      "nulls_not_distinct": false
+    }
+  ],
+  "indexes": [
+    {
+      "columns": [
+        "principal_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "actor_membership_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "workflow_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    },
+    {
+      "columns": [
+        "claimed_by"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    }
+  ],
+  "scope_contract": "INV-SCOPE",
+  "history_contract": "INV-HISTORY"
+}
+{
+  "name": "objects",
+  "scope": "tenant",
+  "owner": "storage",
+  "feature": "F10",
+  "primary_key": [
+    "tenant_id",
+    "id"
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "organisations",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "version",
+      "type": "integer",
+      "nullable": false,
+      "default": 1,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "storage_key",
+      "type": "text",
+      "nullable": false,
+      "classification": "system_only",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "content_type",
+      "type": "varchar(64)",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "byte_size",
+      "type": "bigint",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "checksum",
+      "type": "bytea",
+      "nullable": false,
+      "classification": "system_only",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "classification",
+      "type": "text",
+      "nullable": false,
+      "allowed_values": [
+        "public",
+        "internal",
+        "personal",
+        "financial",
+        "salary",
+        "restricted",
+        "clinical"
+      ],
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "nullable": false,
+      "allowed_values": [
+        "upload_pending",
+        "quarantined",
+        "clean",
+        "rejected",
+        "retained",
+        "deleted"
+      ],
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "storage_version",
+      "type": "text",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "retention_category",
+      "type": "varchar(64)",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "key_ref",
+      "type": "varchar(64)",
+      "nullable": true,
+      "classification": "system_only",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    }
+  ],
+  "unique": [
+    [
+      "id"
+    ],
+    [
+      "tenant_id",
+      "storage_key"
+    ]
+  ],
+  "checks": [
+    "version >= 1",
+    "byte_size >= 0"
+  ],
+  "history_mode": "versioned",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "referenced_table": "organisations",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    }
+  ],
+  "implementation_constraints": [
+    {
+      "id": "objects.legacy.1.1",
+      "kind": "sql_check",
+      "expression": "version >= 1",
+      "contract": "19_Implementation_Contract.md#invariants",
+      "applies_before": "every owner write and commit",
+      "failure": "VALIDATION_FAILED or CONFLICT; no partial effect"
+    },
+    {
+      "id": "objects.legacy.2.1",
+      "kind": "sql_check",
+      "expression": "byte_size >= 0",
+      "contract": "19_Implementation_Contract.md#invariants",
+      "applies_before": "every owner write and commit",
+      "failure": "VALIDATION_FAILED or CONFLICT; no partial effect"
+    },
+    {
+      "id": "objects.classification.enum",
+      "kind": "sql_check",
+      "expression": "classification IN ('public','internal','personal','financial','salary','restricted','clinical')"
+    },
+    {
+      "id": "objects.status.enum",
+      "kind": "sql_check",
+      "expression": "status IN ('upload_pending','quarantined','clean','rejected','retained','deleted')"
+    }
+  ],
+  "unique_rules": [
+    {
+      "columns": [
+        "id"
+      ],
+      "nulls_not_distinct": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "storage_key"
+      ],
+      "nulls_not_distinct": false
+    }
+  ],
+  "indexes": [],
+  "scope_contract": "INV-SCOPE",
+  "history_contract": "INV-HISTORY"
+}
+{
+  "name": "object_scan_results",
+  "scope": "tenant",
+  "owner": "storage",
+  "feature": "F10",
+  "primary_key": [
+    "tenant_id",
+    "id"
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "organisations",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "version",
+      "type": "integer",
+      "nullable": false,
+      "default": 1,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "object_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "objects",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "scanner",
+      "type": "varchar(64)",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "scanned_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "result",
+      "type": "text",
+      "nullable": false,
+      "allowed_values": [
+        "clean",
+        "malicious",
+        "unsupported",
+        "failed"
+      ],
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "safe_code",
+      "type": "varchar(64)",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    }
+  ],
+  "unique": [
+    [
+      "id"
+    ]
+  ],
+  "checks": [
+    "version >= 1"
+  ],
+  "history_mode": "append_only",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "referenced_table": "organisations",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "object_id"
+      ],
+      "referenced_table": "objects",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    }
+  ],
+  "implementation_constraints": [
+    {
+      "id": "object_scan_results.legacy.1.1",
+      "kind": "sql_check",
+      "expression": "version >= 1",
+      "contract": "19_Implementation_Contract.md#invariants",
+      "applies_before": "every owner write and commit",
+      "failure": "VALIDATION_FAILED or CONFLICT; no partial effect"
+    },
+    {
+      "id": "object_scan_results.result.enum",
+      "kind": "sql_check",
+      "expression": "result IN ('clean','malicious','unsupported','failed')"
+    }
+  ],
+  "unique_rules": [
+    {
+      "columns": [
+        "id"
+      ],
+      "nulls_not_distinct": false
+    }
+  ],
+  "indexes": [
+    {
+      "columns": [
+        "tenant_id",
+        "object_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    }
+  ],
+  "scope_contract": "INV-SCOPE",
+  "history_contract": "INV-HISTORY"
+}
+{
+  "name": "object_access_links",
+  "scope": "tenant",
+  "owner": "storage",
+  "feature": "F10",
+  "primary_key": [
+    "tenant_id",
+    "id"
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "organisations",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "version",
+      "type": "integer",
+      "nullable": false,
+      "default": 1,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "object_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "objects",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "token_hash",
+      "type": "bytea",
+      "nullable": false,
+      "classification": "system_only",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "membership_id",
+      "type": "uuid",
+      "nullable": true,
+      "reference": {
+        "table": "tenant_memberships",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "purpose",
+      "type": "varchar(64)",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "expires_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "revoked_at",
+      "type": "timestamptz",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    }
+  ],
+  "unique": [
+    [
+      "id"
+    ],
+    [
+      "tenant_id",
+      "token_hash"
+    ]
+  ],
+  "checks": [
+    "version >= 1"
+  ],
+  "history_mode": "versioned",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "referenced_table": "organisations",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "object_id"
+      ],
+      "referenced_table": "objects",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "membership_id"
+      ],
+      "referenced_table": "tenant_memberships",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    }
+  ],
+  "implementation_constraints": [
+    {
+      "id": "object_access_links.legacy.1.1",
+      "kind": "sql_check",
+      "expression": "version >= 1",
+      "contract": "19_Implementation_Contract.md#invariants",
+      "applies_before": "every owner write and commit",
+      "failure": "VALIDATION_FAILED or CONFLICT; no partial effect"
+    }
+  ],
+  "unique_rules": [
+    {
+      "columns": [
+        "id"
+      ],
+      "nulls_not_distinct": false
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "token_hash"
+      ],
+      "nulls_not_distinct": false
+    }
+  ],
+  "indexes": [
+    {
+      "columns": [
+        "tenant_id",
+        "object_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "membership_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    }
+  ],
+  "scope_contract": "INV-SCOPE",
+  "history_contract": "INV-HISTORY"
+}
+{
+  "name": "policy_bindings",
+  "scope": "tenant",
+  "owner": "authorisation",
+  "feature": "F02",
+  "primary_key": [
+    "tenant_id",
+    "id"
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "tenant_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "organisations",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "created_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamptz",
+      "nullable": false,
+      "default": "now()",
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "version",
+      "type": "integer",
+      "nullable": false,
+      "default": 1,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "policy_version_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "policy_versions",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "scope_id",
+      "type": "uuid",
+      "nullable": false,
+      "reference": {
+        "table": "scope_bindings",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "membership_id",
+      "type": "uuid",
+      "nullable": true,
+      "reference": {
+        "table": "tenant_memberships",
+        "column": "id"
+      },
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "effective_from",
+      "type": "timestamptz",
+      "nullable": false,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    },
+    {
+      "name": "effective_to",
+      "type": "timestamptz",
+      "nullable": true,
+      "classification": "internal",
+      "retention_category": "school_records",
+      "migration_rule": "Preserve source reference via external_mappings; validate owner constraints; never infer permission, verification, approval or published status from imported fields."
+    }
+  ],
+  "unique": [
+    [
+      "id"
+    ]
+  ],
+  "checks": [
+    "version >= 1"
+  ],
+  "history_mode": "versioned",
+  "foreign_keys": [
+    {
+      "columns": [
+        "tenant_id"
+      ],
+      "referenced_table": "organisations",
+      "referenced_columns": [
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "policy_version_id"
+      ],
+      "referenced_table": "policy_versions",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "scope_id"
+      ],
+      "referenced_table": "scope_bindings",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "membership_id"
+      ],
+      "referenced_table": "tenant_memberships",
+      "referenced_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "on_delete": "RESTRICT",
+      "on_update": "RESTRICT",
+      "additional_rule": null
+    }
+  ],
+  "implementation_constraints": [
+    {
+      "id": "policy_bindings.legacy.1.1",
+      "kind": "sql_check",
+      "expression": "version >= 1",
+      "contract": "19_Implementation_Contract.md#invariants",
+      "applies_before": "every owner write and commit",
+      "failure": "VALIDATION_FAILED or CONFLICT; no partial effect"
+    },
+    {
+      "id": "policy_bindings.effective_from.interval",
+      "kind": "sql_check",
+      "expression": "effective_to IS NULL OR effective_to > effective_from"
+    }
+  ],
+  "unique_rules": [
+    {
+      "columns": [
+        "id"
+      ],
+      "nulls_not_distinct": false
+    }
+  ],
+  "indexes": [
+    {
+      "columns": [
+        "tenant_id",
+        "policy_version_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "scope_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    },
+    {
+      "columns": [
+        "tenant_id",
+        "membership_id"
+      ],
+      "reason": "FK lookup and owner relationship validation; remove if covered by a leading PK/unique/index prefix"
+    }
+  ],
+  "scope_contract": "INV-SCOPE",
+  "history_contract": "INV-HISTORY"
+}

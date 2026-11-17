@@ -1,0 +1,40 @@
+{
+  "review_date": "2026-10-19",
+  "scope": "Static syntax, source inventory and published contract/SQL preservation only",
+  "syntax_checked": [
+    "backend/objects/clamav.mjs",
+    "backend/objects/config.mjs",
+    "backend/objects/errors.mjs",
+    "backend/objects/local-storage.mjs",
+    "backend/objects/service.mjs",
+    "scripts/audit-feature-gaps.mjs"
+  ],
+  "syntax": "pass",
+  "published_migrations_checked": 14,
+  "published_migration_changes": [],
+  "reviewed_contract_changes": [],
+  "inventory_matches": true,
+  "totals": {
+    "target_tables": 288,
+    "installed_tables": 51,
+    "target_operations": 1147,
+    "implemented_operations": 46,
+    "missing_operations": 1101,
+    "target_modules": 24,
+    "partial_setup_screens": 9,
+    "outstanding_tasks": 1723
+  },
+  "changed_existing_sources": [
+    "scripts/audit-feature-gaps.mjs"
+  ],
+  "added_sources": [
+    "backend/objects/clamav.mjs",
+    "backend/objects/config.mjs",
+    "backend/objects/errors.mjs",
+    "backend/objects/local-storage.mjs",
+    "backend/objects/service.mjs"
+  ],
+  "automated_tests": "deferred by user until final integration",
+  "browser_tests": "deferred by user until final integration",
+  "checkpoint": "none; no behavioral acceptance or task completion claimed"
+}

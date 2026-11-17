@@ -1,0 +1,1 @@
+PASS: 24 modules, 168 root screen specifications, 1150 API operations, 381 workflows, 53 JSON slots and 289 table/field mappings. Structural planning checks only; runtime and provider evidence remain separate.

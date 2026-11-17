@@ -1,0 +1,50 @@
+{
+  "task_id": "DB.permissions",
+  "task_spec_hash": "6ada93ae805b6938bc18496cb78dc19f1f708ff8c39ecdda0416aa4207451ca9",
+  "contract_hashes": {
+    "access-runtime.json": "f4b92a14b426ec28cf3b6739acc1603bd073868171931f3e7fee278f2165325d",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "f215859f5e74a7fe29b01d674e0564dd5609c3e11a578d319dd097827d61d665",
+    "openapi.json": "bfcba8e79c017eca6b403109ed968f6da21f60e874290abcf99405d468b150b9",
+    "route-guards.json": "2fa835f94bcdb02cf1261dae2729daac1b843993830ac172a3d91ffb21e48cfc",
+    "field-policy.json": "7cac7a9c4dcb56263025dd75acee14392b16d040a054d9de478a480d0ec84dcd"
+  },
+  "build_id": "e6f2740fe03a593053ce87b372e6d87dee6975a8a075871979b579c226a8a553",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "student-owner-typed-unit-tests",
+    "student-owner-typed-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/student-owner-typed-tests.txt",
+    "planning/brain/evidence/student-owner-typed-browser.txt",
+    "planning/brain/evidence/student-owner-typed-openapi.txt",
+    "planning/brain/evidence/student-owner-typed-contracts.txt",
+    "planning/brain/evidence/student-owner-typed-plan.txt",
+    "planning/brain/evidence/student-owner-typed-plan-negative.txt",
+    "planning/brain/evidence/student-owner-typed-build.json",
+    "planning/brain/evidence/student-owner-typed-login-desktop.png",
+    "planning/brain/evidence/student-owner-typed-login-phone.png",
+    "planning/brain/evidence/student-owner-typed-setup-desktop.png",
+    "planning/brain/evidence/student-owner-typed-setup-phone.png",
+    "planning/brain/evidence/student-owner-typed-calendar-desktop.png",
+    "planning/brain/evidence/student-owner-typed-calendar-phone.png",
+    "planning/brain/evidence/student-owner-typed-activation-desktop.png",
+    "planning/brain/evidence/student-owner-typed-activation-phone.png",
+    "planning/brain/evidence/student-owner-typed-students-desktop.png",
+    "planning/brain/evidence/student-owner-typed-students-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "student-owner-typed-unit-tests",
+      "student-owner-typed-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-14T14:21:50.778Z"
+}

@@ -1,0 +1,16 @@
+-- Forward-only enrolment foundation. No runtime grants, policy, route or owner command.
+CREATE SCHEMA IF NOT EXISTS app;
+CREATE TABLE app."enrolments" (
+"id" uuid NOT NULL DEFAULT gen_random_uuid(), "tenant_id" uuid NOT NULL, "created_at" timestamptz NOT NULL DEFAULT now(), "updated_at" timestamptz NOT NULL DEFAULT now(), "version" integer NOT NULL DEFAULT 1, "student_id" uuid NOT NULL, "school_id" uuid NOT NULL, "programme_id" uuid NOT NULL, "academic_year_id" uuid NOT NULL, "section_id" uuid NOT NULL, "effective_from" date NOT NULL, "effective_to" date, "status" text NOT NULL, "billable" boolean NOT NULL, "source_application_id" uuid,
+PRIMARY KEY ("tenant_id","id"), CONSTRAINT "uq_e2ff226206f3c2d9e3e1" UNIQUE ("id"), CONSTRAINT "ck_717f64ebfc299e65e092" CHECK (version >= 1), CONSTRAINT "ck_d4452a5ea4a077d6cfbf" CHECK (status IN ('draft','approved','scheduled','active','ended','cancelled')), CONSTRAINT "ck_5a484ad8232054cc1fb3" CHECK (effective_to IS NULL OR effective_to >= effective_from)
+);
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_41c593b55498457531d7" FOREIGN KEY ("tenant_id") REFERENCES app."organisations" ("id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_17207dd06268fe1078c3" FOREIGN KEY ("tenant_id","student_id") REFERENCES app."students" ("tenant_id","id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_ccb455524ae013165e09" FOREIGN KEY ("tenant_id","school_id") REFERENCES app."schools" ("tenant_id","id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_ae0a3c81f256943ac128" FOREIGN KEY ("tenant_id","programme_id") REFERENCES app."programmes" ("tenant_id","id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_8809a257f8e13b57d5a1" FOREIGN KEY ("tenant_id","academic_year_id") REFERENCES app."academic_years" ("tenant_id","id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_79486d385c05aca4476e" FOREIGN KEY ("tenant_id","section_id") REFERENCES app."sections" ("tenant_id","id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+ALTER TABLE app."enrolments" ADD CONSTRAINT "fk_a3f2631ed00e7d23d94c" FOREIGN KEY ("tenant_id","source_application_id") REFERENCES app."applications" ("tenant_id","id") ON DELETE RESTRICT ON UPDATE RESTRICT;
+CREATE INDEX "ix_7f90c88fcee7041f1938" ON app."enrolments" ("tenant_id","student_id"); CREATE INDEX "ix_1f19cd5c2cb1f563e1db" ON app."enrolments" ("tenant_id","school_id"); CREATE INDEX "ix_f836ff6b2b179bdcca4a" ON app."enrolments" ("tenant_id","programme_id"); CREATE INDEX "ix_0f0e7a53c5a3664be9b2" ON app."enrolments" ("tenant_id","academic_year_id"); CREATE INDEX "ix_6c4c7106fd8623ba721a" ON app."enrolments" ("tenant_id","section_id"); CREATE INDEX "ix_224d6c98f2f47067c9f9" ON app."enrolments" ("tenant_id","source_application_id");
+ALTER TABLE app."enrolments" ENABLE ROW LEVEL SECURITY; ALTER TABLE app."enrolments" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_boundary ON app."enrolments" USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);

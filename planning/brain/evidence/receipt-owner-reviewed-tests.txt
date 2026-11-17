@@ -1,0 +1,130 @@
+TAP version 13
+# Subtest: Activation input accepts school-facing multiline reasons and rejects invalid dates or owner snapshots
+ok 1 - Activation input accepts school-facing multiline reasons and rejects invalid dates or owner snapshots
+  ---
+  duration_ms: 3.5942
+  type: 'test'
+  ...
+# Subtest: School/year activation implements authorized effects, exact retry, versions and atomic audit
+ok 2 - School/year activation implements authorized effects, exact retry, versions and atomic audit
+  ---
+  duration_ms: 3007.5564
+  type: 'test'
+  ...
+# Subtest: Activation requires real policy bindings, independent current approvals, assignment and same-binding authority
+ok 3 - Activation requires real policy bindings, independent current approvals, assignment and same-binding authority
+  ---
+  duration_ms: 2349.8996
+  type: 'test'
+  ...
+# Subtest: Future activation remains draft, executes a pinned due owner job, and rejects stale worker replay
+ok 4 - Future activation remains draft, executes a pinned due owner job, and rejects stale worker replay
+  ---
+  duration_ms: 2397.1733
+  type: 'test'
+  ...
+# Subtest: Activation binds clean internal evidence to approved policy and rolls back failed events
+ok 5 - Activation binds clean internal evidence to approved policy and rolls back failed events
+  ---
+  duration_ms: 2258.5504
+  type: 'test'
+  ...
+# Subtest: Scheduled activation rechecks policy and supports guarded retry without exposing private intent
+ok 6 - Scheduled activation rechecks policy and supports guarded retry without exposing private intent
+  ---
+  duration_ms: 2623.1469
+  type: 'test'
+  ...
+# Subtest: Retry cannot requeue a calendar intent after its parent school context changed
+ok 7 - Retry cannot requeue a calendar intent after its parent school context changed
+  ---
+  duration_ms: 2287.1132
+  type: 'test'
+  ...
+# Subtest: Calendar retry preserves and accepts the unchanged approved parent context
+ok 8 - Calendar retry preserves and accepts the unchanged approved parent context
+  ---
+  duration_ms: 2388.7502
+  type: 'test'
+  ...
+# Subtest: All released receipt profiles match independent JSON Schema and preserve exact values/legacy outcomes
+ok 9 - All released receipt profiles match independent JSON Schema and preserve exact values/legacy outcomes
+  ---
+  duration_ms: 54.5381
+  type: 'test'
+  ...
+# Subtest: Closed receipt grammar rejects wrong owner fields, duplicates, missing/null values and unrestricted snapshots
+ok 10 - Closed receipt grammar rejects wrong owner fields, duplicates, missing/null values and unrestricted snapshots
+  ---
+  duration_ms: 54.4343
+  type: 'test'
+  ...
+# Subtest: Receipt decoding binds current tenant/resource/parent and version, and fails closed on corrupt legacy fields
+ok 11 - Receipt decoding binds current tenant/resource/parent and version, and fails closed on corrupt legacy fields
+  ---
+  duration_ms: 0.7785
+  type: 'test'
+  ...
+# Subtest: Metadata APIs preserve six legacy receipts after upgrades/edits and reject corrupt replay without side effects
+ok 12 - Metadata APIs preserve six legacy receipts after upgrades/edits and reject corrupt replay without side effects
+  ---
+  duration_ms: 4557.5199
+  type: 'test'
+  ...
+# Subtest: Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+ok 13 - Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+  ---
+  duration_ms: 3036.7814
+  type: 'test'
+  ...
+# Subtest: Student personal projections/search and writes require the same scoped action/view/clearance binding
+ok 14 - Student personal projections/search and writes require the same scoped action/view/clearance binding
+  ---
+  duration_ms: 2342.9846
+  type: 'test'
+  ...
+# Subtest: Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+ok 15 - Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+  ---
+  duration_ms: 2206.0977
+  type: 'test'
+  ...
+# Subtest: Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+ok 16 - Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+  ---
+  duration_ms: 2260.6948
+  type: 'test'
+  ...
+# Subtest: Student owner/alias/receipt/audit effects roll back together when event persistence fails
+ok 17 - Student owner/alias/receipt/audit effects roll back together when event persistence fails
+  ---
+  duration_ms: 2055.2651
+  type: 'test'
+  ...
+# Subtest: Student transport and replay reauthorize current authority and cannot use browser bearer or CSRF bypass
+ok 18 - Student transport and replay reauthorize current authority and cannot use browser bearer or CSRF bypass
+  ---
+  duration_ms: 1958.5501
+  type: 'test'
+  ...
+# Subtest: Student SQL grants default prospect and prohibit status/reference/tenant/photo/merge writes or history rewriting
+ok 19 - Student SQL grants default prospect and prohibit status/reference/tenant/photo/merge writes or history rewriting
+  ---
+  duration_ms: 1874.4872
+  type: 'test'
+  ...
+# Subtest: Student retry rejects corrupt or unregistered saved results without exposing their payload
+ok 20 - Student retry rejects corrupt or unregistered saved results without exposing their payload
+  ---
+  duration_ms: 2044.3535
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 41794.803

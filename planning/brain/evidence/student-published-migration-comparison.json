@@ -1,0 +1,45 @@
+{
+  "baseline": "registry-foundation-reviewed",
+  "checks": [
+    {
+      "path": "database/migrations/0001_foundation.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0002_identity.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0003_access.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0004_onboarding.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0005_command_foundation.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0006_setup_authority.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0007_calendar_foundation.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0008_execution_foundation.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0009_activation.sql",
+      "unchanged": true
+    },
+    {
+      "path": "database/migrations/0010_registry_foundation.sql",
+      "unchanged": true
+    }
+  ]
+}

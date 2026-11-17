@@ -1,0 +1,54 @@
+{
+  "task_id": "API.guardian_links_edit",
+  "task_spec_hash": "30c5ccdb14ca643136f9de11d2a000076891fea23734b5ee57cf53d59410958d",
+  "contract_hashes": {
+    "access-runtime.json": "53025ff526c0b6bd65a7455782913e44184806d6d2dcab3213da8c1d541e60a6",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "315988226fc56bf46dea155393201c5fbde8e3a36f3d1e179bbdf9a30d4a3dd8",
+    "openapi.json": "fea961a92c639c86587fed770b1607b716ae372662474a04a6bf5468791a6814",
+    "route-guards.json": "9ac9c89e3bb7883efdb5f377b5c03446952a18d04b1a2eac99b3a1009341e1b5",
+    "field-policy.json": "31c1452087afae714bf8d62c22cb75c835d2aef95b754aae1fe84ec7bec121d5"
+  },
+  "build_id": "623b4340fd80fde0aa49e0d5cdc42ee353bb3350e225fa5ca7e3b410f98f1176",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "pending-links-reviewed-unit-tests",
+    "pending-links-reviewed-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/pending-links-reviewed-tests.txt",
+    "planning/brain/evidence/pending-links-reviewed-browser.txt",
+    "planning/brain/evidence/pending-links-reviewed-openapi.txt",
+    "planning/brain/evidence/pending-links-reviewed-contracts.txt",
+    "planning/brain/evidence/pending-links-reviewed-plan.txt",
+    "planning/brain/evidence/pending-links-reviewed-plan-negative.txt",
+    "planning/brain/evidence/pending-links-reviewed-build.json",
+    "planning/brain/evidence/pending-links-reviewed-login-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-login-phone.png",
+    "planning/brain/evidence/pending-links-reviewed-setup-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-setup-phone.png",
+    "planning/brain/evidence/pending-links-reviewed-calendar-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-calendar-phone.png",
+    "planning/brain/evidence/pending-links-reviewed-activation-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-activation-phone.png",
+    "planning/brain/evidence/pending-links-reviewed-students-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-students-phone.png",
+    "planning/brain/evidence/pending-links-reviewed-guardians-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-guardians-phone.png",
+    "planning/brain/evidence/pending-links-reviewed-guardian-links-desktop.png",
+    "planning/brain/evidence/pending-links-reviewed-guardian-links-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "pending-links-reviewed-unit-tests",
+      "pending-links-reviewed-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-15T08:20:44.873Z"
+}

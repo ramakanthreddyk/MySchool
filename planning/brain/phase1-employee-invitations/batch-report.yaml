@@ -1,0 +1,160 @@
+batch_id: phase1-employee-invitations-2026-10-23
+status: partial
+completed_tasks: []
+in_progress_tasks:
+  - task_id: T004
+    completed_subtasks:
+      - Reviewed exact-existing-linked-member invitation and pending withdrawal.
+      - Independent MFA acceptance creates staff profile and exact account association.
+      - No implicit role; separate reviewed school-role assignment.
+    remaining: Legitimate first-time provider identity/account tenant membership bootstrap and full staff lifecycle.
+  - task_id: T005
+    completed_subtasks:
+      - Canonical generated typed transport and responsive manager/self consumers.
+      - Explicit acceptance, stable uncertain retries, conflict reload and access-loss disposal.
+    remaining: Complete first-time employee onboarding and employment lifecycle consumer.
+  - task_id: T006
+    completed_subtasks:
+      - Exact claimant/school/tenant, stale member/policy/role/version and revoked issuer/staff denial.
+      - Immutable source, duplicate, pending expiry/withdrawal and audit rollback tests.
+      - Already-accepted same-key confirmation after expiry requires current actual staff binding.
+    remaining: Full school-to-new-employee acceptance and real PostgreSQL concurrent authority/version evidence.
+contract_delta:
+  operations: [employee_invitation_list, employee_invitation_issue, employee_invitation_revoke, employee_invitation_accept, employee_invitation_own]
+  models: [EmployeeInvitationInput, EmployeeInvitation, EmployeeInvitationList]
+  new_canonical_tables: [employee_access_invitations]
+  existing_canonical_tables_installed: [staff_profiles, staff_user_bindings]
+  migration: Only new forward 0041_employee_invitations.sql; 0001-0040 source untouched.
+  receipt: Closed employee_access_invitations id/version only; no account or staff labels.
+  events: Invitation issue/accept/revoke and canonical workforce staff create/account-bind events.
+  consumers: shared.employee_access manager controls and shared.employee_invitation_claim signed self controls.
+  prerequisites: Actual staff/invitation/account/session/policy/role sources declared; no implied provider provisioning.
+  coupled_repair: Guardian purpose current policy_versions/policy_bindings/workflow_instances task prerequisites and F03.guardian_links context consumer membership.
+files_changed:
+  owner:
+    - backend/access/employee-invitations.mjs
+    - backend/access/employee-invitation-http.mjs
+    - backend/access/employees.mjs
+    - backend/auth/http.mjs
+    - database/access.mjs
+    - database/employee-invitations.sql
+    - database/generate-employee-invitations.mjs
+    - database/migrations/0041_employee_invitations.sql
+  consumer:
+    - frontend/employee-invitations.js
+    - frontend/employee-access.js
+    - frontend/app.js
+    - frontend/server.mjs
+    - frontend/api-client.js
+    - frontend/api-routes.js
+    - frontend/api-types.d.ts
+    - scripts/generate-identity-client.mjs
+  canonical:
+    - planning/contracts/employee-invitation-contracts.cjs
+    - planning/contracts/Build-Implementation-Contracts.cjs
+    - planning/contracts/Finalize-Delivery-Plan.cjs
+    - planning/contracts/receipt-contracts.cjs
+    - planning/contracts/purpose-grant-contracts.cjs
+    - planning/contracts/access-runtime.json
+  evidence:
+    - tests/employee-invitations.test.mjs
+    - tests/employee-invitation-client.test.mjs
+    - tests/browser/employee-invitations.test.mjs
+    - tests/feature-audit.test.mjs
+    - scripts/audit-feature-gaps.mjs
+security_boundaries:
+  - Exact existing active independently linked account only; no email matching or identity bootstrap.
+  - Current MFA same-binding manager action/view, effective denials and independent exact-member/role-content policy.
+  - Acceptance requires exact signed member and current original issuer session/policy/role pins.
+  - Immutable source, pending lifetime under one day, version and stable body/key checks.
+  - No automatic role grant, self-escalation or organisation/platform scope assignment.
+  - Staff/account association, member access/version invalidation, audit/events and receipt are transactional.
+  - Restricted runtime has no direct staff/RBAC write or invitation UPDATE; fixed-path helper transitions only.
+  - Revoked actual staff binding invalidates accepted replay even with the same key.
+required_endpoints:
+  - method: GET
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/invitations
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/invitations
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/invitations/{id}/accept
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/schools/{schoolId}/employee-access/invitations/{id}/revoke
+    source: canonical OpenAPI
+    status: implemented
+  - method: GET
+    path: /api/v1/tenants/{tenantId}/employee-invitations
+    source: canonical OpenAPI
+    status: implemented
+endpoint_probes:
+  - operation: employee_invitation_list
+    status: 200
+    result: PASS
+  - operation: employee_invitation_issue
+    status: 200
+    result: PASS
+  - operation: employee_invitation_accept
+    status: 200
+    result: PASS
+  - operation: employee_invitation_revoke
+    status: 200
+    result: PASS
+  - operation: employee_invitation_own
+    status: 200
+    result: PASS
+tests:
+  automated:
+    command: npm test
+    passed: 118
+    failed: 0
+    skipped: 0
+    duration_ms: 549716
+    evidence: Final sequential run after expiry wording regeneration and accepted-expiry regression; sources/task specifications unchanged throughout all final checks.
+  focused:
+    passed: 11
+    failed: 0
+    evidence: Invitation, typed transport, existing employee and feature-audit regressions; four invitation tests also rerun after expiry assertion.
+  browser:
+    command: node --test --test-concurrency=1 tests/browser/employee-invitations.test.mjs tests/browser/employee-access.test.mjs tests/browser/onboarding.test.mjs
+    passed: 3
+    failed: 0
+    viewports: [desktop_1280x900, phone_360x800]
+    evidence: Actual independent signed accounts, HTTP and isolated SQL; acceptance without role, separate role handoff, lost-response retry, focus/responsiveness and access-loss/logout disposal.
+  contracts:
+    openapi: pass
+    implementation_contracts: pass
+    delivery_plan: pass
+    planning_mutation_cases_passed: 34
+inventory:
+  installed_table_declarations: 80
+  migration_source_files: 41
+  counted_operations: 96
+  roadmap_tables: 294
+  roadmap_operations: 1170
+  roadmap_is_phase1_completion_denominator: false
+warnings:
+  - severity: HIGH
+    message: First-time employee provider identity/account tenant membership and full school activation remain unfinished; isolated prelinked-account and independent review fixtures are not production governance evidence.
+  - severity: HIGH
+    message: Student/enrolment acceptance, scoped attendance, published results, fees/manual payments/receipts and parent academic/financial journeys remain unfinished.
+  - severity: MEDIUM
+    message: PGlite does not establish real PostgreSQL multi-connection concurrency; employment verification/full lifecycle and multi-school staff reuse are absent.
+  - severity: MEDIUM
+    message: Manager invitation history is bounded to 100 with explicit capacity error, not paginated; expired pending invitations require explicit revoke before reissue.
+  - severity: MEDIUM
+    message: Older calendar/pending-link browser failures were not rerun by these three scenarios.
+  - severity: LOW
+    message: Initial planning mutation run hit its existing 10-second VM timeout under competing regression load; standalone and final sequential runs pass without timeout changes.
+deviations:
+  - Existing employee-access and new employee-invitations components preserve bounded owners rather than introducing a misleading all-purpose employees.js.
+  - Accepted-expiry tests manufacture historical timestamps only inside isolated fixtures with immutable trigger restored in finally.
+protocol_violation: false
+infrastructure_setup: none
+brain_contract_snapshot_refreshed: false
+phase_1_complete: false

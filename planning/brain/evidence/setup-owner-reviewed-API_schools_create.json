@@ -1,0 +1,41 @@
+{
+  "task_id": "API.schools_create",
+  "task_spec_hash": "b7278f3c9a1b9a6ed907003bfe3a884ad848ee6cb966a035a10522050f991c17",
+  "contract_hashes": {
+    "access-runtime.json": "61111d70763b1fc7191359498f91dae1b66e0d91f1d6b19d36d10ec0a7b66a0f",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "7200c2560bb9d936cb48aaf28fab930460a11f7ac1fdd41ee08e724a0d661027",
+    "openapi.json": "e60b843e5abb821f9564999869ee22934fb406fdb4d51d684948d18906e582da",
+    "route-guards.json": "e570231f13d29093df13088039f9528c147d689540a47c1eb099e1de2b7b9f0e",
+    "field-policy.json": "384eefa8ef93eb9ac476ccf1b1748ec41c58c8bcb32ad3a06934132197bee066"
+  },
+  "build_id": "fc461047c533aa71c80fc0000776ad78aa7a68efd8aa8db7e61798a11896070b",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "setup-owner-reviewed-unit-tests",
+    "setup-owner-reviewed-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/setup-owner-reviewed-tests.txt",
+    "planning/brain/evidence/setup-owner-reviewed-browser.txt",
+    "planning/brain/evidence/setup-owner-reviewed-openapi.txt",
+    "planning/brain/evidence/setup-owner-reviewed-build.json",
+    "planning/brain/evidence/setup-owner-reviewed-login-desktop.png",
+    "planning/brain/evidence/setup-owner-reviewed-login-phone.png",
+    "planning/brain/evidence/setup-owner-reviewed-setup-desktop.png",
+    "planning/brain/evidence/setup-owner-reviewed-setup-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "setup-owner-reviewed-unit-tests",
+      "setup-owner-reviewed-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex",
+  "reviewed_at": "2026-10-13T16:59:12.422Z"
+}

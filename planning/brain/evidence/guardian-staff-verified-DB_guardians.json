@@ -1,0 +1,52 @@
+{
+  "task_id": "DB.guardians",
+  "task_spec_hash": "e53efbe1f9a05dfe1ebcb646526d955b838bacfc31e203d7ca63c056146e5d2c",
+  "contract_hashes": {
+    "access-runtime.json": "05daf86458432c623355916618111ebe1960aa121dcca3702938b3f1062bce84",
+    "auth-web.json": "67996953a0f26447d420ba11db55adb311796fdfd1da7362aad808fc06ec1733",
+    "implementation-schema.json": "65c83cc45c51f35bb0521fa5a142fbfb08cb4792cabf9fb33099b7a605bc7ee8",
+    "openapi.json": "90d1d31b45eeb7124cc02fd7e58663e43fd75a1c56719c5bdc09a23fd981cba2",
+    "route-guards.json": "8e872d0c2c2b66fc4a6aa2d26a62b826aa3db98e1bb463adeec9aaf0bd32674f",
+    "field-policy.json": "31c1452087afae714bf8d62c22cb75c835d2aef95b754aae1fe84ec7bec121d5"
+  },
+  "build_id": "463a4d396dc032efe9e5b56adeb8055d6d438a860091a02d46b017d03e36a761",
+  "environment": "Isolated PostgreSQL/HTTP/signed OIDC fixture and Chrome desktop/360px phone",
+  "scenario_ids": [
+    "guardian-staff-verified-unit-tests",
+    "guardian-staff-verified-browser-fixture",
+    "independent-openapi-parser"
+  ],
+  "expected": "Relevant partial foundation/identity/setup tests pass; no claim of full task acceptance",
+  "actual": "Automated suites and browser scenarios pass. Real provider/external DB, MFA/recovery, later feature coverage and independent review remain pending.",
+  "artifact_links": [
+    "planning/brain/evidence/guardian-staff-verified-tests.txt",
+    "planning/brain/evidence/guardian-staff-verified-browser.txt",
+    "planning/brain/evidence/guardian-staff-verified-openapi.txt",
+    "planning/brain/evidence/guardian-staff-verified-contracts.txt",
+    "planning/brain/evidence/guardian-staff-verified-plan.txt",
+    "planning/brain/evidence/guardian-staff-verified-plan-negative.txt",
+    "planning/brain/evidence/guardian-staff-verified-build.json",
+    "planning/brain/evidence/guardian-staff-verified-login-desktop.png",
+    "planning/brain/evidence/guardian-staff-verified-login-phone.png",
+    "planning/brain/evidence/guardian-staff-verified-setup-desktop.png",
+    "planning/brain/evidence/guardian-staff-verified-setup-phone.png",
+    "planning/brain/evidence/guardian-staff-verified-calendar-desktop.png",
+    "planning/brain/evidence/guardian-staff-verified-calendar-phone.png",
+    "planning/brain/evidence/guardian-staff-verified-activation-desktop.png",
+    "planning/brain/evidence/guardian-staff-verified-activation-phone.png",
+    "planning/brain/evidence/guardian-staff-verified-students-desktop.png",
+    "planning/brain/evidence/guardian-staff-verified-students-phone.png",
+    "planning/brain/evidence/guardian-staff-verified-guardians-desktop.png",
+    "planning/brain/evidence/guardian-staff-verified-guardians-phone.png"
+  ],
+  "coverage": {
+    "scenario_ids": [
+      "guardian-staff-verified-unit-tests",
+      "guardian-staff-verified-browser-fixture",
+      "independent-openapi-parser"
+    ]
+  },
+  "result": "pass",
+  "reviewed_by": "Codex implementation review",
+  "reviewed_at": "2026-10-15T03:55:19.150Z"
+}

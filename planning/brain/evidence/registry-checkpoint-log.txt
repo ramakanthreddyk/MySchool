@@ -1,0 +1,21 @@
+Recorded pass evidence for DB.programmes; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.grades; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.sections; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.students; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.student_aliases; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.families; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.family_students; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.guardians; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.guardian_contacts; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.guardian_links; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for DB.student_contact_authorities; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.isolation; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.transactions; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.schools_activate; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.academic_years_activate; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.job_status; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for API.job_retry; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for UI.F01.schools; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for UI.F04.academic_years; task needs_review. Regenerate contracts to refresh derived status cards, then run validators.
+Recorded pass evidence for BASE.retry; task in_progress. Regenerate contracts to refresh derived status cards, then run validators.
+Partial checkpoint recorded. Refresh derived contracts, review snapshot delta and update HANDOFF/CHANGELOG; no task automatically completed.

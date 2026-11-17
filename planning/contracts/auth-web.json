@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "status": "implemented_fixture_verified_provider_selection_pending",
+  "local_password": {
+    "enabled_by": "LOCAL_AUTH_ENABLED=true with independent server audit/encryption keys and exact public/web origins; OIDC optional",
+    "hash": "Node crypto.scrypt N=131072 r=8 p=1; 32-byte random salt, 64-byte verifier, maximum two concurrent derivations per process",
+    "identifier": "Globally unique normalized ASCII username, or numeric phone ID used only as a username; no phone verification is implied",
+    "temporary": "Trusted-owner issuance, 24-hour expiry, required replacement; 10-minute HttpOnly one-use password-change challenge creates no session",
+    "password_change": "15–128 characters, confirmation in browser, different from previous password; atomic verifier/security-version update, old-session revocation, replacement basic session and HMAC audit",
+    "throttle": "Persisted HMAC requester/identifier buckets; 20 attempts per address/5 minutes and 10 per identifier/15 minutes; applied before expensive verification; generic credential failure",
+    "retry": "Reauthenticate after uncertain login/change outcome; no reusable password-bearing command receipt or browser persistence",
+    "provision": "Explicit interactive auth:setup command uses trusted owner for first account/existing reset. Separately, a recent strong platform operator can issue a temporary login for a new unlinked school administrator with an exact-key private receipt and atomic audit; independent review and organisation onboarding assign the bounded first-owner membership only after that administrator replaces the temporary password.",
+    "mfa": "Password-reverified TOTP enrollment with server-key encrypted seed, persisted requester/session throttle, six-digit adjacent-window verification and monotonic counter replay denial; only current session rises to mfa, no role or policy grant",
+    "school_staff_issue": "Reviewed school_admin_v1 first-owner permission creates an active unprivileged tenant membership and expiring temporary login for an active school; separate employee invitation and role policy remain required",
+    "remaining": "MFA recovery and reset, staff-account reset/suspension and independent role/policy provisioning; initial platform-operator bootstrap; Google configuration and verified phone provider"
+  },
+  "provider": {
+    "protocol": "OpenID Connect authorization code + S256 PKCE + state + nonce",
+    "selection": "later, per user instruction",
+    "sdk": "openid-client 6.8.8",
+    "signature_validation": "asymmetric JWKS enabled; no unverified token mode",
+    "identity_link": "exact verified issuer/subject to existing active user; never email linking or automatic ownership",
+    "auth_level": "OIDC assurance uses only explicitly configured verified ACR mapping; local password sessions are basic, so existing MFA/strong gates remain effective"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/auth/status",
+      "proof": "public configuration flag only"
+    },
+    {
+      "method": "GET",
+      "path": "/auth/login",
+      "proof": "rate limited; fresh five-minute browser/state binding",
+      "return_paths": [
+        "/",
+        "/session",
+        "/select-tenant"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/auth/callback",
+      "proof": "single-use state/browser binding consumed before exchange; SDK verifies issuer/audience/nonce/expiry/signature and PKCE"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me",
+      "operation_id": "me",
+      "proof": "current local session and active user/security_version"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/memberships",
+      "operation_id": "memberships",
+      "proof": "own current dated memberships and permitted organisation lifecycle only"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/me/logout",
+      "operation_id": "session_logout",
+      "proof": "session + exact approved Origin + X-Requested-With MySchool + 16–100 ASCII Idempotency-Key; empty body only"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenants/{tenantId}/access-context",
+      "operation_id": "access_context",
+      "proof": "Current actor membership; typed scope/ceilings and denials; projected allow permissions and qualifying labels require an assigned module profile; API owners reauthorize every action"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/mfa/status",
+      "operation_id": "local_mfa_status",
+      "proof": "Current browser session, exact Origin and closed empty JSON; own factor state only"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/mfa/enroll",
+      "operation_id": "local_mfa_enroll",
+      "proof": "Current local credential and password reauthentication; encrypted pending seed returned once for authenticator setup"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/mfa/confirm",
+      "operation_id": "local_mfa_confirm",
+      "proof": "Pending seed, bounded current six-digit code, monotonic replay counter and atomic current-session MFA/audit"
+    },
+    {
+      "method": "POST",
+      "path": "/auth/mfa/verify",
+      "operation_id": "local_mfa_verify",
+      "proof": "Active own factor, bounded current code, monotonic replay counter and atomic current-session MFA/audit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/staff-logins",
+      "operation_id": "school_local_account_issue",
+      "proof": "Current MFA reviewed first-owner membership and active school; exact-key transactional unprivileged staff login/membership with audit and event"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/staff-logins/reset",
+      "operation_id": "school_local_password_reset",
+      "proof": "Current MFA reviewed first-owner membership, same-school issued login provenance and active staff member; versioned reset revokes sessions and requires a new first-use password change"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/platform/local-accounts",
+      "operation_id": "platform_local_account_issue",
+      "proof": "Recent strong current operations/security operator, closed browser POST and exact idempotency key; creates unlinked account plus expiring temporary credential and HMAC audit in one transaction"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/platform/organisations/onboard",
+      "operation_id": "platform_onboard",
+      "proof": "Recent strong session, current operations/security operator, independent pinned review including explicit school_admin_v1 profile when requested, CSRF/idempotency; owner has verified external identity or completed local temporary-password replacement; bounded first-owner membership/role only"
+    }
+  ],
+  "storage": {
+    "login_table": "auth_login_transactions",
+    "state": "hashed state/browser; AES-256-GCM encrypted PKCE/nonce; five-minute expiry, controlled expired-row cleanup",
+    "session_table": "sessions",
+    "session": "opaque 256-bit browser secret; SHA-256 in database; one-hour maximum bounded by ID token expiry; current user/security version rechecked",
+    "audit": "login/logout atomic HMAC chain in platform_audit_records; external anchoring remains pending"
+  },
+  "cookies": {
+    "production": "__Host-myschool_session and __Host-myschool_login; Secure HttpOnly SameSite=Lax Path=/; no Domain",
+    "loopback_http": "unprefixed cookies only",
+    "hosting": "same-site web/backend required for cookie transport; distinct origins need exact credential CORS"
+  },
+  "logout": {
+    "local": "revoke current session atomically; repeated same-key replay does not duplicate audit; /me never registers a session",
+    "provider": "optional RP-initiated logout redirect exposed in X-Provider-Logout-URL; actual provider termination is not asserted until provider acceptance",
+    "limitations": "no refresh tokens, native bearer adapter, provider backchannel or local MFA recovery; school/action/field grants require separate current reviewed owners"
+  },
+  "scope_boundary": "Access context now resolves current same-binding grants, scoped denials, actor-visible school/entity labels and dated capabilities; no school feature actions enabled by this metadata",
+  "evidence": "planning/brain/evidence/identity-tests.txt"
+}

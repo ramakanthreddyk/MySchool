@@ -1,0 +1,171 @@
+import {apiClient} from './api-client.js';
+import {mountLocalIdentity} from './local-identity.js';
+import {setupRoute} from './setup-routing.js';
+import {familyRoute} from './family-routing.js';
+import {workspacePath,workspaceRoute} from './workspace-routing.js';
+import {mountOnboarding} from './onboarding.js';
+import {createWorkspace} from './workspace.js';
+import {dom,pageHeader,actionButton,roleLabel} from './ui.js';
+import {mountFeedback,beginActivity,clearNotifications} from './ui-feedback.js';
+mountFeedback();
+const status=document.querySelector('#status'),retry=document.querySelector('#retry'),login=document.querySelector('#login'),logout=document.querySelector('#logout'),account=document.querySelector('#account'),tenants=document.querySelector('#tenants'),selection=document.querySelector('#selection'),accessHeading=document.querySelector('#access'),workspaceCard=document.querySelector('.workspace-card');
+const notice=document.querySelector('#service-notice'),onboardingRoot=document.querySelector('#onboarding'),settingsRoot=document.querySelector('#settings'),settingsAuth=document.querySelector('#settings-auth'),workspaceActions=document.querySelector('.workspace-actions'),localIdentityRoot=document.querySelector('#local-identity'),accountMenu=document.querySelector('#account-menu'),accountLink=document.querySelector('#account-link'),tenantPickerSlot=document.querySelector('#tenant-picker-slot');
+const accountLabel=document.querySelector('#account-label'),accountIdentity=document.querySelector('#account-identity');
+const accountRoles=document.querySelector('#account-roles');
+const entryEyebrow=document.querySelector('#entry-eyebrow'),entryTitle=document.querySelector('#entry-title'),entryDescription=document.querySelector('#entry-description'),cardEyebrow=document.querySelector('#card-eyebrow');
+let platformRoleLabels=[];
+/** Discard identity labels whenever the private session state is cleared. */
+function clearAccountIdentity(){platformRoleLabels=[];accountRoles.replaceChildren();accountLabel.textContent='Account';accountIdentity.textContent='';accountLink.setAttribute('aria-label','Account settings');accountLink.removeAttribute('title');}
+/** Display current assigned roles and their scope, separate from the signed-in identity. */
+function renderAccountRoles(member,context){
+ accountRoles.replaceChildren();
+ if(!accountIdentity.textContent)return;
+ accountRoles.append(dom('strong','Assigned roles'));
+ const list=dom('ul'),rows=platformRoleLabels.map(label=>label+' · Platform');
+ if(member&&context){
+  for(const binding of context.bindings||[]){
+   if(!binding.role_key)continue;
+   const school=context.schools.find(item=>item.id===binding.school_id);
+   const scope=binding.scope_kind==='organisation'?member.tenant_name:school?school.name+(binding.scope_kind==='campus'?' · Campus scope':''):binding.scope_kind==='entity'?'Accounting entity scope':'School scope';
+   rows.push(roleLabel(binding.role_key)+' · '+scope);
+  }
+ }
+ for(const row of [...new Set(rows)])list.append(dom('li',row));
+ if(rows.length)accountRoles.append(list);
+ else accountRoles.append(dom('p',member?'No role assigned in this organisation. Ask an Organisation Admin to assign your role.':'Choose an organisation to see your school roles.',{class:'note'}));
+}
+/** Use server-validated identity instead of the last username entered on this browser. */
+function renderAccountIdentity(me){
+ const label=me.username||me.display_name;
+ accountLabel.textContent=label;
+ accountIdentity.textContent='Signed in as '+me.display_name+(me.username?' ('+me.username+')':'');
+ accountLink.setAttribute('aria-label','Account settings for '+label);
+ accountLink.title=accountIdentity.textContent;
+ platformRoleLabels=me.platform_roles.map(key=>({operations:'Platform Admin',security:'Platform Security',commercial:'Platform Commercial',support:'Platform Support',catalogue_approver:'Catalogue Approver'})[key]||roleLabel(key));
+ renderAccountRoles(null,null);
+}
+function unavailable(){notice.hidden=false;status.textContent='Your workspace is temporarily unavailable. Please try again shortly.';retry.hidden=false;}
+const pendingLogoutStorage='myschool.pendingLogout';
+function readPendingLogout(){try{const key=sessionStorage.getItem(pendingLogoutStorage);return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key||'')?key:null;}catch{return null;}}
+function savePendingLogout(key){try{if(key)sessionStorage.setItem(pendingLogoutStorage,key);else sessionStorage.removeItem(pendingLogoutStorage);}catch{}}
+let client,baseUrl,epoch=0,signingOut=false,logoutKey=readPendingLogout(),selectedTenantId=null,disposeOnboarding=null,familyPortalEnabled=false;
+let localEnabled=false,oidcEnabled=true;
+const returnKey='myschool.pendingRoute';
+function supportedReturn(path){return typeof path==='string'&&(path==='/'||path==='/select-tenant'||!!setupRoute(path)||!!familyRoute(path)||!!workspaceRoute(path)||/^\/tenants\/[0-9a-f-]{36}\/select-school$/.test(path));}
+/** Route in-app links through the workspace so navigating does not reload the document. */
+function handleInternalNavigation(event){
+ if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ const anchor=event.target.closest?.('a[href]');if(!anchor||anchor.target&&anchor.target!=='_self'||anchor.hasAttribute('download'))return;
+ const target=new URL(anchor.href,location.href);if(target.origin!==location.origin||!supportedReturn(target.pathname))return;
+ event.preventDefault();history.pushState({},'',target.pathname+target.search+target.hash);window.dispatchEvent(new PopStateEvent('popstate'));
+}
+function clearPendingRoute(){try{sessionStorage.removeItem(returnKey);}catch{}}
+function savePendingRoute(){try{clearPendingRoute();if(supportedReturn(location.pathname))sessionStorage.setItem(returnKey,location.pathname);}catch{}}
+function restorePendingRoute(){
+ let path;try{path=sessionStorage.getItem(returnKey);clearPendingRoute();}catch{return;}
+ if(location.pathname==='/select-tenant'&&supportedReturn(path))history.replaceState({},'',path);
+}
+const localIdentity=mountLocalIdentity({root:localIdentityRoot,client:()=>client,onSignedIn:()=>session()});
+// Generated by GitHub Copilot - Oct-30-2026
+/** Open the existing account controls without changing the current workspace. */
+function openAccount(){accountMenu.open=true;accountLink.focus();}
+const workspace=createWorkspace({root:selection,setupRoot:document.querySelector('#setup'),getClient:()=>client,getEpoch:()=>epoch,onSessionEnded:message=>{++epoch;clearPrivate();showSignIn();account.textContent=message;},onAccessLost:()=>check(),onOpenAccount:openAccount,isFamilyPortalEnabled:()=>familyPortalEnabled,onRoleContext:renderAccountRoles});
+/** Keep organisation choice bounded in the header even when the account belongs to many organisations. */
+function renderOrganisationSwitcher(memberships,member){
+ const field=dom(memberships.length>1?'label':'div',null,{class:'header-organisation'});
+ field.append(dom('span','Organisation',{class:'header-organisation-label'}));
+ if(memberships.length>1){
+  const select=dom('select',null,{'aria-label':'Organisation',title:member.tenant_name});
+  for(const membership of memberships)select.append(dom('option',membership.tenant_name,{value:membership.tenant_id}));
+  select.value=member.tenant_id;
+  select.addEventListener('change',async()=>{const target=memberships.find(membership=>membership.tenant_id===select.value);if(!target)return;selectedTenantId=target.tenant_id;history.pushState({},'',workspacePath(target.tenant_id));const next=++epoch;clearPrivate();await session(next);});
+  field.append(select);
+ }else field.append(dom('strong',member.tenant_name,{title:member.tenant_name}));
+ tenants.replaceChildren(field);tenantPickerSlot.append(tenants);
+}
+/** Give the signed-out and organisation-choice steps their own clear introduction. */
+function setEntryCopy(signedIn,hasMemberships=true){
+ document.body.classList.toggle('signed-in-entry',signedIn);
+ entryEyebrow.textContent=signedIn?'SIGNED IN':'YOUR SCHOOL WORKSPACE';
+ entryTitle.textContent=signedIn?hasMemberships?'Choose where to work.':'Your account is ready.':'Welcome to MySchool.';
+ entryDescription.textContent=signedIn?hasMemberships?'Select an organisation to open its school workspace.':'There is no school workspace linked to this account yet.':'Sign in to work with your schools, students, staff and families.';
+ cardEyebrow.textContent=signedIn?'YOUR ORGANISATIONS':'YOUR WORKSPACE';
+}
+function showSignIn(){selectedTenantId=null;setEntryCopy(false);accessHeading.textContent='Sign in to MySchool';settingsRoot.hidden=true;accountMenu.hidden=true;if(localIdentityRoot.parentElement!==workspaceActions)workspaceActions.prepend(localIdentityRoot);if(logout.parentElement!==workspaceActions)workspaceActions.append(logout);login.hidden=!oidcEnabled;if(localEnabled)localIdentity.signedOut();}
+function clearPrivate(){clearAccountIdentity();clearNotifications();document.body.classList.remove('workspace-open','platform-view','signed-in-entry');accountMenu.open=false;settingsRoot.hidden=true;accountMenu.hidden=true;if(tenants.parentElement!==workspaceActions.parentElement)workspaceActions.before(tenants);if(localIdentityRoot.parentElement!==workspaceActions)workspaceActions.prepend(localIdentityRoot);if(logout.parentElement!==workspaceActions)workspaceActions.append(logout);localIdentity.clear();workspace.clear();disposeOnboarding?.();disposeOnboarding=null;onboardingRoot.replaceChildren();onboardingRoot.hidden=true;account.textContent='';tenants.replaceChildren();logout.hidden=true;}
+async function session(current=++epoch){
+ clearPrivate();
+ try{
+  // A tab opened before Family was enabled must refresh availability after sign-in.
+  const runtimeResponse=await fetch('/config.json',{cache:'no-store'});if(!runtimeResponse.ok)throw Error('Runtime configuration unavailable');
+  const runtime=await runtimeResponse.json();if(current!==epoch)return null;
+  familyPortalEnabled=runtime.familyPortalEnabled===true;
+  const me=await client.me(),memberships=await client.memberships();if(current!==epoch)return null;restorePendingRoute();login.hidden=true;logout.hidden=false;settingsRoot.hidden=false;accountMenu.hidden=false;settingsAuth.replaceChildren(localIdentityRoot,logout);if(localEnabled&&me.password_available)localIdentity.signedIn({authLevel:me.auth_level});
+  renderAccountIdentity(me);
+  const platformOperator=me.platform_roles.some(role=>['operations','security'].includes(role));
+  accessHeading.textContent=platformOperator&&!memberships.length?'Platform administration':'Your schools';
+  account.textContent=memberships.length?memberships.length===1?'1 organisation available.':memberships.length+' organisations available.':platformOperator?'Platform onboarding information is available below.':'No current school membership is available. A platform administrator must link your account to an organisation.';
+  // Generated by GitHub Copilot - Oct-30-2026
+  /** Keep platform onboarding out of normal school workspace unless explicitly opened. */
+  const showPlatformOnboarding=platformOperator&&(!memberships.length||location.pathname==='/platform/onboarding');
+  if(showPlatformOnboarding){
+   document.body.classList.add('platform-view');
+   let platformReady=false,platformUnavailable=false;
+   if(['basic','mfa','strong'].includes(me.auth_level)){
+    try{await client.listPlatformAccessProfiles();platformReady=true;}
+    catch(error){if(error.status===401)throw error;if(error.status!==403)platformUnavailable=true;}
+    if(current!==epoch)return null;
+   }
+   if(platformReady)disposeOnboarding=mountOnboarding({root:onboardingRoot,client,isCurrent:()=>current===epoch,onSessionEnded:()=>{if(current!==epoch)return;++epoch;clearPrivate();showSignIn();account.textContent='Your session ended. Sign in again.';},onAccessLost:()=>{if(current!==epoch)return;session();}});
+   else{
+    const heading=pageHeader({title:platformUnavailable?'Platform temporarily unavailable':'Sign in again to continue',kicker:'PLATFORM ADMIN'}),message=dom('p'),instructions=dom('ol',null,{class:'onboarding-steps'}),help=dom('p');
+    message.textContent=platformUnavailable?'Platform onboarding is temporarily unavailable. Please try again.':(localEnabled&&me.password_available?'Platform changes need a sign-in from the last 10 minutes. Sign out, sign in again with your username and password, then return here.':'Platform onboarding requires a recent verified sign-in.');
+    const steps=platformUnavailable?[]:localEnabled&&me.password_available?['Sign out using Settings.','Sign in again with your username and password.','Return here to continue.']:oidcEnabled?['Sign out using Settings.',"Sign in through your organisation and complete its required verification."]:['Contact your administrator to arrange an approved sign-in.'];
+    for(const text of steps)instructions.append(dom('li',text));
+    help.textContent="If onboarding is still unavailable, contact your organisation's identity administrator.";
+    // Generated by GitHub Copilot - Oct-30-2026
+    const openSettings=localEnabled&&me.password_available?actionButton({label:'Open account settings',variant:'primary',onClick:openAccount}):null;
+    const recovery=dom('div',null,{class:'platform-access-message'}),actions=dom('div',null,{class:'platform-actions'});if(openSettings)actions.append(openSettings);actions.append(actionButton({label:'Check access again',variant:'secondary',onClick:()=>session()}));recovery.append(heading,message,instructions,help,actions);onboardingRoot.replaceChildren(recovery);onboardingRoot.hidden=false;
+   }
+  }
+  const deepTenant=setupRoute(location.pathname)?.tenantId||familyRoute(location.pathname)?.tenantId||workspaceRoute(location.pathname)?.tenantId||/^\/tenants\/([0-9a-f-]{36})\/select-school$/.exec(location.pathname)?.[1];
+  let target=deepTenant||selectedTenantId,initialContext=null;
+  // A parent with one organisation should land with their children, without a school picker.
+  if(!target&&memberships.length===1&&!platformOperator&&familyPortalEnabled){
+   initialContext=await client.accessContext(memberships[0].tenant_id);if(current!==epoch)return null;
+   if(initialContext.permission_keys.includes('portal.children')&&initialContext.permission_keys.every(key=>key.startsWith('portal.'))){target=memberships[0].tenant_id;selectedTenantId=target;}
+  }
+  if(!target&&!showPlatformOnboarding){setEntryCopy(true,memberships.length>0);accessHeading.textContent=memberships.length?'Choose an organisation':'No organisations available';}
+  for(const m of memberships){const button=actionButton({label:m.tenant_name,className:'tenant-tile',ariaLabel:m.tenant_name});button.dataset.monogram=m.tenant_name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'S';if(target===m.tenant_id){button.classList.add('is-selected');button.setAttribute('aria-current','true');}button.addEventListener('click',async()=>{selectedTenantId=m.tenant_id;const next=++epoch;clearPrivate();await session(next);});tenants.append(button);}
+  if(target){const member=memberships.find(m=>m.tenant_id===target);if(member){workspaceCard.removeAttribute('aria-busy');accessHeading.textContent='School workspace';account.textContent='';renderOrganisationSwitcher(memberships,member);await workspace.showContext(member,current,initialContext);}else{selectedTenantId=null;selection.textContent='No current access to this organisation.';}}
+  return{me,memberships};
+ }catch(error){if(current!==epoch)return null;clearPrivate();showSignIn();if(error.status!==401)account.textContent='Your account could not be loaded. Please try again shortly.';return null;}
+}
+async function check(forceProbe=true){
+ if(signingOut)return;const current=++epoch;
+ const finish=beginActivity();
+ workspaceCard.setAttribute('aria-busy','true');retry.disabled=true;retry.hidden=true;notice.hidden=true;clearPrivate();accessHeading.textContent='Your workspace';login.hidden=true;account.textContent='';
+ try{
+  if(forceProbe||!client){
+   const config=await fetch('/config.json',{cache:'no-store'});if(!config.ok)throw Error();const runtime=await config.json();baseUrl=runtime.backendUrl;familyPortalEnabled=runtime.familyPortalEnabled===true;client=apiClient(baseUrl);
+   const ready=await fetch(baseUrl+'/health/ready',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(current!==epoch)return;if(!ready.ok){account.textContent='';unavailable();return;}
+   account.textContent='';
+   const auth=await client.authStatus();if(current!==epoch)return;if(!auth.enabled){account.textContent='Sign-in is not available yet. Please contact your administrator.';return;}
+   localEnabled=auth.local_enabled===true;oidcEnabled=auth.oidc_enabled!==false;
+   if(logoutKey){accessHeading.textContent='Sign out';logout.hidden=false;logout.textContent='Retry sign out';account.textContent='Sign-out could not be confirmed. Retry when your connection is available.';return;}
+  }else account.textContent='';
+  await session(current);
+ }catch{if(current===epoch){account.textContent='';unavailable();}}finally{finish();if(current===epoch){workspaceCard.removeAttribute('aria-busy');retry.disabled=false;}}
+}
+login.addEventListener('click',()=>{savePendingRoute();window.location.assign(baseUrl+'/auth/login?returnTo=%2Fselect-tenant');});
+logout.addEventListener('click',async()=>{if(signingOut)return;signingOut=true;logoutKey??=crypto.randomUUID();savePendingLogout(logoutKey);++epoch;logout.disabled=true;clearPendingRoute();clearPrivate();login.hidden=true;try{const result=await client.logout({key:logoutKey});logoutKey=null;savePendingLogout(null);logout.textContent='Sign out';showSignIn();account.textContent='Signed out of MySchool.';if(result.providerLogoutUrl)window.location.assign(result.providerLogoutUrl);}catch(error){if(error.status===401){logoutKey=null;savePendingLogout(null);logout.textContent='Sign out';showSignIn();account.textContent='Your MySchool session is no longer active. Organisation sign-out could not be confirmed.';}else{accessHeading.textContent='Sign out';logout.hidden=false;logout.textContent='Retry sign out';account.textContent='Sign-out could not be confirmed. Retry when your connection is available.';}}finally{signingOut=false;logout.disabled=false;retry.disabled=false;}});
+retry.addEventListener('click',check);
+/** Dismiss account controls and restore keyboard focus to their trigger. */
+accountMenu.addEventListener('keydown',event=>{if(event.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountLink.focus();}});
+/** Dismiss the account popover when the user continues elsewhere. */
+document.addEventListener('pointerdown',event=>{if(accountMenu.open&&!accountMenu.contains(event.target))accountMenu.open=false;});
+document.addEventListener('click',handleInternalNavigation);
+window.addEventListener('pageshow',event=>{if(event.persisted)check();});
+window.addEventListener('popstate',()=>{clearNotifications();if(!workspace.routeChanged())check(false);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!signingOut&&!logoutKey)workspace.revalidate();});
+check();

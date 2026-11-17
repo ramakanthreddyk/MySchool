@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import net from 'node:net';
+import crypto from 'node:crypto';
+import {chromium} from 'playwright-core';
+import {localFixture} from '../helpers/local-auth-fixture.mjs';
+import {waitForWeb} from '../helpers/web-fixture.mjs';
+async function freePort(){const s=net.createServer();await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));const p=s.address().port;await new Promise(resolve=>s.close(resolve));return p;}
+test('Desktop/phone password login forces replacement, rotates sessions and clears secrets on logout',async()=>{
+ for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
+  const port=await freePort(),origin='http://127.0.0.1:'+port,f=await localFixture({webOrigin:origin});let browser;
+  const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  try{
+   await waitForWeb(web,origin,f.base);browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+   const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+   await page.goto(origin);const login=page.getByRole('form',{name:'Username and password sign-in',exact:true});await login.waitFor();
+   assert.equal(await page.locator('#login').isVisible(),false);
+   await login.getByLabel('Username',{exact:true}).fill('  '+f.login+'  ');await login.getByLabel('Password',{exact:true}).fill('wrong');await login.getByRole('button',{name:'Sign in with password',exact:true}).click();
+   await login.getByText('Sign-in details could not be verified.',{exact:true}).waitFor();assert.equal(await login.getByLabel('Password',{exact:true}).inputValue(),'');
+   await login.getByLabel('Password',{exact:true}).fill(f.temporary);await login.getByRole('button',{name:'Sign in with password',exact:true}).click();
+   const replace=page.getByRole('form',{name:'Replace temporary password',exact:true});await replace.waitFor();assert.equal(await page.locator('#tenants button').count(),0);
+   const next=crypto.randomBytes(24).toString('base64url');await replace.getByLabel('New password',{exact:true}).fill(next);await replace.getByLabel('Confirm new password',{exact:true}).fill(next);await replace.getByRole('button',{name:'Save new password',exact:true}).click();
+   await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();assert.equal(await page.locator('#local-identity input[type=password]').count(),0);
+   await page.locator('#account-link').click();await page.getByRole('button',{name:'Change password',exact:true}).click();const own=page.getByRole('form',{name:'Change your password',exact:true});await own.waitFor();
+   const newest=crypto.randomBytes(24).toString('base64url');await own.getByLabel('Current password',{exact:true}).fill(next);await own.getByLabel('New password',{exact:true}).fill(newest);await own.getByLabel('Confirm new password',{exact:true}).fill(newest);await own.getByRole('button',{name:'Save new password',exact:true}).click();
+   await own.waitFor({state:'hidden'});await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.screenshot({path:'planning/brain/evidence/local-login-'+label+'.png',fullPage:true});
+   assert.equal(await page.evaluate(()=>localStorage.length),0);assert.equal(await page.evaluate(()=>document.cookie.includes('myschool_')),false);
+   if(!await page.locator('#account-menu').evaluate(el=>el.open))await page.locator('#account-link').click();await page.locator('#logout').click();await login.waitFor();assert.equal(await page.locator('#tenants button').count(),0);assert.equal(await login.getByLabel('Username',{exact:true}).inputValue(),'');
+   await login.getByLabel('Username',{exact:true}).fill('  '+f.login+'  ');await login.getByLabel('Password',{exact:true}).fill(newest);await login.getByRole('button',{name:'Sign in with password',exact:true}).click();
+   try{await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();}catch(error){throw new Error('Local re-login UI: '+(await page.locator('body').innerText()),{cause:error});}
+   assert.deepEqual(errors,[]);await context.close();
+  }finally{await browser?.close();web.kill();if(web.exitCode===null)await new Promise(resolve=>web.once('exit',resolve));await f.close();}
+ }
+});

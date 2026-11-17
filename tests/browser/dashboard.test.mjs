@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {spawn} from 'node:child_process';
+import net from 'node:net';
+import {chromium} from 'playwright-core';
+import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
+import {seedStudents} from '../helpers/student-fixture.mjs';
+import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
+import {waitForWeb} from '../helpers/web-fixture.mjs';
+
+/** Reserve an ephemeral local port for an isolated browser fixture. */
+async function freePort(){
+ const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
+}
+
+/** Exercise real school counts, multi-school scope, links, empty data and the mobile shell. */
+test('Operational dashboard uses scoped school data on desktop and mobile',async()=>{
+ const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin});let web,browser;
+ try{
+  const seed=await seedStudents(f);await browserSetupPrerequisites(f);
+  const emptySchool=seed.schools[tenantA][1];
+  const restrictedSchool=await f.admin(async db=>{
+   const inserted=(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Restricted school','S3','active','en','UTC') RETURNING id",[tenantA])).rows[0].id;
+   const scope=(await db.query("INSERT INTO app.scope_bindings(tenant_id,kind,school_id) VALUES ($1,'school',$2) RETURNING id",[tenantA,emptySchool])).rows[0].id;
+   await db.query('INSERT INTO app.role_bindings(tenant_id,membership_id,role_id,scope_id,effective_from,granted_by_user_id) VALUES ($1,$2,$3,$4,now()-interval \'1 day\',$5)',[tenantA,f.member,seed.role,scope,f.user]);
+   await db.query('INSERT INTO app.policy_bindings(tenant_id,policy_version_id,scope_id,effective_from) VALUES ($1,$2,$3,now()-interval \'1 day\')',[tenantA,seed.policy,scope]);
+   await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name,status) VALUES ($1,$2,'DASH-1','Dashboard fixture student','active')",[tenantA,seed.schools[tenantA][0]]);
+   return inserted;
+  });
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+  for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
+   const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
+   await page.goto(origin+'/select-tenant');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
+   await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+   try{await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor({timeout:8000});}catch(error){const state=await page.evaluate(()=>({selection:document.querySelector('#selection')?.outerHTML,hidden:document.querySelector('#selection')?.hidden,account:document.querySelector('#account')?.textContent}));throw new Error('Workspace did not render. Page errors: '+errors.join(' | ')+'; state: '+JSON.stringify(state)+'; content: '+(await page.locator('body').innerText()).slice(0,1000),{cause:error});}await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Tenant A',{exact:true}).waitFor();
+   const schoolPicker=page.getByLabel('Active school');await schoolPicker.waitFor();assert.equal(await schoolPicker.locator('option').count(),4);
+   try{await page.locator('.dashboard-schools-section').getByRole('heading',{name:'Schools',exact:true}).waitFor({timeout:5000});}catch(error){throw new Error('Initial dashboard: '+(await page.locator('body').innerText()).slice(0,1200),{cause:error});}
+   await schoolPicker.selectOption(emptySchool);await page.waitForURL(new RegExp('school='+emptySchool));
+   await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Other school',{exact:true}).waitFor();
+   assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'0');
+   await schoolPicker.selectOption(seed.schools[tenantA][0]);await page.waitForURL(new RegExp('school='+seed.schools[tenantA][0]));
+   const studentNav=page.locator(label==='desktop'?'.workspace-sidebar .workspace-nav-link':'.workspace-mobile-nav .quick-link').filter({hasText:'Students'});
+   await studentNav.waitFor();
+   assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'1');
+   if(label==='desktop')await page.screenshot({path:'planning/brain/evidence/dashboard-selected-desktop.png',fullPage:true});
+   await studentNav.click();await page.waitForURL(new RegExp('/tenants/'+tenantA+'/schools/'+seed.schools[tenantA][0]+'/students$'));
+   await page.goto(origin+'/tenants/'+tenantA+'/workspace?school='+seed.schools[tenantA][0]);await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+   await schoolPicker.selectOption(restrictedSchool);await page.waitForURL(new RegExp('school='+restrictedSchool));
+   await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Restricted school',{exact:true}).waitFor();
+   assert.equal(await page.locator(label==='desktop'?'.workspace-sidebar .workspace-nav-link':'.workspace-mobile-nav .quick-link').filter({hasText:'Students'}).count(),0);
+   await schoolPicker.selectOption('');await page.waitForURL(new RegExp('/workspace$'));
+   await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-description').getByText(/Partial/).waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
+   if(label==='desktop')await page.screenshot({path:'planning/brain/evidence/dashboard-desktop.png',fullPage:true});
+   fs.mkdirSync('planning/brain/evidence',{recursive:true});await page.screenshot({path:'planning/brain/evidence/dashboard-'+label+'.png',fullPage:true});
+   await context.close();
+  }
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
+});

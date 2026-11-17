@@ -1,0 +1,220 @@
+batch_id: phase1-enrolment-lifecycle-2026-10-23
+status: partial
+completed_tasks: []
+in_progress_tasks:
+  - task_id: T008
+    completed_subtasks:
+      - Restricted-runtime draft creation, independent latest-author approval, immediate active apply and dated end.
+      - Actual active placement parents and student eligibility, scoped MFA action/view, hard denials/capabilities and independent scoped D10 policy.
+      - Shared student/section locking and existing date/overlap/capacity invariants.
+      - Current-source status/version replay returns authoritative canonical read and ETag, not stored receipts.
+    remaining: Clean school/student setup acceptance, future execution, transfer/correction and real PostgreSQL concurrent authority/version/capacity evidence.
+  - task_id: T009
+    completed_subtasks:
+      - Native labelled lifecycle reason/date forms replace browser prompts.
+      - Frozen uncertain body/key/ETag retries, explicit conflict reload and full private-detail/draft clearing.
+      - Canonical field clearance, independent restricted parent labels and actual detail-school match.
+    remaining: Complete registration/guardian/enrolment journey acceptance beyond isolated active-parent prerequisites.
+  - task_id: T022
+    completed_subtasks:
+      - Final full automated and four signed desktop/phone browser scenarios over frozen sources/specifications.
+      - OpenAPI, implementation contracts, delivery-plan and standalone 34 planning mutation cases.
+      - All 276 application/schema/test/task-specification hashes unchanged.
+    remaining: Full Phase 1 source-sealed staff-to-parent acceptance after remaining owners are implemented.
+blocked_tasks:
+  - task_id: T010-T021
+    reason: Scoped attendance, published results, fees/manual payment owners and actual guardian-to-parent projections are not completed by enrolment work.
+    required_task_ids: [T003, T004, T007, T008, T018]
+files_changed:
+  T008:
+    - file: backend/registry/enrolments.mjs
+      change_type: modified
+      description: Closed inputs, current scoped policy/source, independent draft audit provenance and authoritative immediate transitions/replays.
+    - file: backend/setup/service.mjs
+      change_type: modified
+      description: Restricted draft default insertion, closed enrolment receipts, draft-only metadata and year/student validation.
+    - file: backend/setup/capabilities.mjs
+      change_type: modified
+      description: Release only reviewed approve/apply/end capabilities.
+    - file: backend/setup/catalogue.mjs
+      change_type: modified
+      description: Start date is immutable along with actual placement parents.
+    - file: database/access.mjs
+      change_type: modified
+      description: Narrow helper EXECUTE, no direct runtime status writes.
+    - file: database/enrolment-lifecycle.sql
+      change_type: created
+      description: Canonical draft-default, MFA actual-source locks and immediate versioned transition helpers.
+    - file: database/generate-enrolment-lifecycle.mjs
+      change_type: created
+      description: New-file-only forward helper generator.
+    - file: database/migrations/0042_enrolment_lifecycle.sql
+      change_type: created
+      description: Additive helper/default migration; 0001-0041 source untouched.
+    - file: planning/contracts/enrolment-lifecycle-contracts.cjs
+      change_type: created
+      description: Align three existing operation inputs, sources, immediate date semantics, errors and responses.
+    - file: planning/contracts/Finalize-Delivery-Plan.cjs
+      change_type: modified
+      description: Install canonical lifecycle definitions before generation.
+  T009:
+    - file: frontend/enrolment-lifecycle.js
+      change_type: created
+      description: Native accessible forms, exact uncertain retries, focus reauthorization and disposal.
+    - file: frontend/setup.js
+      change_type: modified
+      description: Lifecycle mounting/cleanup, canonical enrolment clearance, detail-school and independent parent-label guards.
+    - file: frontend/server.mjs
+      change_type: modified
+      description: Serve the lifecycle consumer.
+    - file: frontend/api-client.js
+      change_type: modified
+      description: Abort/deadline support with generated existing route and unchanged body/key/ETag.
+    - file: scripts/generate-identity-client.mjs
+      change_type: modified
+      description: Typed optional signal and regenerated canonical request/route/setup metadata outputs.
+  T022:
+    - file: tests/enrolment-lifecycle.test.mjs
+      change_type: created
+      description: Six lifecycle/source/transaction/provenance/capacity/transport/input/parity test groups.
+    - file: tests/helpers/enrolment-fixture.mjs
+      change_type: created
+      description: Isolated synthetic active-parent/policy and independent signed registrar prerequisites.
+    - file: tests/browser/enrolment-lifecycle.test.mjs
+      change_type: created
+      description: Actual HTTP/database desktop/phone independent review, lost apply response/exact retry, dated end and revoked-role clearing.
+    - file: scripts/audit-feature-gaps.mjs
+      change_type: modified
+      description: Count only three now-executable existing commands and state bounded evidence limits.
+    - file: tests/feature-audit.test.mjs
+      change_type: modified
+      description: Assert exact new inventory/evidence without broad acceptance.
+upstream_artifacts_consumed:
+  T008:
+    - artifact: planning/60_Phase1_School_ERP_Plan.md
+      used_for: REQ-004 placement and T008 current sources, date/capacity/version and lifecycle requirements.
+    - artifact: planning/brain/HANDOFF.md
+      used_for: Preserve code-only development and unfinished setup/identity/parent boundaries.
+    - artifact: planning/contracts/operations.json
+      used_for: Actual registrar/safeguarding permission eligibility, capability identity and independent approval contract.
+    - artifact: planning/contracts/field-policy.json
+      used_for: Canonical enrolments.view clearance for student_id; no invented personal permission.
+  T009:
+    - artifact: planning/contracts/openapi.json
+      used_for: Generated typed routes, closed inputs, enrolmentsRead and response ETag.
+evidence_mapping:
+  T008:
+    - upstream: REQ-004 and T008
+      output: backend/registry/enrolments.mjs and database/enrolment-lifecycle.sql
+      evidence: Restricted signed HTTP create/approve/apply/end, stale version/body, actual source loss, independent provenance, overlap/capacity and audit rollback tests.
+  T009:
+    - upstream: REQ-009 and T009
+      output: frontend/enrolment-lifecycle.js and frontend/setup.js
+      evidence: Actual independent-account desktop/phone native controls, committed apply response loss with identical request retry, dated end and revoked-role private-state clearing.
+traceability:
+  - requirement: REQ-004
+    plan_item: "3.2"
+    task: T008
+    files: [backend/registry/enrolments.mjs, database/enrolment-lifecycle.sql, planning/contracts/enrolment-lifecycle-contracts.cjs]
+    status: partial
+  - requirement: REQ-009
+    plan_item: "3.3"
+    task: T009
+    files: [frontend/enrolment-lifecycle.js, frontend/setup.js, tests/browser/enrolment-lifecycle.test.mjs]
+    status: partial
+  - requirement: REQ-010
+    plan_item: "7.1"
+    task: T022
+    files: [tests/enrolment-lifecycle.test.mjs, tests/browser/enrolment-lifecycle.test.mjs]
+    status: partial
+contract_delta:
+  new_tables: []
+  new_operations: []
+  existing_operations_now_counted: [enrolments_approve, enrolments_apply, enrolments_end]
+  input: Closed reason/effective_on only; unsupported evidence_object_id removed from three canonical command inputs.
+  output: Actual enrolmentsRead and ETag on success/replay; no job, stored receipt or joined year/timezone fields.
+  receipts: Existing id/version-only enrolments profile unchanged; generic create/edit now encodes only its allowed fields.
+  policy: Current independently reviewed scoped registry.enrolment/D10 enrolment_lifecycle_v1 with actual binding/workflow/reviewer.
+  approval: Latest immutable owner audit version must be authored by a different user; no fabricated workflow.
+  dates: Immediate apply only; end first excluded date stores preceding inclusive day; future execution, empty interval and extension remain gated.
+  permissions: Existing registrar/safeguarding enrolment action/view; no enrolments.view.personal exists or is invented.
+  events: Reuse existing declared F03.enrolments create/edit/approve/apply/end events and owner.
+  migration_sha256: 94e66af225de8fa2eb347e09e800c4ce301abeda0af53fd9e0daa487c821fcb6
+required_endpoints:
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/enrolments/{id}/commands/approve
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/enrolments/{id}/commands/apply
+    source: canonical OpenAPI
+    status: implemented
+  - method: POST
+    path: /api/v1/tenants/{tenantId}/enrolments/{id}/commands/end
+    source: canonical OpenAPI
+    status: implemented
+endpoint_probes:
+  - operation: enrolments_create
+    status: 201
+    result: PASS
+  - operation: enrolments_view
+    status: 200
+    result: PASS
+  - operation: enrolments_approve
+    status: 200
+    result: PASS
+  - operation: enrolments_apply
+    status: 200
+    result: PASS
+  - operation: enrolments_end
+    status: 200
+    result: PASS
+test_results:
+  automated:
+    command: npm test
+    passed: 124
+    failed: 0
+    skipped: 0
+    duration_ms: 636176
+    failures: []
+  browser:
+    command: node --test --test-concurrency=1 tests/browser/enrolment-lifecycle.test.mjs tests/browser/employee-invitations.test.mjs tests/browser/employee-access.test.mjs tests/browser/onboarding.test.mjs
+    passed: 4
+    failed: 0
+    skipped: 0
+    viewports: [desktop_1280x900, phone_360x800]
+    failures: []
+  canonical:
+    openapi: pass
+    implementation_contracts: pass
+    delivery_plan: pass
+    planning_mutation_cases_passed: 34
+    planning_mutation_cases_note: Chained VM regeneration timeout; standalone rerun passes unchanged.
+  seal:
+    path: planning/brain/phase1-enrolment-lifecycle/source-manifest.json
+    files: 276
+    unchanged: true
+    includes: Application, tests, migrations, canonical JSON/CJS and generated implementation tasks/evidence/flow/review specifications.
+inventory:
+  installed_table_declarations: 80
+  migration_source_files: 42
+  counted_operations: 99
+  roadmap_tables: 294
+  roadmap_operations: 1170
+  roadmap_is_phase1_completion_denominator: false
+protocol_violation: false
+errors: []
+warnings:
+  - severity: HIGH
+    message: Full school activation, first-time employee identity/membership, actual student/guardian proof, scoped attendance, published results, fees/manual payments/receipts and parent academic/financial journeys remain unfinished.
+  - severity: HIGH
+    message: Active academic parents/student and independently reviewed policy are synthetic isolated prerequisites, not clean end-to-end school/registration acceptance.
+  - severity: MEDIUM
+    message: Future execution, transfer/correction and real PostgreSQL multi-connection authority/version/capacity acceptance remain unproven or unreleased.
+  - severity: MEDIUM
+    message: Older calendar/pending-link browser failures were not rerun; four passing scenarios do not close those historical failures.
+  - severity: LOW
+    message: Chained planning mutation run hit the existing 10-second VM timeout; standalone 34-case rerun passes without code/timeout changes.
+brain_contract_snapshot_refreshed: false
+infrastructure_setup: none
+phase_1_complete: false

@@ -1,0 +1,89 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import net from 'node:net';
+import {spawn} from 'node:child_process';
+import {chromium} from 'playwright-core';
+import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
+import {preparePurposeFixture,purposeFixtureServices} from '../helpers/purpose-fixture.mjs';
+import {setupBinding,assignModuleProfile} from '../helpers/setup-fixture.mjs';
+import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {devAccessRelaxed} from '../../backend/access/policy.mjs';
+
+/** Reserve a loopback port for the authenticated browser fixture. */
+async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
+
+/** Seed a charge and an allocated receipt in the isolated database without changing school records. */
+async function financeRecords(db,{student,school,amount,paid,code,recordedBy}){
+ const year=(await db.query("INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status) VALUES($1,$2,$3,current_date-30,current_date+330,'active') RETURNING id",[tenantA,school,code+' year'])).rows[0].id;
+ const item=(await db.query("INSERT INTO app.fee_items(tenant_id,school_id,code,name,category,currency,amount) VALUES($1,$2,$3,'Tuition','tuition','USD',$4) RETURNING id",[tenantA,school,code,amount])).rows[0].id;
+ const assignment=(await db.query("INSERT INTO app.fee_assignments(tenant_id,school_id,fee_item_id,academic_year_id,target_kind,student_id,period_label,due_on,currency,amount) VALUES($1,$2,$3,$4,'student',$5,'Term 1',current_date,'USD',$6) RETURNING id",[tenantA,school,item,year,student,amount])).rows[0].id;
+ const charge=(await db.query("INSERT INTO app.student_charges(tenant_id,school_id,student_id,fee_item_id,assignment_id,category,description,period_label,currency,amount,due_on) VALUES($1,$2,$3,$4,$5,'tuition','Tuition','Term 1','USD',$6,current_date) RETURNING id",[tenantA,school,student,item,assignment,amount])).rows[0].id;
+ await db.exec('BEGIN');let payment;
+ try{
+  payment=(await db.query("INSERT INTO app.fee_payments(tenant_id,school_id,student_id,receipt_number,method,currency,amount,received_on,reference,note,recorded_by_user_id) VALUES($1,$2,$3,$4,'cash','USD',$5,current_date,'private reference','private staff note',$6) RETURNING id",[tenantA,school,student,'R-'+code,paid,recordedBy])).rows[0].id;
+  await db.query('INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount) VALUES($1,$2,$3,$4)',[tenantA,payment,charge,paid]);
+  await db.exec('COMMIT');
+ }catch(error){await db.exec('ROLLBACK');throw error;}
+ return{charge,payment};
+}
+
+/** Send a signed Parent request through the existing Phase 1 HTTP owner. */
+async function parentRequest(f,cookie,tenant,path,body,version){
+ const response=await fetch(f.base+`/api/v1/tenants/${tenant}/`+path,{method:body?'POST':'GET',headers:{Cookie:cookie,...(body?{Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()}:{}),...(version?{'If-Match':'"'+version+'"'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ return{status:response.status,data:await response.json()};
+}
+
+test('Parent finances use current verified links for statement, receipt and read-only Family UI',async()=>{
+ const previous={fees:process.env.MYSCHOOL_TEST_PARENT_FEES,portal:process.env.MYSCHOOL_DEV_FAMILY_PORTAL};
+ process.env.MYSCHOOL_TEST_PARENT_FEES='0';process.env.MYSCHOOL_DEV_FAMILY_PORTAL='0';
+ assert.equal(devAccessRelaxed(),false);
+ const webOrigin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin});let web,browser,context;
+ try{
+  const seed=await preparePurposeFixture(f),owner=purposeFixtureServices(f),school=seed.schools[tenantA][0];
+  await assignModuleProfile(f,'complete');
+  const role=await setupBinding(f,{keys:['portal.children'],template:'guardian',kind:'school',school});
+  await f.admin(db=>db.query('UPDATE app.role_bindings SET membership_id=$2 WHERE id=$1',[role.binding,seed.member]));
+  const grant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified Parent finance access',guardian_link_id:seed.link,membership_id:seed.member,purposes:['academic'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
+  const records=await f.admin(async db=>{
+   const linked=await financeRecords(db,{student:seed.student_id,school,amount:'100.00',paid:'40.00',code:'LINKED',recordedBy:f.user});
+   const unrelated=(await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name) VALUES($1,$2,'UNRELATED-FINANCE','Unrelated child') RETURNING id",[tenantA,school])).rows[0].id;
+   const other=await financeRecords(db,{student:unrelated,school,amount:'70.00',paid:'20.00',code:'OTHER',recordedBy:f.user});
+   const otherSchool=seed.schools[tenantA][1];
+   const schoolChild=(await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name) VALUES($1,$2,'OTHER-SCHOOL-FINANCE','Other school child') RETURNING id",[tenantA,otherSchool])).rows[0].id;
+   const schoolRecords=await financeRecords(db,{student:schoolChild,school:otherSchool,amount:'30.00',paid:'10.00',code:'SCHOOL2',recordedBy:f.user});
+   return{linked,unrelated,other,schoolChild,schoolRecords};
+  });
+  await f.admin(db=>db.query('INSERT INTO app.external_identities(user_id,issuer,subject,verified_at) VALUES($1,$2,$3,now())',[seed.user,f.settings.issuer,'parent-finance-fixture']));
+  const cookie=(await f.login({overrides:{sub:'parent-finance-fixture'}})).session;
+  assert.ok(cookie);
+  const children=await parentRequest(f,cookie,tenantA,'portal/children');
+  assert.equal(children.status,200,JSON.stringify(children.data));assert.ok(children.data.items.some(child=>child.id===seed.student_id));
+  const statement=await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id);
+  assert.equal(statement.status,200,JSON.stringify(statement.data));
+  assert.deepEqual(statement.data.totals,{amount:'100.00',paid:'40.00',outstanding:'60.00'});
+  assert.equal(statement.data.payments.length,1);assert.equal(statement.data.allowed_actions.record_payment,false);assert.equal(statement.data.allowed_actions.cancel_charge,false);
+  const receipt=await parentRequest(f,cookie,tenantA,'fee-payments/'+records.linked.payment);
+  assert.equal(receipt.status,200,JSON.stringify(receipt.data));assert.equal(receipt.data.amount,'40.00');assert.equal(receipt.data.allocations[0].amount,'40.00');
+  assert.equal(receipt.data.reference,null);assert.equal(receipt.data.note,null);assert.equal(receipt.data.allowed_actions.reverse,false);
+  for(const path of ['fee-statements/'+records.unrelated,'fee-payments/'+records.other.payment,'fee-statements/'+records.schoolChild,'fee-payments/'+records.schoolRecords.payment])assert.equal((await parentRequest(f,cookie,tenantA,path)).status,404,path);
+  assert.equal((await parentRequest(f,cookie,tenantB,'fee-statements/'+seed.student_id)).status,404);
+  const beforeWrites=await f.admin(async db=>({charges:(await db.query('SELECT count(*)::int AS n FROM app.student_charges')).rows[0].n,payments:(await db.query('SELECT count(*)::int AS n FROM app.fee_payments')).rows[0].n}));
+  for(const [path,body,version] of [['fee-payments',{student_id:seed.student_id,method:'cash',amount:'1.00',received_on:new Date().toISOString().slice(0,10),reference:null,note:null,allocations:[{charge_id:records.linked.charge,amount:'1.00'}]},null],['student-charges/'+records.linked.charge+'/commands/cancel',{reason:'Denied'},1],['fee-payments/'+records.linked.payment+'/commands/reverse',{reason:'Denied'},1]])assert.equal((await parentRequest(f,cookie,tenantA,path,body,version)).status,404,path);
+  const afterWrites=await f.admin(async db=>({charges:(await db.query('SELECT count(*)::int AS n FROM app.student_charges')).rows[0].n,payments:(await db.query('SELECT count(*)::int AS n FROM app.fee_payments')).rows[0].n}));assert.deepEqual(afterWrites,beforeWrites);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(webOrigin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base,MYSCHOOL_TEST_PARENT_FEES:'0',MYSCHOOL_DEV_FAMILY_PORTAL:'0'},stdio:['ignore','pipe','pipe']});await waitForWeb(web,webOrigin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+  context=await browser.newContext({viewport:{width:1280,height:900}});await context.addCookies([{name:'myschool_session',value:cookie.split('=')[1],url:f.base}]);
+  const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(webOrigin+`/tenants/${tenantA}/family`);
+  await page.getByRole('button',{name:'View fees and payments'}).click();
+  await page.getByText('USD 100.00 assigned · USD 40.00 paid · USD 60.00 outstanding').waitFor();
+  await page.getByRole('button',{name:'View receipt R-LINKED'}).click();
+  await page.getByRole('heading',{name:'Receipt R-LINKED'}).waitFor();
+  assert.equal(await page.getByText('Unrelated child').count(),0);assert.deepEqual(errors,[]);
+  const revoked=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',grant.id,{reason:'Fixture access ended'},{key:crypto.randomUUID(),version:grant.version});assert.equal(revoked.version,grant.version+1);
+  assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id)).status,404);
+  assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.linked.payment)).status,404);
+  await page.getByRole('button',{name:'Refresh children'}).click();await page.getByRole('heading',{name:'No children available'}).waitFor();
+ }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();for(const [name,value] of [['MYSCHOOL_TEST_PARENT_FEES',previous.fees],['MYSCHOOL_DEV_FAMILY_PORTAL',previous.portal]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}}
+});

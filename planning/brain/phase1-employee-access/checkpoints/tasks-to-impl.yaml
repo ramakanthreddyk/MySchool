@@ -1,0 +1,45 @@
+metadata:
+  generated: "2026-10-23"
+  source_tasks: planning/60_Phase1_School_ERP_Plan.md
+  scope: Bounded existing-linked-member school-role sub-batch only
+summary:
+  total_tasks: 2
+  completed_tasks: 0
+  in_progress_tasks: 2
+tasks:
+  - task_id: T005
+    status: in-progress
+    requirements: [REQ-002, REQ-009, REQ-010]
+    plan_item: "2.3"
+    implementation:
+      - backend/access/employees.mjs
+      - backend/access/employee-http.mjs
+      - frontend/employee-access.js
+      - scripts/generate-identity-client.mjs
+      - database/migrations/0040_employee_access.sql
+    remaining: Complete employee invitation, linked identity and actual staff-profile source.
+  - task_id: T006
+    status: in-progress
+    requirements: [REQ-002, REQ-009, REQ-010]
+    plan_item: "2.3"
+    implementation:
+      - tests/employee-access.test.mjs
+      - tests/browser/employee-access.test.mjs
+      - tests/helpers/employee-fixture.mjs
+    verification:
+      automated_passed: 113
+      automated_failed: 0
+      browser_scenarios_passed: 1
+      browser_viewports: [desktop, phone]
+      openapi: pass
+      implementation_contracts: pass
+      broader_delivery_plan: fail_existing_guardian_dependencies_and_consumer
+    remaining: Full employee lifecycle and real-server concurrent authority/version evidence.
+validation:
+  passed: false
+  warnings:
+    - Tests prove only this existing-account role-management sub-slice.
+    - No broad task or Phase 1 completion; no contract snapshot refresh.
+  blocking_issues:
+    - Employee invitation/identity/staff owner remains unfinished.
+    - Remaining academic, finance and parent workflows remain unfinished.

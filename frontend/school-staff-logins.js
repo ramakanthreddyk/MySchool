@@ -1,0 +1,79 @@
+import {notify} from './ui-feedback.js';
+import {dom as make,pageHeader,formField,passwordField} from './ui.js';
+/** Staff login issuance stays separate from reviewed school-role assignment. */
+export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,onSessionEnded,onAccessLost}){
+ let disposed=false,busy=false,attempt=null,resetBusy=false,resetAttempt=null,successUsername=null;const controller=new AbortController(),fields={},resetFields={};
+ const form=make('form',null,{'aria-label':'Create staff login for '+school.name}),status=make('p','',{role:'status','aria-live':'polite'});
+ root.append(pageHeader({title:'Staff logins · '+school.name,description:'Create a temporary username and password. The staff member changes the password on first sign-in. School access and roles are reviewed separately.',level:3}));
+ 
+ // Add collapsible workflow step indicator
+ const details=make('details',null);
+ const summary=make('summary','Workflow steps');
+ const stepIndicator=make('div',null,{class:'workflow-step-indicator'});
+ const step1=make('div',null,{class:'workflow-step complete'});step1.append(make('span','✓',{class:'badge badge--success'}),make('span','Step 1: Create staff login',{class:'workflow-label'}));
+ const step2=make('div',null,{class:'workflow-step pending'});step2.append(make('span','2',{class:'badge badge--info'}),make('span','Step 2: Assign teacher role',{class:'workflow-label'}));
+ const step3=make('div',null,{class:'workflow-step pending'});step3.append(make('span','3',{class:'badge badge--info'}),make('span','Step 3: Assign to classes',{class:'workflow-label'}));
+ stepIndicator.append(step1,step2,step3);
+ details.append(summary,stepIndicator);
+ root.append(details);
+ 
+ for(const [name,label,type,max]of [['display_name','Staff name','text',200],['username','Username','text',64],['temporary_password','Temporary password','password',128]]){
+  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Use 15 to 128 characters.'});fields[name]=control.input;form.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'off'});fields[name]=input;form.append(formField(label,input));}
+ }
+ const submit=make('button','Create staff login',{type:'submit'}),retry=make('button','Retry the same staff login',{type:'button'});retry.hidden=true;form.append(submit,status);root.append(form,retry);
+ const resetForm=make('form',null,{'aria-label':'Reset staff password for '+school.name}),resetStatus=make('p','',{role:'status','aria-live':'polite'});
+ for(const [name,label,type,max]of [['username','Staff username','text',64],['temporary_password','New temporary password','password',128]]){
+  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Use 15 to 128 characters.'});resetFields[name]=control.input;resetForm.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
+ }
+ const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);root.append(pageHeader({title:'Reset a staff password',level:4}),make('p','Only a login issued for this school and still limited to this school can be reset here. The staff member will sign out everywhere and change the new temporary password on first sign-in.'),resetForm,resetRetry);
+ const current=()=>!disposed&&isCurrent();
+ /** Keep displayed inputs consistent with any immutable unconfirmed request. */
+ function lock(){for(const input of Object.values(fields))input.disabled=busy||!!attempt;submit.disabled=busy||!!attempt;for(const input of Object.values(resetFields))input.disabled=resetBusy||!!resetAttempt;resetSubmit.disabled=resetBusy||!!resetAttempt;}
+ function clear(){disposed=true;controller.abort();for(const input of [...Object.values(fields),...Object.values(resetFields)])input.value='';for(const pending of [attempt,resetAttempt])if(pending)for(const key of Object.keys(pending.body))pending.body[key]='';attempt=null;resetAttempt=null;root.replaceChildren();}
+ async function run(){if(!current()||busy||!attempt)return;busy=true;lock();retry.hidden=true;status.textContent='';
+  try{const result=await client.issueSchoolLocalAccount(tenantId,school.id,attempt.body,{key:attempt.key,signal:controller.signal});if(!current())return;
+   successUsername=attempt.body.username;const displayName=attempt.body.display_name;
+   for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;for(const input of Object.values(fields))input.value='';
+   
+   // Show enhanced success confirmation
+   const confirmPanel=make('div',null,{class:'success-confirmation'});
+   // Build each panel before appending: dom(...).append() returns undefined, so nesting it inline drops the panel.
+   const warning=make('div',null,{class:'warning-panel'});
+   warning.append(
+    make('h4','⚠ Important – No school access yet'),
+    make('p','This login gives access to change the temporary password, but NO school permissions yet.'),
+    make('p','The staff member must change the temporary password on first login.')
+   );
+   const steps=make('ol');
+   steps.append(make('li','Select this staff login'),make('li','Choose the "Teacher" role'),make('li','Confirm the assignment'));
+   const nextStep=make('div',null,{class:'note-panel'});
+   nextStep.append(make('h4','📋 Next step: Assign Teacher Role'),make('p','Go to the "Direct school staff roles" section below to:'),steps);
+   confirmPanel.append(
+    make('h3','✓ Staff login created',{class:'confirmation-title'}),
+    make('p','Username: '+displayName+' ('+successUsername+')',{class:'confirmation-detail'}),
+    warning,
+    nextStep
+   );
+   root.insertBefore(confirmPanel,form.nextSibling);
+   notify('Staff login created – Now assign a role');status.textContent='Staff login created. Step 2: Go to "Direct school staff roles" to assign the Teacher role.';
+  }catch(error){if(!current())return;if(error.status===401){clear();onSessionEnded();return;}if(error.status===403){clear();onAccessLost();return;}
+   if(error.status===404){if(attempt)for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;fields.temporary_password.value='';status.textContent='The staff login could not be created for this school. Check that the school is active and your school access is current.';return;}
+   if([409,422].includes(error.status)){if(attempt)for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;fields.temporary_password.value='';status.textContent='The staff login could not be created. Check the username and details before trying again.';return;}
+   retry.hidden=false;status.textContent='Account creation could not be confirmed. Retry the same request to confirm its outcome.';
+  }finally{if(current()){busy=false;lock();}}
+ }
+ form.addEventListener('submit',event=>{event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;attempt={key:crypto.randomUUID(),body:Object.fromEntries(Object.entries(fields).map(([name,input])=>[name,input.value]))};run();});
+ retry.addEventListener('click',run);
+ async function runReset(){if(!current()||resetBusy||!resetAttempt)return;resetBusy=true;lock();resetRetry.hidden=true;resetStatus.textContent='';
+  try{await client.resetSchoolLocalPassword(tenantId,school.id,resetAttempt.body,{key:resetAttempt.key,signal:controller.signal});if(!current())return;
+   for(const key of Object.keys(resetAttempt.body))resetAttempt.body[key]='';resetAttempt=null;for(const input of Object.values(resetFields))input.value='';
+   resetStatus.textContent='Password reset. Give the new temporary password privately. The staff member must change it on first sign-in.';
+  }catch(error){if(!current())return;if(error.status===401){clear();onSessionEnded();return;}if(error.status===403){clear();onAccessLost();return;}
+   if([404,409,422].includes(error.status)){if(resetAttempt)for(const key of Object.keys(resetAttempt.body))resetAttempt.body[key]='';resetAttempt=null;resetFields.temporary_password.value='';resetStatus.textContent='Reset was not accepted. Check the staff username, school and current access before trying again.';return;}
+   resetRetry.hidden=false;resetStatus.textContent='Password reset could not be confirmed. Retry the same request to confirm its outcome.';
+  }finally{if(current()){resetBusy=false;lock();}}
+ }
+ resetForm.addEventListener('submit',event=>{event.preventDefault();if(!current()||resetBusy||resetAttempt||!resetForm.reportValidity())return;resetAttempt={key:crypto.randomUUID(),body:Object.fromEntries(Object.entries(resetFields).map(([name,input])=>[name,input.value]))};runReset();});
+ resetRetry.addEventListener('click',runReset);
+ return clear;
+}

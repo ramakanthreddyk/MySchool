@@ -1,0 +1,5378 @@
+{
+  "guards": [
+    {
+      "id": "G-SESSION",
+      "where": [
+        "client route",
+        "API middleware"
+      ],
+      "predicate": "Trusted provider issuer/signature/audience/token lifetime; active local session/security version; valid actor type",
+      "failure": "401; clear private UI context; never redirect an API response to HTML"
+    },
+    {
+      "id": "G-MEMBERSHIP",
+      "where": [
+        "API",
+        "worker"
+      ],
+      "predicate": "Current active membership in requested tenant, except explicitly bounded identity/public/provider/token routes",
+      "failure": "Safe 404 or known-context 403"
+    },
+    {
+      "id": "G-CONTEXT",
+      "where": [
+        "router",
+        "API",
+        "database"
+      ],
+      "predicate": "Tenant/school/entity context derives from current qualifying scope and owner parent chain; every submitted reference agrees",
+      "failure": "404/422; no effect or existence leak"
+    },
+    {
+      "id": "G-ACTION",
+      "where": [
+        "API",
+        "worker"
+      ],
+      "predicate": "Permission and target scope belong to the same eligible current binding; delegation ceiling and independent approval constraints hold",
+      "failure": "403/404; no mutation"
+    },
+    {
+      "id": "G-RELATION",
+      "where": [
+        "API",
+        "query",
+        "download",
+        "worker"
+      ],
+      "predicate": "Current teaching/borrower/payer/guardian/care/case/route/resident relationship selected by owner policy; no household/sibling inference",
+      "failure": "Safe denial or omitted row"
+    },
+    {
+      "id": "G-FIELD",
+      "where": [
+        "request validation",
+        "query serializer",
+        "export"
+      ],
+      "predicate": "Request authoring allowlist and each response field clearance; clinical/salary never inherited from owner/accounting roles",
+      "failure": "422 for forbidden input; omit unauthorized response fields"
+    },
+    {
+      "id": "G-CAPABILITY",
+      "where": [
+        "API",
+        "worker",
+        "client action preview"
+      ],
+      "predicate": "Exact owner.resource.action purchased and released; dependencies resolve; active/continuity/runoff scope permits this operation",
+      "failure": "403 capability reason; protected continuity uses explicit owner rule"
+    },
+    {
+      "id": "G-POLICY",
+      "where": [
+        "owner command"
+      ],
+      "predicate": "Applicable policy decision IDs approved for actual deployment; synthetic fixture policy applies only to isolated tests",
+      "failure": "409 POLICY_NOT_APPROVED"
+    },
+    {
+      "id": "G-WORKFLOW",
+      "where": [
+        "owner transaction"
+      ],
+      "predicate": "Exact allowed source/conditional target state, content version, independent approver and effective dates; posted/issued immutability",
+      "failure": "409 INVALID_TRANSITION or 412 STALE_VERSION"
+    },
+    {
+      "id": "G-RETRY",
+      "where": [
+        "API",
+        "owner transaction"
+      ],
+      "predicate": "Expected version plus stable request key/hash; same key returns original outcome; changed request conflicts",
+      "failure": "409 IDENTITY/IDEMPOTENCY conflict; no repeated effect"
+    },
+    {
+      "id": "G-AUDIT",
+      "where": [
+        "owner transaction"
+      ],
+      "predicate": "The protected owner mutation and its attributed audit record commit together; audit failure cannot leave an unaudited mutation",
+      "failure": "Rollback owner mutation and audit together; no successful unaudited outcome"
+    },
+    {
+      "id": "G-OBJECT",
+      "where": [
+        "upload link",
+        "scan",
+        "download"
+      ],
+      "predicate": "Owner resource authority, bound object/version/checksum/type/size, scan clean state and current purpose; no raw storage access",
+      "failure": "404/422; quarantine retained"
+    },
+    {
+      "id": "G-OPERATOR",
+      "where": [
+        "platform router",
+        "global owner policy"
+      ],
+      "predicate": "Current explicit platform_operator_binding for action; commercial membership does not confer school/clinical/salary access",
+      "failure": "403/404"
+    },
+    {
+      "id": "G-TOKEN",
+      "where": [
+        "public/applicant/payer adapter"
+      ],
+      "predicate": "Hash match, expiry, owner/version/audience/purpose, usage limit and exact obligation/application/document scope",
+      "failure": "Uniform expired/invalid token response with no child detail"
+    },
+    {
+      "id": "G-PROVIDER",
+      "where": [
+        "raw ingress adapter"
+      ],
+      "predicate": "Pinned signature/raw bytes/time/replay and merchant/connection mapping verified before durable acceptance",
+      "failure": "401/413/503; never acknowledge unpersisted verified outcome"
+    },
+    {
+      "id": "G-JOB",
+      "where": [
+        "worker",
+        "job status/retry/download"
+      ],
+      "predicate": "Source operation authority/purpose checked; owned job context; lease/fencing token and current discretionary actor reauthorization",
+      "failure": "Safe denial/fenced completion; waiting_external for unknown outcomes"
+    }
+  ],
+  "routes": [
+    {
+      "id": "F01.organisations",
+      "route": "/tenants/:tenantId/admin/organisations",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/organisations",
+        "detail": "/tenants/:tenantId/admin/organisations/:id",
+        "edit": "/tenants/:tenantId/admin/organisations/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "organisations_list",
+        "organisations_view",
+        "organisations_edit"
+      ]
+    },
+    {
+      "id": "F01.schools",
+      "route": "/tenants/:tenantId/admin/schools",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/schools",
+        "detail": "/tenants/:tenantId/admin/schools/:id",
+        "create": "/tenants/:tenantId/admin/schools/new",
+        "edit": "/tenants/:tenantId/admin/schools/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "schools_list",
+        "schools_view",
+        "schools_create",
+        "schools_edit",
+        "schools_activate",
+        "schools_close",
+        "job_status",
+        "job_retry"
+      ]
+    },
+    {
+      "id": "F01.campuses",
+      "route": "/tenants/:tenantId/schools/:schoolId/campuses",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/campuses",
+        "detail": "/tenants/:tenantId/schools/:schoolId/campuses/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/campuses/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/campuses/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "campuses_list",
+        "campuses_view",
+        "campuses_create",
+        "campuses_edit",
+        "campuses_close"
+      ]
+    },
+    {
+      "id": "F01.accounting_entities",
+      "route": "/tenants/:tenantId/admin/accounting-entities",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/accounting-entities",
+        "detail": "/tenants/:tenantId/admin/accounting-entities/:id",
+        "create": "/tenants/:tenantId/admin/accounting-entities/new",
+        "edit": "/tenants/:tenantId/admin/accounting-entities/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "accounting_entities_list",
+        "accounting_entities_view",
+        "accounting_entities_create",
+        "accounting_entities_edit"
+      ]
+    },
+    {
+      "id": "F01.campus_accounting_assignments",
+      "route": "/tenants/:tenantId/schools/:schoolId/campus-accounting-assignments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/campus-accounting-assignments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/campus-accounting-assignments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/campus-accounting-assignments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/campus-accounting-assignments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "campus_accounting_assignments_list",
+        "campus_accounting_assignments_view",
+        "campus_accounting_assignments_create",
+        "campus_accounting_assignments_edit",
+        "campuses_list",
+        "accounting_entities_list"
+      ]
+    },
+    {
+      "id": "F01.policy_versions",
+      "route": "/tenants/:tenantId/admin/policy-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/policy-versions",
+        "detail": "/tenants/:tenantId/admin/policy-versions/:id",
+        "create": "/tenants/:tenantId/admin/policy-versions/new",
+        "edit": "/tenants/:tenantId/admin/policy-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "policy_versions_list",
+        "policy_versions_view",
+        "policy_versions_create",
+        "policy_versions_edit",
+        "policy_versions_submit",
+        "policy_versions_approve",
+        "policy_versions_activate",
+        "policy_versions_retire",
+        "policy_versions_policy_bindings_list"
+      ]
+    },
+    {
+      "id": "F01.closure_requests",
+      "route": "/tenants/:tenantId/admin/closure-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/closure-requests",
+        "detail": "/tenants/:tenantId/admin/closure-requests/:id",
+        "create": "/tenants/:tenantId/admin/closure-requests/new",
+        "edit": "/tenants/:tenantId/admin/closure-requests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "closure_requests_list",
+        "closure_requests_view",
+        "closure_requests_create",
+        "closure_requests_edit",
+        "closure_requests_submit",
+        "closure_requests_approve",
+        "closure_requests_export",
+        "closure_requests_acknowledge",
+        "closure_requests_close",
+        "closure_requests_closure_tasks_list"
+      ]
+    },
+    {
+      "id": "F01.data_requests",
+      "route": "/tenants/:tenantId/admin/data-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/data-requests",
+        "detail": "/tenants/:tenantId/admin/data-requests/:id",
+        "create": "/tenants/:tenantId/admin/data-requests/new",
+        "edit": "/tenants/:tenantId/admin/data-requests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "data_requests_list",
+        "data_requests_view",
+        "data_requests_create",
+        "data_requests_edit",
+        "data_requests_submit",
+        "data_requests_approve",
+        "data_requests_execute"
+      ]
+    },
+    {
+      "id": "F01.retention_policy_versions",
+      "route": "/tenants/:tenantId/admin/retention-policy-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/retention-policy-versions",
+        "detail": "/tenants/:tenantId/admin/retention-policy-versions/:id",
+        "create": "/tenants/:tenantId/admin/retention-policy-versions/new",
+        "edit": "/tenants/:tenantId/admin/retention-policy-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "retention_policy_versions_list",
+        "retention_policy_versions_view",
+        "retention_policy_versions_create",
+        "retention_policy_versions_edit",
+        "retention_policy_versions_submit",
+        "retention_policy_versions_approve",
+        "retention_policy_versions_activate",
+        "retention_policy_versions_retire"
+      ]
+    },
+    {
+      "id": "F01.legal_holds",
+      "route": "/tenants/:tenantId/admin/legal-holds",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/legal-holds",
+        "detail": "/tenants/:tenantId/admin/legal-holds/:id",
+        "create": "/tenants/:tenantId/admin/legal-holds/new",
+        "edit": "/tenants/:tenantId/admin/legal-holds/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "legal_holds_list",
+        "legal_holds_view",
+        "legal_holds_create",
+        "legal_holds_edit",
+        "legal_holds_release"
+      ]
+    },
+    {
+      "id": "F01.custom_field_definitions",
+      "route": "/tenants/:tenantId/admin/custom-field-definitions",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/custom-field-definitions",
+        "detail": "/tenants/:tenantId/admin/custom-field-definitions/:id",
+        "create": "/tenants/:tenantId/admin/custom-field-definitions/new",
+        "edit": "/tenants/:tenantId/admin/custom-field-definitions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "custom_field_definitions_list",
+        "custom_field_definitions_view",
+        "custom_field_definitions_create",
+        "custom_field_definitions_edit",
+        "custom_field_definitions_custom_field_values_list"
+      ]
+    },
+    {
+      "id": "F02.tenant_memberships",
+      "route": "/tenants/:tenantId/admin/tenant-memberships",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/tenant-memberships",
+        "detail": "/tenants/:tenantId/admin/tenant-memberships/:id",
+        "create": "/tenants/:tenantId/admin/tenant-memberships/new",
+        "edit": "/tenants/:tenantId/admin/tenant-memberships/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "tenant_memberships_list",
+        "tenant_memberships_view",
+        "tenant_memberships_create",
+        "tenant_memberships_edit",
+        "tenant_memberships_suspend",
+        "tenant_memberships_end"
+      ]
+    },
+    {
+      "id": "F02.invitations",
+      "route": "/tenants/:tenantId/admin/invitations",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/invitations",
+        "detail": "/tenants/:tenantId/admin/invitations/:id",
+        "create": "/tenants/:tenantId/admin/invitations/new",
+        "edit": "/tenants/:tenantId/admin/invitations/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "invitations_list",
+        "invitations_view",
+        "invitations_create",
+        "invitations_edit",
+        "invitations_accept",
+        "invitations_revoke"
+      ]
+    },
+    {
+      "id": "F02.roles",
+      "route": "/tenants/:tenantId/admin/roles",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/roles",
+        "detail": "/tenants/:tenantId/admin/roles/:id",
+        "create": "/tenants/:tenantId/admin/roles/new",
+        "edit": "/tenants/:tenantId/admin/roles/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "roles_list",
+        "roles_view",
+        "roles_create",
+        "roles_edit",
+        "roles_role_permissions_list"
+      ]
+    },
+    {
+      "id": "F02.role_bindings",
+      "route": "/tenants/:tenantId/admin/role-bindings",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/role-bindings",
+        "detail": "/tenants/:tenantId/admin/role-bindings/:id",
+        "create": "/tenants/:tenantId/admin/role-bindings/new",
+        "edit": "/tenants/:tenantId/admin/role-bindings/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "role_bindings_list",
+        "role_bindings_view",
+        "role_bindings_create",
+        "role_bindings_edit",
+        "role_bindings_revoke"
+      ]
+    },
+    {
+      "id": "F02.delegation_grants",
+      "route": "/tenants/:tenantId/admin/delegation-grants",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/delegation-grants",
+        "detail": "/tenants/:tenantId/admin/delegation-grants/:id",
+        "create": "/tenants/:tenantId/admin/delegation-grants/new",
+        "edit": "/tenants/:tenantId/admin/delegation-grants/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "delegation_grants_list",
+        "delegation_grants_view",
+        "delegation_grants_create",
+        "delegation_grants_edit",
+        "delegation_grants_revoke"
+      ]
+    },
+    {
+      "id": "F02.ownership_recovery_cases",
+      "route": "/tenants/:tenantId/admin/ownership-recovery-cases",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/ownership-recovery-cases",
+        "detail": "/tenants/:tenantId/admin/ownership-recovery-cases/:id",
+        "create": "/tenants/:tenantId/admin/ownership-recovery-cases/new",
+        "edit": "/tenants/:tenantId/admin/ownership-recovery-cases/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "ownership_recovery_cases_list",
+        "ownership_recovery_cases_view",
+        "ownership_recovery_cases_create",
+        "ownership_recovery_cases_edit",
+        "ownership_recovery_cases_submit",
+        "ownership_recovery_cases_approve",
+        "ownership_recovery_cases_apply"
+      ]
+    },
+    {
+      "id": "F02.support_access_sessions",
+      "route": "/tenants/:tenantId/admin/support-access-sessions",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/support-access-sessions",
+        "detail": "/tenants/:tenantId/admin/support-access-sessions/:id",
+        "create": "/tenants/:tenantId/admin/support-access-sessions/new",
+        "edit": "/tenants/:tenantId/admin/support-access-sessions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "support_access_sessions_list",
+        "support_access_sessions_view",
+        "support_access_sessions_create",
+        "support_access_sessions_edit",
+        "support_access_sessions_approve",
+        "support_access_sessions_revoke"
+      ]
+    },
+    {
+      "id": "F02.service_principals",
+      "route": "/tenants/:tenantId/admin/service-principals",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/service-principals",
+        "detail": "/tenants/:tenantId/admin/service-principals/:id",
+        "create": "/tenants/:tenantId/admin/service-principals/new",
+        "edit": "/tenants/:tenantId/admin/service-principals/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "service_principals_list",
+        "service_principals_view",
+        "service_principals_create",
+        "service_principals_edit",
+        "service_principals_revoke"
+      ]
+    },
+    {
+      "id": "F02.offline_devices",
+      "route": "/tenants/:tenantId/admin/offline-devices",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/offline-devices",
+        "detail": "/tenants/:tenantId/admin/offline-devices/:id",
+        "create": "/tenants/:tenantId/admin/offline-devices/new",
+        "edit": "/tenants/:tenantId/admin/offline-devices/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "offline_devices_list",
+        "offline_devices_view",
+        "offline_devices_create",
+        "offline_devices_edit",
+        "offline_devices_enrol",
+        "offline_devices_revoke",
+        "offline_devices_expire"
+      ]
+    },
+    {
+      "id": "F02.sso_connections",
+      "route": "/tenants/:tenantId/admin/sso-connections",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/sso-connections",
+        "detail": "/tenants/:tenantId/admin/sso-connections/:id",
+        "create": "/tenants/:tenantId/admin/sso-connections/new",
+        "edit": "/tenants/:tenantId/admin/sso-connections/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "sso_connections_list",
+        "sso_connections_view",
+        "sso_connections_create",
+        "sso_connections_edit",
+        "sso_connections_test",
+        "sso_connections_approve",
+        "sso_connections_activate",
+        "sso_connections_rotate",
+        "sso_connections_disable"
+      ]
+    },
+    {
+      "id": "F03.students",
+      "route": "/tenants/:tenantId/schools/:schoolId/students",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/students",
+        "detail": "/tenants/:tenantId/schools/:schoolId/students/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/students/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/students/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "students_list",
+        "students_view",
+        "students_create",
+        "students_edit",
+        "students_merge-preview",
+        "students_merge-apply",
+        "students_bind-user",
+        "students_student_aliases_list",
+        "students_student_user_bindings_list"
+      ]
+    },
+    {
+      "id": "F03.guardians",
+      "route": "/tenants/:tenantId/admin/guardians",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/guardians",
+        "detail": "/tenants/:tenantId/admin/guardians/:id",
+        "create": "/tenants/:tenantId/admin/guardians/new",
+        "edit": "/tenants/:tenantId/admin/guardians/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "guardians_list",
+        "guardians_view",
+        "guardians_create",
+        "guardians_edit",
+        "guardians_verify-contact",
+        "guardians_guardian_contacts_list",
+        "guardians_guardian_links_list",
+        "guardian_contacts_evidence_list",
+        "object_upload",
+        "object_complete",
+        "object_download",
+        "object_content_put",
+        "object_content_get",
+        "guardian_account_invitation_create",
+        "guardian_account_invitation_list",
+        "guardian_account_invitation_revoke",
+        "guardian_account_cases",
+        "guardian_account_evidence",
+        "guardian_account_bind",
+        "guardian_account_bindings",
+        "guardian_account_revoke",
+        "guardian_account_renew"
+      ]
+    },
+    {
+      "id": "F03.guardian_links",
+      "route": "/tenants/:tenantId/schools/:schoolId/guardian-links",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/guardian-links",
+        "detail": "/tenants/:tenantId/schools/:schoolId/guardian-links/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/guardian-links/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/guardian-links/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "guardian_links_list",
+        "guardian_links_view",
+        "guardian_links_create",
+        "guardian_links_edit",
+        "guardian_links_verify",
+        "guardian_links_activate",
+        "guardian_links_restrict",
+        "guardian_links_revoke",
+        "guardian_links_guardian_user_bindings_list",
+        "guardian_links_student_contact_authorities_list",
+        "students_list",
+        "guardians_list",
+        "students_view",
+        "guardians_view",
+        "object_upload",
+        "object_complete",
+        "object_download",
+        "object_content_put",
+        "object_content_get",
+        "guardian_links_evidence_list",
+        "guardian_purpose_context"
+      ]
+    },
+    {
+      "id": "F03.guardian_access_grants",
+      "route": "/tenants/:tenantId/schools/:schoolId/guardian-access-grants",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/guardian-access-grants",
+        "detail": "/tenants/:tenantId/schools/:schoolId/guardian-access-grants/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "guardian_access_grants_list",
+        "guardian_access_grants_view",
+        "guardian_access_grants_grant",
+        "guardian_access_grants_revoke"
+      ]
+    },
+    {
+      "id": "F03.families",
+      "route": "/tenants/:tenantId/schools/:schoolId/families",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/families",
+        "detail": "/tenants/:tenantId/schools/:schoolId/families/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/families/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/families/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "families_list",
+        "families_view",
+        "families_create",
+        "families_edit",
+        "families_family_students_list"
+      ]
+    },
+    {
+      "id": "F03.enrolments",
+      "route": "/tenants/:tenantId/schools/:schoolId/enrolments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/enrolments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/enrolments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/enrolments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/enrolments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "enrolments_list",
+        "enrolments_view",
+        "enrolments_create",
+        "enrolments_edit",
+        "enrolments_approve",
+        "enrolments_apply",
+        "enrolments_end",
+        "enrolments_correct",
+        "enrolments_transfer",
+        "enrolments_enrolment_amendments_list",
+        "enrolments_capacity_reservations_list"
+      ]
+    },
+    {
+      "id": "F03.duplicate_cases",
+      "route": "/tenants/:tenantId/schools/:schoolId/duplicate-cases",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/duplicate-cases",
+        "detail": "/tenants/:tenantId/schools/:schoolId/duplicate-cases/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/duplicate-cases/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/duplicate-cases/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "duplicate_cases_list",
+        "duplicate_cases_view",
+        "duplicate_cases_create",
+        "duplicate_cases_edit",
+        "duplicate_cases_review",
+        "duplicate_cases_approve",
+        "duplicate_cases_reject"
+      ]
+    },
+    {
+      "id": "F03.lifecycle_requests",
+      "route": "/tenants/:tenantId/schools/:schoolId/lifecycle-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/lifecycle-requests",
+        "detail": "/tenants/:tenantId/schools/:schoolId/lifecycle-requests/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/lifecycle-requests/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/lifecycle-requests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "lifecycle_requests_list",
+        "lifecycle_requests_view",
+        "lifecycle_requests_create",
+        "lifecycle_requests_edit",
+        "lifecycle_requests_approve",
+        "lifecycle_requests_apply"
+      ]
+    },
+    {
+      "id": "F03.rollover_batches",
+      "route": "/tenants/:tenantId/schools/:schoolId/rollover-batches",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/rollover-batches",
+        "detail": "/tenants/:tenantId/schools/:schoolId/rollover-batches/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "rollover_batches_list",
+        "rollover_batches_view",
+        "rollover_batches_preview",
+        "rollover_batches_validate",
+        "rollover_batches_approve",
+        "rollover_batches_apply",
+        "rollover_batches_cancel",
+        "rollover_batches_rollover_items_list"
+      ]
+    },
+    {
+      "id": "F04.academic_years",
+      "route": "/tenants/:tenantId/schools/:schoolId/academic-years",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/academic-years",
+        "detail": "/tenants/:tenantId/schools/:schoolId/academic-years/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/academic-years/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/academic-years/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "academic_years_list",
+        "academic_years_view",
+        "academic_years_create",
+        "academic_years_edit",
+        "academic_years_activate",
+        "academic_years_close",
+        "job_status",
+        "job_retry"
+      ]
+    },
+    {
+      "id": "F04.terms",
+      "route": "/tenants/:tenantId/schools/:schoolId/terms",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/terms",
+        "detail": "/tenants/:tenantId/schools/:schoolId/terms/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/terms/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/terms/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "terms_list",
+        "terms_view",
+        "terms_create",
+        "terms_edit",
+        "academic_years_list"
+      ]
+    },
+    {
+      "id": "F04.programmes",
+      "route": "/tenants/:tenantId/schools/:schoolId/programmes",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/programmes",
+        "detail": "/tenants/:tenantId/schools/:schoolId/programmes/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/programmes/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/programmes/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "programmes_list",
+        "programmes_view",
+        "programmes_create",
+        "programmes_edit"
+      ]
+    },
+    {
+      "id": "F04.grades",
+      "route": "/tenants/:tenantId/schools/:schoolId/grades",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/grades",
+        "detail": "/tenants/:tenantId/schools/:schoolId/grades/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/grades/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/grades/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "grades_list",
+        "grades_view",
+        "grades_create",
+        "grades_edit",
+        "programmes_list",
+        "programmes_view"
+      ]
+    },
+    {
+      "id": "F04.sections",
+      "route": "/tenants/:tenantId/schools/:schoolId/sections",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/sections",
+        "detail": "/tenants/:tenantId/schools/:schoolId/sections/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/sections/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/sections/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "sections_list",
+        "sections_view",
+        "sections_create",
+        "sections_edit",
+        "programmes_list",
+        "programmes_view",
+        "grades_list",
+        "grades_view",
+        "academic_years_list",
+        "academic_years_view",
+        "campuses_list",
+        "campuses_view"
+      ]
+    },
+    {
+      "id": "F04.subjects",
+      "route": "/tenants/:tenantId/schools/:schoolId/subjects",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/subjects",
+        "detail": "/tenants/:tenantId/schools/:schoolId/subjects/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/subjects/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/subjects/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "subjects_list",
+        "subjects_view",
+        "subjects_create",
+        "subjects_edit"
+      ]
+    },
+    {
+      "id": "F04.teaching_assignments",
+      "route": "/tenants/:tenantId/schools/:schoolId/teaching-assignments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/teaching-assignments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/teaching-assignments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/teaching-assignments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/teaching-assignments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "teaching_assignments_list",
+        "teaching_assignments_view",
+        "teaching_assignments_create",
+        "teaching_assignments_edit",
+        "teaching_assignments_end"
+      ]
+    },
+    {
+      "id": "F04.curriculum_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/curriculum-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/curriculum-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/curriculum-versions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/curriculum-versions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/curriculum-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "curriculum_versions_list",
+        "curriculum_versions_view",
+        "curriculum_versions_create",
+        "curriculum_versions_edit",
+        "curriculum_versions_review",
+        "curriculum_versions_approve",
+        "curriculum_versions_activate",
+        "curriculum_versions_retire",
+        "curriculum_versions_curriculum_subjects_list"
+      ]
+    },
+    {
+      "id": "F04.teaching_groups",
+      "route": "/tenants/:tenantId/schools/:schoolId/teaching-groups",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/teaching-groups",
+        "detail": "/tenants/:tenantId/schools/:schoolId/teaching-groups/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/teaching-groups/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/teaching-groups/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "teaching_groups_list",
+        "teaching_groups_view",
+        "teaching_groups_create",
+        "teaching_groups_edit",
+        "teaching_groups_subject_enrolments_list"
+      ]
+    },
+    {
+      "id": "F04.subject_enrolments",
+      "route": "/tenants/:tenantId/schools/:schoolId/subject-enrolments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/subject-enrolments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/subject-enrolments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/subject-enrolments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/subject-enrolments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "subject_enrolments_list",
+        "subject_enrolments_view",
+        "subject_enrolments_create",
+        "subject_enrolments_edit",
+        "subject_enrolments_approve",
+        "subject_enrolments_withdraw"
+      ]
+    },
+    {
+      "id": "F04.rooms",
+      "route": "/tenants/:tenantId/schools/:schoolId/rooms",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/rooms",
+        "detail": "/tenants/:tenantId/schools/:schoolId/rooms/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/rooms/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/rooms/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "rooms_list",
+        "rooms_view",
+        "rooms_create",
+        "rooms_edit"
+      ]
+    },
+    {
+      "id": "F04.timetable_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/timetable-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/timetable-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/timetable-versions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/timetable-versions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/timetable-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "timetable_versions_list",
+        "timetable_versions_view",
+        "timetable_versions_create",
+        "timetable_versions_edit",
+        "timetable_versions_validate",
+        "timetable_versions_approve",
+        "timetable_versions_publish",
+        "timetable_versions_timetable_slots_list",
+        "timetable_versions_calendar_exceptions_list"
+      ]
+    },
+    {
+      "id": "F05.staff_profiles",
+      "route": "/tenants/:tenantId/schools/:schoolId/staff-profiles",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/staff-profiles",
+        "detail": "/tenants/:tenantId/schools/:schoolId/staff-profiles/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/staff-profiles/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/staff-profiles/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "staff_profiles_list",
+        "staff_profiles_view",
+        "staff_profiles_create",
+        "staff_profiles_edit",
+        "staff_profiles_bind-user"
+      ]
+    },
+    {
+      "id": "F05.employment_periods",
+      "route": "/tenants/:tenantId/schools/:schoolId/employment-periods",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/employment-periods",
+        "detail": "/tenants/:tenantId/schools/:schoolId/employment-periods/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/employment-periods/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/employment-periods/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "employment_periods_list",
+        "employment_periods_view",
+        "employment_periods_create",
+        "employment_periods_edit",
+        "employment_periods_approve",
+        "employment_periods_suspend",
+        "employment_periods_end",
+        "employment_periods_staff_user_bindings_list"
+      ]
+    },
+    {
+      "id": "F05.leave_policies",
+      "route": "/tenants/:tenantId/schools/:schoolId/leave-policies",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/leave-policies",
+        "detail": "/tenants/:tenantId/schools/:schoolId/leave-policies/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/leave-policies/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/leave-policies/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "leave_policies_list",
+        "leave_policies_view",
+        "leave_policies_create",
+        "leave_policies_edit",
+        "leave_policies_leave_balances_list"
+      ]
+    },
+    {
+      "id": "F05.leave_requests",
+      "route": "/tenants/:tenantId/schools/:schoolId/leave-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/leave-requests",
+        "detail": "/tenants/:tenantId/schools/:schoolId/leave-requests/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/leave-requests/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/leave-requests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "leave_requests_list",
+        "leave_requests_view",
+        "leave_requests_create",
+        "leave_requests_edit",
+        "leave_requests_submit",
+        "leave_requests_approve",
+        "leave_requests_reject",
+        "leave_requests_cancel",
+        "leave_requests_leave_movements_list"
+      ]
+    },
+    {
+      "id": "F05.handover_tasks",
+      "route": "/tenants/:tenantId/schools/:schoolId/handover-tasks",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/handover-tasks",
+        "detail": "/tenants/:tenantId/schools/:schoolId/handover-tasks/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/handover-tasks/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/handover-tasks/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "handover_tasks_list",
+        "handover_tasks_view",
+        "handover_tasks_create",
+        "handover_tasks_edit",
+        "handover_tasks_acknowledge"
+      ]
+    },
+    {
+      "id": "F05.staff_asset_assignments",
+      "route": "/tenants/:tenantId/schools/:schoolId/staff-asset-assignments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/staff-asset-assignments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/staff-asset-assignments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/staff-asset-assignments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/staff-asset-assignments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "staff_asset_assignments_list",
+        "staff_asset_assignments_view",
+        "staff_asset_assignments_create",
+        "staff_asset_assignments_edit",
+        "staff_asset_assignments_return",
+        "staff_asset_assignments_lost",
+        "staff_asset_assignments_waive"
+      ]
+    },
+    {
+      "id": "F06.attendance_sessions",
+      "route": "/tenants/:tenantId/schools/:schoolId/attendance-sessions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/attendance-sessions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/attendance-sessions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/attendance-sessions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/attendance-sessions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "attendance_sessions_list",
+        "attendance_sessions_view",
+        "attendance_sessions_create",
+        "attendance_sessions_edit",
+        "attendance_sessions_generate",
+        "attendance_sessions_mark",
+        "attendance_sessions_submit",
+        "attendance_sessions_lock",
+        "attendance_sessions_correct",
+        "attendance_sessions_cancel",
+        "attendance_sessions_attendance_roster_items_list",
+        "attendance_sessions_attendance_entries_list",
+        "attendance_sessions_attendance_amendments_list"
+      ]
+    },
+    {
+      "id": "F06.absence_followups",
+      "route": "/tenants/:tenantId/schools/:schoolId/absence-followups",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/absence-followups",
+        "detail": "/tenants/:tenantId/schools/:schoolId/absence-followups/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/absence-followups/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/absence-followups/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "absence_followups_list",
+        "absence_followups_view",
+        "absence_followups_create",
+        "absence_followups_edit"
+      ]
+    },
+    {
+      "id": "F07.payer_accounts",
+      "route": "/tenants/:tenantId/admin/payer-accounts",
+      "variants": {
+        "list": "/tenants/:tenantId/admin/payer-accounts",
+        "detail": "/tenants/:tenantId/admin/payer-accounts/:id",
+        "create": "/tenants/:tenantId/admin/payer-accounts/new",
+        "edit": "/tenants/:tenantId/admin/payer-accounts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "payer_accounts_list",
+        "payer_accounts_view",
+        "payer_accounts_create",
+        "payer_accounts_edit",
+        "payer_accounts_bind-user",
+        "payer_accounts_payer_user_bindings_list"
+      ]
+    },
+    {
+      "id": "F07.fee_schedule_versions",
+      "route": "/tenants/:tenantId/entities/:entityId/fee-schedule-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/fee-schedule-versions",
+        "detail": "/tenants/:tenantId/entities/:entityId/fee-schedule-versions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/fee-schedule-versions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/fee-schedule-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "fee_schedule_versions_list",
+        "fee_schedule_versions_view",
+        "fee_schedule_versions_create",
+        "fee_schedule_versions_edit",
+        "fee_schedule_versions_submit",
+        "fee_schedule_versions_approve",
+        "fee_schedule_versions_activate",
+        "fee_schedule_versions_retire",
+        "fee_schedule_versions_fee_schedule_lines_list"
+      ]
+    },
+    {
+      "id": "F07.charge_batches",
+      "route": "/tenants/:tenantId/entities/:entityId/charge-batches",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/charge-batches",
+        "detail": "/tenants/:tenantId/entities/:entityId/charge-batches/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/charge-batches/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/charge-batches/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "charge_batches_list",
+        "charge_batches_view",
+        "charge_batches_create",
+        "charge_batches_edit",
+        "charge_batches_preview",
+        "charge_batches_approve",
+        "charge_batches_post"
+      ]
+    },
+    {
+      "id": "F07.charges",
+      "route": "/tenants/:tenantId/entities/:entityId/charges",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/charges",
+        "detail": "/tenants/:tenantId/entities/:entityId/charges/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/charges/new"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "charges_list",
+        "charges_view",
+        "charges_create",
+        "charges_adjust",
+        "charges_payer_obligations_list",
+        "charges_fee_adjustments_list"
+      ]
+    },
+    {
+      "id": "F07.concessions",
+      "route": "/tenants/:tenantId/entities/:entityId/concessions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/concessions",
+        "detail": "/tenants/:tenantId/entities/:entityId/concessions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/concessions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/concessions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "concessions_list",
+        "concessions_view",
+        "concessions_create",
+        "concessions_edit",
+        "concessions_submit",
+        "concessions_approve",
+        "concessions_reject",
+        "concessions_apply"
+      ]
+    },
+    {
+      "id": "F07.instalment_agreements",
+      "route": "/tenants/:tenantId/entities/:entityId/instalment-agreements",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/instalment-agreements",
+        "detail": "/tenants/:tenantId/entities/:entityId/instalment-agreements/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/instalment-agreements/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/instalment-agreements/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "instalment_agreements_list",
+        "instalment_agreements_view",
+        "instalment_agreements_create",
+        "instalment_agreements_edit",
+        "instalment_agreements_submit",
+        "instalment_agreements_approve",
+        "instalment_agreements_activate",
+        "instalment_agreements_cancel",
+        "instalment_agreements_instalment_lines_list"
+      ]
+    },
+    {
+      "id": "F07.fee_disputes",
+      "route": "/tenants/:tenantId/entities/:entityId/fee-disputes",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/fee-disputes",
+        "detail": "/tenants/:tenantId/entities/:entityId/fee-disputes/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/fee-disputes/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/fee-disputes/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "fee_disputes_list",
+        "fee_disputes_view",
+        "fee_disputes_create",
+        "fee_disputes_edit",
+        "fee_disputes_open",
+        "fee_disputes_hold",
+        "fee_disputes_resolve"
+      ]
+    },
+    {
+      "id": "F07.service_contracts",
+      "route": "/tenants/:tenantId/entities/:entityId/service-contracts",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/service-contracts",
+        "detail": "/tenants/:tenantId/entities/:entityId/service-contracts/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/service-contracts/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/service-contracts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "service_contracts_list",
+        "service_contracts_view",
+        "service_contracts_create",
+        "service_contracts_edit"
+      ]
+    },
+    {
+      "id": "F07.service_restrictions",
+      "route": "/tenants/:tenantId/entities/:entityId/service-restrictions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/service-restrictions",
+        "detail": "/tenants/:tenantId/entities/:entityId/service-restrictions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/service-restrictions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/service-restrictions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "service_restrictions_list",
+        "service_restrictions_view",
+        "service_restrictions_create",
+        "service_restrictions_edit",
+        "service_restrictions_review",
+        "service_restrictions_notify",
+        "service_restrictions_schedule",
+        "service_restrictions_apply",
+        "service_restrictions_restore",
+        "service_restrictions_restriction_notices_list"
+      ]
+    },
+    {
+      "id": "F08.merchant_accounts",
+      "route": "/tenants/:tenantId/entities/:entityId/merchant-accounts",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/merchant-accounts",
+        "detail": "/tenants/:tenantId/entities/:entityId/merchant-accounts/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/merchant-accounts/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/merchant-accounts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "merchant_accounts_list",
+        "merchant_accounts_view",
+        "merchant_accounts_create",
+        "merchant_accounts_edit",
+        "merchant_accounts_verify",
+        "merchant_accounts_approve",
+        "merchant_accounts_activate",
+        "merchant_accounts_rotate",
+        "merchant_accounts_retire"
+      ]
+    },
+    {
+      "id": "F08.payment_intents",
+      "route": "/tenants/:tenantId/entities/:entityId/payment-intents",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/payment-intents",
+        "detail": "/tenants/:tenantId/entities/:entityId/payment-intents/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/payment-intents/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/payment-intents/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "payment_intents_list",
+        "payment_intents_view",
+        "payment_intents_create",
+        "payment_intents_edit",
+        "payment_intents_submit",
+        "payment_intents_lookup",
+        "payment_intents_cancel",
+        "payment_intents_intent_charges_list"
+      ]
+    },
+    {
+      "id": "F08.payment_transactions",
+      "route": "/tenants/:tenantId/entities/:entityId/payment-transactions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/payment-transactions",
+        "detail": "/tenants/:tenantId/entities/:entityId/payment-transactions/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "payment_transactions_list",
+        "payment_transactions_view",
+        "payment_transactions_record-manual",
+        "payment_transactions_confirm-manual",
+        "payment_transactions_allocate",
+        "payment_transactions_reallocate",
+        "payment_transactions_payment_allocations_list",
+        "payment_transactions_receipts_list"
+      ]
+    },
+    {
+      "id": "F08.receipts",
+      "route": "/tenants/:tenantId/entities/:entityId/receipts",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/receipts",
+        "detail": "/tenants/:tenantId/entities/:entityId/receipts/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "receipts_list",
+        "receipts_view",
+        "receipts_void"
+      ]
+    },
+    {
+      "id": "F08.refund_cases",
+      "route": "/tenants/:tenantId/entities/:entityId/refund-cases",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/refund-cases",
+        "detail": "/tenants/:tenantId/entities/:entityId/refund-cases/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/refund-cases/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/refund-cases/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "refund_cases_list",
+        "refund_cases_view",
+        "refund_cases_create",
+        "refund_cases_edit",
+        "refund_cases_submit",
+        "refund_cases_approve",
+        "refund_cases_send",
+        "refund_cases_lookup",
+        "refund_cases_confirm-manual"
+      ]
+    },
+    {
+      "id": "F08.chargeback_cases",
+      "route": "/tenants/:tenantId/entities/:entityId/chargeback-cases",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/chargeback-cases",
+        "detail": "/tenants/:tenantId/entities/:entityId/chargeback-cases/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/chargeback-cases/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/chargeback-cases/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "chargeback_cases_list",
+        "chargeback_cases_view",
+        "chargeback_cases_create",
+        "chargeback_cases_edit",
+        "chargeback_cases_review",
+        "chargeback_cases_contest",
+        "chargeback_cases_resolve"
+      ]
+    },
+    {
+      "id": "F08.settlements",
+      "route": "/tenants/:tenantId/entities/:entityId/settlements",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/settlements",
+        "detail": "/tenants/:tenantId/entities/:entityId/settlements/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/settlements/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/settlements/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "settlements_list",
+        "settlements_view",
+        "settlements_create",
+        "settlements_edit",
+        "settlements_import",
+        "settlements_match",
+        "settlements_reconcile",
+        "settlements_settlement_lines_list"
+      ]
+    },
+    {
+      "id": "F08.financial_exceptions",
+      "route": "/tenants/:tenantId/entities/:entityId/financial-exceptions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/financial-exceptions",
+        "detail": "/tenants/:tenantId/entities/:entityId/financial-exceptions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/financial-exceptions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/financial-exceptions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "financial_exceptions_list",
+        "financial_exceptions_view",
+        "financial_exceptions_create",
+        "financial_exceptions_edit",
+        "financial_exceptions_reconcile",
+        "financial_exceptions_resolve"
+      ]
+    },
+    {
+      "id": "F08.receipt_series",
+      "route": "/tenants/:tenantId/entities/:entityId/receipt-series",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/receipt-series",
+        "detail": "/tenants/:tenantId/entities/:entityId/receipt-series/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/receipt-series/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/receipt-series/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "receipt_series_list",
+        "receipt_series_view",
+        "receipt_series_create",
+        "receipt_series_edit"
+      ]
+    },
+    {
+      "id": "F08.cashier_sessions",
+      "route": "/tenants/:tenantId/entities/:entityId/cashier-sessions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/cashier-sessions",
+        "detail": "/tenants/:tenantId/entities/:entityId/cashier-sessions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/cashier-sessions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/cashier-sessions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "cashier_sessions_list",
+        "cashier_sessions_view",
+        "cashier_sessions_create",
+        "cashier_sessions_edit",
+        "cashier_sessions_close",
+        "cashier_sessions_review"
+      ]
+    },
+    {
+      "id": "F08.cash_deposits",
+      "route": "/tenants/:tenantId/entities/:entityId/cash-deposits",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/cash-deposits",
+        "detail": "/tenants/:tenantId/entities/:entityId/cash-deposits/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/cash-deposits/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/cash-deposits/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "cash_deposits_list",
+        "cash_deposits_view",
+        "cash_deposits_create",
+        "cash_deposits_edit",
+        "cash_deposits_verify"
+      ]
+    },
+    {
+      "id": "F09.grading_schemes",
+      "route": "/tenants/:tenantId/schools/:schoolId/grading-schemes",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/grading-schemes",
+        "detail": "/tenants/:tenantId/schools/:schoolId/grading-schemes/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/grading-schemes/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/grading-schemes/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "grading_schemes_list",
+        "grading_schemes_view",
+        "grading_schemes_create",
+        "grading_schemes_edit",
+        "grading_schemes_submit",
+        "grading_schemes_approve",
+        "grading_schemes_retire"
+      ]
+    },
+    {
+      "id": "F09.assessment_definitions",
+      "route": "/tenants/:tenantId/schools/:schoolId/assessment-definitions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/assessment-definitions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/assessment-definitions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/assessment-definitions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/assessment-definitions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "assessment_definitions_list",
+        "assessment_definitions_view",
+        "assessment_definitions_create",
+        "assessment_definitions_edit",
+        "assessment_definitions_approve",
+        "assessment_definitions_open",
+        "assessment_definitions_close",
+        "assessment_definitions_assessment_components_list"
+      ]
+    },
+    {
+      "id": "F09.assessment_attempts",
+      "route": "/tenants/:tenantId/schools/:schoolId/assessment-attempts",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/assessment-attempts",
+        "detail": "/tenants/:tenantId/schools/:schoolId/assessment-attempts/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/assessment-attempts/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/assessment-attempts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "assessment_attempts_list",
+        "assessment_attempts_view",
+        "assessment_attempts_create",
+        "assessment_attempts_edit",
+        "assessment_attempts_enter-marks",
+        "assessment_attempts_submit",
+        "assessment_attempts_moderate",
+        "assessment_attempts_approve",
+        "assessment_attempts_reopen",
+        "assessment_attempts_marks_list",
+        "assessment_attempts_moderation_records_list"
+      ]
+    },
+    {
+      "id": "F09.result_publications",
+      "route": "/tenants/:tenantId/schools/:schoolId/result-publications",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/result-publications",
+        "detail": "/tenants/:tenantId/schools/:schoolId/result-publications/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "result_publications_list",
+        "result_publications_view",
+        "result_publications_publish",
+        "result_publications_correct"
+      ]
+    },
+    {
+      "id": "F09.progression_decisions",
+      "route": "/tenants/:tenantId/schools/:schoolId/progression-decisions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/progression-decisions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/progression-decisions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/progression-decisions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/progression-decisions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "progression_decisions_list",
+        "progression_decisions_view",
+        "progression_decisions_create",
+        "progression_decisions_edit",
+        "progression_decisions_review",
+        "progression_decisions_approve",
+        "progression_decisions_apply"
+      ]
+    },
+    {
+      "id": "F09.learning_objectives",
+      "route": "/tenants/:tenantId/schools/:schoolId/learning-objectives",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/learning-objectives",
+        "detail": "/tenants/:tenantId/schools/:schoolId/learning-objectives/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/learning-objectives/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/learning-objectives/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "learning_objectives_list",
+        "learning_objectives_view",
+        "learning_objectives_create",
+        "learning_objectives_edit"
+      ]
+    },
+    {
+      "id": "F09.observations",
+      "route": "/tenants/:tenantId/schools/:schoolId/observations",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/observations",
+        "detail": "/tenants/:tenantId/schools/:schoolId/observations/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/observations/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/observations/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "observations_list",
+        "observations_view",
+        "observations_create",
+        "observations_edit",
+        "observations_observation_evidence_list"
+      ]
+    },
+    {
+      "id": "F09.support_plans",
+      "route": "/tenants/:tenantId/schools/:schoolId/support-plans",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/support-plans",
+        "detail": "/tenants/:tenantId/schools/:schoolId/support-plans/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/support-plans/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/support-plans/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "support_plans_list",
+        "support_plans_view",
+        "support_plans_create",
+        "support_plans_edit",
+        "support_plans_review",
+        "support_plans_activate",
+        "support_plans_revise",
+        "support_plans_close",
+        "support_plans_support_reviews_list"
+      ]
+    },
+    {
+      "id": "F09.parent_summaries",
+      "route": "/tenants/:tenantId/schools/:schoolId/parent-summaries",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/parent-summaries",
+        "detail": "/tenants/:tenantId/schools/:schoolId/parent-summaries/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/parent-summaries/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/parent-summaries/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "parent_summaries_list",
+        "parent_summaries_view",
+        "parent_summaries_create",
+        "parent_summaries_edit",
+        "parent_summaries_approve",
+        "parent_summaries_publish",
+        "parent_summaries_summary_observations_list"
+      ]
+    },
+    {
+      "id": "F10.document_templates",
+      "route": "/tenants/:tenantId/schools/:schoolId/document-templates",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/document-templates",
+        "detail": "/tenants/:tenantId/schools/:schoolId/document-templates/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/document-templates/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/document-templates/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "document_templates_list",
+        "document_templates_view",
+        "document_templates_create",
+        "document_templates_edit"
+      ]
+    },
+    {
+      "id": "F10.document_template_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/document-template-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/document-template-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/document-template-versions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/document-template-versions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/document-template-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "document_template_versions_list",
+        "document_template_versions_view",
+        "document_template_versions_create",
+        "document_template_versions_edit",
+        "document_template_versions_preview",
+        "document_template_versions_approve",
+        "document_template_versions_retire"
+      ]
+    },
+    {
+      "id": "F10.document_issuance_requests",
+      "route": "/tenants/:tenantId/schools/:schoolId/document-issuance-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/document-issuance-requests",
+        "detail": "/tenants/:tenantId/schools/:schoolId/document-issuance-requests/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "document_issuance_requests_list",
+        "document_issuance_requests_view",
+        "document_issuance_requests_issue",
+        "document_issuance_requests_retry"
+      ]
+    },
+    {
+      "id": "F10.issued_documents",
+      "route": "/tenants/:tenantId/schools/:schoolId/issued-documents",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/issued-documents",
+        "detail": "/tenants/:tenantId/schools/:schoolId/issued-documents/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "issued_documents_list",
+        "issued_documents_view",
+        "issued_documents_download",
+        "issued_documents_void"
+      ]
+    },
+    {
+      "id": "F10.document_verification_tokens",
+      "route": "/tenants/:tenantId/schools/:schoolId/document-verification-tokens",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/document-verification-tokens",
+        "detail": "/tenants/:tenantId/schools/:schoolId/document-verification-tokens/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/document-verification-tokens/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/document-verification-tokens/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "document_verification_tokens_list",
+        "document_verification_tokens_view",
+        "document_verification_tokens_create",
+        "document_verification_tokens_edit",
+        "document_verification_tokens_issue",
+        "document_verification_tokens_revoke"
+      ]
+    },
+    {
+      "id": "F11.notices",
+      "route": "/tenants/:tenantId/schools/:schoolId/notices",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/notices",
+        "detail": "/tenants/:tenantId/schools/:schoolId/notices/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/notices/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/notices/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "notices_list",
+        "notices_view",
+        "notices_create",
+        "notices_edit",
+        "notices_preview",
+        "notices_approve",
+        "notices_schedule",
+        "notices_cancel",
+        "notices_audience_snapshots_list",
+        "notices_message_jobs_list",
+        "notices_message_deliveries_list",
+        "notices_acknowledgements_list"
+      ]
+    },
+    {
+      "id": "F12.enquiries",
+      "route": "/tenants/:tenantId/schools/:schoolId/enquiries",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/enquiries",
+        "detail": "/tenants/:tenantId/schools/:schoolId/enquiries/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/enquiries/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/enquiries/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "enquiries_list",
+        "enquiries_view",
+        "enquiries_create",
+        "enquiries_edit"
+      ]
+    },
+    {
+      "id": "F12.applications",
+      "route": "/tenants/:tenantId/schools/:schoolId/applications",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/applications",
+        "detail": "/tenants/:tenantId/schools/:schoolId/applications/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/applications/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/applications/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "applications_list",
+        "applications_view",
+        "applications_create",
+        "applications_edit",
+        "applications_submit",
+        "applications_review",
+        "applications_waitlist",
+        "applications_reject",
+        "applications_application_documents_list",
+        "applications_application_evaluations_list"
+      ]
+    },
+    {
+      "id": "F12.application_evaluations",
+      "route": "/tenants/:tenantId/schools/:schoolId/application-evaluations",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/application-evaluations",
+        "detail": "/tenants/:tenantId/schools/:schoolId/application-evaluations/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/application-evaluations/new"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "application_evaluations_list",
+        "application_evaluations_view",
+        "application_evaluations_create"
+      ]
+    },
+    {
+      "id": "F12.offers",
+      "route": "/tenants/:tenantId/schools/:schoolId/offers",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/offers",
+        "detail": "/tenants/:tenantId/schools/:schoolId/offers/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/offers/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/offers/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "offers_list",
+        "offers_view",
+        "offers_create",
+        "offers_edit",
+        "offers_approve",
+        "offers_issue",
+        "offers_accept",
+        "offers_expire",
+        "offers_withdraw",
+        "offers_handoff",
+        "offers_offer_acceptances_list"
+      ]
+    },
+    {
+      "id": "F13.parent_cases",
+      "route": "/tenants/:tenantId/schools/:schoolId/parent-cases",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/parent-cases",
+        "detail": "/tenants/:tenantId/schools/:schoolId/parent-cases/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/parent-cases/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/parent-cases/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "parent_cases_list",
+        "parent_cases_view",
+        "parent_cases_create",
+        "parent_cases_edit",
+        "parent_cases_triage",
+        "parent_cases_assign",
+        "parent_cases_respond",
+        "parent_cases_resolve",
+        "parent_cases_reopen",
+        "parent_cases_close",
+        "parent_cases_case_assignments_list",
+        "parent_cases_case_responses_list",
+        "parent_cases_case_commitments_list",
+        "parent_cases_case_resolutions_list"
+      ]
+    },
+    {
+      "id": "F13.meetings",
+      "route": "/tenants/:tenantId/schools/:schoolId/meetings",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/meetings",
+        "detail": "/tenants/:tenantId/schools/:schoolId/meetings/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/meetings/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/meetings/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "meetings_list",
+        "meetings_view",
+        "meetings_create",
+        "meetings_edit",
+        "meetings_confirm",
+        "meetings_cancel",
+        "meetings_attended",
+        "meetings_meeting_participants_list"
+      ]
+    },
+    {
+      "id": "F13.reenrolment_intentions",
+      "route": "/tenants/:tenantId/schools/:schoolId/reenrolment-intentions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/reenrolment-intentions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/reenrolment-intentions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/reenrolment-intentions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/reenrolment-intentions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "reenrolment_intentions_list",
+        "reenrolment_intentions_view",
+        "reenrolment_intentions_create",
+        "reenrolment_intentions_edit"
+      ]
+    },
+    {
+      "id": "F14.learning_resources",
+      "route": "/tenants/:tenantId/schools/:schoolId/learning-resources",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/learning-resources",
+        "detail": "/tenants/:tenantId/schools/:schoolId/learning-resources/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/learning-resources/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/learning-resources/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "learning_resources_list",
+        "learning_resources_view",
+        "learning_resources_create",
+        "learning_resources_edit",
+        "learning_resources_learning_resource_versions_list"
+      ]
+    },
+    {
+      "id": "F14.learning_assignments",
+      "route": "/tenants/:tenantId/schools/:schoolId/learning-assignments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/learning-assignments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/learning-assignments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/learning-assignments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/learning-assignments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "learning_assignments_list",
+        "learning_assignments_view",
+        "learning_assignments_create",
+        "learning_assignments_edit",
+        "learning_assignments_publish",
+        "learning_assignments_withdraw",
+        "learning_assignments_assignment_recipients_list"
+      ]
+    },
+    {
+      "id": "F14.submissions",
+      "route": "/tenants/:tenantId/schools/:schoolId/submissions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/submissions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/submissions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/submissions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/submissions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "submissions_list",
+        "submissions_view",
+        "submissions_create",
+        "submissions_edit",
+        "submissions_submit",
+        "submissions_review",
+        "submissions_release",
+        "submissions_feedback_list"
+      ]
+    },
+    {
+      "id": "F15.media_assets",
+      "route": "/tenants/:tenantId/schools/:schoolId/media-assets",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/media-assets",
+        "detail": "/tenants/:tenantId/schools/:schoolId/media-assets/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/media-assets/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/media-assets/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "media_assets_list",
+        "media_assets_view",
+        "media_assets_create",
+        "media_assets_edit",
+        "media_assets_upload",
+        "media_assets_scan",
+        "media_assets_approve",
+        "media_assets_media_derivatives_list",
+        "media_assets_media_subjects_list",
+        "media_assets_media_consent_coverage_list",
+        "media_assets_media_visibility_grants_list"
+      ]
+    },
+    {
+      "id": "F15.media_albums",
+      "route": "/tenants/:tenantId/schools/:schoolId/media-albums",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/media-albums",
+        "detail": "/tenants/:tenantId/schools/:schoolId/media-albums/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/media-albums/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/media-albums/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "media_albums_list",
+        "media_albums_view",
+        "media_albums_create",
+        "media_albums_edit",
+        "media_albums_media_album_assets_list"
+      ]
+    },
+    {
+      "id": "F15.publication_consents",
+      "route": "/tenants/:tenantId/schools/:schoolId/publication-consents",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/publication-consents",
+        "detail": "/tenants/:tenantId/schools/:schoolId/publication-consents/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/publication-consents/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/publication-consents/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "publication_consents_list",
+        "publication_consents_view",
+        "publication_consents_create",
+        "publication_consents_edit",
+        "publication_consents_verify",
+        "publication_consents_revoke"
+      ]
+    },
+    {
+      "id": "F15.public_media_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/public-media-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/public-media-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/public-media-versions/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "public_media_versions_list",
+        "public_media_versions_view",
+        "public_media_versions_publish",
+        "public_media_versions_revoke"
+      ]
+    },
+    {
+      "id": "F15.website_domains",
+      "route": "/tenants/:tenantId/schools/:schoolId/website-domains",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/website-domains",
+        "detail": "/tenants/:tenantId/schools/:schoolId/website-domains/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/website-domains/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/website-domains/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "website_domains_list",
+        "website_domains_view",
+        "website_domains_create",
+        "website_domains_edit",
+        "website_domains_verify",
+        "website_domains_activate",
+        "website_domains_retire"
+      ]
+    },
+    {
+      "id": "F15.website_pages",
+      "route": "/tenants/:tenantId/schools/:schoolId/website-pages",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/website-pages",
+        "detail": "/tenants/:tenantId/schools/:schoolId/website-pages/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/website-pages/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/website-pages/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "website_pages_list",
+        "website_pages_view",
+        "website_pages_create",
+        "website_pages_edit",
+        "website_pages_website_page_versions_list",
+        "website_pages_website_media_references_list"
+      ]
+    },
+    {
+      "id": "F15.website_page_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/website-page-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/website-page-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/website-page-versions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/website-page-versions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/website-page-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "website_page_versions_list",
+        "website_page_versions_view",
+        "website_page_versions_create",
+        "website_page_versions_edit",
+        "website_page_versions_preview",
+        "website_page_versions_approve",
+        "website_page_versions_publish",
+        "website_page_versions_archive"
+      ]
+    },
+    {
+      "id": "F15.website_deployments",
+      "route": "/tenants/:tenantId/schools/:schoolId/website-deployments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/website-deployments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/website-deployments/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "website_deployments_list",
+        "website_deployments_view",
+        "website_deployments_deploy",
+        "website_deployments_rollback"
+      ]
+    },
+    {
+      "id": "F15.public_staff_profiles",
+      "route": "/tenants/:tenantId/schools/:schoolId/public-staff-profiles",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/public-staff-profiles",
+        "detail": "/tenants/:tenantId/schools/:schoolId/public-staff-profiles/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/public-staff-profiles/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/public-staff-profiles/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "public_staff_profiles_list",
+        "public_staff_profiles_view",
+        "public_staff_profiles_create",
+        "public_staff_profiles_edit",
+        "public_staff_profiles_approve",
+        "public_staff_profiles_publish",
+        "public_staff_profiles_withdraw"
+      ]
+    },
+    {
+      "id": "F16.suppliers",
+      "route": "/tenants/:tenantId/schools/:schoolId/suppliers",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/suppliers",
+        "detail": "/tenants/:tenantId/schools/:schoolId/suppliers/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/suppliers/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/suppliers/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "suppliers_list",
+        "suppliers_view",
+        "suppliers_create",
+        "suppliers_edit",
+        "suppliers_verify",
+        "suppliers_approve",
+        "suppliers_hold",
+        "suppliers_retire"
+      ]
+    },
+    {
+      "id": "F16.supplier_bank_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/supplier-bank-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/supplier-bank-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/supplier-bank-versions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/supplier-bank-versions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/supplier-bank-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "supplier_bank_versions_list",
+        "supplier_bank_versions_view",
+        "supplier_bank_versions_create",
+        "supplier_bank_versions_edit",
+        "supplier_bank_versions_verify",
+        "supplier_bank_versions_approve"
+      ]
+    },
+    {
+      "id": "F16.purchase_requisitions",
+      "route": "/tenants/:tenantId/schools/:schoolId/purchase-requisitions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/purchase-requisitions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/purchase-requisitions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/purchase-requisitions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/purchase-requisitions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "purchase_requisitions_list",
+        "purchase_requisitions_view",
+        "purchase_requisitions_create",
+        "purchase_requisitions_edit",
+        "purchase_requisitions_submit",
+        "purchase_requisitions_approve",
+        "purchase_requisitions_reject",
+        "purchase_requisitions_requisition_lines_list"
+      ]
+    },
+    {
+      "id": "F16.purchase_orders",
+      "route": "/tenants/:tenantId/schools/:schoolId/purchase-orders",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/purchase-orders",
+        "detail": "/tenants/:tenantId/schools/:schoolId/purchase-orders/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/purchase-orders/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/purchase-orders/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "purchase_orders_list",
+        "purchase_orders_view",
+        "purchase_orders_create",
+        "purchase_orders_edit",
+        "purchase_orders_approve",
+        "purchase_orders_issue",
+        "purchase_orders_cancel-remaining",
+        "purchase_orders_purchase_order_lines_list"
+      ]
+    },
+    {
+      "id": "F16.goods_receipts",
+      "route": "/tenants/:tenantId/schools/:schoolId/goods-receipts",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/goods-receipts",
+        "detail": "/tenants/:tenantId/schools/:schoolId/goods-receipts/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/goods-receipts/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/goods-receipts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "goods_receipts_list",
+        "goods_receipts_view",
+        "goods_receipts_create",
+        "goods_receipts_edit",
+        "goods_receipts_accept",
+        "goods_receipts_reject",
+        "goods_receipts_goods_receipt_lines_list"
+      ]
+    },
+    {
+      "id": "F16.supplier_invoices",
+      "route": "/tenants/:tenantId/schools/:schoolId/supplier-invoices",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/supplier-invoices",
+        "detail": "/tenants/:tenantId/schools/:schoolId/supplier-invoices/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/supplier-invoices/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/supplier-invoices/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "supplier_invoices_list",
+        "supplier_invoices_view",
+        "supplier_invoices_create",
+        "supplier_invoices_edit",
+        "supplier_invoices_match",
+        "supplier_invoices_approve",
+        "supplier_invoices_supplier_invoice_matches_list"
+      ]
+    },
+    {
+      "id": "F16.inventory_items",
+      "route": "/tenants/:tenantId/schools/:schoolId/inventory-items",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/inventory-items",
+        "detail": "/tenants/:tenantId/schools/:schoolId/inventory-items/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/inventory-items/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/inventory-items/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "inventory_items_list",
+        "inventory_items_view",
+        "inventory_items_create",
+        "inventory_items_edit"
+      ]
+    },
+    {
+      "id": "F16.stock_locations",
+      "route": "/tenants/:tenantId/schools/:schoolId/stock-locations",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/stock-locations",
+        "detail": "/tenants/:tenantId/schools/:schoolId/stock-locations/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/stock-locations/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/stock-locations/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "stock_locations_list",
+        "stock_locations_view",
+        "stock_locations_create",
+        "stock_locations_edit"
+      ]
+    },
+    {
+      "id": "F16.stock_lots",
+      "route": "/tenants/:tenantId/schools/:schoolId/stock-lots",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/stock-lots",
+        "detail": "/tenants/:tenantId/schools/:schoolId/stock-lots/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/stock-lots/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/stock-lots/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "stock_lots_list",
+        "stock_lots_view",
+        "stock_lots_create",
+        "stock_lots_edit",
+        "stock_lots_stock_movements_list"
+      ]
+    },
+    {
+      "id": "F16.material_lists",
+      "route": "/tenants/:tenantId/schools/:schoolId/material-lists",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/material-lists",
+        "detail": "/tenants/:tenantId/schools/:schoolId/material-lists/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/material-lists/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/material-lists/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "material_lists_list",
+        "material_lists_view",
+        "material_lists_create",
+        "material_lists_edit",
+        "material_lists_material_list_items_list"
+      ]
+    },
+    {
+      "id": "F16.store_orders",
+      "route": "/tenants/:tenantId/schools/:schoolId/store-orders",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/store-orders",
+        "detail": "/tenants/:tenantId/schools/:schoolId/store-orders/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/store-orders/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/store-orders/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "store_orders_list",
+        "store_orders_view",
+        "store_orders_create",
+        "store_orders_edit",
+        "store_orders_reserve",
+        "store_orders_confirm",
+        "store_orders_fulfil",
+        "store_orders_cancel",
+        "store_orders_store_order_lines_list"
+      ]
+    },
+    {
+      "id": "F16.stock_reservations",
+      "route": "/tenants/:tenantId/schools/:schoolId/stock-reservations",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/stock-reservations",
+        "detail": "/tenants/:tenantId/schools/:schoolId/stock-reservations/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "stock_reservations_list",
+        "stock_reservations_view",
+        "stock_reservations_reserve",
+        "stock_reservations_expire",
+        "stock_reservations_release"
+      ]
+    },
+    {
+      "id": "F16.fulfilments",
+      "route": "/tenants/:tenantId/schools/:schoolId/fulfilments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/fulfilments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/fulfilments/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "fulfilments_list",
+        "fulfilments_view",
+        "fulfilments_apply"
+      ]
+    },
+    {
+      "id": "F16.stock_returns",
+      "route": "/tenants/:tenantId/schools/:schoolId/stock-returns",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/stock-returns",
+        "detail": "/tenants/:tenantId/schools/:schoolId/stock-returns/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/stock-returns/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/stock-returns/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "stock_returns_list",
+        "stock_returns_view",
+        "stock_returns_create",
+        "stock_returns_edit",
+        "stock_returns_approve",
+        "stock_returns_receive",
+        "stock_returns_inspect",
+        "stock_returns_restock",
+        "stock_returns_dispose"
+      ]
+    },
+    {
+      "id": "F16.inventory_counts",
+      "route": "/tenants/:tenantId/schools/:schoolId/inventory-counts",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/inventory-counts",
+        "detail": "/tenants/:tenantId/schools/:schoolId/inventory-counts/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/inventory-counts/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/inventory-counts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "inventory_counts_list",
+        "inventory_counts_view",
+        "inventory_counts_create",
+        "inventory_counts_edit",
+        "inventory_counts_submit",
+        "inventory_counts_approve",
+        "inventory_counts_apply",
+        "inventory_counts_inventory_count_lines_list"
+      ]
+    },
+    {
+      "id": "F17.library_titles",
+      "route": "/tenants/:tenantId/schools/:schoolId/library-titles",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/library-titles",
+        "detail": "/tenants/:tenantId/schools/:schoolId/library-titles/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/library-titles/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/library-titles/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "library_titles_list",
+        "library_titles_view",
+        "library_titles_create",
+        "library_titles_edit"
+      ]
+    },
+    {
+      "id": "F17.library_copies",
+      "route": "/tenants/:tenantId/schools/:schoolId/library-copies",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/library-copies",
+        "detail": "/tenants/:tenantId/schools/:schoolId/library-copies/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/library-copies/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/library-copies/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "library_copies_list",
+        "library_copies_view",
+        "library_copies_create",
+        "library_copies_edit"
+      ]
+    },
+    {
+      "id": "F17.library_holds",
+      "route": "/tenants/:tenantId/schools/:schoolId/library-holds",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/library-holds",
+        "detail": "/tenants/:tenantId/schools/:schoolId/library-holds/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/library-holds/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/library-holds/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "library_holds_list",
+        "library_holds_view",
+        "library_holds_create",
+        "library_holds_edit",
+        "library_holds_reserve",
+        "library_holds_expire",
+        "library_holds_cancel"
+      ]
+    },
+    {
+      "id": "F17.library_loans",
+      "route": "/tenants/:tenantId/schools/:schoolId/library-loans",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/library-loans",
+        "detail": "/tenants/:tenantId/schools/:schoolId/library-loans/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/library-loans/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/library-loans/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "library_loans_list",
+        "library_loans_view",
+        "library_loans_create",
+        "library_loans_edit",
+        "library_loans_checkout",
+        "library_loans_renew",
+        "library_loans_return",
+        "library_loans_lost",
+        "library_loans_found",
+        "library_loans_library_renewals_list"
+      ]
+    },
+    {
+      "id": "F17.library_fine_requests",
+      "route": "/tenants/:tenantId/schools/:schoolId/library-fine-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/library-fine-requests",
+        "detail": "/tenants/:tenantId/schools/:schoolId/library-fine-requests/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/library-fine-requests/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/library-fine-requests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "library_fine_requests_list",
+        "library_fine_requests_view",
+        "library_fine_requests_create",
+        "library_fine_requests_edit",
+        "library_fine_requests_approve",
+        "library_fine_requests_handoff"
+      ]
+    },
+    {
+      "id": "F18.vehicles",
+      "route": "/tenants/:tenantId/schools/:schoolId/vehicles",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/vehicles",
+        "detail": "/tenants/:tenantId/schools/:schoolId/vehicles/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/vehicles/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/vehicles/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "vehicles_list",
+        "vehicles_view",
+        "vehicles_create",
+        "vehicles_edit"
+      ]
+    },
+    {
+      "id": "F18.routes",
+      "route": "/tenants/:tenantId/schools/:schoolId/routes",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/routes",
+        "detail": "/tenants/:tenantId/schools/:schoolId/routes/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/routes/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/routes/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "routes_list",
+        "routes_view",
+        "routes_create",
+        "routes_edit"
+      ]
+    },
+    {
+      "id": "F18.route_versions",
+      "route": "/tenants/:tenantId/schools/:schoolId/route-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/route-versions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/route-versions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/route-versions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/route-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "route_versions_list",
+        "route_versions_view",
+        "route_versions_create",
+        "route_versions_edit",
+        "route_versions_approve",
+        "route_versions_activate",
+        "route_versions_retire",
+        "route_versions_route_stops_list"
+      ]
+    },
+    {
+      "id": "F18.transport_assignments",
+      "route": "/tenants/:tenantId/schools/:schoolId/transport-assignments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/transport-assignments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/transport-assignments/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/transport-assignments/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/transport-assignments/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "transport_assignments_list",
+        "transport_assignments_view",
+        "transport_assignments_create",
+        "transport_assignments_edit",
+        "transport_assignments_approve",
+        "transport_assignments_end"
+      ]
+    },
+    {
+      "id": "F18.trips",
+      "route": "/tenants/:tenantId/schools/:schoolId/trips",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/trips",
+        "detail": "/tenants/:tenantId/schools/:schoolId/trips/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/trips/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/trips/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "trips_list",
+        "trips_view",
+        "trips_create",
+        "trips_edit",
+        "trips_dispatch",
+        "trips_board",
+        "trips_alight",
+        "trips_handover",
+        "trips_close",
+        "trips_cancel",
+        "trips_trip_manifest_items_list",
+        "trips_trip_events_list",
+        "trips_vehicle_locations_list"
+      ]
+    },
+    {
+      "id": "F18.transport_incidents",
+      "route": "/tenants/:tenantId/schools/:schoolId/transport-incidents",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/transport-incidents",
+        "detail": "/tenants/:tenantId/schools/:schoolId/transport-incidents/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/transport-incidents/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/transport-incidents/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "transport_incidents_list",
+        "transport_incidents_view",
+        "transport_incidents_create",
+        "transport_incidents_edit",
+        "transport_incidents_escalate",
+        "transport_incidents_resolve"
+      ]
+    },
+    {
+      "id": "F19.boarding_units",
+      "route": "/tenants/:tenantId/schools/:schoolId/boarding-units",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/boarding-units",
+        "detail": "/tenants/:tenantId/schools/:schoolId/boarding-units/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/boarding-units/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/boarding-units/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "boarding_units_list",
+        "boarding_units_view",
+        "boarding_units_create",
+        "boarding_units_edit"
+      ]
+    },
+    {
+      "id": "F19.boarding_rooms",
+      "route": "/tenants/:tenantId/schools/:schoolId/boarding-rooms",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/boarding-rooms",
+        "detail": "/tenants/:tenantId/schools/:schoolId/boarding-rooms/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/boarding-rooms/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/boarding-rooms/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "boarding_rooms_list",
+        "boarding_rooms_view",
+        "boarding_rooms_create",
+        "boarding_rooms_edit"
+      ]
+    },
+    {
+      "id": "F19.beds",
+      "route": "/tenants/:tenantId/schools/:schoolId/beds",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/beds",
+        "detail": "/tenants/:tenantId/schools/:schoolId/beds/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/beds/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/beds/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "beds_list",
+        "beds_view",
+        "beds_create",
+        "beds_edit"
+      ]
+    },
+    {
+      "id": "F19.bed_allocations",
+      "route": "/tenants/:tenantId/schools/:schoolId/bed-allocations",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/bed-allocations",
+        "detail": "/tenants/:tenantId/schools/:schoolId/bed-allocations/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/bed-allocations/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/bed-allocations/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "bed_allocations_list",
+        "bed_allocations_view",
+        "bed_allocations_create",
+        "bed_allocations_edit",
+        "bed_allocations_approve",
+        "bed_allocations_check-in",
+        "bed_allocations_check-out"
+      ]
+    },
+    {
+      "id": "F19.boarding_rollcalls",
+      "route": "/tenants/:tenantId/schools/:schoolId/boarding-rollcalls",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/boarding-rollcalls",
+        "detail": "/tenants/:tenantId/schools/:schoolId/boarding-rollcalls/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/boarding-rollcalls/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/boarding-rollcalls/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "boarding_rollcalls_list",
+        "boarding_rollcalls_view",
+        "boarding_rollcalls_create",
+        "boarding_rollcalls_edit",
+        "boarding_rollcalls_record",
+        "boarding_rollcalls_submit",
+        "boarding_rollcalls_boarding_rollcall_entries_list"
+      ]
+    },
+    {
+      "id": "F19.boarding_leave_requests",
+      "route": "/tenants/:tenantId/schools/:schoolId/boarding-leave-requests",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/boarding-leave-requests",
+        "detail": "/tenants/:tenantId/schools/:schoolId/boarding-leave-requests/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/boarding-leave-requests/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/boarding-leave-requests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "boarding_leave_requests_list",
+        "boarding_leave_requests_view",
+        "boarding_leave_requests_create",
+        "boarding_leave_requests_edit",
+        "boarding_leave_requests_approve",
+        "boarding_leave_requests_depart",
+        "boarding_leave_requests_return",
+        "boarding_leave_requests_overdue",
+        "boarding_leave_requests_boarding_handover_events_list"
+      ]
+    },
+    {
+      "id": "F19.meal_menus",
+      "route": "/tenants/:tenantId/schools/:schoolId/meal-menus",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/meal-menus",
+        "detail": "/tenants/:tenantId/schools/:schoolId/meal-menus/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/meal-menus/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/meal-menus/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "meal_menus_list",
+        "meal_menus_view",
+        "meal_menus_create",
+        "meal_menus_edit",
+        "meal_menus_approve",
+        "meal_menus_retire",
+        "meal_menus_meal_menu_items_list"
+      ]
+    },
+    {
+      "id": "F19.meal_plans",
+      "route": "/tenants/:tenantId/schools/:schoolId/meal-plans",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/meal-plans",
+        "detail": "/tenants/:tenantId/schools/:schoolId/meal-plans/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/meal-plans/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/meal-plans/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "meal_plans_list",
+        "meal_plans_view",
+        "meal_plans_create",
+        "meal_plans_edit"
+      ]
+    },
+    {
+      "id": "F19.meal_orders",
+      "route": "/tenants/:tenantId/schools/:schoolId/meal-orders",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/meal-orders",
+        "detail": "/tenants/:tenantId/schools/:schoolId/meal-orders/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/meal-orders/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/meal-orders/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "meal_orders_list",
+        "meal_orders_view",
+        "meal_orders_create",
+        "meal_orders_edit",
+        "meal_orders_approve",
+        "meal_orders_cancel",
+        "meal_orders_fulfil",
+        "meal_orders_meal_fulfilments_list"
+      ]
+    },
+    {
+      "id": "F20.health_instructions",
+      "route": "/tenants/:tenantId/schools/:schoolId/health-instructions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/health-instructions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/health-instructions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/health-instructions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/health-instructions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "health_instructions_list",
+        "health_instructions_view",
+        "health_instructions_create",
+        "health_instructions_edit",
+        "health_instructions_verify",
+        "health_instructions_approve",
+        "health_instructions_acknowledge",
+        "health_instructions_retire",
+        "health_instructions_health_acknowledgements_list"
+      ]
+    },
+    {
+      "id": "F20.health_incidents",
+      "route": "/tenants/:tenantId/schools/:schoolId/health-incidents",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/health-incidents",
+        "detail": "/tenants/:tenantId/schools/:schoolId/health-incidents/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/health-incidents/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/health-incidents/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "health_incidents_list",
+        "health_incidents_view",
+        "health_incidents_create",
+        "health_incidents_edit",
+        "health_incidents_triage",
+        "health_incidents_care",
+        "health_incidents_escalate",
+        "health_incidents_close",
+        "health_incidents_care_actions_list"
+      ]
+    },
+    {
+      "id": "F20.restricted_health_notes",
+      "route": "/tenants/:tenantId/schools/:schoolId/restricted-health-notes",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/restricted-health-notes",
+        "detail": "/tenants/:tenantId/schools/:schoolId/restricted-health-notes/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/restricted-health-notes/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/restricted-health-notes/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "restricted_health_notes_list",
+        "restricted_health_notes_view",
+        "restricted_health_notes_create",
+        "restricted_health_notes_edit"
+      ]
+    },
+    {
+      "id": "F20.emergency_access_grants",
+      "route": "/tenants/:tenantId/schools/:schoolId/emergency-access-grants",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/emergency-access-grants",
+        "detail": "/tenants/:tenantId/schools/:schoolId/emergency-access-grants/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/emergency-access-grants/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/emergency-access-grants/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "emergency_access_grants_list",
+        "emergency_access_grants_view",
+        "emergency_access_grants_create",
+        "emergency_access_grants_edit",
+        "emergency_access_grants_grant",
+        "emergency_access_grants_revoke",
+        "emergency_access_grants_review"
+      ]
+    },
+    {
+      "id": "F21.pay_term_versions",
+      "route": "/tenants/:tenantId/entities/:entityId/pay-term-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/pay-term-versions",
+        "detail": "/tenants/:tenantId/entities/:entityId/pay-term-versions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/pay-term-versions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/pay-term-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "pay_term_versions_list",
+        "pay_term_versions_view",
+        "pay_term_versions_create",
+        "pay_term_versions_edit",
+        "pay_term_versions_approve",
+        "pay_term_versions_activate",
+        "pay_term_versions_retire"
+      ]
+    },
+    {
+      "id": "F21.payroll_runs",
+      "route": "/tenants/:tenantId/entities/:entityId/payroll-runs",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/payroll-runs",
+        "detail": "/tenants/:tenantId/entities/:entityId/payroll-runs/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/payroll-runs/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/payroll-runs/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "payroll_runs_list",
+        "payroll_runs_view",
+        "payroll_runs_create",
+        "payroll_runs_edit",
+        "payroll_runs_validate",
+        "payroll_runs_approve",
+        "payroll_runs_disburse",
+        "payroll_runs_reconcile",
+        "payroll_runs_close",
+        "payroll_runs_payroll_inputs_list",
+        "payroll_runs_salary_lines_list",
+        "payroll_runs_payroll_adjustments_list"
+      ]
+    },
+    {
+      "id": "F21.payroll_bank_versions",
+      "route": "/tenants/:tenantId/entities/:entityId/payroll-bank-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/payroll-bank-versions",
+        "detail": "/tenants/:tenantId/entities/:entityId/payroll-bank-versions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/payroll-bank-versions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/payroll-bank-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "payroll_bank_versions_list",
+        "payroll_bank_versions_view",
+        "payroll_bank_versions_create",
+        "payroll_bank_versions_edit",
+        "payroll_bank_versions_verify",
+        "payroll_bank_versions_approve"
+      ]
+    },
+    {
+      "id": "F21.payroll_disbursements",
+      "route": "/tenants/:tenantId/entities/:entityId/payroll-disbursements",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/payroll-disbursements",
+        "detail": "/tenants/:tenantId/entities/:entityId/payroll-disbursements/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "payroll_disbursements_list",
+        "payroll_disbursements_view",
+        "payroll_disbursements_submit",
+        "payroll_disbursements_lookup",
+        "payroll_disbursements_reconcile"
+      ]
+    },
+    {
+      "id": "F21.accounts",
+      "route": "/tenants/:tenantId/entities/:entityId/accounts",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/accounts",
+        "detail": "/tenants/:tenantId/entities/:entityId/accounts/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/accounts/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/accounts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "accounts_list",
+        "accounts_view",
+        "accounts_create",
+        "accounts_edit"
+      ]
+    },
+    {
+      "id": "F21.accounting_periods",
+      "route": "/tenants/:tenantId/entities/:entityId/accounting-periods",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/accounting-periods",
+        "detail": "/tenants/:tenantId/entities/:entityId/accounting-periods/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/accounting-periods/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/accounting-periods/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "accounting_periods_list",
+        "accounting_periods_view",
+        "accounting_periods_create",
+        "accounting_periods_edit",
+        "accounting_periods_closing-review",
+        "accounting_periods_close",
+        "accounting_periods_reopen"
+      ]
+    },
+    {
+      "id": "F21.posting_mapping_versions",
+      "route": "/tenants/:tenantId/entities/:entityId/posting-mapping-versions",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/posting-mapping-versions",
+        "detail": "/tenants/:tenantId/entities/:entityId/posting-mapping-versions/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/posting-mapping-versions/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/posting-mapping-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "posting_mapping_versions_list",
+        "posting_mapping_versions_view",
+        "posting_mapping_versions_create",
+        "posting_mapping_versions_edit",
+        "posting_mapping_versions_approve",
+        "posting_mapping_versions_activate"
+      ]
+    },
+    {
+      "id": "F21.journals",
+      "route": "/tenants/:tenantId/entities/:entityId/journals",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/journals",
+        "detail": "/tenants/:tenantId/entities/:entityId/journals/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/journals/new"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "journals_list",
+        "journals_view",
+        "journals_create",
+        "journals_validate",
+        "journals_approve",
+        "journals_post",
+        "journals_reverse",
+        "journals_journal_lines_list"
+      ]
+    },
+    {
+      "id": "F21.account_reconciliations",
+      "route": "/tenants/:tenantId/entities/:entityId/account-reconciliations",
+      "variants": {
+        "list": "/tenants/:tenantId/entities/:entityId/account-reconciliations",
+        "detail": "/tenants/:tenantId/entities/:entityId/account-reconciliations/:id",
+        "create": "/tenants/:tenantId/entities/:entityId/account-reconciliations/new",
+        "edit": "/tenants/:tenantId/entities/:entityId/account-reconciliations/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "account_reconciliations_list",
+        "account_reconciliations_view",
+        "account_reconciliations_create",
+        "account_reconciliations_edit",
+        "account_reconciliations_match",
+        "account_reconciliations_approve"
+      ]
+    },
+    {
+      "id": "F21.financial_exports",
+      "route": "/tenants/:tenantId/schools/:schoolId/financial-exports",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/financial-exports",
+        "detail": "/tenants/:tenantId/schools/:schoolId/financial-exports/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "financial_exports_list",
+        "financial_exports_view",
+        "financial_exports_generate",
+        "financial_exports_download",
+        "financial_exports_acknowledge"
+      ]
+    },
+    {
+      "id": "F22.metric_definitions",
+      "route": "/tenants/:tenantId/schools/:schoolId/metric-definitions",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/metric-definitions",
+        "detail": "/tenants/:tenantId/schools/:schoolId/metric-definitions/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/metric-definitions/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/metric-definitions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "metric_definitions_list",
+        "metric_definitions_view",
+        "metric_definitions_create",
+        "metric_definitions_edit"
+      ]
+    },
+    {
+      "id": "F22.report_jobs",
+      "route": "/tenants/:tenantId/schools/:schoolId/report-jobs",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/report-jobs",
+        "detail": "/tenants/:tenantId/schools/:schoolId/report-jobs/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "report_jobs_list",
+        "report_jobs_view",
+        "report_jobs_run",
+        "report_jobs_cancel",
+        "report_jobs_download"
+      ]
+    },
+    {
+      "id": "F23.integration_connections",
+      "route": "/tenants/:tenantId/schools/:schoolId/integration-connections",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/integration-connections",
+        "detail": "/tenants/:tenantId/schools/:schoolId/integration-connections/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/integration-connections/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/integration-connections/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "integration_connections_list",
+        "integration_connections_view",
+        "integration_connections_create",
+        "integration_connections_edit",
+        "integration_connections_test",
+        "integration_connections_approve",
+        "integration_connections_activate",
+        "integration_connections_rotate",
+        "integration_connections_disable",
+        "integration_connections_external_mappings_list",
+        "integration_connections_sync_cursors_list"
+      ]
+    },
+    {
+      "id": "F23.sync_runs",
+      "route": "/tenants/:tenantId/schools/:schoolId/sync-runs",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/sync-runs",
+        "detail": "/tenants/:tenantId/schools/:schoolId/sync-runs/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "sync_runs_list",
+        "sync_runs_view",
+        "sync_runs_dry-run",
+        "sync_runs_reconcile",
+        "sync_runs_apply",
+        "sync_runs_cancel",
+        "sync_runs_sync_quarantines_list"
+      ]
+    },
+    {
+      "id": "F23.sync_quarantines",
+      "route": "/tenants/:tenantId/schools/:schoolId/sync-quarantines",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/sync-quarantines",
+        "detail": "/tenants/:tenantId/schools/:schoolId/sync-quarantines/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/sync-quarantines/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/sync-quarantines/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "sync_quarantines_list",
+        "sync_quarantines_view",
+        "sync_quarantines_create",
+        "sync_quarantines_edit",
+        "sync_quarantines_review",
+        "sync_quarantines_resolve"
+      ]
+    },
+    {
+      "id": "F23.transfer_manifests",
+      "route": "/tenants/:tenantId/schools/:schoolId/transfer-manifests",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/transfer-manifests",
+        "detail": "/tenants/:tenantId/schools/:schoolId/transfer-manifests/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/transfer-manifests/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/transfer-manifests/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "transfer_manifests_list",
+        "transfer_manifests_view",
+        "transfer_manifests_create",
+        "transfer_manifests_edit",
+        "transfer_manifests_export",
+        "transfer_manifests_approve",
+        "transfer_manifests_accept",
+        "transfer_manifests_import",
+        "transfer_manifests_transfer_import_items_list"
+      ]
+    },
+    {
+      "id": "F23.offline_sync_batches",
+      "route": "/tenants/:tenantId/schools/:schoolId/offline-sync-batches",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/offline-sync-batches",
+        "detail": "/tenants/:tenantId/schools/:schoolId/offline-sync-batches/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "offline_sync_batches_list",
+        "offline_sync_batches_view",
+        "offline_sync_batches_submit",
+        "offline_sync_batches_review",
+        "offline_sync_batches_apply"
+      ]
+    },
+    {
+      "id": "F24.platform_billing_accounts",
+      "route": "/tenants/:tenantId/schools/:schoolId/platform-billing-accounts",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/platform-billing-accounts",
+        "detail": "/tenants/:tenantId/schools/:schoolId/platform-billing-accounts/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/platform-billing-accounts/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/platform-billing-accounts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "platform_billing_accounts_list",
+        "platform_billing_accounts_view",
+        "platform_billing_accounts_create",
+        "platform_billing_accounts_edit"
+      ]
+    },
+    {
+      "id": "F24.plan_versions",
+      "route": "/platform/plan-versions",
+      "variants": {
+        "list": "/platform/plan-versions",
+        "detail": "/platform/plan-versions/:id",
+        "create": "/platform/plan-versions/new",
+        "edit": "/platform/plan-versions/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY",
+        "G-OPERATOR"
+      ],
+      "operations": [
+        "plan_versions_list",
+        "plan_versions_view",
+        "plan_versions_create",
+        "plan_versions_edit",
+        "plan_versions_approve",
+        "plan_versions_offer",
+        "plan_versions_retire",
+        "plan_versions_plan_capabilities_list",
+        "plan_versions_price_components_list"
+      ]
+    },
+    {
+      "id": "F24.subscription_contracts",
+      "route": "/tenants/:tenantId/schools/:schoolId/subscription-contracts",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/subscription-contracts",
+        "detail": "/tenants/:tenantId/schools/:schoolId/subscription-contracts/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/subscription-contracts/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/subscription-contracts/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "subscription_contracts_list",
+        "subscription_contracts_view",
+        "subscription_contracts_create",
+        "subscription_contracts_edit",
+        "subscription_contracts_quote",
+        "subscription_contracts_accept",
+        "subscription_contracts_renew",
+        "subscription_contracts_restrict",
+        "subscription_contracts_reactivate",
+        "subscription_contracts_cancel",
+        "subscription_contracts_close",
+        "subscription_contracts_subscription_items_list",
+        "subscription_contracts_commercial_lifecycle_transitions_list"
+      ]
+    },
+    {
+      "id": "F24.subscription_items",
+      "route": "/tenants/:tenantId/schools/:schoolId/subscription-items",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/subscription-items",
+        "detail": "/tenants/:tenantId/schools/:schoolId/subscription-items/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/subscription-items/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/subscription-items/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "subscription_items_list",
+        "subscription_items_view",
+        "subscription_items_create",
+        "subscription_items_edit",
+        "subscription_items_quote",
+        "subscription_items_accept",
+        "subscription_items_schedule-end"
+      ]
+    },
+    {
+      "id": "F24.platform_invoices",
+      "route": "/tenants/:tenantId/schools/:schoolId/platform-invoices",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/platform-invoices",
+        "detail": "/tenants/:tenantId/schools/:schoolId/platform-invoices/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "platform_invoices_list",
+        "platform_invoices_view",
+        "platform_invoices_preview",
+        "platform_invoices_issue",
+        "platform_invoices_dispute",
+        "platform_invoices_credit",
+        "platform_invoices_platform_invoice_lines_list",
+        "platform_invoices_platform_billing_adjustments_list"
+      ]
+    },
+    {
+      "id": "F24.platform_payments",
+      "route": "/tenants/:tenantId/schools/:schoolId/platform-payments",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/platform-payments",
+        "detail": "/tenants/:tenantId/schools/:schoolId/platform-payments/:id"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "platform_payments_list",
+        "platform_payments_view",
+        "platform_payments_lookup",
+        "platform_payments_reconcile",
+        "platform_payments_platform_collection_attempts_list"
+      ]
+    },
+    {
+      "id": "F24.commercial_cases",
+      "route": "/tenants/:tenantId/schools/:schoolId/commercial-cases",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/commercial-cases",
+        "detail": "/tenants/:tenantId/schools/:schoolId/commercial-cases/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/commercial-cases/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/commercial-cases/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "commercial_cases_list",
+        "commercial_cases_view",
+        "commercial_cases_create",
+        "commercial_cases_edit",
+        "commercial_cases_review",
+        "commercial_cases_approve",
+        "commercial_cases_resolve"
+      ]
+    },
+    {
+      "id": "F24.runoff_grants",
+      "route": "/tenants/:tenantId/schools/:schoolId/runoff-grants",
+      "variants": {
+        "list": "/tenants/:tenantId/schools/:schoolId/runoff-grants",
+        "detail": "/tenants/:tenantId/schools/:schoolId/runoff-grants/:id",
+        "create": "/tenants/:tenantId/schools/:schoolId/runoff-grants/new",
+        "edit": "/tenants/:tenantId/schools/:schoolId/runoff-grants/:id/edit"
+      },
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "operations": [
+        "runoff_grants_list",
+        "runoff_grants_view",
+        "runoff_grants_create",
+        "runoff_grants_edit",
+        "runoff_grants_approve",
+        "runoff_grants_extend",
+        "runoff_grants_complete",
+        "runoff_grants_revoke"
+      ]
+    },
+    {
+      "id": "portal.notices",
+      "route": "/family/children/:studentId/notices",
+      "operations": [
+        "portal_notices",
+        "portal_acknowledge"
+      ],
+      "fields": [
+        "id",
+        "title",
+        "published_body",
+        "published_at",
+        "acknowledgement_required"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.documents",
+      "route": "/family/children/:studentId/documents",
+      "operations": [
+        "portal_documents",
+        "portal_document_download"
+      ],
+      "fields": [
+        "id",
+        "type",
+        "revision",
+        "issued_at",
+        "status"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.receipts",
+      "route": "/family/children/:studentId/receipts",
+      "operations": [
+        "portal_receipts"
+      ],
+      "fields": [
+        "id",
+        "reference",
+        "amount",
+        "currency",
+        "issued_at"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.cases",
+      "route": "/family/children/:studentId/cases",
+      "operations": [
+        "portal_cases",
+        "portal_case_create"
+      ],
+      "fields": [
+        "id",
+        "subject",
+        "status",
+        "published_response",
+        "updated_at"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.learning",
+      "route": "/family/children/:studentId/learning",
+      "operations": [
+        "portal_learning",
+        "portal_submission"
+      ],
+      "fields": [
+        "id",
+        "title",
+        "published_instructions",
+        "due_at",
+        "submission_status"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.services",
+      "route": "/family/children/:studentId/services",
+      "operations": [
+        "portal_services"
+      ],
+      "fields": [
+        "id",
+        "type",
+        "status",
+        "effective_from",
+        "effective_to"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.care",
+      "route": "/family/children/:studentId/care",
+      "operations": [
+        "portal_care"
+      ],
+      "fields": [
+        "id",
+        "approved_operational_summary",
+        "effective_at",
+        "review_due"
+      ],
+      "access": "Current child-purpose/payer/eligible student context only; no staff projection",
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.children",
+      "route": "/family/children",
+      "operations": [
+        "portal_children",
+        "portal_child_overview"
+      ],
+      "fields": [
+        "id",
+        "display_name",
+        "school_id",
+        "section_name"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.attendance",
+      "route": "/family/children/:studentId/attendance",
+      "operations": [
+        "portal_attendance"
+      ],
+      "fields": [
+        "local_date",
+        "code",
+        "published_at"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.balances",
+      "route": "/family/children/:studentId/balances",
+      "operations": [
+        "portal_balances"
+      ],
+      "fields": [
+        "currency",
+        "amount_due",
+        "charges"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "portal.results",
+      "route": "/family/children/:studentId/results",
+      "operations": [
+        "portal_results"
+      ],
+      "fields": [
+        "publication_id",
+        "sequence",
+        "published_at",
+        "document_status",
+        "approved_summary"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-RELATION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "states": [
+        "loading",
+        "empty",
+        "permission_denied",
+        "stale_conflict",
+        "pending",
+        "unknown",
+        "archived",
+        "runoff"
+      ],
+      "operation_deduplication": "One shared typed client per operation ID"
+    },
+    {
+      "id": "auth.login",
+      "route": "/login",
+      "operations": [],
+      "guards": [],
+      "behaviour": "Choose verified configured identity provider; start authorization-code flow with PKCE S256, state and nonce",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.callback",
+      "route": "/auth/callback",
+      "operations": [],
+      "guards": [],
+      "behaviour": "Validate single-use state/nonce/issuer; redeem code with verifier using pinned SDK; discard query secrets and unsafe return URL",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.session",
+      "route": "/session",
+      "operations": [
+        "me",
+        "memberships"
+      ],
+      "guards": [
+        "G-SESSION"
+      ],
+      "behaviour": "Resolve global identity without assuming a school membership",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.tenant",
+      "route": "/select-tenant",
+      "operations": [
+        "memberships"
+      ],
+      "guards": [
+        "G-SESSION"
+      ],
+      "behaviour": "Select a currently authorized tenant; multiple memberships remain independent",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.school",
+      "route": "/tenants/:tenantId/select-school",
+      "operations": [
+        "access_context",
+        "guardian_account_invitation_claim"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT"
+      ],
+      "behaviour": "Select authorized school or entity workspace; enter an opaque invitation only for authenticated self-claim, without guardian disclosure or access grant",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.operator",
+      "route": "/platform",
+      "operations": [
+        "me"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-OPERATOR"
+      ],
+      "behaviour": "A current platform operator may choose platform workspace without any school membership; never grant operator status from directory email/domain",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.mfa",
+      "route": "/auth/step-up",
+      "operations": [],
+      "guards": [
+        "G-SESSION"
+      ],
+      "behaviour": "Provider-managed step-up; resume only original bound action and revalidate permission/version",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.denied",
+      "route": "/access-denied",
+      "operations": [],
+      "guards": [],
+      "behaviour": "Safe permission/support route; no hidden identifiers",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.expired",
+      "route": "/session-expired",
+      "operations": [],
+      "guards": [],
+      "behaviour": "Clear private data; preserve only safe opt-in drafts; restart login",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "auth.logout",
+      "route": "/logout",
+      "operations": [
+        "session_logout"
+      ],
+      "guards": [
+        "G-SESSION"
+      ],
+      "behaviour": "Invalidate local/provider session as applicable; revoke tokens, cancel requests and clear caches/drafts",
+      "kind": "identity_provider_or_shell_flow",
+      "provider_gate": "D04/D29 pinned provider and logout/recovery contract"
+    },
+    {
+      "id": "platform.onboarding",
+      "route": "/platform/onboarding",
+      "operations": [
+        "platform_local_account_issue",
+        "platform_onboard",
+        "platform_access_profiles_list",
+        "platform_access_profile_assign"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-OPERATOR",
+        "G-POLICY",
+        "G-RETRY"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "shared.context",
+      "route": "component://workspace-access",
+      "operations": [
+        "access_context"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP"
+      ],
+      "kind": "shared_component"
+    },
+    {
+      "id": "commercial.plans",
+      "route": "/tenants/:tenantId/commercial/plans",
+      "operations": [
+        "offered_plans"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "shared.jobs",
+      "route": "/tenants/:tenantId/tasks/:jobId",
+      "operations": [
+        "job_status",
+        "job_retry"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-JOB"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "shared.upload",
+      "route": "component://owner-upload",
+      "operations": [
+        "object_upload",
+        "object_complete",
+        "object_content_put"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-OBJECT"
+      ],
+      "kind": "shared_component"
+    },
+    {
+      "id": "shared.download",
+      "route": "component://owner-download",
+      "operations": [
+        "object_download",
+        "object_content_get"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-OBJECT"
+      ],
+      "kind": "shared_component"
+    },
+    {
+      "id": "public.enquiry",
+      "route": "/public/schools/:schoolId/enquiry",
+      "operations": [
+        "public_enquiry"
+      ],
+      "guards": [
+        "G-CAPABILITY"
+      ],
+      "kind": "public_or_shared_route",
+      "additional_guard": "Bounded rate/abuse control, minimum fields and subsequent contact verification; no account or enrolment creation"
+    },
+    {
+      "id": "public.page",
+      "route": "/public/schools/:schoolId/pages/:id",
+      "operations": [
+        "public_page"
+      ],
+      "guards": [
+        "G-CAPABILITY"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "public.verify",
+      "route": "/verify/:token",
+      "operations": [
+        "document_verify"
+      ],
+      "guards": [
+        "G-TOKEN"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "public.applicant",
+      "route": "/applicant/:token",
+      "operations": [
+        "applicant_view",
+        "applicant_accept"
+      ],
+      "guards": [
+        "G-TOKEN",
+        "G-WORKFLOW"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "public.payer",
+      "route": "/pay/:token",
+      "operations": [
+        "payer_view",
+        "payer_intent"
+      ],
+      "guards": [
+        "G-TOKEN",
+        "G-RETRY"
+      ],
+      "kind": "public_or_shared_route"
+    },
+    {
+      "id": "shared.employee_access",
+      "route": "component://school-employee-access",
+      "operations": [
+        "employee_access_context",
+        "employee_role_grant",
+        "employee_role_revoke",
+        "employee_management_context",
+        "employee_role_selection_save",
+        "employee_direct_role_grant",
+        "employee_direct_role_revoke",
+        "employee_invitation_list",
+        "employee_invitation_issue",
+        "employee_invitation_revoke"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION"
+      ],
+      "kind": "shared_component"
+    },
+    {
+      "id": "shared.employee_invitation_claim",
+      "route": "component://employee-invitation-claim",
+      "operations": [
+        "employee_invitation_accept",
+        "employee_invitation_own"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-POLICY"
+      ],
+      "kind": "shared_component"
+    },
+    {
+      "id": "shared.school_operations",
+      "route": "component://school-operations",
+      "operations": [
+        "attendance_sessions_list",
+        "attendance_sessions_view",
+        "attendance_sessions_generate",
+        "attendance_sessions_mark",
+        "attendance_sessions_submit",
+        "attendance_sessions_correct",
+        "assessments_list",
+        "assessments_view",
+        "assessments_create",
+        "assessments_edit",
+        "assessments_enter_results",
+        "assessments_review",
+        "assessments_publish",
+        "assessments_correct",
+        "fee_items_list",
+        "fee_items_view",
+        "fee_items_create",
+        "fee_items_edit",
+        "fee_items_retire",
+        "fee_assignments_list",
+        "fee_assignments_view",
+        "fee_assignments_preview",
+        "fee_assignments_create",
+        "fee_assignments_generate",
+        "fee_assignments_cancel",
+        "student_charges_list",
+        "student_charges_view",
+        "student_charges_cancel",
+        "fee_statements_view",
+        "fee_payments_list",
+        "fee_payments_view",
+        "fee_payments_record",
+        "fee_payments_reverse"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "kind": "shared_component"
+    },
+    {
+      "id": "shared.local_identity",
+      "route": "component://local-identity",
+      "kind": "shared_component",
+      "operations": [
+        "auth_status",
+        "local_password_login",
+        "local_password_change",
+        "own_password_change",
+        "local_mfa_status",
+        "local_mfa_enroll",
+        "local_mfa_confirm",
+        "local_mfa_verify"
+      ],
+      "guards": [
+        "G-ACTION"
+      ]
+    },
+    {
+      "id": "shared.school_staff_logins",
+      "route": "component://school-staff-logins",
+      "kind": "shared_component",
+      "operations": [
+        "school_local_account_issue",
+        "school_local_password_reset"
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-RETRY"
+      ]
+    }
+  ],
+  "API_authoritative": true,
+  "client_visibility_not_authority": true
+}

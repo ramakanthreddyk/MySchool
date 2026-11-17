@@ -1,0 +1,34 @@
+TAP version 13
+# Subtest: Worker executes due work once with an atomic fenced owner effect and immutable retry identity
+ok 1 - Worker executes due work once with an atomic fenced owner effect and immutable retry identity
+  ---
+  duration_ms: 2230.1096
+  type: 'test'
+  ...
+# Subtest: Expired claim is reclaimed with a new fence; future/expired/unknown work is not executed
+ok 2 - Expired claim is reclaimed with a new fence; future/expired/unknown work is not executed
+  ---
+  duration_ms: 1666.4925
+  type: 'test'
+  ...
+# Subtest: Current authority and rollback prevent partial or unauthorized worker effects
+ok 3 - Current authority and rollback prevent partial or unauthorized worker effects
+  ---
+  duration_ms: 1880.7309
+  type: 'test'
+  ...
+# Subtest: Worker credential/tenant/scope boundaries and SQL invariants cannot be bypassed
+ok 4 - Worker credential/tenant/scope boundaries and SQL invariants cannot be bypassed
+  ---
+  duration_ms: 2435.4044
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8463.0382

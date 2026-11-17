@@ -1,0 +1,94 @@
+TAP version 13
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+ok 1 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 80.7271
+  type: 'test'
+  ...
+# Subtest: Activation backlog pins real owner prerequisites and scheduled execution acceptance
+ok 2 - Activation backlog pins real owner prerequisites and scheduled execution acceptance
+  ---
+  duration_ms: 24.1808
+  type: 'test'
+  ...
+# Subtest: Registry placement checks same-tenant mismatches, parent edits and atomic compatible correction
+ok 3 - Registry placement checks same-tenant mismatches, parent edits and atomic compatible correction
+  ---
+  duration_ms: 3174.6742
+  type: 'test'
+  ...
+# Subtest: Student identity preserves tenant references, finite birth dates, merge shape and acyclic history
+ok 4 - Student identity preserves tenant references, finite birth dates, merge shape and acyclic history
+  ---
+  duration_ms: 4155.1925
+  type: 'test'
+  ...
+# Subtest: Guardian/family/contact relations remain distinct, attributed and date bounded
+ok 5 - Guardian/family/contact relations remain distinct, attributed and date bounded
+  ---
+  duration_ms: 4124.7856
+  type: 'test'
+  ...
+# Subtest: Registry personal records are unavailable to web/worker; deferred checks retain original tenant at commit
+ok 6 - Registry personal records are unavailable to web/worker; deferred checks retain original tenant at commit
+  ---
+  duration_ms: 4245.2045
+  type: 'test'
+  ...
+# Subtest: Registry migration upgrades a nine-migration activation database and replays without rewriting accepted intent
+ok 7 - Registry migration upgrades a nine-migration activation database and replays without rewriting accepted intent
+  ---
+  duration_ms: 3966.4331
+  type: 'test'
+  ...
+# Subtest: Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+ok 8 - Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+  ---
+  duration_ms: 4.7527
+  type: 'test'
+  ...
+# Subtest: Setup UI advisory guards match scope/field composition, denial and capability boundaries
+ok 9 - Setup UI advisory guards match scope/field composition, denial and capability boundaries
+  ---
+  duration_ms: 0.5679
+  type: 'test'
+  ...
+# Subtest: Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+ok 10 - Student CRUD retains personal aliases and atomic safe receipts with exact replay/version checks
+  ---
+  duration_ms: 3701.4776
+  type: 'test'
+  ...
+# Subtest: Student personal projections/search and writes require the same scoped action/view/clearance binding
+ok 11 - Student personal projections/search and writes require the same scoped action/view/clearance binding
+  ---
+  duration_ms: 4982.8508
+  type: 'test'
+  ...
+# Subtest: Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+ok 12 - Student paging and detail never expose another school/tenant, and invalid cursor/filter context fails
+  ---
+  duration_ms: 4889.9141
+  type: 'test'
+  ...
+# Subtest: Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+ok 13 - Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits
+  ---
+  duration_ms: 5257.9877
+  type: 'test'
+  ...
+# Subtest: Student owner/alias/receipt/audit effects roll back together when event persistence fails
+ok 14 - Student owner/alias/receipt/audit effects roll back together when event persistence fails
+  ---
+  duration_ms: 4542.4574
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 45451.418

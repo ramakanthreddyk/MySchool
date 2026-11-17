@@ -1,0 +1,200 @@
+
+> myschool@0.1.0 test
+> node --test --test-concurrency=1 tests/*.test.mjs
+
+TAP version 13
+# Subtest: Readiness grants reject superuser and give runtime no domain access
+ok 1 - Readiness grants reject superuser and give runtime no domain access
+  ---
+  duration_ms: 2281.2141
+  type: 'test'
+  ...
+# Subtest: Auth config is all-or-nothing; HTTPS/keys/cookies cannot silently weaken
+ok 2 - Auth config is all-or-nothing; HTTPS/keys/cookies cannot silently weaken
+  ---
+  duration_ms: 2.5755
+  type: 'test'
+  ...
+# Subtest: Signed OIDC login gives only own current memberships; revocation and scope checks are current
+ok 3 - Signed OIDC login gives only own current memberships; revocation and scope checks are current
+  ---
+  duration_ms: 2327.9394
+  type: 'test'
+  ...
+# Subtest: Callback rejects wrong state/browser, replay, issuer/audience/nonce/signature/expiry and unlinked subject
+ok 4 - Callback rejects wrong state/browser, replay, issuer/audience/nonce/signature/expiry and unlinked subject
+  ---
+  duration_ms: 1672.0867
+  type: 'test'
+  ...
+# Subtest: Zero membership and dated platform roles do not create tenant owners
+ok 5 - Zero membership and dated platform roles do not create tenant owners
+  ---
+  duration_ms: 1537.9664
+  type: 'test'
+  ...
+# Subtest: Login state is encrypted, expires before exchange and bounded by rate limit
+ok 6 - Login state is encrypted, expires before exchange and bounded by rate limit
+  ---
+  duration_ms: 1688.1318
+  type: 'test'
+  ...
+# Subtest: Logout requires origin/header/key, is replay-safe and permanently denies old local session
+ok 7 - Logout requires origin/header/key, is replay-safe and permanently denies old local session
+  ---
+  duration_ms: 1650.7961
+  type: 'test'
+  ...
+# Subtest: Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+ok 8 - Configuration rejects missing/invalid DB URLs and ports without leaking credentials
+  ---
+  duration_ms: 1.1562
+  type: 'test'
+  ...
+# Subtest: HTTP readiness, database failure, CORS and private routes fail closed
+ok 9 - HTTP readiness, database failure, CORS and private routes fail closed
+  ---
+  duration_ms: 50.5524
+  type: 'test'
+  ...
+# Subtest: Calendar APIs implement typed create/edit/list/view, exact retries, version guards and commit rollback
+ok 10 - Calendar APIs implement typed create/edit/list/view, exact retries, version guards and commit rollback
+  ---
+  duration_ms: 2521.7404
+  type: 'test'
+  ...
+# Subtest: Calendar policies are independent; scope/role/dual-parent and active/history edits remain guarded
+ok 11 - Calendar policies are independent; scope/role/dual-parent and active/history edits remain guarded
+  ---
+  duration_ms: 1626.8559
+  type: 'test'
+  ...
+# Subtest: Calendar SQL enforces term containment in both directions and permits atomic draft shifts
+ok 12 - Calendar SQL enforces term containment in both directions and permits atomic draft shifts
+  ---
+  duration_ms: 1829.4556
+  type: 'test'
+  ...
+# Subtest: Assignment intervals reject inclusive/open-ended overlap, preserve tenant FKs and support atomic correction
+ok 13 - Assignment intervals reject inclusive/open-ended overlap, preserve tenant FKs and support atomic correction
+  ---
+  duration_ms: 1395.7589
+  type: 'test'
+  ...
+# Subtest: Calendar runtime cannot reassign/status-change rows; deferred checks survive changed RLS context at commit
+ok 14 - Calendar runtime cannot reassign/status-change rows; deferred checks survive changed RLS context at commit
+  ---
+  duration_ms: 1443.7619
+  type: 'test'
+  ...
+# Subtest: Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+ok 15 - Migration replay, integrity, forced RLS and context reset on PostgreSQL engine
+  ---
+  duration_ms: 2440.2444
+  type: 'test'
+  ...
+# Subtest: Full target DDL compiles and executes without silently omitting FK or checks
+ok 16 - Full target DDL compiles and executes without silently omitting FK or checks
+  ---
+  duration_ms: 3798.7024
+  type: 'test'
+  ...
+# Subtest: Feature audit partitions every planned operation and module without claiming acceptance
+ok 17 - Feature audit partitions every planned operation and module without claiming acceptance
+  ---
+  duration_ms: 50.7291
+  type: 'test'
+  ...
+# Subtest: Web serves runtime backend URL and shell without disclosing database credentials
+ok 18 - Web serves runtime backend URL and shell without disclosing database credentials
+  ---
+  duration_ms: 369.4389
+  type: 'test'
+  ...
+# Subtest: Onboarding requires strong operator and independent pinned review; creates bounded owner once
+ok 19 - Onboarding requires strong operator and independent pinned review; creates bounded owner once
+  ---
+  duration_ms: 2810.9881
+  type: 'test'
+  ...
+# Subtest: Mismatched/expired/self reviews and failed audit leave no partial organisation or review consumption
+ok 20 - Mismatched/expired/self reviews and failed audit leave no partial organisation or review consumption
+  ---
+  duration_ms: 1933.1754
+  type: 'test'
+  ...
+# Subtest: RBAC never composes permission/scope/fields across bindings; denial and ceilings are hard boundaries
+ok 21 - RBAC never composes permission/scope/fields across bindings; denial and ceilings are hard boundaries
+  ---
+  duration_ms: 2.03
+  type: 'test'
+  ...
+# Subtest: Access context exposes only assigned school/entity labels; SQL rejects incompatible or deferred scopes
+ok 22 - Access context exposes only assigned school/entity labels; SQL rejects incompatible or deferred scopes
+  ---
+  duration_ms: 2961.3078
+  type: 'test'
+  ...
+# Subtest: Capability projection cannot widen a school-specific item or revive an inactive contract
+ok 23 - Capability projection cannot widen a school-specific item or revive an inactive contract
+  ---
+  duration_ms: 1755.4348
+  type: 'test'
+  ...
+# Subtest: Setup APIs: create/edit/list/view, retry/version, audit/event atomicity and restricted SQL grants
+ok 24 - Setup APIs: create/edit/list/view, retry/version, audit/event atomicity and restricted SQL grants
+  ---
+  duration_ms: 3596.2929
+  type: 'test'
+  ...
+# Subtest: Setup fails closed on near-expiry authority, malformed/expired policy and failed audit
+ok 25 - Setup fails closed on near-expiry authority, malformed/expired policy and failed audit
+  ---
+  duration_ms: 1689.4116
+  type: 'test'
+  ...
+# Subtest: Setup capabilities resolve released dependencies and enforce scoped count quotas
+ok 26 - Setup capabilities resolve released dependencies and enforce scoped count quotas
+  ---
+  duration_ms: 1578.7934
+  type: 'test'
+  ...
+# Subtest: Setup scope, same-binding field policy, current denials, policy review and pagination
+ok 27 - Setup scope, same-binding field policy, current denials, policy review and pagination
+  ---
+  duration_ms: 1680.893
+  type: 'test'
+  ...
+# Subtest: Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+ok 28 - Generated setup routes share list/detail parsing and reject malformed or unimplemented paths
+  ---
+  duration_ms: 2.5475
+  type: 'test'
+  ...
+# Subtest: Setup UI advisory guards match scope/field composition, denial and capability boundaries
+ok 29 - Setup UI advisory guards match scope/field composition, denial and capability boundaries
+  ---
+  duration_ms: 0.4086
+  type: 'test'
+  ...
+# Subtest: Setup DTOs reject authority fields, invalid locales/timezones and stale-version syntax
+ok 30 - Setup DTOs reject authority fields, invalid locales/timezones and stale-version syntax
+  ---
+  duration_ms: 21.5674
+  type: 'test'
+  ...
+# Subtest: Command foundation enforces actor/hash/sequence/completion integrity and tenant isolation
+ok 31 - Command foundation enforces actor/hash/sequence/completion integrity and tenant isolation
+  ---
+  duration_ms: 2164.675
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 50740.3674

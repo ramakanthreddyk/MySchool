@@ -1,0 +1,62 @@
+metadata:
+  generated: "2026-10-23"
+  source_tasks: planning/60_Phase1_School_ERP_Plan.md
+  scope: Existing-linked-account reviewed employee invitation and staff association only
+summary:
+  total_tasks: 3
+  completed_tasks: 0
+  in_progress_tasks: 3
+tasks:
+  - task_id: T004
+    status: in-progress
+    requirements: [REQ-002, REQ-010]
+    plan_item: "2.2"
+    implementation:
+      - backend/access/employee-invitations.mjs
+      - backend/access/employee-invitation-http.mjs
+      - planning/contracts/employee-invitation-contracts.cjs
+      - database/employee-invitations.sql
+      - database/migrations/0041_employee_invitations.sql
+    remaining: First-time provider identity/account membership and full staff lifecycle.
+  - task_id: T005
+    status: in-progress
+    requirements: [REQ-002, REQ-009, REQ-010]
+    plan_item: "2.3"
+    implementation:
+      - frontend/employee-invitations.js
+      - frontend/employee-access.js
+      - frontend/app.js
+      - frontend/api-client.js
+      - scripts/generate-identity-client.mjs
+    remaining: Complete first-time onboarding and employment lifecycle consumer.
+  - task_id: T006
+    status: in-progress
+    requirements: [REQ-002, REQ-009, REQ-010]
+    plan_item: "2.3"
+    implementation:
+      - tests/employee-invitations.test.mjs
+      - tests/employee-invitation-client.test.mjs
+      - tests/browser/employee-invitations.test.mjs
+      - tests/employee-access.test.mjs
+      - tests/browser/employee-access.test.mjs
+    verification:
+      automated_passed: 118
+      automated_failed: 0
+      automated_skipped: 0
+      browser_scenarios_passed: 3
+      browser_viewports: [desktop, phone]
+      openapi: pass
+      implementation_contracts: pass
+      delivery_plan: pass
+      planning_validation_cases_passed: 34
+    remaining: Full legitimate school/new-employee journey and real-server concurrent authority/version evidence.
+validation:
+  passed: false
+  bounded_slice_checks_passed: true
+  warnings:
+    - Final tests kept application source and generated task specifications unchanged.
+    - No broad task completion or contract snapshot refresh.
+    - Isolated prelinked accounts, synthetic independent reviews and signed provider fixtures are not production acceptance.
+  blocking_issues:
+    - Full school activation and first-time employee identity/membership remain unfinished.
+    - Remaining student/academic, finance and parent journeys remain unfinished.

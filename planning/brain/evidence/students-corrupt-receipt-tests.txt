@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: Student retry rejects corrupt or unregistered saved results without exposing their payload
+ok 1 - Student retry rejects corrupt or unregistered saved results without exposing their payload
+  ---
+  duration_ms: 3429.6202
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4050.9046

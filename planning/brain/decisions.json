@@ -1,0 +1,135 @@
+{
+  "decisions": [
+    {
+      "id": "ADR-001",
+      "status": "accepted",
+      "authority": "user instruction",
+      "decision": "All target groups staged; responsive web first, optional mobile later, shared API/backend database."
+    },
+    {
+      "id": "ADR-002",
+      "status": "planned_baseline",
+      "authority": "document 19",
+      "decision": "Modular monolith PostgreSQL, owner writes, workers/outbox/private objects."
+    },
+    {
+      "id": "ADR-003",
+      "status": "accepted_for_foundation",
+      "task": "CLIENT.stack",
+      "decision": "Node 22.20+ ESM/native HTTP, pg 8.23.1, SQL migrations; browser modules/CSS shell. PGlite 0.5.9 and swagger-parser 13.1.0 test only. Lockfile pins dependencies; typed richer feature UI remains future work.",
+      "authority": "engineering choice within user-authorized implementation"
+    },
+    {
+      "id": "ADR-004",
+      "status": "open",
+      "task": "CLIENT.web",
+      "decision": "Pin devices/locales and measurable UX/performance budgets."
+    },
+    {
+      "id": "ADR-005",
+      "status": "accepted",
+      "authority": "user reply: Choose provider later",
+      "task": "BASE.identity",
+      "decision": "Vendor deferred. Implement configured standards-based OpenID Connect with openid-client 6.8.8; signed fixture only in tests; no insecure or automatic-owner login."
+    },
+    {
+      "id": "ADR-006",
+      "status": "accepted_for_foundation",
+      "authority": "engineering implementation under user continuation",
+      "task": "BASE.rbac",
+      "decision": "Four typed scope kinds now; eight future scope FKs fail closed with named null guards until module migration. Same-binding permissions/fields, hard denials, exact money ceilings; no union-based authority."
+    },
+    {
+      "id": "ADR-007",
+      "status": "accepted_for_foundation",
+      "authority": "security defaults in existing controlled onboarding contract",
+      "task": "API.platform_onboard",
+      "decision": "Independent pinned review plus recent strong operator; actor/owner/reviewer distinct, authority/review locks and 30-second validity margin. Basic identity writer cannot self-promote; real provider mapping deferred."
+    },
+    {
+      "id": "ADR-008",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering compatibility/security implementation under user continuation",
+      "task": "BASE.retry",
+      "decision": "Register closed released-owner outcome profiles and share one codec. New receipts are typed; valid legacy metadata/job projections replay without rewriting history after current source authorization. Student receipts retain only id/version. Stored command result/request JSON is system-only and excluded from generic DTOs/exports; later owners and external crash/concurrency acceptance remain pending."
+    },
+    {
+      "id": "ADR-009",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering prerequisite/security implementation under user continuation; no domain release approval",
+      "task": "DB.guardian_access_grants",
+      "decision": "Use the existing target guardian account bindings and explicit purpose grants rather than contact/family matches. Private relationship checks require current source/account/lifetime/review and monotonic verification; newer account proof does not restore old grants. No web/worker or portal authority is granted until reviewed policy/field/action/capability/evidence owners are released."
+    },
+    {
+      "id": "ADR-010",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering collection/privacy implementation under user continuation; no domain approval",
+      "task": "API.guardians_create",
+      "decision": "Shared guardian writes require organisation authority; school reads derive from current verified primary links, all related-school hard denials win. Collect contacts append-only under a real D11 profile with no messaging/account/portal authority. Retain verified identity guards even after revocation, narrow SQL privileges and id/version-only retry receipts. Verification/link/account/purpose owners remain separate."
+    },
+    {
+      "id": "ADR-011",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering pending-link/privacy implementation under user continuation; no domain or proof approval",
+      "task": "API.guardian_links_create",
+      "decision": "Pending links derive school from immutable student FK; one binding must cover link action/view/personal and both parent view/personal, with parent lists on writes. School actors need an existing verified live same-school guardian relation; organisation authority handles unlinked guardians. Prevent inclusive nonterminal pair overlap, retain history, block generic proof-bearing edits, expose no proof IDs and keep id/version-only atomic receipts/events. No family/account/purpose authority is minted."
+    },
+    {
+      "id": "ADR-012",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering academic setup under user all-feature continuation; no domain/production approval",
+      "task": "API.sections_create",
+      "decision": "Use actual immutable placement parents and read-only derived section school; treat programme/grade/section names as configuration metadata. Require a real current scoped D09 placement_setup_v1 approval and current owner/parent permissions/capabilities. Keep parallel placement physically gated pending its D10 owner; draft-only section edits and conservative retained-usage gates protect later enrolment. Register minimal receipts/events and keep final runtime/browser verification deferred as requested."
+    },
+    {
+      "id": "ADR-013",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering restricted evidence implementation under user continuation; no domain or production approval",
+      "task": "API.object_upload",
+      "decision": "Release only pending proof-free guardian-link evidence using current same-binding personal source authority, safeguarding reviewer and independent D11 profile. Separate trusted evidence SQL/principal grants never bootstrap business authority. Immutable upload source, stable encrypted storage identity, uploader-bound expiring token and registered receipts/events protect retries. Synchronous scanner provenance and durable quarantine/version fences protect completion; current source and latest clean scan gate every download. Contact/link/account verification, purpose and portal owners remain separate; runtime acceptance deferred."
+    },
+    {
+      "id": "ADR-014",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering guardian-link verification under user continuation; no domain/production approval",
+      "task": "API.guardian_links_verify",
+      "decision": "An explicit safeguarding reviewer decision may move only an attributed pending link to verified, under current independent D05/D11 policy and same-binding parent/personal authority. Require different source author/uploader users, exact current clean source evidence and an audited reviewer download. Pin private verification policy intent; retain immutable evidence/verifier attribution, physically gate other transitions and commit minimal receipt/audit/event atomically. Contact/account proof, active link, purpose and portal owners remain separate; final functional/browser acceptance deferred."
+    },
+    {
+      "id": "ADR-015",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering contact verification under user continuation; no domain/production approval",
+      "task": "API.guardians_verify-contact",
+      "decision": "Contact evidence uses one exclusive immutable contact FK and current source digest, never a link document. Require an organisation safeguarding same-binding personal reviewer, shared-school denial checks, actual MFA/strong, current independent D11 evidence/verification policies and a separately provisioned exact evidence principal. Reviewer differs from contact creation audit actor and uploader user and downloads latest clean proof. Server verification time/version, immutable private proof, pinned policy/reason intent and closed receipt/audit/event commit together; channel stays disabled. Account, purpose, portal and final runtime acceptance remain separate."
+    },
+    {
+      "id": "ADR-016",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering guardian lifecycle under user continuation; no domain/production approval",
+      "task": "API.guardian_links_revoke",
+      "decision": "Require organisation safeguarding same-binding source/parent personal authority, current MFA/action capability, independent D05 lifecycle policy and exact evidence principal. Verified-only activation checks school-local interval and current retained clean source/policy/scanner proof. Restrict/revoke permanently invalidate every unrevoked purpose grant with access-version/audit/event in the same owner transaction; immutable proof and exact status/command SQL gates remain. No restoration, account binding or portal grant follows. Independent invitation/authenticated claim proof remains separate; final runtime testing deferred."
+    },
+    {
+      "id": "ADR-017",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering account invitation/self-claim implementation under user continuation; no domain/production approval",
+      "task": "API.guardian_account_invitation_claim",
+      "decision": "A current organisation safeguarding owner may issue a bounded hash-only invitation against exact guardian/contact proof versions under current independent D11 policy and capability. Redemption requires a different authenticated current tenant user/member, actual MFA/strong and a still-current original issuer session/authority/policy/source. Claim user/membership/time/command and issuer/source identity remain immutable; revoke pending/claimed explicitly, including after source guardian inactivation. Freeze issuer/claimant membership account reassignment. Atomic minimal receipts/audit/events grant no user, membership, role, guardian binding, purpose or portal access. Independent identity evidence/binding and final runtime acceptance remain separate."
+    },
+    {
+      "id": "ADR-018",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering independent account evidence/binding implementation under user continuation; no domain/production approval",
+      "task": "API.guardian_account_bind",
+      "decision": "Private account cases need same-binding organisation safeguarding source/parent personal and separate account-label clearance. Require a live exact claimed invitation/current issuer and actual active account versions, shared organisation D11 identity evidence policy and independent manual-document-review D11 binding policy with explicit attestation. Decider differs from issuer/claimant/upload actor and downloads latest clean exact identity evidence. Bind a new pair only with immutable private proof and atomic minimal receipt/audit/event; gate renewal/revocation and bound invitation cancellation. Compare immutable upload-command actor with uploader membership and freeze retained uploader account reassignment. No role/member/purpose/portal assignment. Final runtime acceptance and legacy fixture migration remain outstanding."
+    },
+    {
+      "id": "ADR-019",
+      "status": "accepted_for_foundation",
+      "authority": "Engineering account revocation under user continuation; no domain/production approval",
+      "task": "API.guardian_account_revoke",
+      "decision": "Release exact active binding revocation under separate current organisation safeguarding same-binding revoke/view/personal/account clearance, MFA/capability/principal and independently approved D11 revocation policy. Inactive guardian/member and expired original invitation/issuer do not prevent withdrawal. Preserve original verification/proof; permanently revoke all unrevoked actual guardian/member grants across actual links, including future grants, with access-version/history/audit/event/closed receipt atomically. Forward SQL requires completed exact audited owner and no pair grants. Renewal remains physically gated and needs fresh claim/identity review plus append-only proof generations. Runtime/database/browser verification remains deferred."
+    }
+  ],
+  "policy_register": "../technical/22_Decision_and_Activation_Gates.md"
+}
