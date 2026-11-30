@@ -439,6 +439,7 @@ test('School admin assigns a teacher to 6-A for timetable, attendance and publis
   const conflictResponse=admin.page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/timetable-slots'));
   await conflictForm.getByRole('button',{name:'Add timetable slot',exact:true}).click();
   assert.equal((await conflictResponse).status(),409);
+  await admin.root.getByText('The lesson could not be added. Check for overlapping lessons or a changed teaching assignment, then try again.',{exact:true}).waitFor();
   const activeSlots=(await f.admin(db=>db.query("SELECT id FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND status='active'",[tenantA]))).rows;
   assert.equal(activeSlots.length,1);
 

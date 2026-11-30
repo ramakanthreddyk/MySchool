@@ -96,6 +96,30 @@ test('Platform school-plan assignment enforces two-school limit without changing
   const assign=await assignPlan(f,operator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},targetRow.assignment_version??0,'plan-assign-key-001');
   assert.equal(assign.status,200,JSON.stringify(assign.data));
   assert.equal(assign.data.school_limit,2);
+  const provisioned=await f.admin(async db=>({
+   grants:(await db.query("SELECT d.key FROM app.entitlement_grants g JOIN app.capability_definitions d ON d.id=g.capability_id WHERE g.tenant_id=$1 AND g.state='active'",[targetTenant])).rows.map(row=>row.key),
+   owner:(await db.query("SELECT p.key FROM app.roles r JOIN app.role_permissions rp ON rp.tenant_id=r.tenant_id AND rp.role_id=r.id JOIN app.permissions p ON p.id=rp.permission_id WHERE r.tenant_id=$1 AND r.name='Initial bounded owner' AND rp.effect='allow'",[targetTenant])).rows.map(row=>row.key),
+   teacher:(await db.query("SELECT permission_ceiling FROM app.roles WHERE tenant_id=$1 AND name='School Teacher' AND template_key='teacher'",[targetTenant])).rows
+  }));
+  for(const key of ['tenancy.schools.activate','tenancy.campuses.create','academic-structure.academic_years.activate','academic-structure.subjects.create','students.enrolments.apply','attendance.attendance_sessions.submit','assessment.assessments.enter-results'])assert.ok(provisioned.grants.includes(key),key);
+  for(const key of ['schools.activate','academic_years.activate','subjects.create','enrolments.apply','attendance_sessions.generate','assessments.create','guardians.view.personal','guardian_links.view.personal'])assert.ok(provisioned.owner.includes(key),key);
+  assert.ok(!provisioned.owner.includes('fee_items.create'),'core profile must not provision financial write permission');
+  assert.equal(provisioned.teacher.length,1);assert.ok(provisioned.teacher[0].permission_ceiling.entries.some(e=>e.key==='scope_kind'&&e.text==='school'));
+
+  const complete=await assignProfile(f,operator,targetTenant,'complete',1,'plan-complete-profile-001');
+  assert.equal(complete.status,200,JSON.stringify(complete.data));
+  const reconcile=await assignPlan(f,operator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},assign.data.assignment_version,'plan-reconcile-key-001');
+  assert.equal(reconcile.status,200,JSON.stringify(reconcile.data));
+  const completeProvisioned=await f.admin(async db=>({
+   grants:(await db.query("SELECT d.key FROM app.entitlement_grants g JOIN app.capability_definitions d ON d.id=g.capability_id WHERE g.tenant_id=$1 AND g.state='active'",[targetTenant])).rows.map(row=>row.key),
+   owner:(await db.query("SELECT p.key FROM app.roles r JOIN app.role_permissions rp ON rp.tenant_id=r.tenant_id AND rp.role_id=r.id JOIN app.permissions p ON p.id=rp.permission_id WHERE r.tenant_id=$1 AND r.name='Initial bounded owner' AND rp.effect='allow'",[targetTenant])).rows.map(row=>row.key),
+   finance:(await db.query("SELECT p.key FROM app.roles r JOIN app.role_permissions rp ON rp.tenant_id=r.tenant_id AND rp.role_id=r.id JOIN app.permissions p ON p.id=rp.permission_id WHERE r.tenant_id=$1 AND r.name='School Finance Admin' AND r.template_key='finance_admin' AND rp.effect='allow'",[targetTenant])).rows.map(row=>row.key),
+   parent:(await db.query("SELECT permission_ceiling FROM app.roles WHERE tenant_id=$1 AND name='School Parent' AND template_key='guardian'",[targetTenant])).rows
+  }));
+  for(const key of ['assessment.assessments.review','assessment.assessments.publish','fees.fee_items.create','fees.fee_assignments.create','payments.fee_payments.record'])assert.ok(completeProvisioned.grants.includes(key),key);
+  for(const key of ['fee_items.create','fee_assignments.create','fee_payments.record'])assert.ok(completeProvisioned.finance.includes(key),key);
+  for(const key of ['fee_items.create','fee_assignments.create','fee_payments.record'])assert.ok(!completeProvisioned.owner.includes(key),key);
+  assert.equal(completeProvisioned.parent.length,1);assert.ok(completeProvisioned.parent[0].permission_ceiling.entries.some(e=>e.key==='scope_kind'&&e.text==='school'));
 
   const owner=(await f.login({overrides:{sub:'plan-owner-subject',acr:'fixture:mfa',auth_time:now()}})).session;
   const baseSchool={name:'Assigned plan school',primary_language:'en',calendar_timezone:'UTC'};

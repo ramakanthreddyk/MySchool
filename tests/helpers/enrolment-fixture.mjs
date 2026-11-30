@@ -23,7 +23,7 @@ export async function prepareEnrolment(f){
   await db.query('UPDATE app.policy_versions SET workflow_id=$2 WHERE id=$1',[policy,workflow]);
   await db.query("INSERT INTO app.policy_bindings(tenant_id,policy_version_id,scope_id,effective_from) VALUES ($1,$2,$3,now()-interval '1 day')",[tenantA,policy,access.scope]);
   for(const action of ['list','view','create','edit','approve','apply','end']){
-   const capability=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,'F03',$2,false,$3) RETURNING id",[capabilityKey('enrolments',action),action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+   const capability=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,'F03',$2,false,$3) ON CONFLICT (key) DO UPDATE SET module=EXCLUDED.module,action=EXCLUDED.action RETURNING id",[capabilityKey('enrolments',action),action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,seed.item,capability,{schema_version:1,kind:'manifest',entries:[]}]);
   }
   const reviewer=(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES ('Independent registrar','active','en',1) RETURNING id")).rows[0].id;

@@ -8,7 +8,7 @@ import {sendSchoolNotice} from './school-notices.mjs';
 import {enrolmentCommand} from '../registry/enrolments.mjs';
 import {rolloverApply,rolloverPreview,rolloverRead} from '../registry/rollover.mjs';
 import {guardianRead,guardianQuery} from '../registry/guardians.mjs';
-const paths={schools:'schools',campuses:'campuses','accounting-entities':'accounting_entities','academic-years':'academic_years',terms:'terms','campus-accounting-assignments':'campus_accounting_assignments',students:'students',guardians:'guardians','guardian-links':'guardian_links',enrolments:'enrolments',programmes:'programmes',grades:'grades',sections:'sections'};
+const paths={schools:'schools',campuses:'campuses','accounting-entities':'accounting_entities','academic-years':'academic_years',terms:'terms','campus-accounting-assignments':'campus_accounting_assignments',students:'students',guardians:'guardians','guardian-links':'guardian_links',enrolments:'enrolments',programmes:'programmes',grades:'grades',sections:'sections',subjects:'subjects'};
 export function setupHttp({store,settings}){
  return async(req,res,url,headers,send)=>{
   const rollover=/^\/api\/v1\/tenants\/([^/]+)\/schools\/([^/]+)\/rollovers(?:\/(preview|commands\/apply|[0-9a-f-]+))?$/.exec(url.pathname);
@@ -44,7 +44,7 @@ export function setupHttp({store,settings}){
    return true;
   }
   const child=/^\/api\/v1\/tenants\/([^/]+)\/guardians\/([^/]+)\/children\/guardian-contacts$/.exec(url.pathname);
-  const match=/^\/api\/v1\/tenants\/([^/]+)\/(schools|campuses|accounting-entities|academic-years|terms|campus-accounting-assignments|students|guardians|guardian-links|enrolments|programmes|grades|sections)(?:\/(?!commands\/)([^/]+))?(?:\/commands\/(activate|approve|apply|end|status))?$/.exec(url.pathname);if(!match&&!child)return false;
+  const match=/^\/api\/v1\/tenants\/([^/]+)\/(schools|campuses|accounting-entities|academic-years|terms|campus-accounting-assignments|students|guardians|guardian-links|enrolments|programmes|grades|sections|subjects)(?:\/(?!commands\/)([^/]+))?(?:\/commands\/(activate|approve|apply|end|status))?$/.exec(url.pathname);if(!match&&!child)return false;
   try{
    if(child){const token=readCookie(req.headers.cookie,cookieName(settings,'session'));if(!token||req.headers.authorization)throw new AuthError('UNAUTHENTICATED',401);if(req.method!=='GET')throw new AuthError('METHOD_NOT_ALLOWED',405);send(200,await store.withActor(token,(c,who)=>guardianRead(c,who,{token,tenant:child[1],id:child[2],contacts:true,query:guardianQuery(child[1],url.searchParams,{contacts:true})}),{serializable:true}));return true;}
    const [,tenant,segment,id,command]=match,table=paths[segment],token=readCookie(req.headers.cookie,cookieName(settings,'session'));

@@ -107,24 +107,25 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   quickActions.append(header);
   
   const links=make('div',null,{class:'dashboard-action-list','aria-label':'Available school actions'}),schoolId=row.school.id;
+  /** Add one icon-led quick action without changing its permission or destination. */
+  const addAction=(label,href,iconName,primary=false)=>{
+   const action=make('a',null,{href,class:primary?'btn--primary':'btn--secondary'});
+   action.append(icon(iconName),make('span',label));links.append(action);
+  };
   const studentPath=setupPath('students',tenantId,{schoolId});
   if(studentPath&&setupAllowed(context,'students','create',{school_id:schoolId},true)){
-    const action=make('a','➕ Add student',{href:studentPath+'/new',class:'btn--primary'});
-    links.append(action);
+    addAction('Add student',studentPath+'/new','Students',true);
   }
   const schoolOperations=workspacePath(tenantId,{view:'staff',schoolId});
   if(schoolOperations){
    if(hasScopedPermission(context,'attendance_sessions.generate',schoolId)||hasScopedPermission(context,'attendance_sessions.list',schoolId)){
-     const action=make('a','📋 Take attendance',{href:workspacePath(tenantId,{view:'staff',schoolId,panel:'attendance'}),class:'btn--primary'});
-     links.append(action);
+     addAction('Take attendance',workspacePath(tenantId,{view:'staff',schoolId,panel:'attendance'}),'Attendance',true);
    }
    if(hasScopedPermission(context,'assessments.enter-results',schoolId)||hasScopedPermission(context,'assessments.create',schoolId)){
-     const action=make('a','📊 Enter marks',{href:workspacePath(tenantId,{view:'staff',schoolId,panel:'assessments'}),class:'btn--primary'});
-     links.append(action);
+     addAction('Enter marks',workspacePath(tenantId,{view:'staff',schoolId,panel:'assessments'}),'Exams',true);
    }
    if(hasScopedPermission(context,'teaching_assignments.list',schoolId)||hasScopedPermission(context,'timetable_slots.list',schoolId)){
-     const action=make('a','⏰ View timetable',{href:workspacePath(tenantId,{view:'staff',schoolId,panel:'schedule'}),class:'btn--secondary'});
-     links.append(action);
+     addAction('View timetable',workspacePath(tenantId,{view:'staff',schoolId,panel:'schedule'}),'Timetable');
    }
   }
   if(!links.childElementCount){quickActions.hidden=true;return;}
@@ -163,7 +164,10 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
  function renderSchools(rows){
   schoolSection.replaceChildren();schoolSection.hidden=!!selectedSchoolId;
   if(selectedSchoolId)return;
-  schoolSection.append(make('h2','Schools',{id:'dashboard-schools-title'}));
+  const header=make('div',null,{class:'dashboard-schools-header'}),title=make('div');
+  title.append(make('h2','Your schools',{id:'dashboard-schools-title'}),make('p','Open a school to review activity or continue an everyday task.'));
+  header.append(title,make('span',countLabel(rows.length,'school','schools'),{class:'dashboard-schools-count'}));
+  schoolSection.append(header);
   const list=make('div',null,{class:'dashboard-school-list','aria-label':'Schools in this organisation'});
   for(const row of rows){
    const school=row.school,card=make('article',null,{class:'dashboard-school-row school-flow-card'}),identity=make('div',null,{class:'dashboard-school-identity'}),copy=make('div',null,{class:'dashboard-school-copy'}),title=make('h3',school.name),summaryItems=[];
@@ -177,7 +181,7 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
    if(row.teachers?.state==='ready'){const teacherCount=new Set(responseItems(row.teachers.value).map(item=>item.staff_binding_id).filter(Boolean)).size;summaryItems.push(countLabel(teacherCount,'teacher','teachers'));}
    if(row.attendance?.state==='ready'){const rate=attendanceRate(responseItems(row.attendance.value));if(rate)summaryItems.push(rate.percent+'% present today');}
    const summary=make('p',summaryItems.length?summaryItems.join(' · '):row.students?'Operational figures unavailable with current access.':'Loading school activity…',{class:'dashboard-school-summary'});
-   const actions=make('div',null,{class:'dashboard-school-actions'}),open=make('a','Open overview',{href:workspacePath(tenantId,{view:'dashboard',schoolId:school.id})});open.append(icon('ArrowRight'));actions.append(open);
+   const actions=make('div',null,{class:'dashboard-school-actions'}),open=make('a','Open school',{href:workspacePath(tenantId,{view:'dashboard',schoolId:school.id}),class:'dashboard-school-open'});open.append(icon('ArrowRight'));actions.append(open);
    const setupModule=['students','academic_years','sections','programmes','campuses','enrolments'].find(table=>setupAllowed(context,table,'list',{school_id:school.id},table==='students'));
    const setupLink=setupModule&&setupPath(setupModule,tenantId,{schoolId:school.id});if(setupLink){const setup=make('a',setupModule==='students'?'Manage students':'School setup',{href:setupLink});setup.prepend(icon('Settings'));actions.append(setup);}
    const studentCreate=setupPath('students',tenantId,{schoolId:school.id});if(studentCreate&&setupAllowed(context,'students','create',{school_id:school.id},true)){const add=make('a','Add student',{href:studentCreate+'/new'});add.prepend(icon('Students'));actions.append(add);}

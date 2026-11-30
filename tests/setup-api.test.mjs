@@ -5,6 +5,42 @@ import {fixture,tenantA,tenantB} from './helpers/auth-fixture.mjs';
 import {assignModuleProfile,seedSetup,setupBinding} from './helpers/setup-fixture.mjs';
 import {auditDigest} from '../backend/auth/crypto.mjs';
 const school={name:'Fixture school',code:'A',primary_language:'en',calendar_timezone:'UTC'};
+test('Subject setup enforces scoped permissions, uniqueness and retained status',async()=>{
+ const f=await fixture();try{
+  const seed=await seedSetup(f);await assignModuleProfile(f,'learning');
+  const schoolId=await f.admin(async db=>{
+   const id=(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Subjects school','SUB','active','en','UTC') RETURNING id",[tenantA])).rows[0].id;
+   await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Other subject school','OTHER','active','en','UTC')",[tenantA]);
+   for(const action of ['list','view','create','edit']){
+    await db.query("INSERT INTO app.permissions(key,module,action,sensitivity,delegable) VALUES ($1,'F04',$2,'internal',false) ON CONFLICT (key) DO NOTHING",['subjects.'+action,action]);
+    const cap=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,'F04',$2,false,$3) ON CONFLICT (key) DO UPDATE SET module='F04' RETURNING id",['academic-structure.subjects.'+action,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,seed.item,cap,{schema_version:1,kind:'manifest',entries:[]}]);
+   }
+   for(const [table,owner,module] of [['assessments','assessment','F09'],['attendance_sessions','attendance','F06']])for(const action of ['list','view']){
+    await db.query("INSERT INTO app.permissions(key,module,action,sensitivity,delegable) VALUES ($1,$2,$3,'internal',false) ON CONFLICT (key) DO NOTHING",[table+'.'+action,module,action]);
+    const cap=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,$2,$3,false,$4) ON CONFLICT (key) DO UPDATE SET module=EXCLUDED.module RETURNING id",[owner+'.'+table+'.'+action,module,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,seed.item,cap,{schema_version:1,kind:'manifest',entries:[]}]);
+   }return id;
+  });
+  const subjectRole=await setupBinding(f,{keys:['subjects.list','subjects.view','subjects.create','subjects.edit'],kind:'school',school:schoolId});
+  await f.admin(async db=>assert.equal((await db.query('SELECT count(*)::int AS n FROM app.role_permissions WHERE role_id=$1',[subjectRole.role])).rows[0].n,4));
+  await setupBinding(f,{keys:['assessments.list','assessments.view','attendance_sessions.list','attendance_sessions.view'],kind:'school',school:schoolId});
+  const session=(await f.login()).session,request=transport(f,session),body={school_id:schoolId,code:'MATH',name:'Mathematics'};
+  let r=await request('subjects',{method:'POST',body});assert.equal(r.status,201,JSON.stringify(r.data));const id=r.data.id;
+  assert.equal((await request('subjects',{method:'POST',body})).status,409);
+  r=await request('subjects',{method:'PATCH',id,version:1,body:{name:'Maths',status:'retired'}});assert.equal(r.status,200,JSON.stringify(r.data));
+  assert.equal((await request('subjects',{id})).data.status,'retired');
+  assert.equal((await request('subjects',{id,tenant:tenantB})).status,404);
+  const otherSchool=await f.admin(async db=>(await db.query("SELECT id FROM app.schools WHERE tenant_id=$1 AND code='OTHER'",[tenantA])).rows[0].id);
+  assert.equal((await request('subjects',{method:'POST',body:{...body,school_id:otherSchool}})).status,404);
+  r=await request('subjects',{method:'PATCH',id,version:2,body:{status:'active',code:'MAT'}});assert.equal(r.status,200,JSON.stringify(r.data));
+  assert.equal((await request('subjects',{query:'?school_id='+schoolId})).data.items[0].code,'MAT');
+  const picker=await fetch(f.base+'/api/v1/tenants/'+tenantA+'/teacher-subjects?schoolId='+schoolId,{headers:{Cookie:session}});assert.equal(picker.status,200);assert.equal((await picker.json()).data[0].id,id);
+  await f.admin(async db=>assert.equal((await db.query("SELECT count(*)::int AS n FROM app.audit_records WHERE resource_type='subjects' AND tenant_id=$1",[tenantA])).rows[0].n,3));
+  await f.admin(db=>db.query("UPDATE app.roles SET template_key='teacher' WHERE tenant_id=$1 AND id=$2",[tenantA,subjectRole.role]));
+  assert.equal((await request('subjects',{method:'POST',body:{...body,code:'SCI'}})).status,404);
+ }finally{await f.close();}
+});
 function transport(f,session){return async(table,{method='GET',id,body,key=crypto.randomUUID(),version,tenant=tenantA,query='',headers={}}={})=>{
  const path='/api/v1/tenants/'+tenant+'/'+table+(id?'/'+id:'')+query;
  const response=await fetch(f.base+path,{method,headers:{Cookie:session,...(method==='GET'?{}:{Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':key}),...(version?{'If-Match':'"'+version+'"'}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})});

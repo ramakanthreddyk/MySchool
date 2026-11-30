@@ -10,6 +10,7 @@ const files={'/':'index.html','/login':'index.html','/logout':'index.html','/ses
 Object.assign(files,{'/onboarding.js':'onboarding.js','/platform/onboarding':'index.html'});
 files['/employee-access.js']='employee-access.js';
 files['/employee-direct-role.js']='employee-direct-role.js';
+files['/school-readiness.js']='school-readiness.js';
 files['/employee-invitations.js']='employee-invitations.js';
 files['/school-operations.js']='school-operations.js';
 files['/timetable-admin.js']='timetable-admin.js';
@@ -17,6 +18,7 @@ files['/school-attendance.js']='school-attendance.js';
 files['/student-report.js']='student-report.js';
 files['/school-staff-logins.js']='school-staff-logins.js';
 files['/parent-login.js']='parent-login.js';
+files['/admin-parent-relationship.js']='admin-parent-relationship.js';
 files['/family-routing.js']='family-routing.js';
 files['/enrolment-lifecycle.js']='enrolment-lifecycle.js';
 files['/academic-rollover.js']='academic-rollover.js';

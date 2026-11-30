@@ -3316,6 +3316,34 @@
               }
             }
           ]
+        },
+        {
+          "owner": "subjects",
+          "legacy": false,
+          "context_fields": [],
+          "fields": [
+            {
+              "property": "id",
+              "key": "resource_id",
+              "type": "uuid",
+              "nullable": false,
+              "value_schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "property": "version",
+              "key": "version",
+              "type": "decimal",
+              "nullable": false,
+              "value_schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            }
+          ]
         }
       ]
     },

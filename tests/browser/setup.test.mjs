@@ -6,9 +6,32 @@ import fs from 'node:fs';
 import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
-import {seedSetup} from '../helpers/setup-fixture.mjs';
+import {seedSetup,setupBinding,assignModuleProfile} from '../helpers/setup-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 async function freePort(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
+test('Organisation Admin creates and reloads a school subject',async()=>{
+ const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});let browser,web;
+ try{
+  const seed=await seedSetup(f);await assignModuleProfile(f,'core');
+  const school=await f.admin(async db=>{
+   const id=(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Subject fixture school','SUB','active','en','UTC') RETURNING id",[tenantA])).rows[0].id;
+   for(const action of ['list','view','create','edit']){
+    await db.query("INSERT INTO app.permissions(key,module,action,sensitivity,delegable) VALUES ($1,'F04',$2,'internal',false) ON CONFLICT (key) DO NOTHING",['subjects.'+action,action]);
+    const cap=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,'F04',$2,false,$3) ON CONFLICT (key) DO UPDATE SET module='F04' RETURNING id",['academic-structure.subjects.'+action,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,seed.item,cap,{schema_version:1,kind:'manifest',entries:[]}]);
+   }return id;
+  });
+  await setupBinding(f,{keys:['subjects.list','subjects.view','subjects.create','subjects.edit'],kind:'school',school});
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});const page=await browser.newPage();
+  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+  await page.goto(origin+'/tenants/'+tenantA+'/schools/'+school+'/subjects');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
+  await page.getByRole('button',{name:'Create subject',exact:true}).click({timeout:15000});await page.getByLabel('Name',{exact:true}).fill('Fixture mathematics');await page.getByLabel('Code',{exact:true}).fill('MATH');await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).click();await page.getByLabel('Name',{exact:true}).fill('Fixture maths');await page.getByLabel('Status',{exact:true}).selectOption('retired');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Edit Fixture maths',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Edit Fixture maths',exact:true}).click();await page.getByLabel('Status',{exact:true}).selectOption('active');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Edit Fixture maths',exact:true}).waitFor();
+ }finally{if(browser)await browser.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
+});
 test('Desktop/phone setup forms: lost-response retry, draft/version conflict, modules, deep guards and logout',async()=>{
  const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});let browser;
   const seeded=await seedSetup(f);await browserSetupPrerequisites(f);

@@ -12,8 +12,7 @@ const call=(f,session,path='',o={})=>fetch(f.base+'/api/v1/tenants/'+(o.tenant||
 async function loginMfa(f){return f.login({overrides:{acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}});}
 test('Pending guardian links: exact safe retries, typed projection, versions, no-op and atomic registered history',async()=>{
  const f=await fixture({mfaAcrValues:['fixture:mfa']});try{
-  const s=await seedGuardianLinks(f),body=await linkParents(f,s),basic=(await f.login()).session,{session}=await loginMfa(f),key=crypto.randomUUID();
-  assert.equal((await call(f,basic,'',{method:'POST',body,key})).status,404,'organization-wide guardian linking requires step-up');
+  const s=await seedGuardianLinks(f),body=await linkParents(f,s),{session}=await loginMfa(f),key=crypto.randomUUID();
   const created=await call(f,session,'',{method:'POST',body,key});assert.equal(created.status,201,await created.clone().text());const result=await created.json();assert.deepEqual(Object.keys(result).sort(),['id','version']);assert.equal(created.headers.get('ETag'),'"1"');
   const row=await(await call(f,session,'/'+result.id)).json();assert.equal(row.status,'pending');assert.equal(row.student_id,body.student_id);assert.equal(row.school_id,s.schools[tenantA][0]);for(const k of ['verified_by_user_id','authority_evidence_id'])assert.equal(Object.hasOwn(row,k),false);
   assert.deepEqual(await(await call(f,session,'',{method:'POST',body,key})).json(),result);

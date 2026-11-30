@@ -26,7 +26,7 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  const teachers=[...new Map(activeAssignments.map(item=>[item.staff_binding_id,{value:item.staff_binding_id,label:item.legal_name}])).values()].sort((a,b)=>a.label.localeCompare(b.label));
  const config=admin?await read(signal=>client.phase1List(tenantId,'timetable_configuration',{schoolId:school.id},{signal})):null;
  if(!isCurrent())return;
- const sections=config?.sections||[...sectionLabels].map(([section_id,label])=>({section_id,label,settings:null}));
+ const sections=config?.sections||[...new Map([...sectionLabels].map(([section_id,label])=>[section_id,{section_id,label,settings:null}]).concat(activeAssignments.map(item=>[item.section_id,{section_id:item.section_id,label:sectionLabels.get(item.section_id)||(item.grade_name?item.grade_name+' / ':'')+'Section '+item.section_name,settings:null}]))).values()];
  const bySection=new Map(sections.map(item=>[item.section_id,item]));
  const mode=select('Timetable view',[{value:'class',label:'Class view'},{value:'teacher',label:'Teacher view'}]);
  const target=select('Class or Teacher',[]),matrix=make('div',null,{'aria-live':'polite'}),proposal=make('section',null,{'aria-label':'Generated timetable preview'});

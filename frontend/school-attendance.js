@@ -1,4 +1,4 @@
-import {dom as make,formField as field,searchableTable as table,pageHeader,emptyState,actionButton,statusBadge} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,pageHeader,emptyState,actionButton,statusBadge,icon} from './ui.js';
 import {setupPath} from './setup-routing.js';
 
 /** Keep school calendar days readable without shifting them through the browser's time zone. */
@@ -9,14 +9,21 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
  let revision=0,loadController,registers=[],classes=[],canGenerate=false;
  const day=make('input',null,{type:'date',required:true,max:today()});day.value=today();
  const filter=make('form',null,{class:'inline attendance-date','aria-label':'Choose attendance date'});
- filter.append(field('Attendance date',day,{hint:'Changing the date updates the class list.'}));
+ filter.append(field('Date',day));
  const help=make('div',null,{class:'attendance-help'}),links=make('div',null,{class:'row-actions'});
  const prerequisite=make('p','Complete prerequisite: Add students and enrol them in a class. Once set up, their names will appear when you take attendance.',{class:'note note--info'});
  help.append(prerequisite,links);
- if(permissions.has('students.create'))links.append(make('a','Add students',{href:setupPath('students',tenantId,{schoolId:school.id})+'/new',class:'ui-action ui-action--primary'}));
- if(permissions.has('enrolments.list'))links.append(make('a','Manage enrolments',{href:setupPath('enrolments',tenantId,{schoolId:school.id}),class:'ui-action ui-action--secondary'}));
+ /** Build an attendance shortcut with the same icon language as shared actions. */
+ function attendanceLink(label,href,iconName,variant){
+  const link=make('a',null,{href,class:'ui-action ui-action--'+variant});
+  link.append(icon(iconName),make('span',label));return link;
+ }
+ if(permissions.has('students.create'))links.append(attendanceLink('Add students',setupPath('students',tenantId,{schoolId:school.id})+'/new','Students','primary'));
+ if(permissions.has('enrolments.list'))links.append(attendanceLink('Manage enrolments',setupPath('enrolments',tenantId,{schoolId:school.id}),'Enrolments','secondary'));
  const list=make('div',null,{class:'attendance-content'});
- root.append(pageHeader({title:'Attendance',description:'Choose a date and class. Mark the roster, save, then submit the completed register.',level:4}),filter,list,help);
+ const heading=make('div',null,{class:'attendance-page-head'});
+ heading.append(pageHeader({title:'Attendance',description:'Choose a date, then start or continue a class register.',level:4}),filter);
+ root.append(heading,list,help);
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
  async function load(){
@@ -29,8 +36,9 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   });
   if(!result||current!==revision||!isCurrent())return;
   const data=result;registers=data.data.filter(item=>item.status!=='cancelled');classes=(data.classes||[]).map(item=>({value:item.id,label:item.class_label,studentCount:item.student_count,year:item.academic_year_label}));canGenerate=data.allowed_actions.generate;
-  prerequisite.hidden=!canGenerate||!links.childElementCount||classes.length>0||registers.length>0;help.hidden=prerequisite.hidden&&!links.childElementCount;
-  list.append(make('h5','Classes · '+readableDay(selectedDay)));
+  prerequisite.hidden=!canGenerate||!links.childElementCount||classes.length>0||registers.length>0;
+  links.hidden=prerequisite.hidden;
+  help.hidden=prerequisite.hidden;
   if(!canGenerate)list.append(make('p','View only. Your role can see attendance for this school but cannot start or mark registers. Ask a class teacher or attendance administrator to take attendance.',{class:'note note--warning'}));
   const eligibleClasses=classes.filter(item=>item.studentCount>0);
   if(canGenerate&&eligibleClasses.length){
@@ -38,22 +46,24 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    const form=make('form',null,{class:'inline attendance-form-primary','aria-label':'Start an attendance register'}),advanced=make('details',null,{class:'attendance-register-kind'});
    advanced.append(make('summary','Register options'),field('Register kind',kind));
    if(eligibleClasses.length===1)section.value=eligibleClasses[0].value;
-   form.append(field('Class / section',section),make('button','Open class register',{type:'submit',class:'ui-action ui-action--primary'}),advanced);
+   const openRegister=actionButton({label:'Open class register',iconName:'Attendance'});
+   openRegister.type='submit';
+   form.append(field('Class / section',section),openRegister,advanced);
    list.append(make('div',null,{class:'attendance-form-wrapper'},form));
    form.addEventListener('submit',event=>{event.preventDefault();if(form.reportValidity())openClass(section.value,kind.value);});
   }
   const daily=registers.filter(item=>item.kind==='daily'),classRows=daily.map(item=>({classId:item.section_id,name:item.class_label||item.section_name,record:item}));
   for(const item of classes)if(data.data.length<200&&!daily.some(register=>register.section_id===item.value))classRows.push({classId:item.value,name:item.label,record:null,studentCount:item.studentCount});
   classRows.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-  if(classRows.length){const overview=table('Daily attendance by class',['Class','Status','Present','Absent','Late','Leave','Students','Actions'],classRows.map(row=>{
-   const record=row.record,open=record?.status==='open',action=record?actionButton({label:open?'Continue':'View',ariaLabel:(open?'Continue attendance for ':'View attendance for ')+row.name,onClick:()=>session(record.id)}):canGenerate&&row.studentCount>0?actionButton({label:'Take attendance',ariaLabel:'Take attendance for '+row.name,onClick:()=>openClass(row.classId)}):make('span',canGenerate?'No enrolled students':'—');
+  if(classRows.length){const overview=table('Daily attendance by class · '+readableDay(selectedDay),['Class','Status','Present','Absent','Late','Leave','Students','Action'],classRows.map(row=>{
+   const record=row.record,open=record?.status==='open',action=record?actionButton({label:open?'Continue':'View register',iconName:open?'Attendance':'View',ariaLabel:(open?'Continue attendance for ':'View attendance for ')+row.name,variant:open?'primary':'secondary',onClick:()=>session(record.id)}):canGenerate&&row.studentCount>0?actionButton({label:'Take attendance',iconName:'Attendance',ariaLabel:'Take attendance for '+row.name,onClick:()=>openClass(row.classId)}):make('span',canGenerate?'No enrolled students':'—',{class:'attendance-no-action'});
    const state=make('span');state.append(statusBadge(record?.status||'not_taken'));if(open)state.append(make('small',Math.max(0,record.roster_count-record.marked_count)+' unmarked',{class:'attendance-unmarked'}));
    return[make('strong',row.name),state,record?.present_count??'—',record?.absent_count??'—',record?.late_count??'—',record?.authorised_leave_count??'—',record?.roster_count??row.studentCount??'—',action];
-  }));overview.querySelector('table').classList.add('attendance-class-table');list.append(overview);}
+  }),{rowHeader:true});overview.querySelector('table').classList.add('attendance-class-table');list.append(overview);}
   else if(canGenerate)list.append(emptyState({title:'No active classes for this date',description:'Choose a date within the current school year when your class assignment and student enrolments are active.',level:5}));
   else list.append(emptyState({title:'No attendance registers',description:'Choose another date or set up class enrolments.',level:5}));
   const lessons=registers.filter(item=>item.kind!=='daily');
-  if(lessons.length)list.append(table('Lesson registers',['Class','Students','Status','Action'],lessons.map(item=>[item.class_label||item.section_name,item.roster_count,statusBadge(item.status),actionButton({label:'Open register',ariaLabel:'Open register for '+(item.class_label||item.section_name),onClick:()=>session(item.id)})])));
+  if(lessons.length)list.append(table('Lesson registers',['Class','Students','Status','Action'],lessons.map(item=>[item.class_label||item.section_name,item.roster_count,statusBadge(item.status),actionButton({label:'Open register',iconName:'View',ariaLabel:'Open register for '+(item.class_label||item.section_name),onClick:()=>session(item.id)})]),{rowHeader:true}));
   if(data.data.length===200||data.classes_truncated)list.append(make('p','This view reached its record limit; some classes or registers may be omitted.',{class:'note note--warning'}));
  }
 

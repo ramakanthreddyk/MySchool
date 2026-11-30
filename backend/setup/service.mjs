@@ -46,7 +46,7 @@ function can(state,table,action,resource,{policy=true}={}){
 }
 // Ordinary school setup needs no per-action approved policy row once the org entitlement and role pass (MVP rule).
 // Accounting tables stay behind their approved-policy gate.
-const ordinarySetupTables=new Set(['schools','campuses','academic_years','terms']);
+const ordinarySetupTables=new Set(['schools','campuses','academic_years','terms','enrolments']);
 async function setupPolicy(c,tenant,table){
  if(ordinarySetupTables.has(table))return true;
  const descriptor=setupDescriptors[table].policy;

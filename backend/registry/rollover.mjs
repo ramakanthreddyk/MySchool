@@ -57,6 +57,8 @@ export async function rolloverPreview(c,who,{token,tenant,school,body}){
   const sourceSection=bySection.get(e.section_id),override=exceptions.get(e.student_id),decision=override?.decision||'promote',targetId=override?.target_section_id||mapped.get(e.section_id)||null,targetSection=targetId?bySection.get(targetId):null,errors=[];
   if(!sourceSection||sourceSection.academic_year_id!==data.source.id)errors.push('Invalid source section');
   if(e.student_status!=='active'||e.merged_into_id)errors.push('Student is not active');
+  // Every decision must account for a placement already covering the target year.
+  if((existingByStudent.get(e.student_id)||[]).some(x=>x.id!==e.id))errors.push('Duplicate or overlapping enrolment');
   if(!['leave','graduate','hold'].includes(decision)){
    if(!targetId)errors.push('Missing class mapping');
    else if(!targetSection||targetSection.academic_year_id!==data.target.id||targetSection.status!=='active'||targetSection.programme_status!=='active')errors.push('Invalid target section');
@@ -65,13 +67,16 @@ export async function rolloverPreview(c,who,{token,tenant,school,body}){
     if(decision==='promote'&&Number(targetSection.progression_sequence)<=Number(sourceSection?.progression_sequence))errors.push('Promotion must advance a grade');
     counts.set(targetId,(counts.get(targetId)||0)+1);
    }
-   if((existingByStudent.get(e.student_id)||[]).some(x=>x.id!==e.id))errors.push('Duplicate or overlapping enrolment');
   }
   rows.push({student_id:e.student_id,student_name:e.preferred_name||e.legal_name,source_enrolment_id:e.id,source_section_id:e.section_id,source_label:sourceSection?`${sourceSection.grade_name} / Section ${sourceSection.name}`:'Unavailable',decision,target_section_id:['leave','graduate','hold'].includes(decision)?null:targetId,target_label:targetSection?`${targetSection.grade_name} / Section ${targetSection.name}`:null,errors});
  }
  for(const row of rows)if(row.target_section_id){const s=bySection.get(row.target_section_id);if(s&&(targetExisting.get(s.id)||0)+(counts.get(s.id)||0)>s.capacity)row.errors.push('Target class capacity exceeded');}
- const classes=[...new Set(data.roster.map(e=>e.section_id))].map(id=>({source_section_id:id,label:rows.find(r=>r.source_section_id===id)?.source_label||'Unavailable',students:rows.filter(r=>r.source_section_id===id).length,target_section_id:mapped.get(id)||null}));
- const target_sections=data.sections.filter(s=>s.academic_year_id===data.target.id).map(s=>({id:s.id,label:`${s.grade_name} / Section ${s.name}`,grade_id:s.grade_id,capacity:s.capacity,occupied:targetExisting.get(s.id)||0,proposed:counts.get(s.id)||0,status:s.status}));
+ const classes=[...new Set(data.roster.map(e=>e.section_id))].map(id=>{
+  const source=bySection.get(id),sameName=data.sections.filter(s=>s.academic_year_id===data.target.id&&s.programme_id===source?.programme_id&&s.status==='active'&&s.name===source?.name&&Number(s.progression_sequence)>Number(source?.progression_sequence));
+  const nextProgression=Math.min(...sameName.map(s=>Number(s.progression_sequence))),next=sameName.filter(s=>Number(s.progression_sequence)===nextProgression),suggestion=next.length===1?next[0].id:null;
+  return{source_section_id:id,label:rows.find(r=>r.source_section_id===id)?.source_label||'Unavailable',section_name:source?.name||null,grade_id:source?.grade_id||null,progression_sequence:source?.progression_sequence??null,students:rows.filter(r=>r.source_section_id===id).length,target_section_id:mapped.get(id)||null,suggested_target_section_id:suggestion};
+ });
+ const target_sections=data.sections.filter(s=>s.academic_year_id===data.target.id).map(s=>({id:s.id,label:`${s.grade_name} / Section ${s.name}`,section_name:s.name,grade_id:s.grade_id,progression_sequence:s.progression_sequence,capacity:s.capacity,occupied:targetExisting.get(s.id)||0,proposed:counts.get(s.id)||0,status:s.status}));
  const digest=hash(canonical({input,source:data.source,target:data.target,sections:data.sections,roster:data.roster,existing:data.existing})).toString('hex');
  return{school_id:school,source_year:data.source,target_year:data.target,classes,target_sections,rows,total:rows.length,ready:rows.every(r=>!r.errors.length),digest};
 }

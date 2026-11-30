@@ -1,5 +1,17 @@
 // Generated identity routes from OpenAPI.
 export const identityRoutes = {
+  "guardian_admin_relationship_context": {
+    "path": "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship",
+    "method": "GET"
+  },
+  "guardian_admin_relationship_confirm": {
+    "path": "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship/commands/confirm",
+    "method": "POST"
+  },
+  "guardian_admin_relationship_revoke": {
+    "path": "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship/commands/revoke",
+    "method": "POST"
+  },
   "academic_rollovers_list": {
     "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/rollovers",
     "method": "GET"
@@ -230,6 +242,22 @@ export const identityRoutes = {
   },
   "sections_edit": {
     "path": "/api/v1/tenants/{tenantId}/sections/{id}",
+    "method": "PATCH"
+  },
+  "subjects_list": {
+    "path": "/api/v1/tenants/{tenantId}/subjects",
+    "method": "GET"
+  },
+  "subjects_create": {
+    "path": "/api/v1/tenants/{tenantId}/subjects",
+    "method": "POST"
+  },
+  "subjects_view": {
+    "path": "/api/v1/tenants/{tenantId}/subjects/{id}",
+    "method": "GET"
+  },
+  "subjects_edit": {
+    "path": "/api/v1/tenants/{tenantId}/subjects/{id}",
     "method": "PATCH"
   },
   "teaching_assignments_list": {

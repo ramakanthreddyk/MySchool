@@ -44,7 +44,8 @@ test('Organisation admin directly manages school roles from the staff settings p
    catch(error){throw new Error(`${error.message}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
    await page.locator('#login').click();
    await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
-   await page.locator('.school-flow-card').filter({has:page.getByRole('heading',{name:'Fixture school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
+   await page.getByLabel('Active school').selectOption({label:'Fixture school'});
+   await page.getByRole('button',{name:'School tools'}).click();
    await page.getByRole('button',{name:'Manage staff',exact:true}).click();
    try{await page.getByRole('heading',{name:'Staff management: Fixture school',exact:true}).waitFor({timeout:8000});}
    catch(error){throw new Error(`${error.message}\nURL: ${page.url()}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
@@ -64,7 +65,7 @@ test('Organisation admin directly manages school roles from the staff settings p
     await access.getByRole('button',{name:'Retry the same staff access request',exact:true}).waitFor();
     assert.equal(await select.isDisabled(),true);await access.getByRole('button',{name:'Retry the same staff access request',exact:true}).click();
    }
-   await access.getByText('School staff access updated.',{exact:true}).waitFor();
+   await page.getByRole('region',{name:'Notifications'}).getByText('School staff access updated.',{exact:true}).waitFor();
    const savedContext=await savedContextResponse;assert.equal(savedContext.status(),200);const savedData=await savedContext.json();
    assert.deepEqual(savedData.selected_role_ids,[seed.role]);assert.ok(savedData.members.some(item=>item.id===account));
    if(label==='desktop'){assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1]);}
@@ -86,7 +87,7 @@ test('Organisation admin directly manages school roles from the staff settings p
     await access.getByRole('button',{name:'Retry the same staff access request',exact:true}).waitFor();
     await access.getByRole('button',{name:'Retry the same staff access request',exact:true}).click();
    }
-   await access.getByText('School staff access updated.',{exact:true}).waitFor();
+   await page.getByRole('region',{name:'Notifications'}).getByText('School staff access updated.',{exact:true}).waitFor();
    const assignedContext=await assignedContextResponse;assert.equal(assignedContext.status(),200);const assignedData=await assignedContext.json();
    assert.ok(assignedData.bindings.some(item=>item.membership_id===account&&item.role_id===seed.role),JSON.stringify(assignedData));
    if(label==='desktop'){assert.equal(grantAttempts.length,2);assert.deepEqual(grantAttempts[0],grantAttempts[1]);}
@@ -96,9 +97,9 @@ test('Organisation admin directly manages school roles from the staff settings p
     assert.equal((await db.query("SELECT count(*)::int AS n FROM app.role_bindings WHERE tenant_id=$1 AND membership_id=$2 AND role_id=$3 AND revoked_at IS NULL",[tenantA,account,seed.role])).rows[0].n,1);
    });
 
-   await revoke.getByLabel('Revocation reason',{exact:true}).fill('Remove school access');
-   await revoke.getByRole('button',{name:'Revoke school role',exact:true}).click();
-   await access.getByText('No assigned school roles',{exact:true}).waitFor();
+   await revoke.getByLabel('Reason',{exact:true}).fill('Remove school access');
+   await revoke.getByRole('button',{name:'Revoke',exact:true}).click();
+   await access.getByText('No assigned school roles yet',{exact:true}).waitFor();
    await f.admin(async db=>{
     assert.ok((await db.query("SELECT revoked_at FROM app.role_bindings WHERE tenant_id=$1 AND membership_id=$2 AND role_id=$3",[tenantA,account,seed.role])).rows[0].revoked_at);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM app.school_employee_direct_role_assignments WHERE tenant_id=$1",[tenantA])).rows[0].n,1);

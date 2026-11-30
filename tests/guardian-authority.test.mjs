@@ -5,7 +5,6 @@ import crypto from 'node:crypto';
 import Ajv2020 from 'ajv/dist/2020.js';
 import {PGlite} from '@electric-sql/pglite';
 import {migrate} from '../database/migrate.mjs';
-import {grantIdentity,grantWorker} from '../database/access.mjs';
 const A='10000000-0000-0000-0000-000000000001',B='10000000-0000-0000-0000-000000000002';
 const migrationCount=fs.readdirSync('database/migrations').filter(n=>/^\d{4}_.*\.sql$/.test(n)).length;
 const manifest=entries=>({schema_version:1,kind:'manifest',entries}),bool=(key,boolean)=>({key,value_type:'boolean',boolean});
@@ -149,7 +148,8 @@ test('Guardian link lifetime uses school-local dates and deferred validation use
 test('Guardian tables force RLS; web/worker get no new records/helper authority or automatic role assignments',async()=>{
  const f=await fixture();try{
   const {db}=f;
-  await db.exec('CREATE ROLE guardian_web NOSUPERUSER NOBYPASSRLS;CREATE ROLE guardian_worker NOSUPERUSER NOBYPASSRLS;');await grantIdentity(db,'guardian_web');await grantWorker(db,'guardian_worker');
+  // This fixture stops at migration 12, before the current identity and worker grant targets exist.
+  await db.exec('CREATE ROLE guardian_web NOSUPERUSER NOBYPASSRLS;CREATE ROLE guardian_worker NOSUPERUSER NOBYPASSRLS;GRANT USAGE ON SCHEMA app TO guardian_web,guardian_worker;');
   for(const role of ['guardian_web','guardian_worker']){
    await db.exec('SET ROLE '+role);for(const table of ['guardian_user_bindings','guardian_access_grants'])await assert.rejects(db.query('SELECT * FROM app.'+table),e=>e.code==='42501');
    await assert.rejects(db.query('SELECT app.guardian_purpose_source($1,$2,$3,$4)',[A,f.tenants[A].member,f.tenants[A].student,'academic']),e=>e.code==='42501');await db.exec('RESET ROLE');

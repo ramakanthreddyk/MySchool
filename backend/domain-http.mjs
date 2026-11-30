@@ -4,6 +4,8 @@ import {setupHttp} from './setup/http.mjs';
 import {jobHttp} from './jobs/http.mjs';
 import {objectHttp} from './objects/http.mjs';
 import {guardianReviewHttp} from './registry/guardian-review-http.mjs';
+import {adminParentHttp} from './registry/admin-parent-http.mjs';
+import {adminParentRelationshipService} from './registry/admin-parent-relationship.mjs';
 import {accountInvitationHttp} from './registry/account-invitation-http.mjs';
 import {accountRevocationHttp} from './registry/account-revocation-http.mjs';
 import {accountBindingHttp} from './registry/account-binding-http.mjs';
@@ -30,6 +32,7 @@ export function domainHttp({store,settings,evidence=null,local=null}){
   platformOrganisationHttp({store,settings}),
   schoolLocalAccountHttp({store,settings}),
   guardianReviewHttp({settings,service:testParentConfirmationEnabled()?testParentConfirmationService({store,settings,fallback:evidence}):evidence}),
+  adminParentHttp({settings,service:adminParentRelationshipService({store,settings})}),
   setupHttp({store,settings}),
   jobHttp({store,settings}),
   objectHttp({settings,service:evidence}),

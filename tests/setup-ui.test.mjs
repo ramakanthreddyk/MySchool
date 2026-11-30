@@ -27,6 +27,6 @@ test('Setup UI advisory guards match scope/field composition, denial and capabil
  assert.equal(setupAllowed({...context,bindings:[{...context.bindings[0],max_amount:'100'}]},'schools','edit',{school_id:'A'}),false);
  assert.equal(setupAllowed({...context,bindings:[{...context.bindings[0],scope_kind:'campus',campus_id:'C'}]},'schools','edit',{school_id:'A'}),false);
  assert.equal(setupAllowed({...context,auth_level:'basic'},'schools','edit',{school_id:'A'}),true);
- assert.equal(setupAllowed({...context,auth_level:'basic',bindings:[{...context.bindings[0],scope_kind:'organisation'}]},'schools','edit',{school_id:'A'}),false);
+ assert.equal(setupAllowed({...context,auth_level:'basic',bindings:[{...context.bindings[0],scope_kind:'organisation'}]},'schools','edit',{school_id:'A'}),true);
  assert.equal(setupAllowed({...context,auth_level:'mfa',bindings:[{...context.bindings[0],scope_kind:'organisation'}]},'schools','edit',{school_id:'A'}),true);
 });

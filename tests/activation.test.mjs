@@ -16,6 +16,16 @@ test('Activation input accepts school-facing multiline reasons and rejects inval
  assert.equal(activationInput({reason:'Reviewed calendar\nApproved campus'}).reason,'Reviewed calendar\nApproved campus');
  for(const body of [{reason:'Bad\u0000value'},{reason:'Date',effective_on:'2026-02-30'},{reason:'Date',effective_on:'0000-01-01'},{reason:'Bypass',actor_membership_id:crypto.randomUUID()}])assert.throws(()=>activationInput(body),e=>e.code==='VALIDATION_FAILED');
 });
+test('Ordinary calendar activation needs authority and does not bypass an explicitly bound retired policy',async()=>{
+ const f=await fixture();try{
+  const s=await seedActivation(f),{session}=await f.login();assert.equal((await request(f,session,'schools',s.school)).status,200);
+  await f.admin(db=>db.query("UPDATE app.policy_versions SET status='retired' WHERE id=$1",[s.policies.calendar]));
+  assert.equal((await request(f,session,'academic_years',s.year)).status,409);
+  await f.admin(db=>db.query('DELETE FROM app.policy_bindings WHERE policy_version_id=$1',[s.policies.calendar]));
+  const result=await request(f,session,'academic_years',s.year);assert.equal(result.status,200,await result.clone().text());
+  await f.admin(async db=>{assert.equal((await db.query('SELECT status FROM app.academic_years WHERE id=$1',[s.year])).rows[0].status,'active');assert.equal((await db.query("SELECT count(*)::int AS n FROM app.audit_records WHERE action='academic_years.activate'")).rows[0].n,1);});
+ }finally{await f.close();}
+});
 test('School/year activation implements authorized effects, exact retry, versions and atomic audit',async()=>{
  const f=await fixture();try{
   const s=await seedActivation(f),{session}=await f.login(),key=crypto.randomUUID();
@@ -63,24 +73,25 @@ test('Future activation remains draft, executes a pinned due owner job, and reje
 });
 test('Activation binds clean internal evidence to approved policy and rolls back failed events',async()=>{
  const f=await fixture();try{
-  const s=await seedActivation(f),{session}=await f.login(),object=await f.admin(async db=>{
+  const s=await seedActivation(f),{session}=await f.login();assert.equal((await request(f,session,'schools',s.school)).status,200);
+  const object=await f.admin(async db=>{
    const id=(await db.query("INSERT INTO app.objects(tenant_id,storage_key,storage_version,content_type,byte_size,checksum,classification,status,retention_category) VALUES ($1,'fixture-private-evidence','version-one','text/plain',10,$2,'internal','quarantined','school_records') RETURNING id",[tenantA,crypto.randomBytes(32)])).rows[0].id;
-   await db.query("UPDATE app.policy_versions SET rules=jsonb_set(rules,'{entries}',(rules->'entries')||$2::jsonb) WHERE id=$1",[s.policies.school,JSON.stringify([{key:'evidence_object_id',value_type:'uuid',uuid:id}])]);return id;
+   await db.query("UPDATE app.policy_versions SET rules=jsonb_set(rules,'{entries}',(rules->'entries')||$2::jsonb) WHERE id=$1",[s.policies.calendar,JSON.stringify([{key:'evidence_object_id',value_type:'uuid',uuid:id}])]);return id;
   });
-  assert.equal((await request(f,session,'schools',s.school,{reason:'Evidence verification',evidence_object_id:object})).status,404);
+  const unscanned=await request(f,session,'academic_years',s.year,{reason:'Evidence verification',evidence_object_id:object});assert.equal(unscanned.status,404,await unscanned.clone().text());
   await f.admin(async db=>{await db.query("INSERT INTO app.object_scan_results(tenant_id,object_id,scanner,scanned_at,result) VALUES ($1,$2,'fixture-scanner',clock_timestamp(),'clean')",[tenantA,object]);await db.query("UPDATE app.objects SET status='clean' WHERE id=$1",[object]);await db.exec("CREATE FUNCTION app.fixture_failed_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture event failure' USING ERRCODE='23514'; END $$;CREATE TRIGGER fixture_failed_event BEFORE INSERT ON app.outbox_events FOR EACH ROW EXECUTE FUNCTION app.fixture_failed_event()");});
-  const key=crypto.randomUUID(),body={reason:'Evidence verification',evidence_object_id:object};assert.equal((await request(f,session,'schools',s.school,body,{key})).status,404);
-  await f.admin(async db=>{assert.equal((await db.query('SELECT status FROM app.schools WHERE id=$1',[s.school])).rows[0].status,'draft');assert.equal((await db.query('SELECT count(*)::int AS n FROM app.audit_records')).rows[0].n,0);assert.equal((await db.query('SELECT count(*)::int AS n FROM app.command_requests')).rows[0].n,0);await db.exec('DROP TRIGGER fixture_failed_event ON app.outbox_events');});
-  const result=await request(f,session,'schools',s.school,body,{key});assert.equal(result.status,200,await result.clone().text());assert.equal((await result.json()).status,'active');
+  const key=crypto.randomUUID(),body={reason:'Evidence verification',evidence_object_id:object};assert.equal((await request(f,session,'academic_years',s.year,body,{key})).status,422);
+  await f.admin(async db=>{assert.equal((await db.query('SELECT status FROM app.academic_years WHERE id=$1',[s.year])).rows[0].status,'draft');assert.equal((await db.query('SELECT count(*)::int AS n FROM app.audit_records')).rows[0].n,1);assert.equal((await db.query('SELECT count(*)::int AS n FROM app.command_requests')).rows[0].n,1);await db.exec('DROP TRIGGER fixture_failed_event ON app.outbox_events');});
+  const result=await request(f,session,'academic_years',s.year,body,{key});assert.equal(result.status,200,await result.clone().text());assert.equal((await result.json()).status,'active');
  }finally{await f.close();}
 });
 test('Scheduled activation rechecks policy and supports guarded retry without exposing private intent',async()=>{
  const f=await fixture();try{
-  const s=await seedActivation(f),{session}=await f.login(),body={reason:'Private scheduled fixture reason',effective_on:s.tomorrow};
-  const queued=await request(f,session,'schools',s.school,body);assert.equal(queued.status,200,await queued.clone().text());const id=queued.headers.get('X-Job-ID');
-  await f.admin(db=>db.query("UPDATE app.policy_versions SET rules=jsonb_set(rules,'{entries,1,text}',to_jsonb($2::text)) WHERE id=$1",[s.policies.school,JSON.stringify({...s.profiles.school,minimum_campuses:2})]));
-  await workerCall(f,async pool=>{const owners=activationOwners(f.settings),claim=await claimJob(pool,s.worker,owners);assert.equal((await executeJob(pool,s.worker,claim,owners)).status,'completed');},s.tomorrow+'T00:01:00.000Z');
-  await f.admin(db=>db.query("UPDATE app.policy_versions SET rules=jsonb_set(rules,'{entries,1,text}',to_jsonb($2::text)) WHERE id=$1",[s.policies.school,JSON.stringify(s.profiles.school)]));
+  const s=await seedActivation(f),{session}=await f.login(),body={reason:'Private scheduled fixture reason',effective_on:s.tomorrow};assert.equal((await request(f,session,'schools',s.school)).status,200);
+  const queued=await request(f,session,'academic_years',s.year,body);assert.equal(queued.status,200,await queued.clone().text());const id=queued.headers.get('X-Job-ID');
+  await f.admin(db=>db.query("UPDATE app.policy_versions SET rules=jsonb_set(rules,'{entries,1,text}',to_jsonb($2::text)) WHERE id=$1",[s.policies.calendar,JSON.stringify({...s.profiles.calendar,minimum_terms:2})]));
+  await workerCall(f,async pool=>{const owners=activationOwners(f.settings),claim=await claimJob(pool,s.worker,owners);assert.equal((await executeJob(pool,s.worker,claim,owners)).status,'failed');},s.tomorrow+'T00:01:00.000Z');
+  await f.admin(db=>db.query("UPDATE app.policy_versions SET rules=jsonb_set(rules,'{entries,1,text}',to_jsonb($2::text)) WHERE id=$1",[s.policies.calendar,JSON.stringify(s.profiles.calendar)]));
   const status=await fetch(f.base+'/api/v1/tenants/'+tenantA+'/jobs/'+id,{headers:{Cookie:session}});assert.equal(status.status,200);assert.equal((await status.json()).status,'failed');
   const retryKey=crypto.randomUUID(),headers={Cookie:session,Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Idempotency-Key':retryKey,'If-Match':status.headers.get('ETag')};
   const retried=await fetch(f.base+'/api/v1/tenants/'+tenantA+'/jobs/'+id+'/retry',{method:'POST',headers});assert.equal(retried.status,200,await retried.clone().text());const retryOutcome=await retried.json();assert.equal(retryOutcome.status,'queued');
@@ -93,7 +104,7 @@ test('Scheduled activation rechecks policy and supports guarded retry without ex
    await f.admin(db=>db.query('UPDATE app.command_requests SET safe_result=$2 WHERE key=$1',[retryKey,saved]));const corrupt=await fetch(f.base+'/api/v1/tenants/'+tenantA+'/jobs/'+id+'/retry',{method:'POST',headers});assert.equal(corrupt.status,409);assert.equal((await corrupt.text()).includes('Unrelated secret'),false);
   }
   await f.admin(db=>db.query('UPDATE app.command_requests SET safe_result=$2 WHERE key=$1',[retryKey,stored.safe_result]));
-  const revoked=await f.admin(async db=>(await db.query("UPDATE app.entitlement_grants SET state='revoked' WHERE capability_id=(SELECT id FROM app.capability_definitions WHERE key='tenancy.schools.activate') RETURNING id")).rows);assert.ok(revoked.length);
+  const revoked=await f.admin(async db=>(await db.query("UPDATE app.entitlement_grants SET state='revoked' WHERE capability_id=(SELECT id FROM app.capability_definitions WHERE key='academic-structure.academic_years.activate') RETURNING id")).rows);assert.ok(revoked.length);
   assert.equal((await fetch(f.base+'/api/v1/tenants/'+tenantA+'/jobs/'+id+'/retry',{method:'POST',headers})).status,404);
   assert.equal((await fetch(f.base+'/api/v1/tenants/'+tenantB+'/jobs/'+id,{headers:{Cookie:session}})).status,404);
  }finally{await f.close();}

@@ -24,7 +24,7 @@ export async function readCapabilities(client,tenantId,{current=false}={}){
 export async function accessContext(client,who,tenantId){
  const member=await tenantMember(client,who,tenantId),bindings=await readBindings(client,tenantId,member.id);
  const valid=bindings.filter(b=>ceiling(b));
- const allSchools=(await client.query("SELECT id,name,calendar_timezone AS timezone FROM app.schools WHERE tenant_id=$1 AND status IN ('draft','active','closing') ORDER BY id",[tenantId])).rows;
+ const allSchools=(await client.query("SELECT id,name,status,calendar_timezone AS timezone FROM app.schools WHERE tenant_id=$1 AND status IN ('draft','active','closing') ORDER BY id",[tenantId])).rows;
  const allEntities=(await client.query("SELECT id,name,currency FROM app.accounting_entities WHERE tenant_id=$1 AND status IN ('active','closing') ORDER BY id",[tenantId])).rows;
  const schools=allSchools.filter(s=>valid.some(b=>b.kind==='organisation'||['school','campus'].includes(b.kind)&&b.school_id===s.id));
  const entities=allEntities.filter(e=>valid.some(b=>b.kind==='organisation'||b.kind==='entity'&&b.entity_id===e.id));

@@ -508,6 +508,47 @@ export const setupFields = {
       "maximum": 1000,
       "required": true,
       "nullable": false
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "enum": [
+        "draft",
+        "active"
+      ],
+      "editOnly": true
+    }
+  ],
+  "subjects": [
+    {
+      "name": "school_id",
+      "type": "string",
+      "format": "uuid",
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "code",
+      "type": "string",
+      "maxLength": 64,
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "maxLength": 200,
+      "required": true,
+      "nullable": false
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "enum": [
+        "active",
+        "retired"
+      ],
+      "editOnly": true
     }
   ]
 };

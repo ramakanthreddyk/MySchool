@@ -101,7 +101,11 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
    if(current(stamp)&&error.code==='PREREQUISITES_NOT_MET'&&a.prerequisiteMessage){attempt=null;retry.hidden=true;status.textContent=a.prerequisiteMessage;a.onError?.(a.prerequisiteMessage);return;}
    if(!current(stamp))return;const code=failed(error,stamp);
    a.onError?.(status.textContent);
-   if(code===409||code===412)await (a.reload||show)();
+   if(code===409||code===412){
+    const message=code===409&&a.conflictMessage?a.conflictMessage:status.textContent;
+    await (a.reload||show)();
+    if(current(stamp))status.textContent=message;
+   }
    else if(!code&&![401,403,404].includes(error.status)){retry.hidden=false;status.textContent='The change could not be confirmed. Retry the same request to confirm its outcome.';}
   }finally{if(current(stamp)){busy=false;if(!renderPending&&!readsPending)view.removeAttribute('aria-busy');}}
  }
@@ -118,7 +122,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   const gradeNames=new Map((grades||[]).map(g=>[g.id,g.name]));
   refs={
   // Full "Class 6 / Section A" label matches the Enrolments and setup displays.
-  sections:sections&&sections.map(s=>({value:s.id,label:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label:gradeNames.get(s.grade_id)?`${gradeNames.get(s.grade_id)} / Section ${s.name}`:`Section ${s.name}`})),
+  sections:sections&&sections.map(s=>{const class_label=gradeNames.get(s.grade_id)?`${gradeNames.get(s.grade_id)} / Section ${s.name}`:`Section ${s.name}`;return {value:s.id,label:class_label,section_name:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label};}),
    years:years&&years.map(y=>({value:y.id,label:y.label,status:y.status,starts_on:y.starts_on})),
    grades:grades&&grades.map(g=>({value:g.id,label:g.name})),
    students:students&&students.filter(s=>s.status!=='merged').map(s=>({
@@ -227,7 +231,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
         const minutes=value=>{const [hours,mins]=value.split(':').map(Number);return hours*60+mins;};
         const startMinute=minutes(start.value),endMinute=minutes(end.value);
         if(endMinute<=startMinute){status.textContent='End time must be after start time.';return;}
-        write({resource:'timetable_slots',action:'create',body:{assignment_id:assignment.value,weekday:Number(weekday.value),start_minute:startMinute,end_minute:endMinute},done:'Timetable slot added.',reload:load},load);
+        write({resource:'timetable_slots',action:'create',body:{assignment_id:assignment.value,weekday:Number(weekday.value),start_minute:startMinute,end_minute:endMinute},done:'Timetable slot added.',conflictMessage:'The lesson could not be added. Check for overlapping lessons or a changed teaching assignment, then try again.',reload:load},load);
        });
       }
      }
@@ -358,7 +362,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      if(!editForm.reportValidity()){editStatus.textContent='Check the Maximum mark: enter a number such as 100 or 45.5.';return;}
      write({resource:'assessments',action:'edit',id:a.id,etag,body:{title:editTitle.value.trim(),assessed_on:editOn.value,max_mark:editMax.value},done:'Assessment updated.',reload},reload);});
    }
-   if(a.status==='draft'&&!acts.review)list.append(make('p','Review must be done by a different staff member from the one who entered results.',{class:'note'}));
+   if(a.status==='draft'&&!acts.review)list.append(make('p','Review requires a mark or absence for every student in the active roster, a different staff member from the one who entered the results, and permission to review assessments.',{class:'note'}));
    if(acts.correct){
     const withResults=a.roster.filter(r=>r.result),who=choose('Student',withResults.map(r=>({value:r.result.id,label:r.display_name}))),mark=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?'}),absent=make('input',null,{type:'checkbox'}),grade=gradeSelect('Grade / GPA'),reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'});
     const form=make('form',null,{class:'inline','aria-label':'Correct a published result'});form.append(field('Student',who),field('Corrected mark',mark),field('Absent',absent),field('Grade / GPA',grade),field('Reason',reason),make('button','Record correction',{type:'submit'}));list.append(form);
@@ -463,17 +467,18 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const data=await read(signal=>client.phase1List(tenantId,'fee_items',{schoolId:school.id},{signal}));if(!data)return;
    active=data.data.filter(i=>i.status==='active');items.replaceChildren(make('p','Tuition, bus, books, sports and more.'));
    if(data.allowed_actions.create){
-    const code=make('input',null,{required:true,maxlength:32,pattern:'[A-Za-z0-9][A-Za-z0-9_\\-]{0,31}'}),name=make('input',null,{required:true,maxlength:120}),category=choose('Category',categories),cur=make('input',null,{required:true,pattern:'[A-Z]{3}',maxlength:3}),amount=make('input',null,{required:true,inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?'});
-    const form=make('form',null,{class:'inline','aria-label':'Add a fee item'});form.append(field('Code',code),field('Name',name),field('Category',category),field('Currency (3-letter code)',cur),field('Amount',amount),make('button','Add fee item',{type:'submit'}));items.append(disclose('Add a fee item',form));
-    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_items',action:'create',body:{school_id:school.id,code:code.value.toUpperCase(),name:name.value,category:category.value,currency:cur.value,amount:amount.value},done:'Fee item added.',reload:loadItems},async()=>{await loadItems();await loadMaps();});});
+    const name=make('input',null,{required:true,maxlength:120}),category=choose('Category',categories),cur=make('input',null,{required:true,pattern:'[A-Z]{3}',maxlength:3}),amount=make('input',null,{required:true,inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?'});
+    const currencies=[...new Set(data.data.map(item=>item.currency).filter(Boolean))];if(currencies.length===1)cur.value=currencies[0];
+    const form=make('form',null,{class:'inline','aria-label':'Add a fee item'});form.append(field('Name',name),field('Category',category),field('Currency (3-letter code)',cur),field('Amount',amount),make('button','Add fee item',{type:'submit'}));items.append(disclose('Add a fee item',form));
+    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;const readable=name.value.trim().normalize('NFKD').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').toUpperCase();write({resource:'fee_items',action:'create',body:{school_id:school.id,code:('FEE-'+readable).slice(0,32),name:name.value,category:category.value,currency:cur.value,amount:amount.value},done:'Fee item added.',reload:loadItems},async()=>{await loadItems();await loadMaps();});});
    }
    // Generated by GitHub Copilot - Nov-14-2026
    // Omit the Actions column when the role cannot edit or retire items, so it never shows as an empty column.
    const canManageItems=can('fee_items.edit')||can('fee_items.retire');
-   items.append(table('Fee items',['Code','Name','Category','Amount','Status',...(canManageItems?['Actions']:[])],data.data.map(i=>{const cell=make('div',null,{class:'row-actions'});
+   items.append(table('Fee items',['Name','Category','Amount','Status',...(canManageItems?['Actions']:[])],data.data.map(i=>{const cell=make('div',null,{class:'row-actions'});
     if(i.status==='active'&&can('fee_items.edit')){const amt=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?',required:true,'aria-label':'New amount for '+i.name});amt.value=i.amount;const f=make('form',null,{class:'inline','aria-label':'Change amount for '+i.name});f.append(amt,make('button','Update amount',{type:'submit'}));f.addEventListener('submit',async e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_items',action:'edit',id:i.id,etag:'"'+i.version+'"',body:{amount:amt.value},done:'Fee item updated. Existing charges keep their original amount.',reload:loadItems},loadItems);});cell.append(f);}
     if(i.status==='active'&&can('fee_items.retire')){const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to retire '+i.name});const f=make('form',null,{class:'inline','aria-label':'Retire '+i.name});f.append(reason,make('button','Retire',{type:'submit'}));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_items',action:'retire',id:i.id,etag:'"'+i.version+'"',body:{reason:reason.value},done:'Fee item retired.',reload:loadItems},loadItems);});cell.append(f);}
-    const row=[i.code,i.name,label(i.category),money(i.currency,i.amount),label(i.status)];if(canManageItems)row.push(collapseRowActions(i.name,cell));return row;})));
+    const row=[i.name,label(i.category),money(i.currency,i.amount),label(i.status)];if(canManageItems)row.push(collapseRowActions(i.name,cell));return row;})));
   }
   async function loadMaps(){
    if(!can('fee_assignments.list'))return;

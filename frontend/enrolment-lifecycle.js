@@ -7,7 +7,7 @@ export function mountEnrolmentLifecycle({root,client,tenantId,record,actions,isC
  const controller=new AbortController();
  /** Create labelled native controls without HTML interpolation of school values. */
  const forms=make('div'),status=make('p',null,{role:'status','aria-live':'polite'}),retry=make('button','Retry the same enrolment request',{type:'button'}),reload=make('button','Reload enrolment',{type:'button'});
- retry.hidden=true;root.append(pageHeader({title:'Enrolment lifecycle',description:'Approval requires a different authorized registrar from the latest draft author. Only immediate placement is available. Ending uses the first day the student is no longer enrolled.',level:4}),forms,retry,reload,status);
+ retry.hidden=true;root.append(pageHeader({title:'Enrolment lifecycle',description:'An authorised administrator approves and applies the placement. Only immediate placement is available. Ending uses the first day the student is no longer enrolled.',level:4}),forms,retry,reload,status);
  /** Reject late responses after logout, context change or navigation. */
  function current(){return!disposed&&isCurrent();}
  /** Clear sensitive drafts and release focus listeners on all disposal paths. */

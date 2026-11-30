@@ -200,17 +200,17 @@ export function pagination({page=1,hasPrevious=false,hasNext=false,onPrevious,on
 
 /** Build one consistent selector for views whose content is owned by the caller. */
 export function tabBar({label='Sections',items=[],selected=null,onChange}={}){
- const element=dom('div',null,{class:'ui-tabs',role:'group','aria-label':label});
+ const element=dom('div',null,{class:'ui-tabs',role:'tablist','aria-label':label});
  const buttons=items.map(item=>{
   const button=actionButton({label:item.label,iconName:item.iconName,variant:'quiet',className:'ui-tab',ariaLabel:item.ariaLabel,onClick:()=>{select(item.value);onChange?.(item.value);}});
-  button.dataset.value=item.value;element.append(button);return button;
+  button.dataset.value=item.value;button.setAttribute('role','tab');element.append(button);return button;
  });
  /** Synchronize selection after a route change without triggering another navigation. */
- function select(value){buttons.forEach((button,index)=>{const active=items[index].value===value;button.setAttribute('aria-pressed',String(active));button.classList.toggle('is-active',active);});}
+ function select(value){buttons.forEach((button,index)=>{const active=items[index].value===value;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;button.classList.toggle('is-active',active);});}
  element.addEventListener('keydown',event=>{
   const index=buttons.indexOf(document.activeElement);if(index<0)return;
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowRight'?(index+1)%buttons.length:event.key==='ArrowLeft'?(index+buttons.length-1)%buttons.length:null;
-  if(next!==null){event.preventDefault();buttons[next].focus();}
+  if(next!==null){event.preventDefault();buttons[next].focus();buttons[next].click();}
  });
  select(selected);return{element,buttons,select};
 }
@@ -218,11 +218,12 @@ export function tabBar({label='Sections',items=[],selected=null,onChange}={}){
 /** Switch between clearly labeled views while callers own lazy loading and cleanup. */
 export function viewPanels(groups,{label='Choose a view'}={}){
  const loaded=new Set();
- const panels=groups.map((group,index)=>{const panel=dom('section',null,{class:'ui-view-panel','aria-label':group.label});panel.append(...group.nodes);panel.hidden=index!==0;return panel;});
+ const panelId='view-panel-'+crypto.randomUUID();
+ const panels=groups.map((group,index)=>{const panel=dom('section',null,{class:'ui-view-panel',id:panelId+'-'+index,role:'tabpanel','aria-label':group.label});panel.append(...group.nodes);panel.hidden=index!==0;return panel;});
  const bar=tabBar({label,items:groups.map((group,index)=>({value:String(index),label:group.label,iconName:group.iconName})),selected:'0',onChange:value=>open(Number(value))});
  bar.element.classList.add('ui-view-switcher');
  bar.element.prepend(dom('span','View',{class:'ui-view-switcher-label'}));
- bar.buttons.forEach(button=>button.classList.add('ui-view-choice'));
+ bar.buttons.forEach((button,index)=>{button.classList.add('ui-view-choice');button.setAttribute('aria-controls',panels[index].id);});
  /** Show the selected view and load it once; failed loads remain retryable. */
  async function open(index){
   if(!panels[index])return;

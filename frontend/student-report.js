@@ -4,7 +4,7 @@ import {dom as element,dataTable,actionButton,pageHeader} from './ui.js';
 /** Select actual placements and published results; never infer a zero mark from missing data. */
 export function selectStudentReport(journey,{year='',section='',subject=''}={}){
  const years=(journey.years||[]).filter(row=>(!year||row.academic_year_id===year)&&(!section||row.section_id===section));
- const results=years.flatMap(row=>(row.results||[]).filter(result=>!subject||(result.subject_name||'')===subject).map(result=>({...result,academic_year_id:row.academic_year_id,academic_year_label:row.academic_year_label,effective_from:row.effective_from,section_name:row.section_name})));
+ const results=years.flatMap(row=>(row.results||[]).filter(result=>!subject||(result.subject_name||'')===subject).map(result=>({...result,academic_year_id:row.academic_year_id,academic_year_label:row.academic_year_label,effective_from:row.effective_from,grade_name:row.grade_name,section_name:row.section_name})));
  return{years,results};
 }
 
@@ -73,7 +73,7 @@ export function renderStudentReport(root,journey){
  root.replaceChildren(pageHeader({title:'School journey and academic report',level:5}));
  root.dataset.printScope='student-report';
  const printTitle=element('p',null,{class:'student-report-print-title'});
- root.append(printTitle);
+ root.append(printTitle,element('p','The report opens on the current placement. Choose All academic years to review attendance and published results from previous years.',{class:'note'}));
  const filters=element('form',null,{'aria-label':'Student report filters',class:'student-report-filters'});
  const output=element('div',null,{'aria-live':'polite'}),controls={};
  /** Make a labelled native select from distinct owner-projected identifiers. */
@@ -85,8 +85,10 @@ export function renderStudentReport(root,journey){
   control.addEventListener('change',render);
  }
  const years=journey.years||[];
+ const currentPlacement=years.filter(row=>row.status==='active').sort((a,b)=>String(b.effective_from).localeCompare(String(a.effective_from)))[0];
  select('year','Report academic year','All academic years',new Map(years.map(row=>[row.academic_year_id,row.academic_year_label])));
- select('section','Report class','All classes',new Map(years.map(row=>[row.section_id,row.section_name+' · '+row.academic_year_label])));
+ select('section','Report class','All classes',new Map(years.map(row=>[row.section_id,(row.grade_name?row.grade_name+' / Section ':'')+row.section_name+' · '+row.academic_year_label])));
+ if(currentPlacement)controls.year.value=currentPlacement.academic_year_id;
  select('subject','Report subject','All subjects',new Map(years.flatMap(row=>(row.results||[]).filter(r=>r.subject_name).map(r=>[r.subject_name,r.subject_name]))));
  const clear=actionButton({label:'Reset report filters',onClick:()=>{for(const control of Object.values(controls))control.value='';render();}});
  /** Print only this report: the body class scopes print CSS, and it is removed after printing ends. */
@@ -132,7 +134,7 @@ export function renderStudentReport(root,journey){
   if(overview.trends.length){
    output.append(dataTable('Subject progress across years',['Subject','Earlier year','Average','Latest year','Average','Change'],overview.trends.map(trend=>[trend.subject,trend.from,trend.previous+'%',trend.to,trend.latest+'%',(trend.change>0?'+':'')+trend.change+' percentage points']),{rowHeader:true}),element('p','Progress compares the earliest and latest selected academic years using published scored results. Different assessments may not be directly comparable.'));
   }
-  const yearlySubjects=selected.years.flatMap(year=>(year.subjects||[]).filter(subject=>!controls.subject.value||subject.subject_name===controls.subject.value).map(subject=>({...subject,year:year.academic_year_label,section:year.section_name})));
+  const yearlySubjects=selected.years.flatMap(year=>(year.subjects||[]).filter(subject=>!controls.subject.value||subject.subject_name===controls.subject.value).map(subject=>({...subject,year:year.academic_year_label,section:(year.grade_name?year.grade_name+' / Section ':'')+year.section_name})));
   if(yearlySubjects.length){
    output.append(dataTable('Year-wise subject performance',['Academic year','Class','Subject','Tests','Average','GPA'],yearlySubjects.map(subject=>[subject.year,subject.section,subject.subject_name,String(subject.tests),subject.average_percent===null?'Not scored':subject.average_percent+'%',subject.gpa===null?'Not available':String(subject.gpa)]),{rowHeader:true}));
   }
@@ -143,7 +145,7 @@ export function renderStudentReport(root,journey){
    const group=groups.get(name);group.tests++;if(Number.isFinite(result.percent))group.scores.push(result.percent);
   }
   output.append(dataTable('Subject performance',['Subject','Tests','Average'],[...groups].map(([name,group])=>[name,String(group.tests),group.scores.length?(Math.round(group.scores.reduce((a,b)=>a+b,0)/group.scores.length*10)/10)+'%':'Not scored']),{rowHeader:true}),element('p','Average is the mean of published percentages, excluding absent and unscored results. Attendance follows year and class filters, not the subject filter.'));
-  output.append(dataTable('Published subject marks',['Academic year','Class','Subject','Assessment','Date','Marks','Grade','Score'],selected.results.map(result=>[result.academic_year_label,result.section_name,result.subject_name||'Whole-class exam',result.title,result.assessed_on,result.absent?'Absent':result.mark===null?'Not scored':result.mark+' / '+result.max_mark,result.grade_label||'—',result.percent===null?'Not scored':result.percent+'%']),{rowHeader:true}));
+  output.append(dataTable('Published subject marks',['Academic year','Class','Subject','Assessment','Date','Marks','Grade','Score'],selected.results.map(result=>[result.academic_year_label,(result.grade_name?result.grade_name+' / Section ':'')+result.section_name,result.subject_name||'Whole-class exam',result.title,result.assessed_on,result.absent?'Absent':result.mark===null?'Not scored':result.mark+' / '+result.max_mark,result.grade_label||'—',result.percent===null?'Not scored':result.percent+'%']),{rowHeader:true}));
   const classTests=selected.results.filter(row=>!row.subject_name);
   if(classTests.length){
    output.append(dataTable('Published class tests',['Assessment','Date','Grade','Score'],classTests.map(result=>[result.title,result.assessed_on,result.grade_label||'—',result.percent===null?'Not scored':result.percent+'%']),{rowHeader:true}));

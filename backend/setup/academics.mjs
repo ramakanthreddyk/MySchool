@@ -39,6 +39,7 @@ async function relations(c,state,tenant,table,row,approved){
   school=p.school_id;
   if(g.programme_id!==p.id||[g.school_id,y.school_id,campus.school_id].some(s=>s!==school))fail();
   if(p.status!=='active'||g.status!=='active'||!['draft','active'].includes(y.status)||campus.status!=='active')fail('INVALID_TRANSITION',409);
+  if(row.status==='active'&&y.status!=='active')fail('PREREQUISITES_NOT_MET',409);
   if(!Number.isInteger(row.capacity)||row.capacity<1||row.capacity>approved.max_section_capacity)fail('CAPACITY_EXCEEDED',409);
  }
  const s=(await c.query('SELECT id,status FROM app.schools WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenant,school])).rows[0];
@@ -55,7 +56,7 @@ function project(state,tenant,table,row){
  return result;
 }
 export function academicSetupQuery(table,tenant,params){
- validate(table,tenant);const allowed=['limit','cursor','q','status','school_id',...(table!=='programmes'?['programme_id']:[]),...(table==='sections'?['grade_id','academic_year_id']:[])];
+ validate(table,tenant);const allowed=['limit','cursor','q','status','school_id',...(['grades','sections'].includes(table)?['programme_id']:[]),...(table==='sections'?['grade_id','academic_year_id']:[])];
  for(const key of params.keys())if(!allowed.includes(key)||params.getAll(key).length!==1)fail();
  const limit=params.has('limit')?Number(params.get('limit')):50,q=params.get('q')||'',status=params.get('status')||'';
  if(!Number.isInteger(limit)||limit<1||limit>100||!q.isWellFormed()||[...q].length>100||/[\u0000-\u001f\u007f]/u.test(q)||status&&!(table==='sections'?['draft','active','closed']:['active','retired']).includes(status))fail();
@@ -93,7 +94,7 @@ export async function academicSetupWrite(c,who,settings,{token,tenant,table,acti
  const approved=await policy(c,state,tenant,proposed.school_id);
  if(previous){await relations(c,state,tenant,table,row,approved.profile);return decodeReceipt(previous,table,row);}
  if(row&&row.version!==version)fail('VERSION_MISMATCH',412);
- if(row&&(table==='sections'?row.status!=='draft':row.status!=='active'))fail('INVALID_TRANSITION',409);
+ if(row&&(table==='sections'?row.status!=='draft':table==='subjects'?!['active','retired'].includes(row.status):row.status!=='active'))fail('INVALID_TRANSITION',409);
  if(row)for(const field of setupDescriptors[table].immutable)if(Object.hasOwn(body,field)){if(body[field]!==row[field])fail('DEPENDENT_CHANGE_REQUIRED',409);delete body[field];}
  if(table==='programmes'&&proposed.parallel_allowed!==false)fail('DEPENDENT_CHANGE_REQUIRED',409);
  if(table==='grades'&&proposed.progression_sequence!=null&&(!Number.isInteger(proposed.progression_sequence)||proposed.progression_sequence<1||proposed.progression_sequence>1000))fail();
@@ -103,17 +104,17 @@ export async function academicSetupWrite(c,who,settings,{token,tenant,table,acti
   const sql=select(table),counts=(await c.query('SELECT count(*)::int AS n,count(*) FILTER (WHERE '+sql.school+'=$2)::int AS school_n FROM '+sql.from+' WHERE r.tenant_id=$1',[tenant,proposed.school_id])).rows[0];
   const parentColumn=table==='grades'?'programme_id':table==='sections'?'grade_id':null;
   const parentCount=parentColumn?(await c.query('SELECT count(*)::int AS n FROM app.'+table+' WHERE tenant_id=$1 AND '+parentColumn+'=$2',[tenant,proposed[parentColumn]])).rows[0].n:counts.school_n;
-  const bound=table==='programmes'?approved.profile.max_programmes:table==='grades'?approved.profile.max_grades_per_programme:approved.profile.max_sections_per_grade;
+  const bound=table==='subjects'?1000:table==='programmes'?approved.profile.max_programmes:table==='grades'?approved.profile.max_grades_per_programme:approved.profile.max_sections_per_grade;
   if(counts.n>=1000||parentCount>=bound||!state.grants.some(g=>g.key===capabilityKey(table,'create')&&(g.school_id===null||g.school_id===proposed.school_id)&&(g.school_id===null?counts.n:counts.school_n)<quota(g).limit))fail('CAPACITY_EXCEEDED',409);
  }
  const changed=Object.keys(body).filter(k=>!row||row[k]!==body[k]),before=row?.version||0;
  const cmd=(await c.query("INSERT INTO app.command_requests(tenant_id,actor_key,operation,key,request_hash,status,claimed_at) VALUES ($1,$2,$3,$4,$5,'claimed',clock_timestamp()) RETURNING id",[tenant,who.user_id,operation,key,digest])).rows[0].id;
  if(action==='create'){
-  const columns=['tenant_id',...Object.keys(body)],values=[tenant,...Object.values(body)];
+  const columns=['tenant_id',...Object.keys(body),...(table==='subjects'?['status']:[])],values=[tenant,...Object.values(body),...(table==='subjects'?['active']:[])];
   row=(await c.query('INSERT INTO app.'+table+'('+columns.join(',')+') VALUES ('+values.map((_,i)=>'$'+(i+1)).join(',')+') RETURNING id,version',values)).rows[0];
  }else if(changed.length)await c.query('UPDATE app.'+table+' SET '+changed.map((k,i)=>k+'=$'+(i+3)+',').join('')+'version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenant,id,...changed.map(k=>body[k])]);
  row=await get(c,table,tenant,row.id);
- if(action==='create'||changed.length)await setupHistory(c,settings,{tenant,user:who.user_id,table,action,row,before,fields:changed,correlationId,resource:resource(tenant,row)});
+ if(action==='create'||changed.length)await setupHistory(c,settings,{tenant,user:who.user_id,table,action,row,before,fields:changed,correlationId,resource:resource(tenant,row),auditOnly:table==='subjects'});
  state=await stateFor(c,who,token,tenant);const currentPolicy=await policy(c,state,tenant,row.school_id);
  if(state.who.organisation_status==='restricted'||!setupCan(state,table,action,resource(tenant,row))||!setupCan(state,table,'view',resource(tenant,row))||currentPolicy.id!==approved.id||currentPolicy.digest!==approved.digest)fail('FORBIDDEN',403);
  await relations(c,state,tenant,table,row,currentPolicy.profile);

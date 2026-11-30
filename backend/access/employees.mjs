@@ -83,7 +83,7 @@ export async function employeeManagementContext(c,args){
  if(members.length>100||configured.length>100)throw new AuthError('CAPACITY_EXCEEDED',409);
  const bindings=(await c.query('SELECT app.employee_direct_assigned($1,$2,$3) AS bindings',[token,tenant,school])).rows[0].bindings;
  if(bindings.length>100)throw new AuthError('CAPACITY_EXCEEDED',409);
- return{school_id:school,selection_version:set?.version??0,can_configure:employeeCan(state,tenant,school,'create'),can_grant:employeeCan(state,tenant,school,'create'),can_revoke:employeeCan(state,tenant,school,'revoke'),members,roles:eligible.map(({id,name,version})=>({id,name,version})),selected_role_ids:selected,bindings};
+ return{school_id:school,selection_version:set?.version??0,can_configure:employeeCan(state,tenant,school,'create'),can_grant:employeeCan(state,tenant,school,'create'),can_revoke:employeeCan(state,tenant,school,'revoke'),members,roles:eligible.map(({id,name,version,template_key})=>({id,name,version,template_key})),selected_role_ids:selected,bindings};
 }
 /** Persist a reviewed set of existing school roles with immutable source pins and retry receipts. */
 export async function employeeRoleSelectionWrite(c,who,settings,args){

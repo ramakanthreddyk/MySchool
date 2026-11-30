@@ -58,12 +58,13 @@ export async function assessmentView(c,who,{token,tenant,id:assessmentId}){
    FROM app.assessment_result_corrections k JOIN app.assessment_results r ON r.tenant_id=k.tenant_id AND r.id=k.result_id WHERE k.tenant_id=$1 AND r.assessment_id=$2 ORDER BY k.created_at,k.id`,[tenant,assessmentId])
  ]);
  const byStudent=new Map(results.rows.map(r=>[r.student_id,r])),s=a.school_id,enterer=a.last_entered_by_user_id;
+ const reviewReady=students.length>0&&students.every(student=>byStudent.has(student.student_id));
  const resultOut=r=>r?{id:r.id,mark:r.mark===null?null:String(r.mark),absent:r.absent,grade_label:r.grade_label,grade_points:r.grade_label?GRADE_POINTS[r.grade_label]:null,remark:r.remark,version:r.version}:null;
  return{...out(a),
   roster:students.map(st=>({student_id:st.student_id,display_name:st.display_name,local_reference:st.local_reference,result:resultOut(byStudent.get(st.student_id))})),
   corrections:corrections.rows.map(k=>({...k,previous_mark:k.previous_mark===null?null:String(k.previous_mark),new_mark:k.new_mark===null?null:String(k.new_mark)})),
   allowed_actions:{edit:a.status==='draft'&&may(state,tenant,TABLE,'edit',s),'enter-results':a.status!=='published'&&may(state,tenant,TABLE,'enter-results',s),
-   review:a.status==='draft'&&!!enterer&&enterer!==who.user_id&&may(state,tenant,TABLE,'review',s),publish:a.status==='reviewed'&&may(state,tenant,TABLE,'publish',s),correct:a.status==='published'&&may(state,tenant,TABLE,'correct',s)}};
+   review:a.status==='draft'&&reviewReady&&!!enterer&&enterer!==who.user_id&&may(state,tenant,TABLE,'review',s),publish:a.status==='reviewed'&&may(state,tenant,TABLE,'publish',s),correct:a.status==='published'&&may(state,tenant,TABLE,'correct',s)}};
 }
 
 /** Validate one result row: absent with no mark, or present with a mark and/or a standard letter grade (A, B, C, D, F). */

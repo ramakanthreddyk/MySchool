@@ -1,5 +1,11 @@
 import {notify} from './ui-feedback.js';
 import {dom as make,pageHeader,formField,passwordField} from './ui.js';
+/** Generate a strong temporary password using browser cryptographic randomness. */
+function temporaryPassword(){
+ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789_-!';
+ const bytes=crypto.getRandomValues(new Uint8Array(24));
+ return 'Aa1!'+Array.from(bytes,byte=>alphabet[byte%alphabet.length]).join('');
+}
 /** Staff login issuance stays separate from reviewed school-role assignment. */
 export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,onSessionEnded,onAccessLost}){
  let disposed=false,busy=false,attempt=null,resetBusy=false,resetAttempt=null,successUsername=null;const controller=new AbortController(),fields={},resetFields={};
@@ -18,12 +24,14 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,on
  root.append(details);
  
  for(const [name,label,type,max]of [['display_name','Staff name','text',200],['username','Username','text',64],['temporary_password','Temporary password','password',128]]){
-  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Use 15 to 128 characters.'});fields[name]=control.input;form.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'off'});fields[name]=input;form.append(formField(label,input));}
+  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});fields[name]=control.input;fields[name].value=temporaryPassword();form.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'off'});fields[name]=input;form.append(formField(label,input));}
  }
+ fields.display_name.addEventListener('input',()=>{if(fields.username.dataset.edited==='true')return;const base=fields.display_name.value.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'.').replace(/^\\.|\\.$/g,'').slice(0,50);const suffix=crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0,4);fields.username.value=base?base+'.'+suffix:'';});
+ fields.username.addEventListener('input',()=>{fields.username.dataset.edited='true';});
  const submit=make('button','Create staff login',{type:'submit'}),retry=make('button','Retry the same staff login',{type:'button'});retry.hidden=true;form.append(submit,status);root.append(form,retry);
  const resetForm=make('form',null,{'aria-label':'Reset staff password for '+school.name}),resetStatus=make('p','',{role:'status','aria-live':'polite'});
  for(const [name,label,type,max]of [['username','Staff username','text',64],['temporary_password','New temporary password','password',128]]){
-  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Use 15 to 128 characters.'});resetFields[name]=control.input;resetForm.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
+  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});resetFields[name]=control.input;resetFields[name].value=temporaryPassword();resetForm.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
  }
  const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);root.append(pageHeader({title:'Reset a staff password',level:4}),make('p','Only a login issued for this school and still limited to this school can be reset here. The staff member will sign out everywhere and change the new temporary password on first sign-in.'),resetForm,resetRetry);
  const current=()=>!disposed&&isCurrent();

@@ -109,6 +109,38 @@
     }
   ],
   "paths": {
+    "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship": {
+      "get": {
+        "operationId": "guardian_admin_relationship_context",
+        "tags": ["F03"],
+        "summary": "Issued Parent accounts and current Organisation Admin relationship approval",
+        "security": [{"browserSession": []}],
+        "parameters": [{"name":"tenantId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses": {"200":{"description":"Scoped Parent candidates and current approval"}}
+      }
+    },
+    "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship/commands/confirm": {
+      "post": {
+        "operationId": "guardian_admin_relationship_confirm",
+        "tags": ["F03"],
+        "summary": "Confirm Parent–Student relationship",
+        "security": [{"browserSession": []}],
+        "parameters": [{"name":"tenantId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["parent_membership_id","confirm","reason"],"properties":{"parent_membership_id":{"type":"string","format":"uuid"},"confirm":{"const":true},"reason":{"type":"string"}},"additionalProperties":false}}}},
+        "responses": {"200":{"description":"Active Admin approval"}}
+      }
+    },
+    "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship/commands/revoke": {
+      "post": {
+        "operationId": "guardian_admin_relationship_revoke",
+        "tags": ["F03"],
+        "summary": "Revoke Parent–Student relationship",
+        "security": [{"browserSession": []}],
+        "parameters": [{"name":"tenantId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"If-Match","in":"header","required":true,"schema":{"type":"string"}},{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["confirm","reason"],"properties":{"confirm":{"const":true},"reason":{"type":"string"}},"additionalProperties":false}}}},
+        "responses": {"200":{"description":"Revoked Admin approval"}}
+      }
+    },
     "/api/v1/tenants/{tenantId}/schools/{schoolId}/rollovers": {
       "get": {
         "operationId": "academic_rollovers_list",
@@ -223306,7 +223338,7 @@
           "capacity"
         ]
       },
-      "sectionsUpdate": {
+    "sectionsUpdate": {
         "type": "object",
         "additionalProperties": false,
         "minProperties": 1,
@@ -223338,6 +223370,12 @@
           "name": {
             "type": "string",
             "maxLength": 200,
+            "x-classification": "internal",
+            "x-retention": "school_records"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft", "active"],
             "x-classification": "internal",
             "x-retention": "school_records"
           },
@@ -223451,6 +223489,12 @@
         "additionalProperties": false,
         "minProperties": 1,
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["active", "retired"],
+            "x-classification": "internal",
+            "x-retention": "school_records"
+          },
           "school_id": {
             "type": "string",
             "format": "uuid",
@@ -306457,6 +306501,7 @@
               "required": [
                 "id",
                 "name",
+                "status",
                 "timezone"
               ],
               "properties": {
@@ -306467,6 +306512,13 @@
                 "name": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "status": {
+                  "enum": [
+                    "draft",
+                    "active",
+                    "closing"
+                  ]
                 },
                 "timezone": {
                   "type": "string",
@@ -307298,6 +307350,7 @@
               "required": [
                 "id",
                 "name",
+                "template_key",
                 "version"
               ],
               "properties": {
@@ -307308,6 +307361,10 @@
                 "name": {
                   "type": "string",
                   "maxLength": 200
+                },
+                "template_key": {
+                  "type": "string",
+                  "maxLength": 64
                 },
                 "version": {
                   "type": "integer",

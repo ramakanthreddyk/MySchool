@@ -35,9 +35,10 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
   content.append(workflowIndicator);
   
   if(data.can_configure){
-   const form=make('form',null,{'aria-label':'Choose roles available to this school'}),choices=make('select',null,{multiple:'multiple','aria-label':'Roles available for this school','size':Math.min(Math.max(data.roles.length,3),8)});
+   const advanced=make('details',null,{class:'staff-role-configuration'}),form=make('form',null,{'aria-label':'Choose roles available to this school'}),choices=make('select',null,{multiple:'multiple','aria-label':'Roles available for this school','size':Math.min(Math.max(data.roles.length,3),8)});
+   advanced.append(make('summary','Advanced: choose roles available in this school'));
    for(const role of data.roles)choices.append(make('option',role.name,{value:role.id,selected:data.selected_role_ids.includes(role.id)}));
-   form.append(formField('Roles available for this school',choices),make('button','Save school roles',{type:'submit'}));content.append(form);
+   form.append(formField('Roles available for this school',choices),make('button','Save school roles',{type:'submit'}));advanced.append(form);content.append(advanced);
    if(!data.roles.length)content.append(make('p','No eligible existing roles are available to this administrator for this school.',{class:'note'}));
    form.addEventListener('submit',event=>{
     event.preventDefault();if(!current()||busy||attempt)return;
@@ -46,18 +47,18 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
    });
   }
   if(data.can_grant&&data.members.length&&data.selected_role_ids.length){
-   const form=make('form',null,{'aria-label':'Assign staff a school role'}),member=make('select',null,{required:'required','aria-label':'Choose a completed school-issued login'}),role=make('select',null,{required:'required','aria-label':'Choose a configured role'});
-   for(const [select,label,items]of [[member,'Choose a completed school-issued login',data.members.map(item=>({id:item.id,label:item.label}))],[role,'Choose a configured role',data.roles.filter(item=>data.selected_role_ids.includes(item.id)).map(item=>({id:item.id,label:item.name}))]]){
-    select.append(make('option',label,{value:''}));for(const item of items)select.append(make('option',item.label,{value:item.id}));
+   const form=make('form',null,{'aria-label':'Assign staff a school role'}),member=make('select',null,{required:'required','aria-label':'Staff login'}),role=make('select',null,{required:'required','aria-label':'Role'});
+   const choices=[['member','Staff login',member,'Choose staff login',data.members.map(item=>({id:item.id,label:item.label}))],['role','Role',role,'Choose role',data.roles.filter(item=>data.selected_role_ids.includes(item.id)).map(item=>({id:item.id,label:item.name}))]];
+   for(const [,label,select,placeholder,items]of choices){
+    select.append(make('option',placeholder,{value:''}));for(const item of items)select.append(make('option',item.label,{value:item.id}));if(items.length===1)select.value=items[0].id;
     form.append(formField(label,select));
    }
-   const legalName=make('input',null,{required:'required',maxlength:'200',autocomplete:'off'}),reference=make('input',null,{required:'required',maxlength:'64',pattern:'[A-Za-z0-9][A-Za-z0-9_.\\-]{0,63}',autocomplete:'off'}),reason=make('input',null,{required:'required',maxlength:'1000',autocomplete:'off'});
-   form.append(formField('Staff legal name',legalName),formField('Staff reference',reference),formField('Assignment reason',reason),make('button','Assign school role',{type:'submit'}));content.append(form);
+   form.append(make('p','The staff name and assignment reference are taken from the selected login. The audit record includes the chosen role and school.',{class:'note'}),make('button','Assign school role',{type:'submit'}));content.append(form);
    form.addEventListener('submit',event=>{
     event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;
     const m=data.members.find(item=>item.id===member.value),r=data.roles.find(item=>item.id===role.value&&data.selected_role_ids.includes(item.id));if(!m||!r)return;
-    attempt={action:'assign',key:crypto.randomUUID(),body:{membership_id:m.id,membership_version:m.version,role_id:r.id,role_version:r.version,legal_name:legalName.value.trim(),staff_reference:reference.value,reason:reason.value.trim()}};
-    if(!attempt.body.legal_name||!attempt.body.reason){attempt=null;return;}
+    const staffReference='STAFF-'+m.id.replaceAll('-','').slice(0,16).toUpperCase(),reason='Assign '+r.name+' to '+school.name;
+    attempt={action:'assign',key:crypto.randomUUID(),body:{membership_id:m.id,membership_version:m.version,role_id:r.id,role_version:r.version,legal_name:m.label,staff_reference:staffReference,reason}};
     run();
    });
   }else if(data.can_grant)content.append(emptyState({title:'Ready a staff login and select a school role',description:'Only completed logins issued by this school can be assigned here. The staff member must replace the temporary password first.',level:4}));

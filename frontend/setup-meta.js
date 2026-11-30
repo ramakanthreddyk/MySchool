@@ -349,5 +349,27 @@ export const setupMeta = {
       "active",
       "closed"
     ]
+  },
+  "subjects": {
+    "owner": "academic-structure",
+    "immutable": [
+      "school_id"
+    ],
+    "route": "/tenants/:tenantId/schools/:schoolId/subjects",
+    "readFields": [
+      "id",
+      "tenant_id",
+      "created_at",
+      "updated_at",
+      "version",
+      "school_id",
+      "code",
+      "name",
+      "status"
+    ],
+    "statuses": [
+      "active",
+      "retired"
+    ]
   }
 };

@@ -5,7 +5,7 @@ import {familyRoute} from './family-routing.js';
 import {workspacePath,workspaceRoute} from './workspace-routing.js';
 import {mountOnboarding} from './onboarding.js';
 import {createWorkspace} from './workspace.js';
-import {dom,pageHeader,actionButton,roleLabel} from './ui.js';
+import {dom,pageHeader,actionButton,roleLabel,icon} from './ui.js';
 import {mountFeedback,beginActivity,clearNotifications} from './ui-feedback.js';
 mountFeedback();
 const status=document.querySelector('#status'),retry=document.querySelector('#retry'),login=document.querySelector('#login'),logout=document.querySelector('#logout'),account=document.querySelector('#account'),tenants=document.querySelector('#tenants'),selection=document.querySelector('#selection'),accessHeading=document.querySelector('#access'),workspaceCard=document.querySelector('.workspace-card');
@@ -73,14 +73,17 @@ const workspace=createWorkspace({root:selection,setupRoot:document.querySelector
 /** Keep organisation choice bounded in the header even when the account belongs to many organisations. */
 function renderOrganisationSwitcher(memberships,member){
  const field=dom(memberships.length>1?'label':'div',null,{class:'header-organisation'});
- field.append(dom('span','Organisation',{class:'header-organisation-label'}));
+ const glyph=icon('Schools');glyph.classList.add('header-organisation-icon');
+ const copy=dom('span',null,{class:'header-organisation-copy'});
+ copy.append(dom('span','Current organisation',{class:'header-organisation-label'}));
  if(memberships.length>1){
   const select=dom('select',null,{'aria-label':'Organisation',title:member.tenant_name});
   for(const membership of memberships)select.append(dom('option',membership.tenant_name,{value:membership.tenant_id}));
   select.value=member.tenant_id;
   select.addEventListener('change',async()=>{const target=memberships.find(membership=>membership.tenant_id===select.value);if(!target)return;selectedTenantId=target.tenant_id;history.pushState({},'',workspacePath(target.tenant_id));const next=++epoch;clearPrivate();await session(next);});
-  field.append(select);
- }else field.append(dom('strong',member.tenant_name,{title:member.tenant_name}));
+  copy.append(select);
+ }else copy.append(dom('strong',member.tenant_name,{title:member.tenant_name}));
+ field.append(glyph,copy);
  tenants.replaceChildren(field);tenantPickerSlot.append(tenants);
 }
 /** Give the signed-out and organisation-choice steps their own clear introduction. */

@@ -25,12 +25,12 @@ function startupDiagnostic(stage,error){
 
 /** Retry only transient initial database connection failures during startup. */
 async function retryInitialConnection(connect){
- for(let attempt=0;attempt<3;attempt++){
+ for(let attempt=0;attempt<5;attempt++){
   try{return await connect();}
   catch(error){
-   const transient=['ETIMEDOUT','ECONNRESET','EAI_AGAIN'].includes(error?.code)||/connection timeout|timed out|connection terminated unexpectedly/i.test(error?.message||'');
-   if(!transient||attempt===2)throw error;
-   await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+   const transient=['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH','EAI_AGAIN','ENOTFOUND'].includes(error?.code)||/connection timeout|timed out|connection terminated unexpectedly|socket hang up/i.test(error?.message||'');
+   if(!transient||attempt===4)throw error;
+   await new Promise(resolve=>setTimeout(resolve,750*(attempt+1)));
   }
  }
 }
@@ -40,7 +40,7 @@ try{
  const c=config();
  const settings=authConfig(process.env,c.webOrigin);
  startupStage='connecting runtime database';
- pool=new pg.Pool({...postgresConnectionOptions(c.databaseUrl),connectionTimeoutMillis:10000,max:10,idleTimeoutMillis:30000});
+ pool=new pg.Pool({...postgresConnectionOptions(c.databaseUrl),connectionTimeoutMillis:30000,max:10,idleTimeoutMillis:30000});
  pool.on('error',(err)=>{console.error('Database pool error:',err.code,err.message);});
  pool.on('connect',(client)=>{client.on('error',(err)=>{console.error('Database client error:',err.code,err.message);});});
  // Resolve the authenticated role from PostgreSQL, not the URL username: URL
@@ -53,7 +53,7 @@ try{
  await requireRestrictedRole(pool,role.role);
  startupStage='connecting migration database';
  const migration=await retryInitialConnection(async()=>{
-  const client=new pg.Client({...postgresConnectionOptions(process.env.MIGRATION_DATABASE_URL||c.databaseUrl),connectionTimeoutMillis:10000});
+  const client=new pg.Client({...postgresConnectionOptions(process.env.MIGRATION_DATABASE_URL||c.databaseUrl),connectionTimeoutMillis:30000});
   client.on('error',()=>console.error('Migration database connection unavailable.'));
   try{await client.connect();return client;}
   catch(error){await client.end().catch(()=>{});throw error;}
@@ -77,7 +77,7 @@ try{
  if(evidenceCredential){
   if(!settings)throw Error('Evidence requires configured authenticated sessions');
   startupStage='connecting evidence database';
-  evidencePool=new pg.Pool({...postgresConnectionOptions(process.env.EVIDENCE_DATABASE_URL),connectionTimeoutMillis:10000,max:4,idleTimeoutMillis:30000});evidencePool.on('error',()=>console.error('Evidence service connection unavailable.'));
+  evidencePool=new pg.Pool({...postgresConnectionOptions(process.env.EVIDENCE_DATABASE_URL),connectionTimeoutMillis:30000,max:4,idleTimeoutMillis:30000});evidencePool.on('error',()=>console.error('Evidence service connection unavailable.'));
   startupStage='reading evidence role';
   const evidenceIdentity=(await evidencePool.query('SELECT current_user AS role,rolinherit,current_database() AS database,inet_server_addr()::text AS address,inet_server_port() AS port FROM pg_roles WHERE rolname=current_user')).rows[0];
   if(!evidenceIdentity||evidenceIdentity.rolinherit||evidenceIdentity.role!==evidenceCredential||evidenceIdentity.role===role.role||evidenceIdentity.role===migrationRole)throw Error('Unsafe evidence role');

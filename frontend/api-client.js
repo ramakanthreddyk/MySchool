@@ -11,7 +11,7 @@ export function apiClient(baseUrl){
  async function request(path,options={}){
   const finish=beginActivity();
   try{
-  const response=await fetch(baseUrl+path,{cache:'no-store',credentials:'include',...options,signal:options.signal||AbortSignal.timeout(8000)});
+  const response=await fetch(baseUrl+path,{cache:'no-store',credentials:'include',...options,signal:options.signal||AbortSignal.timeout(30000)});
   let data;try{data=await response.json();}catch{data=null;}
   if(!response.ok){const error=new Error(data?.message||'Request failed');error.status=response.status;error.code=data?.code;throw error;}
   return{data,response};

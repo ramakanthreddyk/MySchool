@@ -39,6 +39,11 @@ export async function approvedScopedPolicy(c,state,tenant,school,{key,decision,p
  return{...p,rules:r,profile:parse(r.selected_option),digest:hash(canonical(p.rules)).toString('hex')};
 }
 const policy=(c,state,tenant,school,kind)=>approvedScopedPolicy(c,state,tenant,school,{key:'activation.'+kind,decision:decisions[kind],parse:text=>profile(text,kind)});
+/** Keep explicitly bound calendar review mandatory while allowing the fixed ordinary MVP calendar profile elsewhere. */
+async function calendarPolicy(c,state,tenant,school){
+ const bound=(await c.query("SELECT 1 FROM app.policy_bindings b JOIN app.policy_versions p ON p.tenant_id=b.tenant_id AND p.id=b.policy_version_id JOIN app.scope_bindings s ON s.tenant_id=b.tenant_id AND s.id=b.scope_id WHERE b.tenant_id=$1 AND p.key='activation.calendar' AND (b.membership_id IS NULL OR b.membership_id=$3) AND (s.kind='organisation' OR s.kind='school' AND s.school_id=$2) LIMIT 1",[tenant,school,state.who.membership_id])).rowCount;
+ return bound?policy(c,state,tenant,school,'calendar'):ordinarySchoolPolicy(c,tenant,school,'calendar');
+}
 const stableUuid=(...parts)=>{const h=crypto.createHash('sha256').update(parts.join('|')).digest('hex');return`${h.slice(0,8)}-${h.slice(8,12)}-5${h.slice(13,16)}-8${h.slice(17,20)}-${h.slice(20,32)}`;};
 /**
  * Fixed MVP school-activation profiles. The Organisation Admin activates a school without
@@ -46,8 +51,8 @@ const stableUuid=(...parts)=>{const h=crypto.createHash('sha256').update(parts.j
  * pins stay deterministic. Accounting assignments are not required here (empty categories).
  */
 async function ordinarySchoolPolicy(c,tenant,school,kind){
- const years=(await c.query("SELECT id FROM app.academic_years WHERE tenant_id=$1 AND school_id=$2 AND status='draft'",[tenant,school])).rows;
- if(years.length!==1)error('PREREQUISITES_NOT_MET');
+ const years=kind==='school'?(await c.query("SELECT id FROM app.academic_years WHERE tenant_id=$1 AND school_id=$2 AND status='draft'",[tenant,school])).rows:[];
+ if(kind==='school'&&years.length!==1)error('PREREQUISITES_NOT_MET');
  const profile=kind==='school'?{schema_version:1,profile:'school_activation_v1',academic_year_id:years[0].id,minimum_campuses:1}
   :kind==='calendar'?{schema_version:1,profile:'calendar_activation_v1',minimum_terms:1,require_nonoverlap:true}
   :{schema_version:1,profile:'accounting_assignment_activation_v1',charge_categories:[]};
@@ -60,7 +65,7 @@ async function authorization(c,state,tenant,table,row,evidenceId,pins){
  const school=table==='schools'?row.id:row.school_id,resource={tenant_id:tenant,school_id:school};
  if(!setupCan(state,table,'activate',resource)||!setupCan(state,table,'view',resource))error('NOT_FOUND',404);
  const policies={};for(const kind of table==='schools'?['school','calendar','accounting']:['calendar']){
-  const p=table==='schools'?await ordinarySchoolPolicy(c,tenant,school,kind):await policy(c,state,tenant,school,kind);policies[kind]=p;
+  const p=table==='schools'?await ordinarySchoolPolicy(c,tenant,school,kind):await calendarPolicy(c,state,tenant,school);policies[kind]=p;
   if(pins&&(pins[kind+'_policy_id']!==p.id||pins[kind+'_policy_version']!==String(p.version)||pins[kind+'_policy_hash']!==p.digest||pins[kind+'_binding_id']!==p.binding_id))error('POLICY_CHANGED');
   if(p.rules.evidence_object_id&&!(await c.query('SELECT app.lock_activation_evidence($1,$2) AS evidence',[tenant,p.rules.evidence_object_id])).rows[0].evidence)error(evidenceId?'NOT_FOUND':'POLICY_NOT_APPROVED',evidenceId?404:409);
  }

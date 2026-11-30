@@ -51,10 +51,33 @@ export function mountLocalIdentity({root,client,onSignedIn}){
    }
   });
  }
+ /** Offer normal authenticator enrolment or verification from the signed-in account menu. */
+ async function renderMfa(){
+  const n=generation,panel=make('section',null,{'aria-label':'Authenticator verification'}),status=make('p',null,{role:'status','aria-live':'polite'});
+  root.append(panel);panel.append(pageHeader({title:'Authenticator verification',level:3}),status);
+  const current=()=>alive&&n===generation;
+  try{
+   const state=await client().localMfaStatus();if(!current())return;
+   if(state.status==='active'){
+    const form=make('form',null,{'aria-label':'Confirm authenticator'}),code=make('input',null,{type:'text',required:'required',inputMode:'numeric',pattern:'[0-9]{6}',maxLength:'6',autocomplete:'one-time-code'});
+    form.append(formField('Six-digit authenticator code',code),make('button','Confirm authenticator',{type:'submit'}));panel.append(form);
+    form.addEventListener('submit',async event=>{event.preventDefault();if(!current()||!form.reportValidity())return;const submit=form.querySelector('button');submit.disabled=true;status.textContent='Confirming authenticator…';try{await client().localMfaVerify({code:code.value});if(current())await onSignedIn();}catch(error){if(current())status.textContent=error.status===429?'Too many attempts. Try again later.':'The code could not be verified. Check your authenticator and try again.';}finally{code.value='';if(current())submit.disabled=false;}});
+   }else{
+    const form=make('form',null,{'aria-label':'Set up authenticator'}),password=make('input',null,{type:'password',required:'required',autocomplete:'current-password'});
+    form.append(formField('Current password',password),make('button',state.status==='pending'?'Restart authenticator setup':'Set up authenticator',{type:'submit'}));panel.append(form);
+    form.addEventListener('submit',async event=>{event.preventDefault();if(!current()||!form.reportValidity())return;const submit=form.querySelector('button');submit.disabled=true;status.textContent='Preparing authenticator…';try{
+      const result=await client().localMfaEnroll({current_password:password.value});if(!current())return;form.remove();status.textContent='Add this secret to your authenticator, then enter its current six-digit code.';
+      const secret=make('code',result.secret,{class:'mfa-secret'}),confirm=make('form',null,{'aria-label':'Finish authenticator setup'}),code=make('input',null,{type:'text',required:'required',inputMode:'numeric',pattern:'[0-9]{6}',maxLength:'6',autocomplete:'one-time-code'});
+      confirm.append(secret,formField('Six-digit authenticator code',code),make('button','Finish authenticator setup',{type:'submit'}));panel.append(confirm);
+      confirm.addEventListener('submit',async event=>{event.preventDefault();if(!current()||!confirm.reportValidity())return;const button=confirm.querySelector('button');button.disabled=true;status.textContent='Confirming authenticator…';try{await client().localMfaConfirm({code:code.value});if(current())await onSignedIn();}catch(error){if(current())status.textContent=error.status===429?'Too many attempts. Try again later.':'The code could not be verified. Check your authenticator and try again.';}finally{code.value='';if(current())button.disabled=false;}});
+     }catch(error){if(current())status.textContent=error.status===429?'Too many attempts. Try again later.':'Authenticator setup could not start. Check your password and try again.';}finally{password.value='';if(current())submit.disabled=false;}});
+   }
+  }catch{if(current())status.textContent='Authenticator controls are unavailable. Try again later.';}
+ }
  return{
   clear,
   signedOut(){if(mode!=='temporary'&&mode!=='login')render('login');},
-  signedIn(){clear();root.hidden=false;const open=make('button','Change password',{type:'button'});open.addEventListener('click',()=>render('own'));root.append(open);},
+  signedIn(){clear();root.hidden=false;const open=make('button','Change password',{type:'button'});open.addEventListener('click',()=>render('own'));root.append(open);renderMfa();},
   dispose(){clear();alive=false;}
  };
 }

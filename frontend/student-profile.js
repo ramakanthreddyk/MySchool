@@ -97,7 +97,7 @@ function renderStudentProfile(root, student, enrolments, attendance, grades, fee
   
   // Tabs for different views
   const tabsContainer = make('div', null, {class: 'student-profile-tabs'});
-  const tabButtons = make('div', null, {class: 'tab-buttons'});
+  const tabButtons = make('div', null, {class: 'tab-buttons', role: 'tablist', 'aria-label': 'Student profile sections'});
   
   const tabs = [
     {id: 'journey', label: '📚 School Journey', icon: '📚'},
@@ -112,29 +112,46 @@ function renderStudentProfile(root, student, enrolments, attendance, grades, fee
   tabs.forEach(tab => {
     const btn = make('button', tab.label, {
       class: `tab-button ${tab.id === activeTab ? 'active' : ''}`,
-      'data-tab': tab.id
+      'data-tab': tab.id,
+      id: `student-tab-${tab.id}`,
+      role: 'tab',
+      'aria-selected': tab.id === activeTab ? 'true' : 'false',
+      'aria-controls': `student-tab-panel-${tab.id}`,
+      tabindex: tab.id === activeTab ? '0' : '-1'
     });
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tabsContainer.querySelectorAll('.tab-button').forEach(b => {b.classList.remove('active');b.setAttribute('aria-selected', 'false');b.tabIndex = -1;});
+      tabsContainer.querySelectorAll('.tab-content').forEach(c => {c.classList.remove('active');c.hidden = true;});
       btn.classList.add('active');
-      document.querySelector(`[data-tab-content="${tab.id}"]`)?.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      btn.tabIndex = 0;
+      const panel = tabsContainer.querySelector(`[data-tab-content="${tab.id}"]`);
+      if (panel) {panel.classList.add('active');panel.hidden = false;}
       activeTab = tab.id;
+    });
+    btn.addEventListener('keydown', event => {
+      const buttons = [...tabButtons.querySelectorAll('.tab-button')];
+      const index = buttons.indexOf(btn);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : event.key === 'ArrowRight' ? (index + 1) % buttons.length : event.key === 'ArrowLeft' ? (index + buttons.length - 1) % buttons.length : null;
+      if (next === null) return;
+      event.preventDefault();
+      buttons[next].focus();
+      buttons[next].click();
     });
     tabButtons.append(btn);
   });
   
   // Tab Contents
-  const journeyContent = make('div', null, {class: 'tab-content active', 'data-tab-content': 'journey'});
+  const journeyContent = make('div', null, {class: 'tab-content active', 'data-tab-content': 'journey', id: 'student-tab-panel-journey', role: 'tabpanel', 'aria-labelledby': 'student-tab-journey'});
   journeyContent.append(renderSchoolJourney(enrolments));
   
-  const attendanceContent = make('div', null, {class: 'tab-content', 'data-tab-content': 'attendance'});
+  const attendanceContent = make('div', null, {class: 'tab-content', 'data-tab-content': 'attendance', id: 'student-tab-panel-attendance', role: 'tabpanel', 'aria-labelledby': 'student-tab-attendance', hidden: true});
   attendanceContent.append(renderAttendanceSummary(attendance));
   
-  const performanceContent = make('div', null, {class: 'tab-content', 'data-tab-content': 'performance'});
+  const performanceContent = make('div', null, {class: 'tab-content', 'data-tab-content': 'performance', id: 'student-tab-panel-performance', role: 'tabpanel', 'aria-labelledby': 'student-tab-performance', hidden: true});
   performanceContent.append(renderPerformanceAnalysis(grades, enrolments));
   
-  const paymentsContent = make('div', null, {class: 'tab-content', 'data-tab-content': 'payments'});
+  const paymentsContent = make('div', null, {class: 'tab-content', 'data-tab-content': 'payments', id: 'student-tab-panel-payments', role: 'tabpanel', 'aria-labelledby': 'student-tab-payments', hidden: true});
   paymentsContent.append(renderPaymentHistory(fees));
   
   tabContents.append(journeyContent, attendanceContent, performanceContent, paymentsContent);

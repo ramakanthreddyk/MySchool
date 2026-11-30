@@ -57140,7 +57140,8 @@
       "action": "list",
       "roles": [
         "academic_head",
-        "teacher"
+        "teacher",
+        "owner"
       ],
       "scope": "same qualifying binding; INV-ACCESS; no cross-binding privilege composition",
       "independent_approval": false,
@@ -57153,7 +57154,8 @@
       "action": "view",
       "roles": [
         "academic_head",
-        "teacher"
+        "teacher",
+        "owner"
       ],
       "scope": "same qualifying binding; INV-ACCESS; no cross-binding privilege composition",
       "independent_approval": false,
@@ -57166,7 +57168,7 @@
       "action": "create",
       "roles": [
         "academic_head",
-        "teacher"
+        "owner"
       ],
       "scope": "same qualifying binding; INV-ACCESS; no cross-binding privilege composition",
       "independent_approval": false,
@@ -57179,7 +57181,7 @@
       "action": "edit",
       "roles": [
         "academic_head",
-        "teacher"
+        "owner"
       ],
       "scope": "same qualifying binding; INV-ACCESS; no cross-binding privilege composition",
       "independent_approval": false,
@@ -64576,7 +64578,7 @@
       "action": "activate",
       "roles": [
         "academic_head",
-        "teacher"
+        "owner"
       ],
       "scope": "same qualifying binding; INV-ACCESS; no cross-binding privilege composition",
       "independent_approval": false,
