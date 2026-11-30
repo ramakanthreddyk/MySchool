@@ -51,10 +51,13 @@ export async function loadSchoolDashboardData({client,tenantId,context,school,si
  return{school,students,grades,sections,enrolments,assignments,teachers,attendance,timetable,assessments};
 }
 
-/** Calculate attendance from owner-reported present and roster counts. */
-export function attendanceRate(sessions){
- const roster=sessions.reduce((total,session)=>total+session.roster_count,0);
- if(!roster)return null;
- const present=sessions.reduce((total,session)=>total+session.present_count,0);
- return{present,roster,percent:Math.round(present/roster*100)};
+/** Calculate today from expected active students, not only the classes that already have registers. */
+export function attendanceRate(value){
+ const sessions=responseItems(value),classes=Array.isArray(value?.classes)?value.classes:[];
+ const expected=classes.reduce((total,row)=>total+(row.student_count||0),0),registered=sessions.length;
+ const roster=sessions.reduce((total,session)=>total+Math.max(0,session.roster_count||0),0),present=sessions.reduce((total,session)=>total+Math.max(0,session.present_count||0),0);
+ const denominator=expected||roster;
+ if(!denominator)return null;
+ const submitted=sessions.filter(session=>['submitted','locked'].includes(session.status)).length;
+ return{present,roster:denominator,expected,registered,submitted,classes:classes.length,percent:Math.round(present/denominator*100)};
 }
