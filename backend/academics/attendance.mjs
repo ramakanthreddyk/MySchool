@@ -27,10 +27,13 @@ export async function attendanceList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);
  const school=id(query.get('schoolId')),section=id(query.get('sectionId')??undefined,{optional:true}),from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true}),limit=listLimit(query.get('limit')??undefined);
  const today=query.get('today')==='true';
- if([...query.keys()].some(k=>!['schoolId','sectionId','from','to','limit','today'].includes(k))||from&&to&&from>to||query.has('today')&&!['true','false'].includes(query.get('today'))||today&&(from||to))throw new AuthError('VALIDATION_FAILED',422);
+ if([...query.keys()].some(k=>!['schoolId','sectionId','from','to','limit','today','status','q','sort','order','offset'].includes(k))||from&&to&&from>to||query.has('today')&&!['true','false'].includes(query.get('today'))||today&&(from||to))throw new AuthError('VALIDATION_FAILED',422);
+ const status=query.has('status')?oneOf(query.get('status'),['draft','open','submitted','locked','cancelled']):null,search=(query.get('q')||'').trim(),sort=query.get('sort')||'date',order=query.get('order')||'desc',offsetValue=query.get('offset')||'0';
+ const columns={date:'s.local_date',class:'g.name',status:'s.status',students:'counts.roster_count'};
+ if(!search.isWellFormed()||[...search].length>100||/[\u0000-\u001f]/.test(search)||!Object.hasOwn(columns,sort)||!['asc','desc'].includes(order)||!/^\d{1,7}$/.test(offsetValue))throw new AuthError('VALIDATION_FAILED',422);
  staff(state,who,tenant,TABLE,'list',school);
  const teacherBinding=hasSchoolAcademicAuthority(state,tenant,who.user_id,school,false)?null:await activeTeacherBinding(c,tenant,state.who.membership_id,school);
- const rows=(await q(c,`SELECT s.*,p.school_id,x.name AS section_name,g.name AS grade_name,counts.*
+ const source=`
   FROM app.attendance_sessions s JOIN app.sections x ON x.tenant_id=s.tenant_id AND x.id=s.section_id JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id JOIN app.programmes p ON p.tenant_id=x.tenant_id AND p.id=x.programme_id
   CROSS JOIN LATERAL (SELECT count(r.id)::int AS roster_count,
    count(e.id) FILTER (WHERE e.code<>'unknown')::int AS marked_count,
@@ -46,7 +49,10 @@ export async function attendanceList(c,who,{token,tenant,query}){
    AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM app.teacher_assignments a WHERE a.tenant_id=s.tenant_id AND a.staff_binding_id=$7
     AND a.school_id=p.school_id AND a.academic_year_id=x.academic_year_id AND a.section_id=s.section_id AND a.status='active'
     AND a.starts_on<=s.local_date AND (a.ends_on IS NULL OR a.ends_on>=s.local_date)))
-  ORDER BY s.local_date DESC,x.name,s.id LIMIT $6`,[tenant,school,section,from,to,limit,teacherBinding,today])).rows;
+   AND ($9::text IS NULL OR s.status=$9) AND ($10='' OR position(lower($10) in lower(concat_ws(' ',g.name,x.name,s.kind)))>0) AND $6::integer>0`;
+ const values=[tenant,school,section,from,to,limit,teacherBinding,today,status,search,Number(offsetValue)];
+ const rows=(await q(c,`SELECT s.*,p.school_id,x.name AS section_name,g.name AS grade_name,counts.* ${source} ORDER BY ${columns[sort]} ${order.toUpperCase()} NULLS LAST,s.id ASC LIMIT $6 OFFSET $11`,values)).rows;
+ const total=(await q(c,`SELECT count(*)::int AS count ${source}`,values.slice(0,10))).rows[0].count;
  const generate=may(state,tenant,TABLE,'generate',school),selectedDay=from&&from===to?from:today?await schoolToday(c,tenant,school):null;
  // A register writer needs a minimal class picker without gaining access to the broader setup module.
  const classes=generate&&selectedDay?(await q(c,`SELECT x.id,x.name,g.name AS grade_name,y.label AS academic_year_label,
@@ -62,7 +68,7 @@ export async function attendanceList(c,who,{token,tenant,query}){
      AND a.school_id=p.school_id AND a.academic_year_id=x.academic_year_id AND a.section_id=x.id AND a.status='active'
      AND a.starts_on<=$3::date AND (a.ends_on IS NULL OR a.ends_on>=$3::date)))
    ORDER BY x.name,x.id LIMIT 1001`,[tenant,school,selectedDay,teacherBinding])).rows:[];
- return{data:rows.map(r=>({...sessionOut(r),roster_count:r.roster_count,marked_count:r.marked_count,present_count:r.present_count,absent_count:r.absent_count,late_count:r.late_count,authorised_leave_count:r.authorised_leave_count})),classes:classes.slice(0,1000).map(({grade_name,...item})=>({...item,class_label:classLabel(grade_name,item.name)})),classes_truncated:classes.length>1000,allowed_actions:{generate}};
+ return{data:rows.map(r=>({...sessionOut(r),roster_count:r.roster_count,marked_count:r.marked_count,present_count:r.present_count,absent_count:r.absent_count,late_count:r.late_count,authorised_leave_count:r.authorised_leave_count})),total,classes:classes.slice(0,1000).map(({grade_name,...item})=>({...item,class_label:classLabel(grade_name,item.name)})),classes_truncated:classes.length>1000,allowed_actions:{generate}};
 }
 
 /** Read one register with roster names, current marks, correction history and allowed next actions. */

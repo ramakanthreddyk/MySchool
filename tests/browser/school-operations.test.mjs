@@ -90,11 +90,12 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   const errors=[];
   async function signedPage(subject,viewport){
    const mobile=viewport.width<=680,context=await browser.newContext({viewport:mobile?desktop:viewport}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+   const responses=[];page.on('response',response=>{if(new URL(response.url()).pathname.includes('/assessments'))responses.push({status:response.status(),path:new URL(response.url()).pathname});});
    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:subject}})},body:''}));
    await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
    await openFixtureSchool(page,origin,seed.school);
    if(mobile)await page.setViewportSize(viewport);
-   return{context,page,root:page.getByRole('region',{name:'School operations for Placement school',exact:true})};
+   return{context,page,responses,root:page.getByRole('region',{name:'School operations for Placement school',exact:true})};
   }
   const desktop={width:1280,height:900},phone={width:360,height:800},staff=await signedPage('subject-one',desktop),reviewer=await signedPage('placement-reviewer',desktop);
   const attendanceArea=staff.root.getByRole('button',{name:/^Attendance/});
@@ -110,19 +111,19 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   assert.equal(await staff.root.getByLabel('Class / section',{exact:true}).count(),0);
   await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await staff.page.unroute(registerRoute);
   await staff.root.getByRole('button',{name:/^Attendance/}).click();
-  await staff.root.getByRole('button',{name:'Take attendance for Section',exact:true}).click();
+  await staff.root.getByRole('button',{name:'Take attendance for Grade / Section Section',exact:true}).click();
   await staff.root.getByLabel('Attendance for Placement fixture',{exact:true}).selectOption('present');await staff.root.getByRole('button',{name:/Save attendance$/}).click();
-  await staff.root.getByRole('button',{name:/Submit register$/}).click();await staff.root.getByText(/Submitted\. View the daily summary/).waitFor();
+  await staff.root.getByRole('button',{name:/Submit register$/}).click();await staff.root.getByText('Submitted. This register is read-only.',{exact:true}).waitFor();
 
   await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
   await staff.root.getByRole('button',{name:/^Assessments and results/}).click();
-  await staff.root.getByText('Create an assessment',{exact:true}).click();
+  await staff.root.getByRole('button',{name:'Create assessment',exact:true}).click();
   const assessment=staff.root.getByRole('form',{name:'Create an assessment',exact:true});
   const assessmentSection=assessment.getByLabel('Section',{exact:true});if(await assessmentSection.evaluate(element=>element.tagName==='SELECT'))await assessmentSection.selectOption(seed.section);else await assessmentSection.fill(seed.section);
   await assessment.getByLabel('Subject',{exact:true}).selectOption({label:'Mathematics'});
-  await assessment.getByLabel('Assessment title',{exact:true}).fill('Unit test 1');await assessment.getByLabel('Date',{exact:true}).fill(seed.today);assert.deepEqual(await assessment.evaluate(form=>[...form.elements].filter(input=>!input.validity.valid).map(input=>({name:input.getAttribute('aria-label')||input.name||input.type,value:input.value,message:input.validationMessage}))),[]);await assessment.getByRole('button',{name:'Create assessment',exact:true}).click();
-  try{await staff.root.getByLabel('Mark for Placement fixture',{exact:true}).waitFor({timeout:5000});}catch(error){throw new Error('Assessment create UI: '+await staff.root.getByRole('status').innerText()+'; view: '+(await staff.root.innerText()).slice(-1200),{cause:error});}
-  await staff.root.getByLabel('Grade/GPA for Placement fixture',{exact:true}).selectOption('A');
+  await assessment.getByLabel('Assessment title (optional)',{exact:true}).fill('Unit test 1');await assessment.getByLabel('Date',{exact:true}).fill(seed.today);assert.deepEqual(await assessment.evaluate(form=>[...form.elements].filter(input=>!input.validity.valid).map(input=>({name:input.getAttribute('aria-label')||input.name||input.type,value:input.value,message:input.validationMessage}))),[]);await assessment.getByRole('button',{name:'Create assessment',exact:true}).click();
+  try{await staff.root.getByLabel(/Mark for Placement fixture/).waitFor({timeout:5000});}catch(error){throw new Error('Assessment create UI: '+await staff.root.getByRole('status').innerText()+'; view: '+(await staff.root.innerText()).slice(-1200),{cause:error});}
+  await staff.root.getByLabel(/Grade\/GPA for Placement fixture/).selectOption('A');
     await staff.root.getByRole('button',{name:'Save results',exact:true}).click();
     await staff.page.getByRole('region',{name:'Notifications',exact:true}).getByText('Results saved.',{exact:true}).waitFor();
     await staff.root.getByRole('status').getByText('Assessment is current.',{exact:true}).waitFor();
@@ -130,11 +131,13 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   const saved=(await f.admin(db=>db.query('SELECT mark,grade_label FROM app.assessment_results WHERE assessment_id=$1',[assessmentId]))).rows;
   if(!saved.length||saved[0].mark!==null||saved[0].grade_label!=='A')throw new Error('Results entry UI did not persist grade-only input. '+await staff.root.getByRole('status').innerText()+' · '+(await staff.root.innerText()).slice(-1000));
   await reviewer.root.getByRole('button',{name:/^Assessments and results/}).click();
-  await reviewer.root.getByRole('button',{name:'Open Unit test 1',exact:true}).click();await reviewer.root.getByRole('button',{name:'Mark as reviewed',exact:true}).click();
-  await reviewer.root.getByRole('button',{name:'Publish results to families',exact:true}).click();await reviewer.root.getByText('Status: published',{exact:true}).waitFor();
+  await reviewer.root.getByRole('button',{name:/Open Unit test 1 for /}).click();await reviewer.root.getByRole('button',{name:'Mark as reviewed',exact:true}).click();
+  await reviewer.root.getByRole('button',{name:'Publish results to families',exact:true}).click();await reviewer.root.getByText('Published',{exact:true}).last().waitFor();
   // Generated by GitHub Copilot - Oct-31-2026
-  await staff.root.getByRole('button',{name:'Back to assessments',exact:true}).click();
-  await staff.root.getByRole('button',{name:'Open Unit test 1',exact:true}).click();
+  const backToAssessments=staff.root.getByRole('button',{name:'Back to assessments',exact:true});
+  if(await backToAssessments.isVisible())await backToAssessments.click();
+  try{await staff.root.getByRole('button',{name:/Open Unit test 1 for /}).click({timeout:10000});}
+  catch(error){throw new Error('Assessment return failed: '+error.message+'; URL: '+staff.page.url()+'; responses: '+JSON.stringify(staff.responses)+'; view: '+(await staff.root.innerText()).slice(-4000));}
   const correction=staff.root.getByRole('form',{name:'Correct a published result',exact:true});
   await correction.getByLabel('Student',{exact:true}).selectOption({index:1});
   await correction.getByLabel('Grade / GPA',{exact:true}).selectOption('B');

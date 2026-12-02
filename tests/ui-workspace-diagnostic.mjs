@@ -28,10 +28,12 @@ test('inspect isolated setup workspace after provider login',async()=>{
    assert.equal(new URL(page.url()).pathname,'/tenants/'+tenantA+'/admin/schools');
    assert.equal(await page.evaluate(()=>sessionStorage.getItem('myschool.pendingRoute')),null);
    if(label==='phone'){
-    assert.equal(await page.locator('.workspace-sidebar').isHidden(),true);
-    assert.equal(await page.locator('.workspace-mobile-nav').evaluate(el=>getComputedStyle(el).position),'static');
-    const positions=await page.evaluate(()=>({nav:document.querySelector('.workspace-mobile-nav').getBoundingClientRect().top,main:document.querySelector('.workspace-main').getBoundingClientRect().top}));
-    assert.ok(positions.nav<positions.main,'Mobile navigation appears before workspace content');
+    assert.equal(await page.locator('.workspace-sidebar').evaluate(el=>getComputedStyle(el).position),'fixed');
+    assert.notEqual(await page.locator('.workspace-sidebar').evaluate(el=>getComputedStyle(el).transform),'none');
+    assert.equal(await page.locator('.workspace-mobile-bar').isVisible(),true);
+    await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+    assert.equal(await page.locator('.workspace-nav').isVisible(),true);
+    await page.getByRole('button',{name:'Close navigation',exact:true}).click();
    }
    assert.equal(await page.locator('#setup > .ui-page-header').first().isHidden(),true);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

@@ -43,7 +43,8 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
    await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Other school',{exact:true}).waitFor();
    assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'0');
    await schoolPicker.selectOption(seed.schools[tenantA][0]);await page.waitForURL(new RegExp('school='+seed.schools[tenantA][0]));
-   const studentNav=page.locator(label==='desktop'?'.workspace-sidebar .workspace-nav-link':'.workspace-mobile-nav .quick-link').filter({hasText:'Students'});
+   if(label==='mobile')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   const studentNav=page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'Students'});
    await studentNav.waitFor();
    assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'1');
    if(label==='desktop')await page.screenshot({path:'planning/brain/evidence/dashboard-selected-desktop.png',fullPage:true});
@@ -51,7 +52,8 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
    await page.goto(origin+'/tenants/'+tenantA+'/workspace?school='+seed.schools[tenantA][0]);await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
    await schoolPicker.selectOption(restrictedSchool);await page.waitForURL(new RegExp('school='+restrictedSchool));
    await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Restricted school',{exact:true}).waitFor();
-   assert.equal(await page.locator(label==='desktop'?'.workspace-sidebar .workspace-nav-link':'.workspace-mobile-nav .quick-link').filter({hasText:'Students'}).count(),0);
+   if(label==='mobile')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   assert.equal(await page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'Students'}).count(),0);
    await schoolPicker.selectOption('');await page.waitForURL(new RegExp('/workspace$'));
    await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-description').getByText(/Partial/).waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);

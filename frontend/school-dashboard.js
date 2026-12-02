@@ -58,6 +58,7 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   const enrolments=row.enrolments.state==='ready'?responseItems(row.enrolments.value):null;
   const grades=row.grades.state==='ready'?new Map(responseItems(row.grades.value).map(grade=>[grade.id,grade.name])):new Map();
   const sessions=row.attendance.state==='ready'?responseItems(row.attendance.value):null;
+  const studentsPath=setupAllowed(context,'students','list',{school_id:row.school.id},true)?setupPath('students',tenantId,{schoolId:row.school.id}):null;
   const groups=new Map();
   for(const section of sections){
    const gradeName=grades.get(section.grade_id)||'Class name unavailable';
@@ -75,7 +76,8 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
     const sectionName=section.name||section.label||'Unnamed',sameName=(names.get(sectionName)||0)+1;
     names.set(sectionName,sameName);
     const item=make('li'),copy=make('div',null,{class:'dashboard-grade-section-name'});
-    copy.append(make('strong','Section '+sectionName));
+    const rosterPath=studentsPath&&uuid.test(section.id||'')?studentsPath+'?section_id='+encodeURIComponent(section.id):null;
+    copy.append(rosterPath?make('a','Section '+sectionName,{href:rosterPath,'aria-label':'View students in '+gradeName+' / Section '+sectionName}):make('strong','Section '+sectionName));
     if(sameName>1)copy.append(make('small','Another active section has this name.'));
     item.append(copy);
     if(enrolments){const count=new Set(enrolments.filter(enrolment=>enrolment.status==='active'&&enrolment.section_id===section.id).map(enrolment=>enrolment.student_id)).size;item.append(make('span',countLabel(count,'student','students'),{class:'dashboard-grade-students'}));}
@@ -125,10 +127,17 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
    if(hasScopedPermission(context,'assessments.enter-results',schoolId)||hasScopedPermission(context,'assessments.create',schoolId)){
      addAction('Enter marks',workspacePath(tenantId,{view:'staff',schoolId,panel:'assessments'}),'Exams',true);
    }
+   if(hasScopedPermission(context,'assessments.review',schoolId)||hasScopedPermission(context,'assessments.publish',schoolId)){
+     addAction('Review results',workspacePath(tenantId,{view:'staff',schoolId,panel:'assessments'}),'Check');
+   }
    if(hasScopedPermission(context,'teaching_assignments.list',schoolId)||hasScopedPermission(context,'timetable_slots.list',schoolId)){
      addAction('View timetable',workspacePath(tenantId,{view:'staff',schoolId,panel:'schedule'}),'Timetable');
    }
   }
+  const classesPath=setupPath('grades',tenantId,{schoolId});
+  if(classesPath&&setupAllowed(context,'grades','list',{school_id:schoolId}))addAction('Manage classes',classesPath,'Classes');
+  const staffPath=workspacePath(tenantId,{view:'users',schoolId});
+  if(staffPath&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===schoolId)&&b.permission_keys.includes('role_bindings.view')))addAction('Manage teachers',staffPath,'Staff');
   if(!links.childElementCount){quickActions.hidden=true;return;}
   quickActions.append(links);
  }
@@ -148,15 +157,26 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   }
   if(row.attendance.state==='ready'){
    const sessions=responseItems(row.attendance.value),open=sessions.filter(item=>item.status==='open');
-   addWork(open.length?'Attendance needs attention':'Attendance',open.length?open.length+' register'+(open.length===1?'':'s')+' still open today.':sessions.length?'All registers submitted':'No register today',workspacePath(tenantId,{view:'staff',schoolId:row.school.id,panel:'attendance'}),open.length?'Continue attendance':'Open attendance');
+   // Classes with enrolled students but no daily register yet are not "submitted"; say so explicitly.
+   const daily=new Set(sessions.filter(item=>item.kind==='daily'&&item.status!=='cancelled').map(item=>item.section_id));
+   const notTaken=(Array.isArray(row.attendance.value?.classes)?row.attendance.value.classes:[]).filter(item=>item.student_count>0&&!daily.has(item.id));
+   const parts=[];
+   if(open.length)parts.push(countLabel(open.length,'register','registers')+' still open');
+   if(notTaken.length)parts.push(countLabel(notTaken.length,'class has','classes have')+' no register yet ('+notTaken.slice(0,3).map(item=>item.class_label||item.name).join(', ')+(notTaken.length>3?', …':'')+')');
+   const attention=parts.length>0;
+   addWork(attention?'Attendance needs attention':'Attendance',attention?parts.join(' · ')+'.':sessions.length?'Every class register is submitted.':'No registers taken today.',workspacePath(tenantId,{view:'staff',schoolId:row.school.id,panel:'attendance'}),attention?'Take attendance':'Open attendance');
   }
   if(row.timetable.state==='ready'){
    const items=responseItems(row.timetable.value).slice(0,5),time=n=>Math.floor(n/60).toString().padStart(2,'0')+':'+(n%60).toString().padStart(2,'0');
    addWork('Today’s timetable',items.length?items.map(item=>time(item.start_minute)+' '+(item.section_name||'Class')+' · '+(item.subject_name||'Subject')).join('  /  '):'No active timetable slots',workspacePath(tenantId,{view:'staff',schoolId:row.school.id,panel:'schedule'}),'Open timetable');
   }
   if(row.assessments.state==='ready'){
-   const items=responseItems(row.assessments.value).filter(item=>item.status==='draft'),summary=items.length?items.slice(0,4).map(item=>(item.title||'Assessment')+' · '+(item.section_name||'Class')).join('  /  '):'No draft assessments';
-   addWork(items.length?'Marks entry':'Assessments',summary,hasScopedPermission(context,'assessments.enter-results',row.school.id)?workspacePath(tenantId,{view:'staff',schoolId:row.school.id,panel:'assessments'}):null,'Enter marks');
+   const all=responseItems(row.assessments.value),label=item=>(item.title||'Assessment')+' · '+(item.class_label||item.section_name||'Class');
+   const assessmentsPath=workspacePath(tenantId,{view:'staff',schoolId:row.school.id,panel:'assessments'});
+   const reviewed=all.filter(item=>item.status==='reviewed');
+   if(reviewed.length&&hasScopedPermission(context,'assessments.publish',row.school.id))addWork('Ready to publish',countLabel(reviewed.length,'assessment is','assessments are')+' reviewed and waiting to be published: '+reviewed.slice(0,3).map(label).join('; '),assessmentsPath,'Review results');
+   const items=all.filter(item=>item.status==='draft'),summary=items.length?countLabel(items.length,'draft assessment','draft assessments')+': '+items.slice(0,3).map(label).join('; '):'No draft assessments';
+   addWork(items.length?'Marks entry':'Assessments',summary,hasScopedPermission(context,'assessments.enter-results',row.school.id)||hasScopedPermission(context,'assessments.review',row.school.id)?assessmentsPath:null,'Enter marks');
   }
   if(list.childElementCount){section.append(list);detailPanels.append(section);}
  }
@@ -219,17 +239,17 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
     ['Classes','attendance',value=>({count:Array.isArray(value?.classes)?value.classes.length:new Set(responseItems(value).map(item=>item.section_id)).size,truncated:false}),'Classes','violet'],
     ['Attendance today','attendance',value=>{const rate=attendanceRate(value);return{count:rate?.percent||0,present:rate?.present||0,roster:rate?.roster||0,submitted:rate?.submitted||0,registered:rate?.registered||0,classes:rate?.classes||0,truncated:false};},'Attendance','orange'],
     ['Open registers','attendance',value=>({count:responseItems(value).filter(item=>item.status==='open').length,truncated:false}),'Clock','orange'],
-    ['Draft exams','assessments',value=>({count:responseItems(value).filter(item=>item.status==='draft').length,truncated:false}),'Exams','red']
+    ['Draft assessments','assessments',value=>({count:responseItems(value).filter(item=>item.status==='draft').length,truncated:false}),'Exams','red']
    ];
    const teacherView=rows.some(row=>row.assignments.state==='ready'&&row.assignments.value.assignment_scope==='teacher');
    const teacherDefinitions=[
     ['Assigned classes','assignments',value=>({count:new Set(responseItems(value).filter(item=>item.status==='active').map(item=>item.section_id)).size,truncated:responseItems(value).length===200}),'Classes','violet'],
     ['Timetable slots','timetable',value=>({count:responseItems(value).filter(item=>item.status==='active').length,truncated:responseItems(value).length===200}),'Timetable','blue'],
     ['Open registers','attendance',value=>({count:responseItems(value).filter(item=>item.status==='open').length,truncated:responseItems(value).length===200}),'Clock','orange'],
-    ['Draft exams','assessments',value=>({count:responseItems(value).filter(item=>item.status==='draft').length,truncated:responseItems(value).length===200}),'Exams','red']
+    ['Draft assessments','assessments',value=>({count:responseItems(value).filter(item=>item.status==='draft').length,truncated:responseItems(value).length===200}),'Exams','red']
    ];
    let denied=false,errors=false;
-   const schoolDefinitions=metricDefinitions.filter(([title])=>!selectedSchoolId||!['Open registers','Draft exams'].includes(title));
+   const schoolDefinitions=metricDefinitions.filter(([title])=>!selectedSchoolId||!['Open registers','Draft assessments'].includes(title));
    for(const [title,key,project,iconName,tone]of teacherView?teacherDefinitions:schoolDefinitions){
     const all=rowValues(key),ready=all.filter(item=>item.state==='ready');
     if(ready.length<all.length)denied||=all.some(item=>item.state==='denied');

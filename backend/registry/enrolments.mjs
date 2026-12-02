@@ -31,6 +31,8 @@ export async function enrolmentCommand(c,who,settings,args){
  if(previous){
   const receipt=decodeReceipt(previous,'enrolments',row);
   if(receipt.version!==row.version||row.status!==({approve:'approved',apply:'active',end:'ended'})[action])throw new AuthError('CONFLICT',409);
+  // A replay must not claim an active placement is current when its Student has since lost active status.
+  if(action==='apply'&&(await c.query('SELECT status FROM app.students WHERE tenant_id=$1 AND id=$2',[tenant,row.student_id])).rows[0]?.status!=='active')throw new AuthError('NOT_FOUND',404);
   return row;
  }
  if(row.version!==version)throw new AuthError('VERSION_MISMATCH',412);

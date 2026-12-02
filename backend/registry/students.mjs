@@ -41,10 +41,10 @@ function policy(){
  return ordinaryPolicy('registry.identity').profile;
 }
 export function studentQuery(tenant,params){
- validate(tenant);for(const key of params.keys())if(!['limit','cursor','q','status','school_id','academic_year_id','section_id'].includes(key)||params.getAll(key).length!==1)fail();
- const limit=params.has('limit')?Number(params.get('limit')):50,q=params.get('q')||'',status=params.get('status')||'',schoolId=params.get('school_id')||null,academicYearId=params.get('academic_year_id')||null,sectionId=params.get('section_id')||null;
- if(!Number.isInteger(limit)||limit<1||limit>100||!q.isWellFormed()||[...q].length>100||/[\u0000-\u001f\u007f]/u.test(q)||status&&!['prospect','active','inactive','alumni','merged'].includes(status)||params.has('school_id')&&!uuid.test(schoolId)||params.has('academic_year_id')&&!uuid.test(academicYearId)||params.has('section_id')&&!uuid.test(sectionId))fail();
- return{limit,q,status,schoolId,academicYearId,sectionId,cursor:params.get('cursor')};
+ validate(tenant);for(const key of params.keys())if(!['limit','cursor','q','status','school_id','academic_year_id','section_id','sort','order'].includes(key)||params.getAll(key).length!==1)fail();
+ const limit=params.has('limit')?Number(params.get('limit')):50,q=params.get('q')||'',status=params.get('status')||'',schoolId=params.get('school_id')||null,academicYearId=params.get('academic_year_id')||null,sectionId=params.get('section_id')||null,sort=params.get('sort')||'',order=params.get('order')||'asc';
+ if(!Number.isInteger(limit)||limit<1||limit>100||!q.isWellFormed()||[...q].length>100||/[\u0000-\u001f\u007f]/u.test(q)||status&&!['prospect','active','inactive','alumni','merged'].includes(status)||params.has('school_id')&&!uuid.test(schoolId)||params.has('academic_year_id')&&!uuid.test(academicYearId)||params.has('section_id')&&!uuid.test(sectionId)||sort&&!['name','student_number','status'].includes(sort)||!['asc','desc'].includes(order))fail();
+ return{limit,q,status,schoolId,academicYearId,sectionId,sort,order,cursor:params.get('cursor')};
 }
 export async function studentRead(c,who,{token,tenant,id,query}){
  validate(tenant,id);const state=await stateFor(c,who,token,tenant);
@@ -55,10 +55,28 @@ export async function studentRead(c,who,{token,tenant,id,query}){
  if(!allowed.length)fail(filter.schoolId?'NOT_FOUND':'FORBIDDEN',filter.schoolId?404:403);
  const privateSchools=allowed.filter(id=>can(state,'list',{tenant_id:tenant,school_id:id},true));
  if(filter.q&&!privateSchools.length)fail('FORBIDDEN',403);
- const fingerprint=hash(canonical({tenant,actor:state.who.membership_id,q:filter.q,status:filter.status,school:filter.schoolId,academicYear:filter.academicYearId,section:filter.sectionId,allowed,privateSchools})).toString('hex');let after=null;
+ const fingerprint=hash(canonical({tenant,actor:state.who.membership_id,q:filter.q,status:filter.status,school:filter.schoolId,academicYear:filter.academicYearId,section:filter.sectionId,sort:filter.sort,order:filter.order,allowed,privateSchools})).toString('hex');let after=null;
  if(filter.cursor!==null&&filter.cursor!==undefined){try{if(!filter.cursor||filter.cursor.length>1000||!/^[A-Za-z0-9_-]+$/.test(filter.cursor))throw Error();const cur=JSON.parse(Buffer.from(filter.cursor,'base64url').toString('utf8'));if(Object.keys(cur).length!==2||cur.f!==fingerprint||!uuid.test(cur.id))throw Error();after=cur.id;}catch{fail();}}
- const rows=(await c.query("SELECT to_jsonb(s) AS record FROM app.students s WHERE tenant_id=$1 AND school_id=ANY($2::uuid[]) AND ($3::uuid IS NULL OR id>$3) AND ($4='' OR status=$4) AND ($5='' OR school_id=ANY($6::uuid[]) AND (position(lower($5) in lower(local_reference))>0 OR position(lower($5) in lower(legal_name))>0 OR position(lower($5) in lower(coalesce(preferred_name,'')))>0)) AND (($7::uuid IS NULL AND $8::uuid IS NULL) OR EXISTS(SELECT 1 FROM app.enrolments e WHERE e.tenant_id=s.tenant_id AND e.student_id=s.id AND e.school_id=s.school_id AND e.status IN ('active','ended') AND ($7::uuid IS NULL OR e.academic_year_id=$7) AND ($8::uuid IS NULL OR e.section_id=$8))) ORDER BY id LIMIT $9",[tenant,allowed,after,filter.status,filter.q,privateSchools,filter.academicYearId||null,filter.sectionId||null,filter.limit+1])).rows.map(r=>r.record);
- const items=[];for(const row of rows.slice(0,filter.limit))items.push(await project(c,state,tenant,row,'list'));
+ const sort={name:"lower(coalesce(preferred_name,legal_name))",student_number:'lower(local_reference)',status:'status'}[filter.sort]||'id',direction=filter.order==='desc'?'DESC':'ASC',comparison=filter.order==='desc'?'<':'>';
+ const afterValue=after?(await c.query(`SELECT ${sort} AS value FROM app.students WHERE tenant_id=$1 AND id=$2`,[tenant,after])).rows[0]?.value:null;
+ const afterClause=after?(filter.sort?`AND ((${sort})${comparison}$9::text OR (${sort}=$9::text AND id${comparison}$10::uuid))`:'AND id'+comparison+'$9::uuid'):'';
+ const values=[tenant,allowed,filter.status,filter.q,privateSchools,filter.academicYearId||null,filter.sectionId||null,filter.limit+1,...(after?(filter.sort?[afterValue,after]:[after]):[])];
+ const rows=(await c.query(`SELECT (to_jsonb(s) || jsonb_build_object('_class_label',placement.class_label)) AS record FROM app.students s
+  LEFT JOIN LATERAL (
+   SELECT g.name || ' / Section ' || sec.name || ' · ' || y.label AS class_label
+   FROM app.enrolments e
+   JOIN app.sections sec ON sec.tenant_id=e.tenant_id AND sec.id=e.section_id
+   JOIN app.grades g ON g.tenant_id=sec.tenant_id AND g.id=sec.grade_id
+   JOIN app.academic_years y ON y.tenant_id=e.tenant_id AND y.id=e.academic_year_id
+   WHERE e.tenant_id=s.tenant_id AND e.student_id=s.id AND e.status='active'
+   ORDER BY e.effective_from DESC,e.id DESC LIMIT 1
+  ) placement ON true
+  WHERE tenant_id=$1 AND school_id=ANY($2::uuid[]) ${afterClause}
+   AND ($3='' OR status=$3)
+   AND ($4='' OR school_id=ANY($5::uuid[]) AND (position(lower($4) in lower(local_reference))>0 OR position(lower($4) in lower(legal_name))>0 OR position(lower($4) in lower(coalesce(preferred_name,'')))>0))
+   AND (($6::uuid IS NULL AND $7::uuid IS NULL) OR EXISTS(SELECT 1 FROM app.enrolments e WHERE e.tenant_id=s.tenant_id AND e.student_id=s.id AND e.school_id=s.school_id AND e.status IN ('active','ended') AND ($6::uuid IS NULL OR e.academic_year_id=$6) AND ($7::uuid IS NULL OR e.section_id=$7)))
+  ORDER BY ${sort} ${direction},id ${direction} LIMIT $8`,values)).rows.map(r=>r.record);
+ const items=[];for(const row of rows.slice(0,filter.limit)){const item=await project(c,state,tenant,row,'list');if(row._class_label)item._class_label=row._class_label;items.push(item);}
  return{items,next_cursor:rows.length>filter.limit?Buffer.from(JSON.stringify({f:fingerprint,id:items.at(-1).id})).toString('base64url'):null};
 }
 export async function studentWrite(c,who,settings,{token,tenant,action,id,body,key,version,correlationId}){

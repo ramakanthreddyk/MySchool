@@ -30,7 +30,7 @@ test('Reviewed school staff access works at desktop and phone widths over actual
    await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
    await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
    await page.locator('.school-flow-card').filter({has:page.getByRole('heading',{name:'Fixture school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
-    await page.getByRole('heading',{name:'Staff tools: Fixture school'}).waitFor();
+    await page.getByRole('heading',{name:'School tools: Fixture school'}).waitFor();
     assert.equal(await page.getByRole('region',{name:'School staff access'}).count(),0);
     await page.getByRole('button',{name:'Manage staff',exact:true}).click();
     await page.getByRole('heading',{name:'Staff management: Fixture school'}).waitFor();

@@ -1,6 +1,7 @@
 import {dom as make,pageHeader,actionButton} from './ui.js';
 import {setupPath} from './setup-routing.js';
 import {workspacePath} from './workspace-routing.js';
+import {setupAllowed} from './setup.js';
 
 /** Show the school records and authority gates needed before Teacher and Student work can begin. */
 export function mountSchoolReadiness({root,client,tenantId,school,context,isCurrent,onSessionEnded}){
@@ -40,16 +41,20 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   if(disposed||!isCurrent())return;
   controller?.abort();controller=new AbortController();const stamp=++revision,signal=controller.signal;
   refresh.disabled=true;status.textContent='Checking school readiness…';summaryCount.textContent='Checking readiness…';summaryHint.textContent='8 setup checks';progress.setAttribute('aria-valuenow','0');progressFill.style.width='0%';list.replaceChildren();readyCount=0;
+  /** Avoid requesting data that the current school scope cannot list. */
+  const canList=table=>setupAllowed(context,table,'list',{school_id:school.id});
+  /** Only request operational lists when the same scoped binding permits them. */
+  const canOperate=key=>!(context.scope_denials||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===school.id)&&b.permission_keys.includes(key))&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===school.id)&&b.permission_keys.includes(key));
   const tasks=[
-   ()=>client.setupView(tenantId,'schools',school.id),
-   ()=>client.setupList(tenantId,'academic_years',{school_id:school.id,limit:'25'},{signal}),
-   ()=>client.setupList(tenantId,'grades',{school_id:school.id,limit:'25'},{signal}),
-   ()=>client.setupList(tenantId,'sections',{school_id:school.id,limit:'25'},{signal}),
-   ()=>client.setupList(tenantId,'enrolments',{school_id:school.id,limit:'25'},{signal}),
-   ()=>client.employeeManagement(tenantId,school.id,{signal}),
-   ()=>client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}),
-   ()=>client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'25'},{signal}),
-   ()=>client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,limit:'25'},{signal})
+   ()=>setupAllowed(context,'schools','view',{school_id:school.id})?client.setupView(tenantId,'schools',school.id):Promise.resolve(null),
+   ()=>canList('academic_years')?client.setupList(tenantId,'academic_years',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canList('grades')?client.setupList(tenantId,'grades',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canList('sections')?client.setupList(tenantId,'sections',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canList('enrolments')?client.setupList(tenantId,'enrolments',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canOperate('role_bindings.view')?client.employeeManagement(tenantId,school.id,{signal}):Promise.resolve(null),
+   ()=>canOperate('teacher_subjects.list')?client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}):Promise.resolve(null),
+   ()=>canOperate('teaching_assignments.list')?client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canOperate('timetable_slots.list')?client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null)
   ];
   const checks=[];
   for(let i=0;i<tasks.length;i+=3){if(disposed||!isCurrent()||stamp!==revision)return;checks.push(...await Promise.allSettled(tasks.slice(i,i+3).map(task=>task())));}

@@ -1,4 +1,4 @@
-import {dom as make,formField as field,searchableTable as table,pageHeader,emptyState,actionButton,statusBadge,icon} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,actionButton,statusBadge,icon} from './ui.js';
 import {setupPath} from './setup-routing.js';
 
 /** Keep school calendar days readable without shifting them through the browser's time zone. */
@@ -7,6 +7,9 @@ function readableDay(value){return new Intl.DateTimeFormat(undefined,{dateStyle:
 /** Render the daily class overview and its register using the workspace's guarded request lifecycle. */
 export async function renderSchoolAttendance({root,client,tenantId,school,permissions,read,write,choose,isCurrent,today}){
  let revision=0,loadController,registers=[],classes=[],canGenerate=false;
+ const overviewState={};
+ const historyState={query:'',page:1,pageSize:10,sort:'date',order:'desc',from:'',to:'',section:'',status:''};
+ let historyMode=false;
  const day=make('input',null,{type:'date',required:true,max:today()});day.value=today();
  const filter=make('form',null,{class:'inline attendance-date','aria-label':'Choose attendance date'});
  filter.append(field('Date',day));
@@ -23,7 +26,23 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
  const list=make('div',null,{class:'attendance-content'});
  const heading=make('div',null,{class:'attendance-page-head'});
  heading.append(pageHeader({title:'Attendance',description:'Choose a date, then start or continue a class register.',level:4}),filter);
+ const historyButton=actionButton({label:'Register history',onClick:()=>{historyMode=true;loadHistory();}});
+ heading.append(historyButton);
  root.append(heading,list,help);
+
+ /** Show saved registers across dates without changing the daily register-generation workflow. */
+ async function loadHistory(){
+  const current=++revision;loadController?.abort();loadController=new AbortController();const signal=loadController.signal;
+  list.replaceChildren(make('p','Loading registers…',{role:'status'}));help.hidden=true;
+  const data=await read(parent=>client.phase1List(tenantId,'attendance_sessions',{schoolId:school.id,from:historyState.from,to:historyState.to,sectionId:historyState.section,status:historyState.status,q:historyState.query,sort:historyState.sort,order:historyState.order,limit:String(historyState.pageSize),offset:String((historyState.page-1)*historyState.pageSize)},{signal:AbortSignal.any([parent,signal])}));
+  if(!data||current!==revision||!isCurrent())return;
+  list.replaceChildren();
+  const filters=make('form',null,{class:'inline','aria-label':'Filter register history'}),from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',[{value:'',label:'All classes'},...classes],{required:false,value:historyState.section}),status=choose('Register status',[{value:'',label:'All statuses'},{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
+  from.value=historyState.from;to.value=historyState.to;filters.append(field('From',from),field('To',to),field('Class / section',section),field('Status',status),make('button','Apply filters',{type:'submit'}));
+  filters.addEventListener('submit',event=>{event.preventDefault();if(from.value&&to.value&&from.value>to.value){to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return;}Object.assign(historyState,{from:from.value,to:to.value,section:section.value,status:status.value,page:1});loadHistory();});
+  list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}),filters);
+  list.append(serverTable('Attendance registers',['Date','Class','Status','Students','Action'],data.data.map(row=>[row.local_date,row.class_label,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+row.class_label+' on '+row.local_date,onClick:()=>session(row.id)})]),{state:historyState,total:data.total,onChange:loadHistory,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
+ }
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
  async function load(){
@@ -49,7 +68,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    const openRegister=actionButton({label:'Open class register',iconName:'Attendance'});
    openRegister.type='submit';
    form.append(field('Class / section',section),openRegister,advanced);
-   list.append(make('div',null,{class:'attendance-form-wrapper'},form));
+   const wrapper=make('div',null,{class:'attendance-form-wrapper'});wrapper.append(form);list.append(wrapper);
    form.addEventListener('submit',event=>{event.preventDefault();if(form.reportValidity())openClass(section.value,kind.value);});
   }
   const daily=registers.filter(item=>item.kind==='daily'),classRows=daily.map(item=>({classId:item.section_id,name:item.class_label||item.section_name,record:item}));
@@ -59,7 +78,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    const record=row.record,open=record?.status==='open',action=record?actionButton({label:open?'Continue':'View register',iconName:open?'Attendance':'View',ariaLabel:(open?'Continue attendance for ':'View attendance for ')+row.name,variant:open?'primary':'secondary',onClick:()=>session(record.id)}):canGenerate&&row.studentCount>0?actionButton({label:'Take attendance',iconName:'Attendance',ariaLabel:'Take attendance for '+row.name,onClick:()=>openClass(row.classId)}):make('span',canGenerate?'No enrolled students':'—',{class:'attendance-no-action'});
    const state=make('span');state.append(statusBadge(record?.status||'not_taken'));if(open)state.append(make('small',Math.max(0,record.roster_count-record.marked_count)+' unmarked',{class:'attendance-unmarked'}));
    return[make('strong',row.name),state,record?.present_count??'—',record?.absent_count??'—',record?.late_count??'—',record?.authorised_leave_count??'—',record?.roster_count??row.studentCount??'—',action];
-  }),{rowHeader:true});overview.querySelector('table').classList.add('attendance-class-table');list.append(overview);}
+  }),{rowHeader:true,state:overviewState});overview.querySelector('table').classList.add('attendance-class-table');list.append(overview);}
   else if(canGenerate)list.append(emptyState({title:'No active classes for this date',description:'Choose a date within the current school year when your class assignment and student enrolments are active.',level:5}));
   else list.append(emptyState({title:'No attendance registers',description:'Choose another date or set up class enrolments.',level:5}));
   const lessons=registers.filter(item=>item.kind!=='daily');
@@ -87,7 +106,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   const got=await read(signal=>client.phase1View(tenantId,'attendance_sessions',id,{signal}));if(!got||current!==revision||!isCurrent())return;
   const s=got.record,etag=got.etag||'"'+s.version+'"',codes=[{value:'present',label:'Present'},{value:'absent',label:'Absent'},{value:'late',label:'Late'},{value:'authorised_leave',label:'Leave'}];
   const registerHead=make('div',null,{class:'attendance-register-head'});registerHead.append(make('h5',(s.class_label||s.section_name)+' · '+readableDay(s.local_date)),statusBadge(s.status));
-  list.replaceChildren(actionButton({label:'Back to classes',iconName:'ArrowLeft',onClick:load}),registerHead);
+  list.replaceChildren(actionButton({label:historyMode?'Back to register history':'Back to classes',iconName:'ArrowLeft',onClick:()=>historyMode?loadHistory():load()}),registerHead);
   const summary=make('div');summary.append(totals(s.roster.map(row=>row.entry?.code)));list.append(summary);
   if(!s.roster.length){list.append(emptyState({title:'No students in this register',description:'Students must have an active enrolment in this class for the selected date.',level:5}));return;}
   const saved=s.roster.every(row=>row.entry&&row.entry.code!=='unknown');

@@ -66,10 +66,14 @@ test('Student paging and detail never expose another school/tenant, and invalid 
   });
   const page=await(await call(f,session,'?limit=2')).json();assert.equal(page.items.length,2);assert.ok(page.next_cursor);assert.ok(page.items.every(r=>ids.ids.includes(r.id)));
   const next=await(await call(f,session,'?limit=2&cursor='+page.next_cursor)).json();assert.equal(next.items.length,1);
+  const sorted=await(await call(f,session,'?limit=2&sort=student_number&order=desc')).json();
+  assert.deepEqual(sorted.items.map(r=>r.local_reference),['PAGE-2','PAGE-1']);
+  const sortedNext=await(await call(f,session,'?limit=2&sort=student_number&order=desc&cursor='+sorted.next_cursor)).json();
+  assert.equal(sortedNext.items[0].local_reference,'PAGE-0');
   assert.equal((await call(f,session,'?status=active&cursor='+page.next_cursor)).status,422);
   assert.equal((await call(f,session,'/'+ids.other)).status,404);assert.equal((await call(f,session,'?school_id='+s.schools[tenantA][1])).status,404);
   assert.equal((await call(f,session,'',{tenant:tenantB})).status,404);
-  for(const query of ['?limit=101','?limit=1&limit=2','?status=invalid','?school_id=bad','?unexpected=1'])assert.equal((await call(f,session,query)).status,422);
+  for(const query of ['?limit=101','?limit=1&limit=2','?status=invalid','?school_id=bad','?sort=unsafe','?order=sideways','?unexpected=1'])assert.equal((await call(f,session,query)).status,422);
  }finally{await f.close();}
 });
 test('Student privacy policy, types, quotas and verified authority guards reject unsafe identity edits',async()=>{

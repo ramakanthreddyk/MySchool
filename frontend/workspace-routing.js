@@ -10,7 +10,7 @@ export function workspaceRoute(pathname){
 export function workspacePath(tenantId,{view='dashboard',schoolId=null,panel=null}={}){
  /** Accept only canonical UUID route identifiers. */
  const isUuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
- if(!isUuid(tenantId)||!['dashboard','staff','users'].includes(view)||view!=='dashboard'&&!isUuid(schoolId)||view==='dashboard'&&schoolId!==null&&!isUuid(schoolId)||panel!==null&&!['schedule','attendance','assessments','fees','payments'].includes(panel)||panel!==null&&view!=='staff')return null;
+ if(!isUuid(tenantId)||!['dashboard','staff','users'].includes(view)||view!=='dashboard'&&!isUuid(schoolId)||view==='dashboard'&&schoolId!==null&&!isUuid(schoolId)||panel!==null&&!['schedule','attendance','assessments','fees','payments','analysis'].includes(panel)||panel!==null&&view!=='staff')return null;
  const base='/tenants/'+encodeURIComponent(tenantId)+'/workspace';
  if(view==='dashboard')return base+(schoolId?'?school='+encodeURIComponent(schoolId):'');
  const path=base+'/staff/'+encodeURIComponent(schoolId)+(view==='users'?'/users':'');

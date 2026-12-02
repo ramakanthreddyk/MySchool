@@ -81,7 +81,7 @@ async function relation(c,tenant,table,row,{original=null,validate=true}={}){
   ]);
   const s=student.rows[0],p=programme.rows[0],y=year.rows[0],x=section.rows[0];
   if(!s||!p||!y||!x||s.school_id!==row.school_id||p.school_id!==row.school_id||y.school_id!==row.school_id||x.school_id!==row.school_id||x.programme_id!==row.programme_id||x.academic_year_id!==row.academic_year_id)throw new AuthError('NOT_FOUND',404);
-  if(validate&&(s.merged_into_id||!['prospect','active'].includes(s.status)||p.status!=='active'||y.status!=='active'||!['draft','active'].includes(x.status)||row.effective_from<y.starts_on||row.effective_from>y.ends_on||row.effective_to&&row.effective_to>y.ends_on||row.effective_to&&row.effective_to<row.effective_from))throw new AuthError('VALIDATION_FAILED',422);
+  if(validate&&(s.merged_into_id||!['prospect','active','inactive'].includes(s.status)||p.status!=='active'||y.status!=='active'||!['draft','active'].includes(x.status)||row.effective_from<y.starts_on||row.effective_from>y.ends_on||row.effective_to&&row.effective_to>y.ends_on||row.effective_to&&row.effective_to<row.effective_from))throw new AuthError('VALIDATION_FAILED',422);
   return resourceFor(tenant,table,row);
  }
  if(table==='terms'){
@@ -171,6 +171,14 @@ export async function setupWrite(c,who,settings,{token,tenant,table,action,id,bo
  }
  if(table==='schools'&&row&&body.calendar_timezone&&body.calendar_timezone!==row.calendar_timezone&&(await c.query("SELECT 1 FROM app.academic_years WHERE tenant_id=$1 AND school_id=$2 AND status<>'draft' LIMIT 1",[tenant,row.id])).rows.length)throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);
  const before=row?.version||0,fields=Object.keys(body);
+ if(table==='enrolments'&&action==='create'){
+  const overlap=(await c.query(`SELECT 1 FROM app.enrolments
+   WHERE tenant_id=$1 AND student_id=$2 AND status IN ('approved','scheduled','active')
+    AND daterange(effective_from,COALESCE(effective_to,'infinity'::date),'[]')
+     && daterange($3::date,COALESCE($4::date,'infinity'::date),'[]')
+   LIMIT 1 FOR UPDATE`,[tenant,body.student_id,body.effective_from,body.effective_to||null])).rows.length;
+  if(overlap)throw new AuthError('CONFLICT',409);
+ }
  // Treat an unchanged PATCH as an accepted command without an owner version,
  // audit or event. Retry receipt still persists to resolve unknown outcomes.
  const changed=action==='create'||fields.some(k=>row[k]!==body[k]);

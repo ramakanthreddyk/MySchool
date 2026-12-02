@@ -31,44 +31,64 @@ export function dom(tag,text,attributes={}){
  return uiElement(tag,{text,attributes:attrs});
 }
 
-/** Create a small decorative line icon for navigation and workflow actions. */
+/** Circle as a path segment, so every icon can be expressed as a list of path strings. */
+const circle=(cx,cy,r)=>`M${cx-r} ${cy}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
+/** Rounded rectangle as a path segment. */
+const rect=(x,y,w,h,r=0)=>r?`M${x+r} ${y}h${w-2*r}a${r} ${r} 0 0 1 ${r} ${r}v${h-2*r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w-2*r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h-2*r)}a${r} ${r} 0 0 1 ${r} ${-r}z`:`M${x} ${y}h${w}v${h}h${-w}z`;
+// One line-icon family for the whole product: outlines derived from Lucide (ISC licence, lucide.dev), 24px grid, 2px stroke.
+// Each entry is a list of independent paths so relative commands inside one shape never depend on another shape.
+const ICONS={
+ Dashboard:[rect(3,3,7,9,1),rect(14,3,7,5,1),rect(14,12,7,9,1),rect(3,16,7,5,1)],
+ Students:['M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z','M22 10v6','M6 12.5V16a6 3 0 0 0 12 0v-3.5'],
+ Staff:['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',circle(9,7,4),'M22 21v-2a4 4 0 0 0-3-3.87','M16 3.13a4 4 0 0 1 0 7.75'],
+ Classes:['M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z','M22 17.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65','M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65'],
+ Subjects:['M12 7v14','M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'],
+ Attendance:['M8 2v4','M16 2v4',rect(3,4,18,18,2),'M3 10h18','M9 16l2 2 4-4'],
+ Exams:[rect(8,2,8,4,1),'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2','M9 14l2 2 4-4'],
+ Timetable:['M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5','M16 2v4','M8 2v4','M3 10h5','M17.5 17.5L16 16.3V14',circle(16,16,6)],
+ Calendar:['M8 2v4','M16 2v4',rect(3,4,18,18,2),'M3 10h18'],
+ Settings:['M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',circle(12,12,3)],
+ Schools:['M14 22v-4a2 2 0 1 0-4 0v4','M18 10l3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10','M18 5v17','M4 6l7.106-3.553a2 2 0 0 1 1.788 0L20 6','M6 5v17',circle(12,9,2)],
+ Enrolments:['M3 17l2 2 4-4','M3 7l2 2 4-4','M13 6h8','M13 12h8','M13 18h8'],
+ Guardians:['M18 21a8 8 0 0 0-16 0',circle(10,8,5),'M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3'],
+ Fees:['M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1','M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'],
+ Payments:[rect(2,5,20,14,2),'M2 10h20'],
+ Analysis:['M3 3v16a2 2 0 0 0 2 2h16','M18 17V9','M13 17V5','M8 17v-3'],
+ Tools:[rect(2,7,20,14,2),'M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'],
+ Family:['M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8','M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+ ArrowRight:['M5 12h14','M12 5l7 7-7 7'],
+ ArrowLeft:['M12 19l-7-7 7-7','M19 12H5'],
+ ChevronDown:['M6 9l6 6 6-6'],
+ ChevronRight:['M9 18l6-6-6-6'],
+ ChevronsUpDown:['M7 15l5 5 5-5','M7 9l5-5 5 5'],
+ PanelLeft:[rect(3,3,18,18,2),'M9 3v18'],
+ Menu:['M4 6h16','M4 12h16','M4 18h16'],
+ View:['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0',circle(12,12,3)],
+ Edit:['M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z','M15 5l4 4'],
+ Activate:['M20 6L9 17l-5-5'],
+ Check:['M20 6L9 17l-5-5'],
+ Clock:[circle(12,12,10),'M12 6v6l4 2'],
+ Alert:['M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],
+ Draft:['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z','M14 2v4a2 2 0 0 0 2 2h4','M10 9H8','M16 13H8','M16 17H8'],
+ Search:[circle(11,11,8),'M21 21l-4.3-4.3'],
+ Download:['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4','M7 10l5 5 5-5','M12 15V3'],
+ Print:['M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2','M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6',rect(6,14,12,8,1)],
+ Undo:['M9 14L4 9l5-5','M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11'],
+ Receipt:['M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z','M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8','M12 17.5v-11'],
+ Close:['M18 6L6 18','M6 6l12 12'],
+ Plus:['M5 12h14','M12 5v14'],
+ SortUp:['M8 15l4-4 4 4'],
+ SortDown:['M8 9l4 4 4-4'],
+ Sort:['M8 9l4-4 4 4','M8 15l4 4 4-4'],
+ default:['M4 6h16','M4 12h16','M4 18h16']
+};
+
+/** Create a decorative line icon from the shared set; unknown names fall back to a neutral glyph. */
 export function icon(name){
- const paths={
-  Dashboard:'M3 3h8v8H3z M13 3h8v5h-8z M13 10h8v11h-8z M3 13h8v8H3z',
-  Students:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75',
-  Staff:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M19 8v6 M16 11h6',
-  Classes:'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21z M4 4v17 M8 7h8 M8 11h8',
-  Attendance:'M8 2v4 M16 2v4 M3 9h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8 15l3 3 5-6',
-  Exams:'M7 3h10l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M17 3v5h4 M9 12h8 M9 16h5',
-  Timetable:'M8 2v4 M16 2v4 M3 9h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8 13h3 M8 17h5',
-  Settings:'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.8 1.8-.06-.06A1.7 1.7 0 0 0 16 18.4a1.7 1.7 0 0 0-1 1.56V20H9v-.04A1.7 1.7 0 0 0 8 18.4a1.7 1.7 0 0 0-1.94.34l-.06.06-1.8-1.8.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3v-4h.04A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.94L4.2 7l1.8-1.8.06.06A1.7 1.7 0 0 0 8 5.6a1.7 1.7 0 0 0 1-1.56V4h6v.04A1.7 1.7 0 0 0 16 5.6a1.7 1.7 0 0 0 1.94-.34L18 5.2 19.8 7l-.06.06A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.56 1H21v4h-.04A1.7 1.7 0 0 0 19.4 15z',
-  Schools:'M3 21V7l9-4 9 4v14 M3 21h18 M7 10h2 M15 10h2 M7 14h2 M15 14h2 M10 21v-5h4v5',
-  Enrolments:'M4 5h16 M4 10h16 M4 15h10 M16 18l2 2 4-5',
-  Guardians:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 8 0 0 1 16 0v2 M4 21h16',
-  Fees:'M3 6h18v13H3z M3 10h18 M7 15h3',
-  Payments:'M3 6h18v13H3z M3 10h18 M15 15l2 2 3-4',
-  Family:'M3 21v-7l9-7 9 7v7 M9 21v-6h6v6 M3 21h18',
-  ArrowRight:'M4 12h16 M14 6l6 6-6 6',
-  ArrowLeft:'M20 12H4 M10 6l-6 6 6 6',
-  View:'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
-  Edit:'M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3 M14.5 7.5l2 2',
-  Activate:'M5 12l4 4L19 6',
-  Check:'M5 12l4 4L19 6',
-  Clock:'M12 7v5l3 2 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
-  Alert:'M12 3l9 17H3L12 3z M12 9v4 M12 17h.01',
-  Draft:'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',
-  Search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M21 21l-4.35-4.35',
-  Download:'M12 3v12 M7 10l5 5 5-5 M4 21h16',
-  Print:'M6 9V3h12v6 M6 18H4v-7h16v7h-2 M6 14h12v7H6z',
-  Undo:'M9 14L4 9l5-5 M4 9h11a5 5 0 0 1 0 10h-3',
-  Receipt:'M6 2h12v20l-3-2-3 2-3-2-3 2z M9 7h6 M9 11h6 M9 15h4',
-  Close:'M6 6l12 12 M18 6L6 18',
-  Plus:'M12 5v14 M5 12h14',
-  default:'M4 7h16 M4 12h16 M4 17h16'
- };
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
- svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.classList.add('ui-icon');
- const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',paths[name]||paths.default);svg.append(path);return svg;
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');svg.classList.add('ui-icon');
+ for(const d of ICONS[name]||ICONS.default){const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);svg.append(path);}
+ return svg;
 }
 
 export function pageHeader({title,description,kicker,level=2,className=''}={}){
@@ -119,9 +139,6 @@ export function dataTable(caption,headers,rows,{mobileCards=true,rowHeader=false
  return table;
 }
 
-/** Rows at or below this count are short enough to scan without a search box. */
-const SEARCH_MIN_ROWS=6;
-
 /** Rows shown per page in shared tables; keeps long lists short without a second fetch. */
 const TABLE_PAGE_SIZE=10;
 
@@ -132,42 +149,93 @@ const TABLE_PAGE_SIZE=10;
 export function searchableTable(caption,headers,rows,options={}){
  const wrap=dom('div',null,{class:'table-tools'});
  const table=dataTable(caption,headers,rows,options);
- const body=table.tBodies[0],rowElements=[...body.rows],texts=rowElements.map(row=>row.textContent.toLowerCase());
+ const body=table.tBodies[0],rowElements=[...body.rows],texts=new Map(rowElements.map(row=>[row,row.textContent.toLowerCase()]));
  const total=rowElements.length,noMatch=dom('tr',null,{hidden:true,class:'table-no-match-row'});
  noMatch.append(dom('td','No rows match this search.',{colspan:headers.length,class:'table-no-match'}));
  body.append(noMatch);
- const label=`Search ${caption.toLowerCase()}`;
+ const label=`Search loaded ${caption.toLowerCase()}`;
  const input=dom('input',null,{type:'search',maxlength:100,placeholder:label,'aria-label':label,autocomplete:'off'});
+ const saved=options.state||{};input.value=saved.query||'';
  const count=dom('p',null,{class:'table-count',role:'status','aria-live':'polite'});
  const bar=dom('div',null,{class:'table-bar'});
  bar.append(dom('label',null,{class:'table-search'}),count);
  bar.querySelector('label').append(input);
- let page=1;
+ let page=saved.page||1,pageSize=saved.pageSize||TABLE_PAGE_SIZE,sortIndex=saved.sortIndex??options.sortColumn??-1,sortDirection=saved.sortDirection??options.sortDirection??'none';
+ const sizeLabel=dom('label','Rows per page',{class:'table-page-size'}),sizeSelect=dom('select',null,{'aria-label':'Rows per page for '+caption});
+ for(const size of [10,25,50])sizeSelect.append(dom('option',String(size),{value:String(size)}));sizeSelect.value=String(pageSize);
+ sizeSelect.addEventListener('change',()=>{pageSize=Number(sizeSelect.value);page=1;apply();});sizeLabel.append(sizeSelect);
  const pager=pagination({label:caption,onPrevious:()=>{page--;apply();},onNext:()=>{page++;apply();}});
  pager.hidden=true;
+ const sortButtons=headers.map((label,index)=>{
+  const th=table.tHead.rows[0].cells[index],button=dom('button',null,{type:'button',class:'ui-table-sort','aria-label':'Sort by '+label});
+  button.append(dom('span',label),icon('Sort'));
+  button.addEventListener('click',()=>{
+   if(sortIndex!==index){sortIndex=index;sortDirection='ascending';}
+   else sortDirection=sortDirection==='ascending'?'descending':sortDirection==='descending'?'none':'ascending';
+   page=1;syncSort();apply();
+  });
+  if(rowElements.length<2||options.sortable===false||rowElements.some(row=>row.cells[index]?.querySelector('input,select,button,a,details'))) return null;
+  th.replaceChildren(button);return button;
+ });
+ /** Keep one accessible sort state in the header and DOM order in the table body. */
+ function syncSort(){
+  sortButtons.forEach((button,index)=>{if(button)table.tHead.rows[0].cells[index].setAttribute('aria-sort',sortIndex===index?sortDirection:'none');});
+ }
+ /** Sort plain-text columns only; controls and rich row actions retain their original order. */
+ function orderedRows(matches){
+  if(sortDirection==='none'||sortIndex<0)return matches;
+  return [...matches].sort((a,b)=>{
+   const aCell=a.cells[sortIndex],bCell=b.cells[sortIndex];
+   if(aCell?.querySelector('input,select,button,a,details')||bCell?.querySelector('input,select,button,a,details'))return 0;
+   const av=aCell.textContent.trim(),bv=bCell.textContent.trim();
+   const aNumber=Number(av.replaceAll(',','')),bNumber=Number(bv.replaceAll(',',''));
+   const result=av!==''&&bv!==''&&Number.isFinite(aNumber)&&Number.isFinite(bNumber)?aNumber-bNumber:av.localeCompare(bv,undefined,{numeric:true,sensitivity:'base'});
+   return sortDirection==='ascending'?result:-result;
+  });
+ }
  /** Filter by search text, then show only the current page of matches. */
  function apply(){
   const query=input.value.trim().toLowerCase();
-  const matches=rowElements.filter((row,index)=>!query||texts[index].includes(query));
-  const pages=Math.max(1,Math.ceil(matches.length/TABLE_PAGE_SIZE));
+  const matches=orderedRows(rowElements.filter(row=>!query||(texts.get(row)||'').includes(query)));
+  const pages=Math.max(1,Math.ceil(matches.length/pageSize));
   page=Math.min(Math.max(page,1),pages);
-  const start=(page-1)*TABLE_PAGE_SIZE,visible=new Set(matches.slice(start,start+TABLE_PAGE_SIZE));
+  Object.assign(saved,{query:input.value,page,pageSize,sortIndex,sortDirection});
+  const start=(page-1)*pageSize,visible=new Set(matches.slice(start,start+pageSize));
+  if(sortDirection!=='none')for(const row of matches)body.append(row);
+  body.append(noMatch);
   rowElements.forEach(row=>{row.hidden=!visible.has(row);});
   noMatch.hidden=matches.length>0||total===0;
   const from=matches.length?start+1:0,to=start+visible.size;
-  count.textContent=query?`Showing ${from}–${to} of ${matches.length} matching (${total} total)`:matches.length?`Showing ${from}–${to} of ${total}`:`0 rows`;
-  pager.hidden=matches.length<=TABLE_PAGE_SIZE;
+  count.textContent=query?`Showing ${from}–${to} of ${matches.length} matching (${total} loaded)`:matches.length?`Showing ${from}–${to} of ${total} loaded`:`0 rows`;
+  pager.hidden=matches.length<=pageSize;
   pager.querySelector('.ui-pagination-status').textContent=`Page ${page} of ${pages}`;
   pager.querySelectorAll('button')[0].disabled=page<=1;
   pager.querySelectorAll('button')[1].disabled=page>=pages;
  }
  input.addEventListener('input',()=>{page=1;apply();});
- if(total>SEARCH_MIN_ROWS)wrap.append(bar);
- else count.textContent=`${total} ${total===1?'row':'rows'}`;
+ bar.append(sizeLabel);
+ wrap.append(bar);
  // The scroll box keeps long tables inside the panel while the header stays visible.
  const scroll=dom('div',null,{class:'table-scroll'});scroll.append(table);wrap.append(scroll,pager);
+ syncSort();
  apply();
  return wrap;
+}
+
+/** Render one page of an authorized server-backed table; the owner fetches and scopes every page. */
+export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[]}={}){
+ const wrap=dom('div',null,{class:'table-tools'}),form=dom('form',null,{class:'table-bar','aria-label':'Filter '+caption});
+ const search=dom('input',null,{type:'search',maxlength:100,placeholder:'Search '+caption.toLowerCase(),'aria-label':'Search '+caption.toLowerCase()});search.value=state.query||'';
+ const sort=dom('select',null,{'aria-label':'Sort '+caption});for(const item of sortOptions)sort.append(dom('option',item.label,{value:item.value}));sort.value=state.sort;
+ const order=dom('select',null,{'aria-label':'Sort direction'});order.append(dom('option','Ascending',{value:'asc'}),dom('option','Descending',{value:'desc'}));order.value=state.order;
+ const size=dom('select',null,{'aria-label':'Rows per page for '+caption});for(const n of [10,25,50])size.append(dom('option',String(n),{value:String(n)}));size.value=String(state.pageSize);
+ const submit=dom('button','Search',{type:'submit'});form.append(search,sort,order,size,submit);
+ form.addEventListener('submit',event=>{event.preventDefault();Object.assign(state,{query:search.value.trim(),sort:sort.value,order:order.value,pageSize:Number(size.value),page:1});onChange();});
+ for(const control of [sort,order,size])control.addEventListener('change',()=>form.requestSubmit());
+ const scroll=dom('div',null,{class:'table-scroll table-scroll--remote'});scroll.append(dataTable(caption,headers,rows));
+ const count=dom('p',total?`Showing ${(state.page-1)*state.pageSize+1}–${Math.min(state.page*state.pageSize,total)} of ${total}`:'No matching records',{class:'table-count',role:'status'});
+ const pager=pagination({page:state.page,hasPrevious:state.page>1,hasNext:state.page*state.pageSize<total,label:caption,onPrevious:()=>{state.page--;onChange();},onNext:()=>{state.page++;onChange();}});
+ wrap.append(form,count,scroll,pager);return wrap;
 }
 
 export function emptyState({title='No records yet',description,action,level=4,iconName}={}){
@@ -320,7 +388,7 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  }
  form.append(result);
  let busy=false;
- const refreshClear=()=>{clear.hidden=!(search.value||select.value||query||status||additional.some(item=>item.control.value));};
+ const refreshClear=()=>{clear.hidden=!(search.value||select.value||query||status||additional.some(item=>item.key!=='page_size'&&item.key!=='order'&&item.control.value));};
  search.addEventListener('input',refreshClear);
  // A status change applies at once; typed search still waits for Enter or Search.
  select.addEventListener('change',()=>{refreshClear();if(!busy)form.requestSubmit();});
@@ -332,5 +400,5 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  }
  form.addEventListener('submit',event=>{event.preventDefault();run(()=>onApply?.({q:searchDisabled?'':search.value.trim(),status:statuses.length?select.value:'',...Object.fromEntries(additional.map(item=>[item.key,item.control.value]))}));});
  clear.addEventListener('click',()=>run(()=>onClear?.()));
- return{element:form,focus:()=>{if(searchDisabled&&statuses.length)select.focus();else if(searchDisabled)apply.focus();else search.focus();},updateResults:({page=1,hasPagination=false})=>{result.textContent=hasPagination?`Page ${page}`:'';}};
+ return{element:form,focus:()=>{if(searchDisabled&&statuses.length)select.focus();else if(searchDisabled)apply.focus();else search.focus();},updateResults:({count=0,page=1,hasPagination=false})=>{result.textContent=`${count} ${count===1?'record':'records'}${hasPagination?` on page ${page}`:''}`;}};
 }

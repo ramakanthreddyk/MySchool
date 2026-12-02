@@ -1,6 +1,6 @@
 import {renderSchoolAttendance} from './school-attendance.js';
 import {notify} from './ui-feedback.js';
-import {dom as make,formField as field,searchableTable as table,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge} from './ui.js';
 import {responseItems} from './school-dashboard-data.js';
 import {renderTimetableAdmin} from './timetable-admin.js';
 import {summariseResults} from './analysis-results.js';
@@ -120,10 +120,10 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   try{
   const [sections,years,grades,students,enrolments]=await Promise.all([list('sections'),list('academic_years'),list('grades'),list('students'),list('enrolments')]);
    if(!current(stamp))return null;
-  const gradeNames=new Map((grades||[]).map(g=>[g.id,g.name]));
+  const gradeNames=new Map((grades||[]).map(g=>[g.id,g.name])),yearNames=new Map((years||[]).map(y=>[y.id,y.label]));
   refs={
   // Full "Class 6 / Section A" label matches the Enrolments and setup displays.
-  sections:sections&&sections.map(s=>{const class_label=gradeNames.get(s.grade_id)?`${gradeNames.get(s.grade_id)} / Section ${s.name}`:`Section ${s.name}`;return {value:s.id,label:class_label,section_name:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label};}),
+  sections:sections&&sections.map(s=>{const class_label=gradeNames.get(s.grade_id)?`${gradeNames.get(s.grade_id)} / Section ${s.name}`:`Section ${s.name}`;return {value:s.id,label:`${class_label} · ${yearNames.get(s.academic_year_id)||'Academic year unavailable'}`,section_name:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label};}),
    years:years&&years.map(y=>({value:y.id,label:y.label,status:y.status,starts_on:y.starts_on})),
    grades:grades&&grades.map(g=>({value:g.id,label:g.name})),
    students:students&&students.filter(s=>s.status!=='merged').map(s=>({
@@ -142,7 +142,8 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  const refHelp=()=>make('p','Some school lists are not available to your role; ask an administrator for the reference.',{class:'note',id:'ref-help-'+school.id});
 
  /** Open one area; the hub is hidden so only the active area's controls are on screen. */
- function open(id){if(disposed)return;++generation;attempt=null;retry.hidden=true;tab=id;hub.hidden=true;back.hidden=false;show();}
+ // A work area opened from the sidebar is its own page; the sidebar and breadcrumb replace the hub's back button.
+ function open(id){if(disposed)return;++generation;attempt=null;retry.hidden=true;tab=id;hub.hidden=true;back.hidden=initialArea===id;show();}
  /** Return to the area hub, clear the area's records from view and restore focus to its card. */
  function showHub(){if(disposed)return;const was=tab;++generation;renderPending=false;readsPending=0;attempt=null;retry.hidden=true;tab=null;refs=null;view.replaceChildren();view.removeAttribute('aria-busy');status.textContent='';hub.hidden=false;back.hidden=true;hub.querySelector(`[data-area="${was}"]`)?.focus();}
  /**
@@ -262,32 +263,38 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
 
  /* ---------- assessments ---------- */
  async function renderAssessments(){
+  const tableState={query:'',page:1,pageSize:10,sort:'date',order:'desc'};
+  let listRevision=0;
   const state=choose('Status',[{value:'draft',label:'Draft'},{value:'reviewed',label:'Reviewed'},{value:'published',label:'Published'}],{required:false});
   const filter=make('form',null,{class:'inline assessment-filter','aria-label':'Filter assessments'});filter.append(field('Status',state),make('button','Show assessments',{type:'submit'}));
   const headerActions=make('div',null,{class:'op-header-actions'});
   const head=make('div',null,{class:'op-page-head'});head.append(pageHeader({title:'Assessments and results',description:'Create an assessment, enter marks, and follow its review status here.',level:4}),headerActions);
   const list=make('div',null,{class:'assessment-list'});view.append(head,filter,list);
   async function load(){
-   const data=await read(signal=>client.phase1List(tenantId,'assessments',{schoolId:school.id,...(state.value?{status:state.value}:{})},{signal}));if(!data)return;
+   const requestRevision=++listRevision;
+   const data=await read(signal=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:String(tableState.pageSize),offset:String((tableState.page-1)*tableState.pageSize),q:tableState.query,sort:tableState.sort,order:tableState.order,...(state.value?{status:state.value}:{})},{signal}));if(!data)return;
+   if(requestRevision!==listRevision)return;
    list.replaceChildren();headerActions.replaceChildren();
 
    const classLabel=a=>a.class_label||a.section_name;
   // Review-only users need the authorised assessment list, not creation-only teaching references.
   const assignmentData=data.allowed_actions.create?await read(signal=>client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'200'},{signal})):null;
+   if(requestRevision!==listRevision)return;
    if(data.allowed_actions.create&&!assignmentData){
     if(view.contains(list))list.append(emptyState({title:'Assigned classes could not be loaded',description:'Refresh this area before creating an assessment.',level:5}));
     return;
    }
    const assigned=assignmentData?.items||[],teacherScope=assignmentData?.assignment_scope==='teacher';
    const schoolSubjects=!data.allowed_actions.create||teacherScope?[]:((await read(signal=>client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal})))?.data||[]);
+   if(requestRevision!==listRevision)return;
    if(data.allowed_actions.create&&(!teacherScope||assigned.some(a=>a.status==='active'))){
-    const referenceStamp=generation,r=teacherScope?null:await references();if(!current(referenceStamp)||r===undefined)return;
+    const referenceStamp=generation,r=teacherScope?null:await references();if(!current(referenceStamp)||requestRevision!==listRevision||r===undefined)return;
     const classLabelFor=id=>r?.sections?.find(s=>s.value===id)?.class_label;
     const assignedSections=[...new Map(assigned.filter(a=>a.status==='active').map(a=>[a.section_id,{value:a.section_id,label:a.grade_name?`${a.grade_name} / Section ${a.section_name}`:classLabelFor(a.section_id)||a.section_name}])).values()];
     // Offer only the latest active year so an older year's "Class 6 / Section B" does not appear beside the current one.
     const latestActive=(r?.years||[]).filter(y=>y.status==='active').sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on)))[0];
     // Closed sections are rejected by the create API, so they are not offered.
-    const sectionOptions=r?.sections?.filter(s=>['active','draft'].includes(s.status)&&(!latestActive||s.academic_year_id===latestActive.value)).map(s=>({value:s.value,label:s.class_label}));
+    const sectionOptions=r?.sections?.filter(s=>['active','draft'].includes(s.status)&&(!latestActive||s.academic_year_id===latestActive.value)).map(s=>({value:s.value,label:s.label}));
     const section=teacherScope?choose('Class / section',assignedSections):picker('Section',sectionOptions);
     const subject=choose('Subject',[]),wholeClass=make('input',null,{type:'checkbox'});
     const period=choose('Exam period',[{value:'unit_test',label:'Unit test'},{value:'monthly',label:'Monthly exam'},{value:'quarterly',label:'Quarterly exam'},{value:'half_yearly',label:'Half-yearly exam'},{value:'annual',label:'Annual exam'}],{required:false,value:''}),title=make('input',null,{maxlength:200,placeholder:'e.g. Mathematics unit test',...(teacherScope?{required:true}:{})}),on=make('input',null,{type:'date',required:true}),max=make('input',null,{required:true,inputmode:'decimal',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?'});on.value=today();max.value='100';
@@ -318,16 +325,17 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    }else if(data.allowed_actions.create&&teacherScope){
     list.append(emptyState({title:'No active teaching assignments',description:'Ask a school administrator to assign your classes and subjects before creating assessments.',level:5}));
    }
-   if(data.data.length){const assessmentsTable=table('Assessments',['Date','Class','Subject','Title','Status','Results entered','Open'],data.data.map(a=>{const b=make('button','Open',{type:'button','aria-label':'Open '+a.title+' for '+classLabel(a)});b.addEventListener('click',()=>detail(a.id));return[a.assessed_on,classLabel(a),a.subject_name||'Whole class',a.title,statusBadge(a.status),String(a.result_count??0),b];}));assessmentsTable.querySelector('table').classList.add('assessment-list-table');list.append(assessmentsTable);}
+   const assessmentsTable=serverTable('Assessments',['Date','Class','Subject','Title','Status','Results entered','Open'],data.data.map(a=>{const b=make('button','Open',{type:'button','aria-label':'Open '+a.title+' for '+classLabel(a)});b.addEventListener('click',()=>detail(a.id));return[a.assessed_on,classLabel(a),a.subject_name||'Whole class',a.title,statusBadge(a.status),String(a.result_count??0),b];}),{state:tableState,total:data.total,onChange:load,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'subject',label:'Subject'},{value:'title',label:'Title'},{value:'status',label:'Status'},{value:'results',label:'Results entered'}]});assessmentsTable.querySelector('table').classList.add('assessment-list-table');list.append(assessmentsTable);
    if(!data.data.length)list.append(emptyState({title:'No assessments match this filter',description:data.allowed_actions.create?'Choose another status or create a new assessment.':'Choose another status.',level:5}));
    status.textContent='Assessments are current.';
   }
   async function detail(id){
+   ++listRevision;
    const got=await read(signal=>client.phase1View(tenantId,'assessments',id,{signal}));if(!got)return;
    const a=got.record,etag=got.etag||'"'+a.version+'"',acts=a.allowed_actions,reload=()=>detail(id);
    // Own status line so save and validation messages appear in this view, not on window.status.
    const status=make('p',null,{role:'status'});
-   const back=make('button','Back to assessments',{type:'button',class:'operations-back'});back.addEventListener('click',load);
+   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link'});back.prepend(icon('ArrowLeft'));back.addEventListener('click',load);
    const detailHead=make('div',null,{class:'assessment-detail-head'}),detailTitle=make('div',null,{class:'assessment-detail-title'});detailTitle.append(make('h5',a.title),make('p',(a.class_label||a.section_name)+' · '+(a.subject_name||'Whole class')+' · '+a.assessed_on+' · Maximum '+a.max_mark));detailHead.append(detailTitle,statusBadge(a.status));
    list.replaceChildren(back,detailHead,status);
    if(acts['enter-results']&&!a.roster.length)list.append(emptyState({title:'No students on this assessment date',description:'Students need an active enrolment in this class on the assessment date before marks can be entered.',level:5}));
@@ -363,7 +371,10 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      if(!editForm.reportValidity()){editStatus.textContent='Check the Maximum mark: enter a number such as 100 or 45.5.';return;}
      write({resource:'assessments',action:'edit',id:a.id,etag,body:{title:editTitle.value.trim(),assessed_on:editOn.value,max_mark:editMax.value},done:'Assessment updated.',reload},reload);});
    }
-   if(a.status==='draft'&&!acts.review)list.append(make('p','Review requires a mark or absence for every student in the active roster, a different staff member from the one who entered the results, and permission to review assessments.',{class:'note'}));
+   if(a.status==='draft'&&!acts.review){
+    const missing=a.roster.filter(row=>!row.result);
+    list.append(make('p',missing.length?`Review is blocked: ${missing.length} of ${a.roster.length} students still need a mark or an absence. Save every roster result, then a different authorised reviewer can mark this assessment as reviewed.`:'Review requires a different staff member from the one who entered the results and permission to review assessments.',{class:'note'}));
+   }
    if(acts.correct){
     const withResults=a.roster.filter(r=>r.result),who=choose('Student',withResults.map(r=>({value:r.result.id,label:r.display_name}))),mark=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?'}),absent=make('input',null,{type:'checkbox'}),grade=gradeSelect('Grade / GPA'),reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'});
     const form=make('form',null,{class:'inline','aria-label':'Correct a published result'});form.append(field('Student',who),field('Corrected mark',mark),field('Absent',absent),field('Grade / GPA',grade),field('Reason',reason),make('button','Record correction',{type:'submit'}));list.append(form);
@@ -372,7 +383,9 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(a.corrections.length)list.append(table('Correction history',['Changed','Previous mark','Previous Grade / GPA','New mark','New Grade / GPA','Reason'],a.corrections.map(k=>[new Date(k.created_at).toLocaleString(),resultMark(k.previous_mark,k.previous_absent),resultGrade(k.previous_grade_label),resultMark(k.new_mark,k.new_absent),resultGrade(k.new_grade_label),k.reason])));
    status.textContent='Assessment is current.';
   }
-  filter.addEventListener('submit',e=>{e.preventDefault();load();});
+  filter.addEventListener('submit',e=>{e.preventDefault();tableState.page=1;load();});
+  // Choosing a status is the whole intent, so apply it immediately; the button remains for keyboard users.
+  state.addEventListener('change',()=>load());
   await load();
  }
 

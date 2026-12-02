@@ -57,6 +57,12 @@ test('Teacher Overview sends only supported requests and assessment access ends 
   const list=await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}`);
   assert.equal(list.status,200,JSON.stringify(list.data));
   assert.deepEqual(list.data.data.map(item=>item.id),[seed.assessments.assigned]);
+  const filtered=await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}&q=assigned&sort=title&order=asc&limit=1&offset=0`);
+  assert.equal(filtered.status,200);assert.equal(filtered.data.total,1);assert.equal(filtered.data.data[0].id,seed.assessments.assigned);
+  const deniedSearch=await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}&q=otherSubject&limit=1&offset=0`);
+  assert.equal(deniedSearch.status,200);assert.equal(deniedSearch.data.total,0);
+  const beyond=await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}&limit=1&offset=1`);
+  assert.equal(beyond.status,200);assert.equal(beyond.data.total,1);assert.deepEqual(beyond.data.data,[]);
   assert.equal((await schoolRequest(f,teacherCookie,`assessments/${seed.assessments.assigned}`)).status,200);
   for(const id of [seed.assessments.otherSubject,seed.assessments.otherSection,seed.assessments.classLevel]){
    assert.equal((await schoolRequest(f,teacherCookie,`assessments/${id}`)).status,404);

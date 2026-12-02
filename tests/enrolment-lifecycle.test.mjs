@@ -91,10 +91,11 @@ test('Enrolment lifecycle migration matches canonical forward helper source',()=
 });
 
 test('Forward enrolment assurance migration preserves current active-membership checks without an MFA-only gate',()=>{
- const sql=fs.readFileSync(new URL('../database/migrations/0064_school_password_only_enrolment.sql',import.meta.url),'utf8');
+ const sql=fs.readFileSync(new URL('../database/migrations/0123_enrolment_scoped_password_authority.sql',import.meta.url),'utf8');
  assert.match(sql,/CREATE OR REPLACE FUNCTION app\.lock_enrolment_target/);
  assert.match(sql,/organisation_status/);
  assert.doesNotMatch(sql,/auth_level/);
+ assert.match(sql,/u\.status IN \('prospect','active','inactive'\)/);
 });
 
 /** Preserve shared overlap/capacity guards, audit provenance and hard authority/capability denials. */
@@ -107,8 +108,7 @@ test('Enrolment approval enforces capacity, overlap, audit provenance and curren
   const reason={reason:'Ordinary approval'};
   const approved=await basic({id:first.data.id,action:'approve',version:1,body:reason});assert.equal(approved.status,200,JSON.stringify(approved.data));
   assert.equal((await reviewer({id:first.data.id,action:'approve',version:2,body:reason})).status,403,'a repeat approval lacks provenance for the approved version and is refused');
-  const duplicate=await author({body:seed.body});assert.equal(duplicate.status,201);
-  assert.equal((await reviewer({id:duplicate.data.id,action:'approve',version:1,body:reason})).status,409);
+  const duplicate=await author({body:seed.body});assert.equal(duplicate.status,409);
   const other=await f.admin(async db=>(await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name,status) VALUES ($1,$2,'OTHER','Other fixture','active') RETURNING id",[tenantA,seed.school])).rows[0].id);
   const full=await author({body:{...seed.body,student_id:other}});assert.equal(full.status,201);
   assert.equal((await reviewer({id:full.data.id,action:'approve',version:1,body:reason})).status,409);

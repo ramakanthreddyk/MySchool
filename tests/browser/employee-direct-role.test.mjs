@@ -45,13 +45,15 @@ test('Organisation admin directly manages school roles from the staff settings p
    await page.locator('#login').click();
    await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
    await page.getByLabel('Active school').selectOption({label:'Fixture school'});
+   if(label==='phone')await page.getByRole('button',{name:'Open navigation'}).click();
    await page.getByRole('button',{name:'School tools'}).click();
    await page.getByRole('button',{name:'Manage staff',exact:true}).click();
-   try{await page.getByRole('heading',{name:'Staff management: Fixture school',exact:true}).waitFor({timeout:8000});}
+   try{await page.getByRole('heading',{name:'Teachers & staff',exact:true}).waitFor({timeout:8000});}
    catch(error){throw new Error(`${error.message}\nURL: ${page.url()}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
 
    const access=page.getByRole('region',{name:'Direct school staff roles'}),open=access.getByRole('button',{name:'Manage direct school roles — Fixture school',exact:true});
    await open.focus();assert.equal(await open.evaluate(element=>element===document.activeElement),true);await open.click();
+   await access.getByText('Advanced: choose roles available in this school',{exact:true}).click();
    const selection=access.getByRole('form',{name:'Choose roles available to this school',exact:true});
    const select=selection.getByLabel('Roles available for this school',{exact:true});await select.selectOption(seed.role);
    const attempts=[];let loseSelection=label==='desktop';
@@ -71,11 +73,8 @@ test('Organisation admin directly manages school roles from the staff settings p
    if(label==='desktop'){assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1]);}
 
    const assign=access.getByRole('form',{name:'Assign staff a school role',exact:true});
-   await assign.getByLabel('Choose a completed school-issued login',{exact:true}).selectOption(account);
-   await assign.getByLabel('Choose a configured role',{exact:true}).selectOption(seed.role);
-   await assign.getByLabel('Staff legal name',{exact:true}).fill('Local staff browser fixture');
-   await assign.getByLabel('Staff reference',{exact:true}).fill('BROWSER-DIRECT-01');
-   await assign.getByLabel('Assignment reason',{exact:true}).fill('Assign selected school role');
+   await assign.getByLabel('Staff login',{exact:true}).selectOption(account);
+   await assign.getByLabel('Role',{exact:true}).selectOption(seed.role);
    const grantAttempts=[];let loseGrant=label==='desktop';
    await page.route(f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/direct-grants`,async route=>{
     grantAttempts.push({key:route.request().headers()['idempotency-key'],body:route.request().postData()});

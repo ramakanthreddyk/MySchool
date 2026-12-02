@@ -15,6 +15,7 @@ files['/employee-invitations.js']='employee-invitations.js';
 files['/school-operations.js']='school-operations.js';
 files['/timetable-admin.js']='timetable-admin.js';
 files['/school-attendance.js']='school-attendance.js';
+files['/analysis-results.js']='analysis-results.js';
 files['/student-report.js']='student-report.js';
 files['/school-staff-logins.js']='school-staff-logins.js';
 files['/parent-login.js']='parent-login.js';

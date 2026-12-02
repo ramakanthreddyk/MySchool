@@ -31,19 +31,26 @@ async function roster(c,tenant,a){
 /** List assessments for one school with optional section/status filters. */
 export async function assessmentList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);
- if([...query.keys()].some(k=>!['schoolId','sectionId','status','limit'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
+ if([...query.keys()].some(k=>!['schoolId','sectionId','status','limit','q','offset','sort','order'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
  const school=id(query.get('schoolId')),section=id(query.get('sectionId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['draft','reviewed','published']):null,limit=listLimit(query.get('limit')??undefined);
+ const search=(query.get('q')||'').trim(),offsetValue=query.get('offset')||'0',sort=query.get('sort')||'date',order=query.get('order')||'desc';
+ const columns={date:'a.assessed_on',class:'g.name',subject:'a.subject_name',title:'a.title',status:'a.status',results:'result_count'};
+ if(!search.isWellFormed()||[...search].length>100||/[\u0000-\u001f]/.test(search)||!/^\d{1,7}$/.test(offsetValue)||!Object.hasOwn(columns,sort)||!['asc','desc'].includes(order))throw new AuthError('VALIDATION_FAILED',422);
+ const offset=Number(offsetValue);
  staff(state,who,tenant,TABLE,'list',school);
  const teacherBinding=hasSchoolAcademicAuthority(state,tenant,who.user_id,school)?null:await activeTeacherBinding(c,tenant,state.who.membership_id,school);
- const rows=(await q(c,`SELECT a.*,x.name AS section_name,g.name AS grade_name,y.label AS academic_year_label,
-   (SELECT count(*) FROM app.assessment_results r WHERE r.tenant_id=a.tenant_id AND r.assessment_id=a.id)::int AS result_count
-  FROM app.assessments a JOIN app.sections x ON x.tenant_id=a.tenant_id AND x.id=a.section_id JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id JOIN app.academic_years y ON y.tenant_id=a.tenant_id AND y.id=a.academic_year_id
+ const base=`FROM app.assessments a JOIN app.sections x ON x.tenant_id=a.tenant_id AND x.id=a.section_id JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id JOIN app.academic_years y ON y.tenant_id=a.tenant_id AND y.id=a.academic_year_id
   WHERE a.tenant_id=$1 AND a.school_id=$2 AND ($3::uuid IS NULL OR a.section_id=$3) AND ($4::text IS NULL OR a.status=$4)
    AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM app.teacher_assignments t WHERE t.tenant_id=a.tenant_id AND t.staff_binding_id=$6
     AND t.school_id=a.school_id AND t.academic_year_id=a.academic_year_id AND t.section_id=a.section_id AND t.subject_id=a.subject_id AND t.status='active'
     AND t.starts_on<=a.assessed_on AND (t.ends_on IS NULL OR t.ends_on>=a.assessed_on)))
-  ORDER BY a.assessed_on DESC,a.id LIMIT $5`,[tenant,school,section,status,limit,teacherBinding])).rows;
- return{data:rows.map(r=>({...out(r),result_count:r.result_count})),allowed_actions:{create:may(state,tenant,TABLE,'create',school)}};
+   AND ($7='' OR position(lower($7) in lower(concat_ws(' ',a.title,a.subject_name,g.name,x.name,y.label)))>0) AND $5::integer>0`;
+ const values=[tenant,school,section,status,limit,teacherBinding,search,offset];
+ const rows=(await q(c,`SELECT a.*,x.name AS section_name,g.name AS grade_name,y.label AS academic_year_label,
+   (SELECT count(*) FROM app.assessment_results r WHERE r.tenant_id=a.tenant_id AND r.assessment_id=a.id)::int AS result_count
+  ${base} ORDER BY ${columns[sort]} ${order.toUpperCase()} NULLS LAST,a.id ASC LIMIT $5 OFFSET $8`,values)).rows;
+ const total=(await q(c,`SELECT count(*)::int AS count ${base}`,[tenant,school,section,status,limit,teacherBinding,search])).rows[0].count;
+ return{data:rows.map(r=>({...out(r),result_count:r.result_count})),total,allowed_actions:{create:may(state,tenant,TABLE,'create',school)}};
 }
 
 /** Read one assessment with its roster, results, correction history and allowed actions. */

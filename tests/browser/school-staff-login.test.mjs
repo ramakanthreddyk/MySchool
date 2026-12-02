@@ -58,7 +58,7 @@ test('Local school owner issues staff login and separately assigns reviewed empl
    }
    const ownerPassword=await signIn(manager,f.login,f.temporary);await enroll(manager,ownerPassword);
     await manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Local staff school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
-    const staffTools=manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Staff tools: Local staff school',exact:true})});
+    const staffTools=manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'School tools: Local staff school',exact:true})});
     await staffTools.waitFor();
     assert.equal(await staffTools.getByRole('button',{name:'Manage staff',exact:true}).count(),1);
     assert.equal(await staffTools.getByRole('button',{name:'Employee credentials',exact:true}).count(),0);
@@ -98,7 +98,7 @@ test('Local school owner issues staff login and separately assigns reviewed empl
    await f.admin(db=>db.query("UPDATE app.users SET status='active' WHERE id=$1",[seed.user]));
    await manager.goto(origin);await manager.getByRole('button',{name:'Tenant A',exact:true}).click();
    await manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Local staff school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
-    const returningStaffTools=manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Staff tools: Local staff school',exact:true})});
+    const returningStaffTools=manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'School tools: Local staff school',exact:true})});
     await returningStaffTools.waitFor();
     await returningStaffTools.getByRole('button',{name:'Manage staff',exact:true}).click();
    const invites=manager.getByRole('region',{name:'School staff invitations'});
