@@ -224,7 +224,7 @@ export function searchableTable(caption,headers,rows,options={}){
 
 /** Render one page of an authorized server-backed table; the owner fetches and scopes every page. */
 export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[]}={}){
- const wrap=dom('div',null,{class:'table-tools'}),form=dom('form',null,{class:'table-bar','aria-label':'Filter '+caption});
+ const wrap=dom('div',null,{class:'table-tools'}),form=dom('form',null,{class:'table-bar table-server-controls','aria-label':'Filter '+caption});
  const search=dom('input',null,{type:'search',maxlength:100,placeholder:'Search '+caption.toLowerCase(),'aria-label':'Search '+caption.toLowerCase()});search.value=state.query||'';
  const sort=dom('select',null,{'aria-label':'Sort '+caption});for(const item of sortOptions)sort.append(dom('option',item.label,{value:item.value}));sort.value=state.sort;
  const order=dom('select',null,{'aria-label':'Sort direction'});order.append(dom('option','Ascending',{value:'asc'}),dom('option','Descending',{value:'desc'}));order.value=state.order;
@@ -235,6 +235,7 @@ export function serverTable(caption,headers,rows,{state,total,onChange,sortOptio
  const scroll=dom('div',null,{class:'table-scroll table-scroll--remote'});scroll.append(dataTable(caption,headers,rows));
  const count=dom('p',total?`Showing ${(state.page-1)*state.pageSize+1}–${Math.min(state.page*state.pageSize,total)} of ${total}`:'No matching records',{class:'table-count',role:'status'});
  const pager=pagination({page:state.page,hasPrevious:state.page>1,hasNext:state.page*state.pageSize<total,label:caption,onPrevious:()=>{state.page--;onChange();},onNext:()=>{state.page++;onChange();}});
+ pager.querySelector('.ui-pagination-status').textContent=`Page ${state.page} of ${Math.max(1,Math.ceil(total/state.pageSize))}`;
  wrap.append(form,count,scroll,pager);return wrap;
 }
 

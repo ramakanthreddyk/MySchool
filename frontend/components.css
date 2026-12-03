@@ -882,6 +882,7 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .note--warning{background:#fff7e6;border:1px solid #ffd699;border-radius:8px;padding:11px 12px;color:#9a681a;font-weight:500}
 .note--status{background:#f0f9f5;border:1px solid #c5e6d9;border-radius:8px;padding:11px 12px;color:#206b3f;font-weight:500;margin:12px 0}
 @media(max-width:680px){.attendance-page-head{align-items:stretch;flex-direction:column;gap:12px}.attendance-page-head .attendance-date,.attendance-page-head .attendance-date .field{width:100%}.attendance-help{flex-direction:column;align-items:flex-start}.attendance-help a{width:100%}}
+@media(max-width:680px){.attendance-page-head>.ui-page-header,.attendance-page-head .attendance-date{flex:0 0 auto}.attendance-page-head .attendance-date{max-width:none}}
 @media(max-width:680px){
  .attendance-register-head,.assessment-detail-head{flex-direction:column;gap:8px}
  .attendance-form-wrapper{padding:12px}
@@ -900,3 +901,6 @@ body.workspace-open .ui-table-sort{background:transparent;box-shadow:none}
 body.workspace-open .ui-table-sort:hover{background:#eeedf6}
 @media(max-width:760px){body.workspace-open .workspace-main>.school-flow-card{padding:0}}
 @media(max-width:680px){.table-scroll--remote:has(>table.ui-table--responsive){max-width:100%;overflow-x:auto}.table-tools{min-width:0;max-width:100%}.table-bar{min-width:0}.table-bar>input,.table-bar>select{min-width:0;max-width:100%}}
+form.table-server-controls{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1fr) minmax(120px,1fr) minmax(70px,.5fr) auto;align-items:center;gap:8px;max-width:none}
+form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:40px}
+@media(max-width:680px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}form.table-server-controls>input{grid-column:1/-1}form.table-server-controls>button{justify-self:start}}

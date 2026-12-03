@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import net from 'node:net';
 import {chromium} from 'playwright-core';
-import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
+import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
 import {prepareEmployees} from '../helpers/employee-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {waitForWeb} from '../helpers/web-fixture.mjs';
@@ -61,7 +61,7 @@ test('Organisation admin directly manages school roles from the staff settings p
     attempts.push({key:route.request().headers()['idempotency-key'],body:route.request().postData()});
     if(loseSelection){loseSelection=false;const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');}else await route.continue();
    });
-   const savedContextResponse=page.waitForResponse(response=>response.request().method()==='GET'&&response.url()===f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/management`);
+   const savedContextResponse=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname===`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/management`);
    await selection.getByRole('button',{name:'Save school roles',exact:true}).click();
    if(label==='desktop'){
     await access.getByRole('button',{name:'Retry the same staff access request',exact:true}).waitFor();
@@ -80,7 +80,7 @@ test('Organisation admin directly manages school roles from the staff settings p
     grantAttempts.push({key:route.request().headers()['idempotency-key'],body:route.request().postData()});
     if(loseGrant){loseGrant=false;const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');}else await route.continue();
    });
-   const assignedContextResponse=page.waitForResponse(response=>response.request().method()==='GET'&&response.url()===f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/management`);
+   const assignedContextResponse=page.waitForResponse(response=>response.request().method()==='GET'&&new URL(response.url()).pathname===`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/management`);
    await assign.getByRole('button',{name:'Assign school role',exact:true}).click();
    if(label==='desktop'){
     await access.getByRole('button',{name:'Retry the same staff access request',exact:true}).waitFor();
@@ -89,6 +89,11 @@ test('Organisation admin directly manages school roles from the staff settings p
    await page.getByRole('region',{name:'Notifications'}).getByText('School staff access updated.',{exact:true}).waitFor();
    const assignedContext=await assignedContextResponse;assert.equal(assignedContext.status(),200);const assignedData=await assignedContext.json();
    assert.ok(assignedData.bindings.some(item=>item.membership_id===account&&item.role_id===seed.role),JSON.stringify(assignedData));
+   const pagedUrl=f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/management`;
+   const filtered=await context.request.get(pagedUrl+'?q=Local%20staff&sort=name&order=asc&limit=10&offset=0');assert.equal(filtered.status(),200);const filteredData=await filtered.json();assert.equal(filteredData.total,1);assert.equal(filteredData.bindings.length,1);
+   const beyond=await context.request.get(pagedUrl+'?sort=name&order=asc&limit=10&offset=10');assert.equal(beyond.status(),200);const beyondData=await beyond.json();assert.equal(beyondData.total,1);assert.equal(beyondData.bindings.length,0);
+   const other=await context.request.get(f.base+`/api/v1/tenants/${tenantA}/schools/${seed.other}/employee-access/management?limit=10&offset=0`);assert.ok([403,404].includes(other.status()));
+   const otherTenant=await context.request.get(f.base+`/api/v1/tenants/${tenantB}/schools/${seed.school}/employee-access/management?limit=10&offset=0`);assert.ok([403,404].includes(otherTenant.status()));
    if(label==='desktop'){assert.equal(grantAttempts.length,2);assert.deepEqual(grantAttempts[0],grantAttempts[1]);}
    const revoke=access.getByRole('form',{name:'Revoke School registrar for Local staff browser fixture',exact:true});await revoke.waitFor();
    await f.admin(async db=>{
@@ -98,7 +103,7 @@ test('Organisation admin directly manages school roles from the staff settings p
 
    await revoke.getByLabel('Reason',{exact:true}).fill('Remove school access');
    await revoke.getByRole('button',{name:'Revoke',exact:true}).click();
-   await access.getByText('No assigned school roles yet',{exact:true}).waitFor();
+   await access.getByText('No assigned school roles match',{exact:true}).waitFor();
    await f.admin(async db=>{
     assert.ok((await db.query("SELECT revoked_at FROM app.role_bindings WHERE tenant_id=$1 AND membership_id=$2 AND role_id=$3",[tenantA,account,seed.role])).rows[0].revoked_at);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM app.school_employee_direct_role_assignments WHERE tenant_id=$1",[tenantA])).rows[0].n,1);
@@ -113,4 +118,35 @@ test('Organisation admin directly manages school roles from the staff settings p
    await f.close();
   }
  }
+});
+
+/** Search and page isolated staff assignments without releasing records from another school. */
+test('Staff table searches beyond the first page within the permitted school',async()=>{
+ const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin,mfaAcrValues:['urn:fixture:mfa']});let web,browser;
+ try{
+  const seed=await prepareEmployees(f,{}, {reviewedPolicy:false});await browserSetupPrerequisites(f);
+  await f.admin(async db=>{
+   for(let i=1;i<=12;i++){
+    const label='Paged staff fixture '+String(i).padStart(2,'0');
+    const user=(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES($1,'active','en',1) RETURNING id",[label])).rows[0].id;
+    const member=(await db.query("INSERT INTO app.tenant_memberships(tenant_id,user_id,status,effective_from,access_version) VALUES($1,$2,'active',clock_timestamp()-interval '1 day',1) RETURNING id",[tenantA,user])).rows[0].id;
+    const profile=(await db.query("INSERT INTO app.staff_profiles(tenant_id,legal_name,staff_reference,status) VALUES($1,$2,$3,'active') RETURNING id",[tenantA,label,'PAGED-'+i])).rows[0].id;
+    await db.query("INSERT INTO app.staff_user_bindings(tenant_id,staff_id,membership_id,verified_at,status) VALUES($1,$2,$3,clock_timestamp(),'active')",[tenantA,profile,member]);
+    const binding=(await db.query("INSERT INTO app.role_bindings(tenant_id,membership_id,role_id,scope_id,effective_from,granted_by_user_id) VALUES($1,$2,$3,$4,clock_timestamp()-interval '1 day',$5) RETURNING id",[tenantA,member,seed.role,seed.manager.scope,f.user])).rows[0].id;
+    await db.query('INSERT INTO app.school_employee_direct_role_assignments(tenant_id,school_id,role_binding_id,membership_id,role_id,role_version,role_digest,assigned_by_membership_id) VALUES($1,$2,$3,$4,$5,1,$6,$7)',[tenantA,seed.school,binding,member,seed.role,crypto.randomBytes(32),f.member]);
+   }
+  });
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+  const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();
+  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+  await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();await page.getByLabel('Active school').selectOption({label:'Fixture school'});await page.getByRole('button',{name:'Teachers & staff',exact:true}).click();
+  const access=page.getByRole('region',{name:'Direct school staff roles'});await access.getByRole('button',{name:'Manage direct school roles — Fixture school'}).click();
+  const nav=access.getByRole('navigation',{name:'Active staff roles pages'});assert.equal(await nav.getByRole('button',{name:'Previous'}).isDisabled(),true);await nav.getByRole('button',{name:'Next'}).click();await access.getByText('Paged staff fixture 12',{exact:true}).waitFor();assert.equal(await nav.getByRole('button',{name:'Next'}).isDisabled(),true);await nav.getByRole('button',{name:'Previous'}).click();await access.getByText('Paged staff fixture 01',{exact:true}).waitFor();
+  await access.getByLabel('Search active staff roles').fill('Paged staff fixture 12');await access.getByRole('form',{name:'Filter Active staff roles'}).getByRole('button',{name:'Search'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
+  await access.getByLabel('Rows per page for Active staff roles').selectOption('25');await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();assert.equal(await access.getByLabel('Search active staff roles').inputValue(),'Paged staff fixture 12');
+  await access.getByLabel('Role name').fill('School registrar');await access.getByRole('button',{name:'Apply role filter'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
+  await page.setViewportSize({width:390,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await context.close();
+ }finally{if(browser)await browser.close();if(web){web.kill();await new Promise(resolve=>{if(web.exitCode!==null)resolve();else web.once('exit',resolve);});}await f.close();}
 });

@@ -49,7 +49,7 @@ export async function attendanceList(c,who,{token,tenant,query}){
    AND ($7::uuid IS NULL OR EXISTS(SELECT 1 FROM app.teacher_assignments a WHERE a.tenant_id=s.tenant_id AND a.staff_binding_id=$7
     AND a.school_id=p.school_id AND a.academic_year_id=x.academic_year_id AND a.section_id=s.section_id AND a.status='active'
     AND a.starts_on<=s.local_date AND (a.ends_on IS NULL OR a.ends_on>=s.local_date)))
-   AND ($9::text IS NULL OR s.status=$9) AND ($10='' OR position(lower($10) in lower(concat_ws(' ',g.name,x.name,s.kind)))>0) AND $6::integer>0`;
+   AND ($9::text IS NULL OR s.status=$9) AND ($10='' OR position(lower($10) in lower(concat_ws(' ',g.name,x.name,s.kind,s.local_date::text)))>0) AND $6::integer>0`;
  const values=[tenant,school,section,from,to,limit,teacherBinding,today,status,search,Number(offsetValue)];
  const rows=(await q(c,`SELECT s.*,p.school_id,x.name AS section_name,g.name AS grade_name,counts.* ${source} ORDER BY ${columns[sort]} ${order.toUpperCase()} NULLS LAST,s.id ASC LIMIT $6 OFFSET $11`,values)).rows;
  const total=(await q(c,`SELECT count(*)::int AS count ${source}`,values.slice(0,10))).rows[0].count;

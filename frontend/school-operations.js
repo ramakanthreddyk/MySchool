@@ -274,6 +274,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const requestRevision=++listRevision;
    const data=await read(signal=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:String(tableState.pageSize),offset:String((tableState.page-1)*tableState.pageSize),q:tableState.query,sort:tableState.sort,order:tableState.order,...(state.value?{status:state.value}:{})},{signal}));if(!data)return;
    if(requestRevision!==listRevision)return;
+   if(tableState.page>1&&(tableState.page-1)*tableState.pageSize>=data.total){tableState.page=Math.max(1,Math.ceil(data.total/tableState.pageSize));return load();}
    list.replaceChildren();headerActions.replaceChildren();
 
    const classLabel=a=>a.class_label||a.section_name;
@@ -335,7 +336,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const a=got.record,etag=got.etag||'"'+a.version+'"',acts=a.allowed_actions,reload=()=>detail(id);
    // Own status line so save and validation messages appear in this view, not on window.status.
    const status=make('p',null,{role:'status'});
-   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link'});back.prepend(icon('ArrowLeft'));back.addEventListener('click',load);
+   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link','aria-label':'Back to assessments'});back.prepend(icon('ArrowLeft'));back.addEventListener('click',load);
    const detailHead=make('div',null,{class:'assessment-detail-head'}),detailTitle=make('div',null,{class:'assessment-detail-title'});detailTitle.append(make('h5',a.title),make('p',(a.class_label||a.section_name)+' · '+(a.subject_name||'Whole class')+' · '+a.assessed_on+' · Maximum '+a.max_mark));detailHead.append(detailTitle,statusBadge(a.status));
    list.replaceChildren(back,detailHead,status);
    if(acts['enter-results']&&!a.roster.length)list.append(emptyState({title:'No students on this assessment date',description:'Students need an active enrolment in this class on the assessment date before marks can be entered.',level:5}));

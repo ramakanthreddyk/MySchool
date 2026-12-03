@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import net from 'node:net';
 import {chromium} from 'playwright-core';
-import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
+import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
 import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {setupBinding} from '../helpers/setup-fixture.mjs';
@@ -33,11 +33,13 @@ async function teacherSchool(f){
   const english=(await db.query("INSERT INTO app.subjects(tenant_id,school_id,code,name,status) VALUES($1,$2,'ENG','English','active') RETURNING id",[tenantA,seed.school])).rows[0].id;
   const maths=(await db.query("INSERT INTO app.subjects(tenant_id,school_id,code,name,status) VALUES($1,$2,'MATH','Mathematics','active') RETURNING id",[tenantA,seed.school])).rows[0].id;
   const otherSection=(await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) SELECT tenant_id,academic_year_id,grade_id,programme_id,campus_id,'Other',20,'active' FROM app.sections WHERE tenant_id=$1 AND id=$2 RETURNING id",[tenantA,seed.section])).rows[0].id;
-  const assignment=(await db.query("INSERT INTO app.teacher_assignments(tenant_id,school_id,staff_binding_id,academic_year_id,section_id,subject_id,starts_on,assigned_by_membership_id) VALUES($1,$2,$3,$4,$5,$6,current_date-10,$7) RETURNING id",[tenantA,seed.school,binding,seed.year,seed.section,english,f.member])).rows[0].id;
+  const assignment=(await db.query("INSERT INTO app.teacher_assignments(tenant_id,school_id,staff_binding_id,academic_year_id,section_id,subject_id,starts_on,assigned_by_membership_id) VALUES($1,$2,$3,$4,$5,$6,current_date-20,$7) RETURNING id",[tenantA,seed.school,binding,seed.year,seed.section,english,f.member])).rows[0].id;
   const assessments={};
   for(const [kind,section,subject,name] of [['assigned',seed.section,english,'English'],['otherSubject',seed.section,maths,'Mathematics'],['otherSection',otherSection,english,'English'],['classLevel',seed.section,null,'Class']]){
    assessments[kind]=(await db.query('INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,subject_id,subject_name,title,assessed_on,max_mark) VALUES($1,$2,$3,$4,$5,$6,$7,current_date,100) RETURNING id',[tenantA,seed.school,seed.year,section,subject,name,kind+' scope check'])).rows[0].id;
   }
+  await db.query("INSERT INTO app.attendance_sessions(tenant_id,section_id,local_date,kind,status,roster_version) SELECT $1,$2,current_date-n,'daily','open',1 FROM generate_series(0,11) AS n",[tenantA,seed.section]);
+  await db.query("INSERT INTO app.attendance_sessions(tenant_id,section_id,local_date,kind,status,roster_version) VALUES($1,$2,current_date,'daily','open',1)",[tenantA,otherSection]);
   return{...seed,teacher,membership,binding,assignment,english,maths,otherSection,assessments};
  });
 }
@@ -63,6 +65,13 @@ test('Teacher Overview sends only supported requests and assessment access ends 
   assert.equal(deniedSearch.status,200);assert.equal(deniedSearch.data.total,0);
   const beyond=await schoolRequest(f,teacherCookie,`assessments?schoolId=${seed.school}&limit=1&offset=1`);
   assert.equal(beyond.status,200);assert.equal(beyond.data.total,1);assert.deepEqual(beyond.data.data,[]);
+  const attendance=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&q=Grade&status=open&sort=class&order=asc&limit=1&offset=0`);
+  assert.equal(attendance.status,200);assert.equal(attendance.data.total,12);assert.equal(attendance.data.data[0].section_id,seed.section);
+  const attendanceNext=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&status=open&sort=date&order=desc&limit=10&offset=10`);
+  assert.equal(attendanceNext.status,200);assert.equal(attendanceNext.data.total,12);assert.equal(attendanceNext.data.data.length,2);
+  const hiddenAttendance=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&q=Other&limit=1&offset=0`);
+  assert.equal(hiddenAttendance.status,200);assert.equal(hiddenAttendance.data.total,0);
+  const otherTenant=await fetch(f.base+`/api/v1/tenants/${tenantB}/attendance-sessions?schoolId=${seed.school}&limit=1&offset=0`,{headers:{Cookie:teacherCookie}});assert.ok([403,404].includes(otherTenant.status));
   assert.equal((await schoolRequest(f,teacherCookie,`assessments/${seed.assessments.assigned}`)).status,200);
   for(const id of [seed.assessments.otherSubject,seed.assessments.otherSection,seed.assessments.classLevel]){
    assert.equal((await schoolRequest(f,teacherCookie,`assessments/${id}`)).status,404);

@@ -35,9 +35,12 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   const current=++revision;loadController?.abort();loadController=new AbortController();const signal=loadController.signal;
   list.replaceChildren(make('p','Loading registers…',{role:'status'}));help.hidden=true;
   const data=await read(parent=>client.phase1List(tenantId,'attendance_sessions',{schoolId:school.id,from:historyState.from,to:historyState.to,sectionId:historyState.section,status:historyState.status,q:historyState.query,sort:historyState.sort,order:historyState.order,limit:String(historyState.pageSize),offset:String((historyState.page-1)*historyState.pageSize)},{signal:AbortSignal.any([parent,signal])}));
-  if(!data||current!==revision||!isCurrent())return;
+  if(current!==revision||!isCurrent())return;
+  if(!data){if(list.isConnected)list.replaceChildren(emptyState({title:'Registers could not be loaded',description:'Try again to load the current list.',action:{label:'Retry',onClick:loadHistory}}));return;}
+  if(historyState.page>1&&(historyState.page-1)*historyState.pageSize>=data.total){historyState.page=Math.max(1,Math.ceil(data.total/historyState.pageSize));return loadHistory();}
   list.replaceChildren();
-  const filters=make('form',null,{class:'inline','aria-label':'Filter register history'}),from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',[{value:'',label:'All classes'},...classes],{required:false,value:historyState.section}),status=choose('Register status',[{value:'',label:'All statuses'},{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
+  const filters=make('form',null,{class:'inline','aria-label':'Filter register history'}),from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',classes,{required:false,value:historyState.section}),status=choose('Register status',[{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
+  section.options[0].textContent='All classes';status.options[0].textContent='All statuses';
   from.value=historyState.from;to.value=historyState.to;filters.append(field('From',from),field('To',to),field('Class / section',section),field('Status',status),make('button','Apply filters',{type:'submit'}));
   filters.addEventListener('submit',event=>{event.preventDefault();if(from.value&&to.value&&from.value>to.value){to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return;}Object.assign(historyState,{from:from.value,to:to.value,section:section.value,status:status.value,page:1});loadHistory();});
   list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}),filters);
@@ -133,6 +136,6 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   }
   if(s.amendments.length)list.append(table('Correction history',['Changed','From','To','Reason'],s.amendments.map(row=>[new Date(row.created_at).toLocaleString(),row.previous_code.replaceAll('_',' '),row.new_code.replaceAll('_',' '),row.reason])));
  }
- day.addEventListener('change',()=>{if(filter.reportValidity())load();});filter.addEventListener('submit',event=>{event.preventDefault();if(filter.reportValidity())load();});
+ day.addEventListener('change',()=>{if(filter.reportValidity()){historyMode=false;load();}});filter.addEventListener('submit',event=>{event.preventDefault();if(filter.reportValidity()){historyMode=false;load();}});
  await load();
 }

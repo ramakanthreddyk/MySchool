@@ -15,6 +15,7 @@ export async function grantSetupAccess(client,q){
  await client.query('GRANT SELECT ON app.employee_access_invitations TO '+q);
  await client.query('GRANT SELECT ON app.school_employee_role_sets,app.school_employee_role_options TO '+q);
  await client.query('GRANT EXECUTE ON FUNCTION app.employee_direct_candidates(text,uuid,uuid),app.employee_direct_assigned(text,uuid,uuid),app.employee_direct_binding_source(text,uuid,uuid,uuid),app.employee_can_delegate_role(uuid,uuid,uuid,uuid),app.employee_school_role_options_save(text,uuid,uuid,integer,jsonb),app.employee_direct_assign(text,uuid,uuid,uuid,integer,uuid,integer,bytea,text,text) TO '+q);
+ await client.query('GRANT EXECUTE ON FUNCTION app.employee_direct_assigned_page(text,uuid,uuid,text,text,text,text,integer,integer) TO '+q);
  await client.query('GRANT INSERT (tenant_id,school_id,membership_id,membership_version,role_id,role_version,role_digest,policy_id,policy_version,policy_digest,policy_binding_id,issued_by_membership_id,issuer_session_hash,staff_reference,legal_name,status,expires_at) ON app.employee_access_invitations TO '+q);
  await client.query('GRANT EXECUTE ON FUNCTION app.employee_invitation_actor(text,uuid),app.employee_invitation_transition(text,uuid,uuid,uuid,integer,text),app.employee_invitation_staff_current(text,uuid,uuid),app.lock_invitation_issuer(uuid,uuid,bytea) TO '+q);
  await client.query('GRANT SELECT (timezone) ON app.organisations TO '+q);

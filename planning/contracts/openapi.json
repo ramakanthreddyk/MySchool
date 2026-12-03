@@ -34156,6 +34156,12 @@
               "type": "string",
               "format": "date"
             }
+          },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["draft", "open", "submitted", "locked", "cancelled"] } },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["date", "class", "status", "students"] } },
+          { "name": "order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 9999999 }
           }
         ],
         "responses": {
@@ -206741,7 +206747,13 @@
               "type": "string",
               "format": "uuid"
             }
-          }
+          },
+          { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
+          { "name": "role", "in": "query", "schema": { "type": "string", "maxLength": 200 } },
+          { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["name", "role"] } },
+          { "name": "order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "enum": [10, 25, 50] } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 9999999 } }
         ],
         "responses": {
           "200": {
@@ -307315,6 +307327,8 @@
           "bindings"
         ],
         "properties": {
+          "total": { "type": "integer", "minimum": 0 },
+          "candidates_truncated": { "type": "boolean" },
           "school_id": {
             "type": "string",
             "format": "uuid"
@@ -307900,9 +307914,11 @@
         "additionalProperties": false,
         "required": [
           "data",
+          "total",
           "allowed_actions"
         ],
         "properties": {
+          "total": { "type": "integer", "minimum": 0 },
           "data": {
             "type": "array",
             "maxItems": 200,
