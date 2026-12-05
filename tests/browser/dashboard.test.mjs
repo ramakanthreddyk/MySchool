@@ -8,6 +8,14 @@ import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {seedStudents} from '../helpers/student-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {sectionLabel,schoolClassLabel,tidyClassLabel} from '../../frontend/ui.js';
+
+test('Class labels handle both short and prefixed section names',()=>{
+ assert.equal(sectionLabel('A'),'Section A');
+ assert.equal(sectionLabel('Section A'),'Section A');
+ assert.equal(schoolClassLabel('Class 6','Section A'),'Class 6 / Section A');
+ assert.equal(tidyClassLabel('Class 6 / Section Section A · 2026–2027'),'Class 6 / Section A · 2026–2027');
+});
 
 /** Reserve an ephemeral local port for an isolated browser fixture. */
 async function freePort(){
@@ -38,12 +46,12 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
    await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
    try{await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor({timeout:8000});}catch(error){const state=await page.evaluate(()=>({selection:document.querySelector('#selection')?.outerHTML,hidden:document.querySelector('#selection')?.hidden,account:document.querySelector('#account')?.textContent}));throw new Error('Workspace did not render. Page errors: '+errors.join(' | ')+'; state: '+JSON.stringify(state)+'; content: '+(await page.locator('body').innerText()).slice(0,1000),{cause:error});}await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Tenant A',{exact:true}).waitFor();
    const schoolPicker=page.getByLabel('Active school');await schoolPicker.waitFor();assert.equal(await schoolPicker.locator('option').count(),4);
-   try{await page.locator('.dashboard-schools-section').getByRole('heading',{name:'Schools',exact:true}).waitFor({timeout:5000});}catch(error){throw new Error('Initial dashboard: '+(await page.locator('body').innerText()).slice(0,1200),{cause:error});}
+   try{await page.locator('.dashboard-schools-section').getByRole('heading',{name:'Your schools',exact:true}).waitFor({timeout:5000});}catch(error){throw new Error('Initial dashboard: '+(await page.locator('body').innerText()).slice(0,1200),{cause:error});}
    await schoolPicker.selectOption(emptySchool);await page.waitForURL(new RegExp('school='+emptySchool));
    await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Other school',{exact:true}).waitFor();
    assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'0');
    await schoolPicker.selectOption(seed.schools[tenantA][0]);await page.waitForURL(new RegExp('school='+seed.schools[tenantA][0]));
-   if(label==='mobile')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   if(label==='phone')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
    const studentNav=page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'Students'});
    await studentNav.waitFor();
    assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'1');
@@ -52,7 +60,7 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
    await page.goto(origin+'/tenants/'+tenantA+'/workspace?school='+seed.schools[tenantA][0]);await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
    await schoolPicker.selectOption(restrictedSchool);await page.waitForURL(new RegExp('school='+restrictedSchool));
    await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Restricted school',{exact:true}).waitFor();
-   if(label==='mobile')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   if(label==='phone')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
    assert.equal(await page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'Students'}).count(),0);
    await schoolPicker.selectOption('');await page.waitForURL(new RegExp('/workspace$'));
    await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-description').getByText(/Partial/).waitFor();

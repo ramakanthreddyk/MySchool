@@ -11,6 +11,22 @@ import {seedStudents} from '../helpers/student-fixture.mjs';
 import {assignModuleProfile,setupBinding} from '../helpers/setup-fixture.mjs';
 import {setupDescriptors,capabilityKey} from '../../backend/setup/catalogue.mjs';
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const value=s.address().port;await new Promise(r=>s.close(r));return value;}
+
+test('Student creation explains the next enrolment step',async()=>{
+ const webPort=await port(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedStudents(f);let web,browser;
+ try{
+  await browserSetupPrerequisites(f);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(webPort),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+  const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})}}));
+  await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+  await page.goto(origin+`/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/students/new`);
+  const form=page.getByRole('form',{name:'Create student',exact:true});await form.getByLabel('Roll / student number',{exact:true}).fill('GUIDANCE-TEST');await form.getByLabel('Full name',{exact:true}).fill('Guidance TEST Student');await form.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('region',{name:'Notifications'}).getByText('Student added as a Prospect. Choose Enrol to place them in a class.',{exact:true}).waitFor();
+  await page.getByRole('row',{name:/Guidance TEST Student/}).getByText('Prospect',{exact:true}).waitFor();assert.deepEqual(errors,[]);
+ }finally{await browser?.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
+});
 /** Add a complete synthetic journey so the browser assertion exercises real student APIs. */
 async function seedStudentJourney(f,seed,studentId,label){
  await assignModuleProfile(f,'complete');

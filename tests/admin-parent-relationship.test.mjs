@@ -1,14 +1,26 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import net from 'node:net';
+import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from './helpers/auth-fixture.mjs';
 import {seedGuardianLinks,linkParents} from './helpers/guardian-link-fixture.mjs';
 import {browserSetupPrerequisites} from './helpers/browser-setup-prerequisites.mjs';
 import {assignModuleProfile} from './helpers/setup-fixture.mjs';
+import {waitForWeb} from './helpers/web-fixture.mjs';
+
+/** Give the browser fixture a loopback origin that matches its API CORS configuration. */
+async function fixtureOrigin(){
+ const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const {port}=server.address();await new Promise(resolve=>server.close(resolve));
+ return 'http://127.0.0.1:'+port;
+}
 
 /** Exercise Admin confirmation, scoped Parent reads and immediate revocation in an isolated tenant. */
 test('Organisation Admin confirms one issued Parent relationship and revocation closes child access',async()=>{
- const f=await fixture(),seed=await seedGuardianLinks(f),parents=await linkParents(f,seed,{name:'MVP relationship'}),unlinked=await linkParents(f,seed,{name:'Unlinked same school'}),otherSchool=await linkParents(f,seed,{name:'Unlinked other school',school:seed.schools[tenantA][1]});
+ const origin=await fixtureOrigin(),f=await fixture({webOrigin:origin});let web,browser;
  try{
+  const seed=await seedGuardianLinks(f),parents=await linkParents(f,seed,{name:'MVP relationship'}),unlinked=await linkParents(f,seed,{name:'Unlinked same school'}),otherSchool=await linkParents(f,seed,{name:'Unlinked other school',school:seed.schools[tenantA][1]});
   await browserSetupPrerequisites(f);
   await assignModuleProfile(f,'complete');
   await f.admin(async db=>{
@@ -41,7 +53,44 @@ test('Organisation Admin confirms one issued Parent relationship and revocation 
   assert.equal((await post('confirm',{...confirmBody,confirm:false},etag,'mvp-invalid-confirm-001')).status,422);
   assert.equal((await post('confirm',confirmBody,etag,'mvp-parent-denied-001',parentLogin.session)).status,404);
   assert.equal((await post('confirm',confirmBody,etag,'mvp-cross-tenant-001',admin,tenantB)).status,404);
-  const confirmed=await post('confirm',confirmBody,etag,'mvp-parent-confirm-001');assert.equal(confirmed.status,200,await confirmed.clone().text());const approval=await confirmed.json();assert.equal(approval.status,'active');assert.equal(approval.student_id,parents.student_id);assert.equal(approval.guardian_id,parents.guardian_id);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
+  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
+  await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+  await page.goto(`${origin}/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/guardian-links/${link}`);
+
+  const confirm=page.getByRole('form',{name:'Confirm Parent–Student relationship',exact:true});
+  const account=confirm.getByLabel('Parent account',{exact:true}),reason=confirm.getByLabel('Reason',{exact:true});
+  const checkbox=confirm.getByRole('checkbox'),submit=confirm.getByRole('button',{name:'Confirm Parent–Student Relationship',exact:true});
+  await account.selectOption(member);await checkbox.check();await reason.fill('   ');await submit.click();
+  await confirm.getByRole('status').getByText('Check the reason and the other details before resubmitting.').waitFor();
+  assert.equal(await reason.isEnabled(),true);
+
+  const attempts=[];let originalApproval;
+  await page.route(path+'/commands/confirm',async route=>{
+   const request=route.request();
+   if(request.method()!=='POST')return route.continue();
+   attempts.push({key:request.headers()['idempotency-key'],etag:request.headers()['if-match'],body:request.postDataJSON()});
+   if(attempts.length!==1)return route.continue();
+   const response=await route.fetch();
+   if(!response.ok())return route.fulfill({response});
+   originalApproval=await response.json();
+   return route.abort('failed');
+  });
+  await reason.fill(confirmBody.reason);await submit.click();
+  const retry=confirm.getByRole('button',{name:'Retry the same decision',exact:true});await retry.waitFor();
+  assert.equal(await account.isDisabled(),true);assert.equal(await reason.isDisabled(),true);assert.equal(await checkbox.isDisabled(),true);
+  assert.equal(await reason.inputValue(),confirmBody.reason);
+  const confirmation=page.waitForResponse(response=>response.url()===path+'/commands/confirm'&&response.request().method()==='POST');
+  await retry.click();const confirmed=await confirmation;
+  const revoke=page.getByRole('form',{name:'Revoke Parent–Student relationship',exact:true});await revoke.waitFor();
+  assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1]);assert.deepEqual(attempts[0].body,confirmBody);
+  assert.equal(confirmed.status(),200,await confirmed.text());const approval=await confirmed.json();
+  assert.equal(approval.status,'active');assert.equal(approval.id,originalApproval.id);assert.equal(approval.parent_membership_id,member);
+  assert.equal(originalApproval.student_id,parents.student_id);assert.equal(originalApproval.guardian_id,parents.guardian_id);
   assert.equal((await post('confirm',confirmBody,etag,'mvp-parent-confirm-002')).status,409);
   const visible=await fetch(children,{headers:{Cookie:parentLogin.session}});assert.equal(visible.status,200,await visible.clone().text());assert.deepEqual((await visible.json()).items.map(x=>x.id),[parents.student_id]);
   const portalPath=id=>f.base+`/api/v1/tenants/${tenantA}/portal/child-overview?studentId=${id}`;
@@ -51,9 +100,13 @@ test('Organisation Admin confirms one issued Parent relationship and revocation 
   assert.equal((await fetch(portalPath(unlinked.student_id),{headers:{Cookie:parentLogin.session}})).status,404);
   assert.equal((await fetch(portalPath(otherSchool.student_id),{headers:{Cookie:parentLogin.session}})).status,404);
   assert.equal((await fetch(f.base+`/api/v1/tenants/${tenantA}/fee-statements/${unlinked.student_id}`,{headers:{Cookie:parentLogin.session}})).status,404);
-  const revoked=await post('revoke',{confirm:true,reason:'Relationship withdrawn'},'"'+approval.version+'"','mvp-parent-revoke-001');assert.equal(revoked.status,200,await revoked.clone().text());assert.equal((await revoked.json()).status,'revoked');
+  await revoke.getByLabel('Reason for revocation',{exact:true}).fill('Relationship withdrawn');await revoke.getByRole('checkbox').check();
+  const revocation=page.waitForResponse(response=>response.url()===path+'/commands/revoke'&&response.request().method()==='POST');
+  await revoke.getByRole('button',{name:'Revoke relationship',exact:true}).click();const revoked=await revocation;
+  assert.equal(revoked.status(),200,await revoked.text());assert.equal((await revoked.json()).status,'revoked');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
   const after=await fetch(children,{headers:{Cookie:parentLogin.session}});assert.equal(after.status,200);assert.equal((await after.json()).items.length,0);
   assert.equal((await fetch(portalPath(parents.student_id),{headers:{Cookie:parentLogin.session}})).status,404);
   const audit=await f.admin(async db=>(await db.query("SELECT action FROM app.audit_records WHERE tenant_id=$1 AND action IN ('guardian_admin_approvals.confirm','guardian_admin_approvals.revoke') ORDER BY audit_sequence",[tenantA])).rows.map(r=>r.action));assert.deepEqual(audit,['guardian_admin_approvals.confirm','guardian_admin_approvals.revoke']);
- }finally{await f.close();}
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
 });

@@ -5,11 +5,13 @@ import {dom,formField,pageHeader,dataTable,actionButton} from './ui.js';
 export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearId=null,batchId=null,onBack}){
  let disposed=false,working=false,preview=null,loaded=null,years=[],sections=[],page=0,attempt=null;
  const mappings=new Map(),exceptions=new Map(),status=dom('p',null,{role:'status','aria-live':'polite'}),main=dom('div',null,{class:'setup-rollover'});
- root.replaceChildren(pageHeader({title:'Promote students to the next year',description:'MySchool keeps the old year unchanged. It creates new active placements for the target year after you review class mappings, repeaters, transfers and capacity.',level:3}),actionButton({label:'Back to academic years',onClick:onBack}),dom('p','Automatic mapping matches the same section letter/name to the next grade, for example 6 A to 7 A. Review every suggestion before confirming.',{class:'note'}),status,main);
+ const workflow=dom('div');
+ workflow.append(pageHeader({title:'Promote students to the next year',description:'MySchool creates active placements for the target year after you review class mappings, repeaters, transfers and capacity. Existing placements stay in the old year.',level:3}),actionButton({label:'Back to academic years',onClick:onBack}),dom('p','Automatic mapping matches the same section letter/name to the next grade, for example 6 A to 7 A. Review every suggestion before confirming.',{class:'note'}),status,main);
+ root.replaceChildren(workflow);
  /** Fetch every authorised setup page for the selected school. */
  async function all(table){const items=[];let cursor=null;do{const result=await client.setupList(tenantId,table,{school_id:schoolId,limit:'100',...(cursor?{cursor}:{})});items.push(...result.items);cursor=result.next_cursor;}while(cursor&&!disposed);return items;}
  /** Build one labelled option picker without exposing IDs as labels. */
- function picker(options,value,onChange){const select=dom('select');for(const option of options)select.append(dom('option',option.label,{value:option.value}));select.value=value||'';select.addEventListener('change',()=>onChange(select.value));return select;}
+ function picker(label,options,value,onChange){const select=dom('select',null,{'aria-label':label});for(const option of options)select.append(dom('option',option.label,{value:option.value}));select.value=value||'';select.addEventListener('change',()=>onChange(select.value));return select;}
  /** Drop an accepted preview when any mapping or exception changes. */
  function changed(){preview=null;attempt=null;status.textContent='Choices changed. Preview again before applying.';render();}
  /** Compose the exact bounded API input from current selection. */
@@ -30,11 +32,34 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   if(targetYear&&!targetReady){main.append(pageHeader({title:'Prepare the next academic year',description:targetYear.label+' is Draft. Activate it and create at least one active section in each target class before promoting Students.',level:4}),actionButton({label:'Open '+targetYear.label+' setup',onClick:onBack}));return;}
   const data=preview||loaded;if(!data)return;
   const targetOptions=[{value:'',label:'Choose target class'},...sections.filter(s=>s.status==='active').map(s=>({value:s.id,label:`${s.label} (${s.occupied+s.proposed}/${s.capacity})`}))];
-  const mappingRows=data.classes.map(c=>[c.label,String(c.students),picker(targetOptions,mappings.get(c.source_section_id),value=>{mappings.set(c.source_section_id,value);changed();}),c.suggested_target_section_id===mappings.get(c.source_section_id)?'Suggested next class':'Review'] );
+  const mappingRows=data.classes.map(c=>[c.label,String(c.students),picker('New year class for '+c.label,targetOptions,mappings.get(c.source_section_id),value=>{mappings.set(c.source_section_id,value);changed();}),c.suggested_target_section_id===mappings.get(c.source_section_id)?'Suggested next class':'Review']);
   main.append(pageHeader({title:'Map classes',description:'Suggested mappings use the same section name and the next Grade. Change any mapping that does not match your school.',level:4}),dataTable('Class mappings',['Current class','Students','New year class','Suggestion'],mappingRows));
   const search=dom('input',null,{type:'search',placeholder:'Find a student','aria-label':'Find a student'}),students=dom('div');search.addEventListener('input',()=>{page=0;renderStudents(search.value,students);});main.append(pageHeader({title:'Review exceptions',description:'Repeaters and transfers need a target class. Leave, graduate and hold create no new placement.',level:4}),formField('Find a student',search),students);
   /** Rebuild only the visible student page while retaining every choice. */
-  function renderStudents(query,host){const list=data.rows.filter(r=>r.student_name.toLowerCase().includes(query.toLowerCase())),slice=list.slice(page*50,(page+1)*50),rows=slice.map(r=>{const choice=exceptions.get(r.student_id)||{decision:'promote'},decision=picker(['promote','repeat','transfer','leave','graduate','hold'].map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),choice.decision,value=>{const prior=exceptions.get(r.student_id)||{};exceptions.set(r.student_id,{...prior,decision:value});if(value==='promote'||['leave','graduate','hold'].includes(value))exceptions.set(r.student_id,{decision:value});changed();}),section=picker(targetOptions,choice.target_section_id||'',value=>{exceptions.set(r.student_id,{decision:choice.decision,target_section_id:value});changed();});section.disabled=!['repeat','transfer'].includes(choice.decision);return[r.student_name,r.source_label,decision,section,preview?r.errors.join('; ')||'Ready':'Preview again'];});host.replaceChildren(dataTable('Student rollover decisions',['Student','Current class','Decision','Override class','Preview check'],rows));const nav=dom('div',null,{class:'setup-form-actions'}),previous=actionButton({label:'Previous students',onClick:()=>{page--;renderStudents(query,host);}}),next=actionButton({label:'Next students',onClick:()=>{page++;renderStudents(query,host);}});previous.disabled=page===0;next.disabled=(page+1)*50>=list.length;nav.append(dom('span',`${list.length? page*50+1:0}–${Math.min((page+1)*50,list.length)} of ${list.length}`),previous,next);host.append(nav);}
+  function renderStudents(query,host){
+   const list=data.rows.filter(r=>r.student_name.toLowerCase().includes(query.toLowerCase()));
+   const slice=list.slice(page*50,(page+1)*50);
+   const rows=slice.map(r=>{
+    const studentLabel=`${r.student_name} (${r.source_label})`;
+    const choice=exceptions.get(r.student_id)||{decision:'promote'};
+    const decisions=['promote','repeat','transfer','leave','graduate','hold'].map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}));
+    const decision=picker('Decision for '+studentLabel,decisions,choice.decision,value=>{
+     const prior=exceptions.get(r.student_id)||{};
+     exceptions.set(r.student_id,{...prior,decision:value});
+     if(value==='promote'||['leave','graduate','hold'].includes(value))exceptions.set(r.student_id,{decision:value});
+     changed();
+    });
+    const section=picker('Override class for '+studentLabel,targetOptions,choice.target_section_id||'',value=>{
+     exceptions.set(r.student_id,{decision:choice.decision,target_section_id:value});changed();
+    });
+    section.disabled=!['repeat','transfer'].includes(choice.decision);
+    return[r.student_name,r.source_label,decision,section,preview?r.errors.join('; ')||'Ready':'Preview again'];
+   });
+   host.replaceChildren(dataTable('Student rollover decisions',['Student','Current class','Decision','Override class','Preview check'],rows));
+   const nav=dom('div',null,{class:'setup-form-actions'}),previous=actionButton({label:'Previous students',onClick:()=>{page--;renderStudents(query,host);}}),next=actionButton({label:'Next students',onClick:()=>{page++;renderStudents(query,host);}});
+   previous.disabled=page===0;next.disabled=(page+1)*50>=list.length;
+   nav.append(dom('span',`${list.length? page*50+1:0}–${Math.min((page+1)*50,list.length)} of ${list.length}`),previous,next);host.append(nav);
+  }
   renderStudents('',students);
   main.append(pageHeader({title:'Preview',description:preview?`${preview.total} students · ${preview.rows.filter(r=>r.errors.length).length} needing attention`:'Choices changed. Preview again.',level:4}),dataTable('Target class capacity',['Target class','Existing','Proposed','Capacity'],sections.map(s=>[s.label,s.occupied,s.proposed,s.capacity])));
   const confirmation=formField('I have reviewed the proposed placements and exceptions',confirm);confirm.checked=false;apply.disabled=!preview?.ready;main.append(confirmation,apply);

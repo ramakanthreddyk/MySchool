@@ -58,7 +58,7 @@ test('Timetable Admin UI saves settings, previews, commits and moves a lesson in
   await page.goto(origin+path);
   const root=page.getByRole('region',{name:'School operations for Placement school',exact:true});await root.waitFor();
   await root.getByRole('button',{name:/^Schedule and workload/}).click();
-  await root.getByRole('button',{name:'Weekly timetable',exact:true}).click();
+  await root.getByRole('tab',{name:'Weekly timetable',exact:true}).click();
   const section=root.getByRole('form',{name:'Save section timetable settings'});
   try{await section.waitFor({timeout:8000});}catch(error){throw new Error('Timetable settings did not render: '+JSON.stringify(errors)+'; '+(await root.innerText()).slice(0,1600),{cause:error});}
   await section.getByLabel('Starts',{exact:true}).fill('08:00');

@@ -67,8 +67,13 @@ test('Teacher Overview sends only supported requests and assessment access ends 
   assert.equal(beyond.status,200);assert.equal(beyond.data.total,1);assert.deepEqual(beyond.data.data,[]);
   const attendance=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&q=Grade&status=open&sort=class&order=asc&limit=1&offset=0`);
   assert.equal(attendance.status,200);assert.equal(attendance.data.total,12);assert.equal(attendance.data.data[0].section_id,seed.section);
+  assert.deepEqual(attendance.data.history_classes.map(item=>item.id),[seed.section]);
   const attendanceNext=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&status=open&sort=date&order=desc&limit=10&offset=10`);
   assert.equal(attendanceNext.status,200);assert.equal(attendanceNext.data.total,12);assert.equal(attendanceNext.data.data.length,2);
+  const classRange=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&sectionId=${seed.section}&from=${seed.today}&to=${seed.today}&status=open&sort=date&order=asc&limit=10&offset=0`);
+  assert.equal(classRange.status,200);assert.equal(classRange.data.total,1);assert.equal(classRange.data.data[0].section_id,seed.section);
+  const otherClass=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&sectionId=${seed.otherSection}&limit=10&offset=0`);
+  assert.equal(otherClass.status,200);assert.equal(otherClass.data.total,0);
   const hiddenAttendance=await schoolRequest(f,teacherCookie,`attendance-sessions?schoolId=${seed.school}&q=Other&limit=1&offset=0`);
   assert.equal(hiddenAttendance.status,200);assert.equal(hiddenAttendance.data.total,0);
   const otherTenant=await fetch(f.base+`/api/v1/tenants/${tenantB}/attendance-sessions?schoolId=${seed.school}&limit=1&offset=0`,{headers:{Cookie:teacherCookie}});assert.ok([403,404].includes(otherTenant.status));

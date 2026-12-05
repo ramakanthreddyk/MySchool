@@ -1,4 +1,4 @@
-import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,actionButton,statusBadge,icon} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,actionButton,statusBadge,icon,tidyClassLabel} from './ui.js';
 import {setupPath} from './setup-routing.js';
 
 /** Keep school calendar days readable without shifting them through the browser's time zone. */
@@ -39,12 +39,14 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   if(!data){if(list.isConnected)list.replaceChildren(emptyState({title:'Registers could not be loaded',description:'Try again to load the current list.',action:{label:'Retry',onClick:loadHistory}}));return;}
   if(historyState.page>1&&(historyState.page-1)*historyState.pageSize>=data.total){historyState.page=Math.max(1,Math.ceil(data.total/historyState.pageSize));return loadHistory();}
   list.replaceChildren();
-  const filters=make('form',null,{class:'inline','aria-label':'Filter register history'}),from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',classes,{required:false,value:historyState.section}),status=choose('Register status',[{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
+  const historyClasses=(data.history_classes||[]).map(item=>({value:item.id,label:tidyClassLabel(item.label)}));
+  const filters=make('form',null,{class:'inline','aria-label':'Filter register history'}),from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',historyClasses,{required:false,value:historyState.section}),status=choose('Register status',[{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
   section.options[0].textContent='All classes';status.options[0].textContent='All statuses';
   from.value=historyState.from;to.value=historyState.to;filters.append(field('From',from),field('To',to),field('Class / section',section),field('Status',status),make('button','Apply filters',{type:'submit'}));
   filters.addEventListener('submit',event=>{event.preventDefault();if(from.value&&to.value&&from.value>to.value){to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return;}Object.assign(historyState,{from:from.value,to:to.value,section:section.value,status:status.value,page:1});loadHistory();});
   list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}),filters);
-  list.append(serverTable('Attendance registers',['Date','Class','Status','Students','Action'],data.data.map(row=>[row.local_date,row.class_label,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+row.class_label+' on '+row.local_date,onClick:()=>session(row.id)})]),{state:historyState,total:data.total,onChange:loadHistory,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
+  if(data.history_classes_truncated)list.append(make('p','Some classes are not listed in the filter. Search by class name to find their registers.',{class:'note note--warning'}));
+  list.append(serverTable('Attendance registers',['Date','Class','Status','Students','Action'],data.data.map(row=>[row.local_date,tidyClassLabel(row.class_label),statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{state:historyState,total:data.total,onChange:loadHistory,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
  }
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
@@ -57,7 +59,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    catch(error){if(signal.aborted)return null;throw error;}
   });
   if(!result||current!==revision||!isCurrent())return;
-  const data=result;registers=data.data.filter(item=>item.status!=='cancelled');classes=(data.classes||[]).map(item=>({value:item.id,label:item.class_label,studentCount:item.student_count,year:item.academic_year_label}));canGenerate=data.allowed_actions.generate;
+  const data=result;registers=data.data.filter(item=>item.status!=='cancelled').map(item=>({...item,class_label:tidyClassLabel(item.class_label||item.section_name)}));classes=(data.classes||[]).map(item=>({value:item.id,label:tidyClassLabel(item.class_label),studentCount:item.student_count,year:item.academic_year_label}));canGenerate=data.allowed_actions.generate;
   prerequisite.hidden=!canGenerate||!links.childElementCount||classes.length>0||registers.length>0;
   links.hidden=prerequisite.hidden;
   help.hidden=prerequisite.hidden;
@@ -108,7 +110,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   const current=++revision;loadController?.abort();
   const got=await read(signal=>client.phase1View(tenantId,'attendance_sessions',id,{signal}));if(!got||current!==revision||!isCurrent())return;
   const s=got.record,etag=got.etag||'"'+s.version+'"',codes=[{value:'present',label:'Present'},{value:'absent',label:'Absent'},{value:'late',label:'Late'},{value:'authorised_leave',label:'Leave'}];
-  const registerHead=make('div',null,{class:'attendance-register-head'});registerHead.append(make('h5',(s.class_label||s.section_name)+' · '+readableDay(s.local_date)),statusBadge(s.status));
+  const registerHead=make('div',null,{class:'attendance-register-head'});registerHead.append(make('h5',tidyClassLabel(s.class_label||s.section_name)+' · '+readableDay(s.local_date)),statusBadge(s.status));
   list.replaceChildren(actionButton({label:historyMode?'Back to register history':'Back to classes',iconName:'ArrowLeft',onClick:()=>historyMode?loadHistory():load()}),registerHead);
   const summary=make('div');summary.append(totals(s.roster.map(row=>row.entry?.code)));list.append(summary);
   if(!s.roster.length){list.append(emptyState({title:'No students in this register',description:'Students must have an active enrolment in this class for the selected date.',level:5}));return;}

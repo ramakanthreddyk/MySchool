@@ -160,7 +160,9 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   assert.equal(corrections[0]?.new_mark,null);
   assert.equal(corrections[0]?.new_grade_label,'B');
 
-  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await staff.root.getByRole('button',{name:/^Fees and dues/}).click();await staff.root.getByText('Add a fee item',{exact:true}).click();const fee=staff.root.getByRole('form',{name:'Add a fee item',exact:true});
+  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await staff.root.getByRole('button',{name:/^Fees and dues/}).click();
+  await staff.root.getByRole('tab',{name:'Fee mappings',exact:true}).click();await staff.root.getByText('Map a fee item to students',{exact:true}).waitFor();
+  await staff.root.getByRole('tab',{name:'Fee items',exact:true}).click();await staff.root.getByText('Add a fee item',{exact:true}).click();const fee=staff.root.getByRole('form',{name:'Add a fee item',exact:true});
   const feeCurrency=fee.getByLabel('Currency (3-letter code)',{exact:true});
   assert.equal(await feeCurrency.inputValue(),'');
   await fee.getByLabel('Name',{exact:true}).fill('Bus term 1');await fee.getByLabel('Category',{exact:true}).selectOption('bus');
@@ -181,6 +183,11 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   const paymentStudent=payment.getByLabel('Student',{exact:true});if(await paymentStudent.evaluate(element=>element.tagName==='SELECT'))await paymentStudent.selectOption(seed.student);else await paymentStudent.fill(seed.student);
   await payment.getByRole('button',{name:'Show fee statement',exact:true}).click();
   await staff.root.getByText('Record a payment',{exact:true}).click();
+  const paymentForm=staff.root.getByRole('form',{name:'Record a payment',exact:true});
+  await staff.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('1e2');
+  await paymentForm.getByRole('button',{name:'Record payment and issue receipt',exact:true}).click();
+  await paymentForm.getByRole('alert').getByText(/Enter a valid amount for Bus term 1/).waitFor();
+  assert.equal((await f.admin(db=>db.query('SELECT count(*)::int AS total FROM app.fee_payments WHERE tenant_id=$1',[tenantA]))).rows[0].total,0);
   await staff.root.getByRole('button',{name:'Pay all outstanding',exact:true}).click();await staff.root.getByRole('button',{name:'Record payment and issue receipt',exact:true}).click();
   const receipt=staff.root.getByRole('region',{name:'Receipt',exact:true});await receipt.getByRole('heading',{name:/Receipt /}).waitFor();
   await reviewer.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await reviewer.root.getByRole('button',{name:/^Payments and receipts/}).click();await reviewer.root.getByRole('tab',{name:'Statement and reports',exact:true}).click();
@@ -263,17 +270,21 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   assert.equal(await reportTable.getByRole('row').count(),2);
   await search.fill('');
   await reportTable.getByText('Report Student 0002',{exact:true}).waitFor();
-  assert.equal(await reportTable.getByRole('row').count(),301);
+  assert.equal(await reportTable.locator('tbody tr:not(.table-no-match-row)').count(),300);
+  assert.equal(await reportTable.getByRole('row').count(),11);
   const rosterPages=reportRoster.getByRole('navigation',{name:'Student roster pages',exact:true});
   await rosterPages.getByRole('button',{name:'Next',exact:true}).click();
-  await reportTable.getByText('Report Student 0601',{exact:true}).waitFor();
-  assert.equal(await reportTable.getByRole('row').count(),601);
+  await reportTable.getByText('Report Student 0601',{exact:true}).waitFor({state:'attached'});
+  assert.equal(await reportTable.locator('tbody tr:not(.table-no-match-row)').count(),600);
+  assert.equal(await reportTable.getByRole('row').count(),11);
   await rosterPages.getByRole('button',{name:'Next',exact:true}).click();
-  await reportTable.getByText('Report Student 0901',{exact:true}).waitFor();
-  assert.equal(await reportTable.getByRole('row').count(),901);
+  await reportTable.getByText('Report Student 0901',{exact:true}).waitFor({state:'attached'});
+  assert.equal(await reportTable.locator('tbody tr:not(.table-no-match-row)').count(),900);
+  assert.equal(await reportTable.getByRole('row').count(),11);
   await rosterPages.getByRole('button',{name:'Next',exact:true}).click();
-  await reportTable.getByText('Report Student 1000',{exact:true}).waitFor();
-  assert.equal(await reportTable.getByRole('row').count(),1000);
+  await reportTable.getByText('Report Student 1000',{exact:true}).waitFor({state:'attached'});
+  assert.equal(await reportTable.locator('tbody tr:not(.table-no-match-row)').count(),999);
+  assert.equal(await reportTable.getByRole('row').count(),11);
   const rosterDownload=staff.page.waitForEvent('download');
   await staff.root.getByRole('button',{name:'Export CSV',exact:true}).click();
   const rosterPath=await(await rosterDownload).path(),csv=await readFile(rosterPath,'utf8');
@@ -299,7 +310,18 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   const mobileFilter=mobile.root.getByRole('form',{name:'Filter students by class',exact:true});
   await mobileFilter.getByLabel('Class / section',{exact:true}).selectOption(reporting.secondSection);
   await mobile.root.getByRole('region',{name:'Students by class for payments and reports',exact:true}).getByRole('table',{name:'Students',exact:true}).getByText('Report Student 0002',{exact:true}).waitFor();
-  for(const entry of [staff,reviewer,mobile])assert.equal(await entry.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  for(const width of [360,390,768,1280]){
+    await mobile.page.setViewportSize({width,height:800});
+    const layout=await mobile.page.evaluate(()=>({width:innerWidth,document:document.documentElement.scrollWidth,tables:[...document.querySelectorAll('.table-scroll:has(>table.ui-table--responsive)')].filter(el=>el.getClientRects().length).map(el=>({client:el.clientWidth,scroll:el.scrollWidth,overflow:getComputedStyle(el).overflowX}))}));
+    console.log('Payments responsive layout: '+JSON.stringify(layout));
+    assert.ok(layout.document<=width,JSON.stringify(layout));
+    assert.ok(layout.tables.every(table=>table.scroll<=table.client||['auto','scroll'].includes(table.overflow)),JSON.stringify(layout));
+  }
+  await mobile.page.setViewportSize(phone);
+  for(const entry of [staff,reviewer,mobile]){
+    const overflow=await entry.page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,url:location.href,offenders:[...document.querySelectorAll('body *')].filter(element=>element.getBoundingClientRect().right>innerWidth+1).map(element=>({tag:element.tagName,className:typeof element.className==='string'?element.className:'',right:Math.round(element.getBoundingClientRect().right),width:Math.round(element.getBoundingClientRect().width),parent:element.parentElement?.className,overflow:getComputedStyle(element).overflowX,text:element.textContent?.trim().slice(0,80)})).sort((a,b)=>b.right-a.right).slice(0,25)}));
+    assert.ok(overflow.scrollWidth<=overflow.width,JSON.stringify(overflow));
+  }
   assert.deepEqual(errors,[]);await staff.context.close();await reviewer.context.close();await financeOnly.context.close();
  }finally{await browser?.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
 });
@@ -350,10 +372,10 @@ test('School operations filters realistic student rosters by class first',async(
   await table.getByText('Placement fixture',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),2);
   await classSelect.selectOption(reporting.section);await search.fill('RPT-1000');
   await table.getByText('Report Student 1000',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),2);
-  await search.fill('');await table.getByText('Report Student 0002',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),301);
-  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 0601',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),601);
-  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 0901',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),901);
-  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 1000',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),1000);
+  await search.fill('');await table.getByText('Report Student 0002',{exact:true}).waitFor();assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),300);assert.equal(await table.getByRole('row').count(),11);
+  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 0601',{exact:true}).waitFor({state:'attached'});assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),600);assert.equal(await table.getByRole('row').count(),11);
+  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 0901',{exact:true}).waitFor({state:'attached'});assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),900);assert.equal(await table.getByRole('row').count(),11);
+  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 1000',{exact:true}).waitFor({state:'attached'});assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),999);assert.equal(await table.getByRole('row').count(),11);
   await context.close();
  }finally{await browser?.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
 });
@@ -432,12 +454,12 @@ test('School admin assigns a teacher to 6-A for timetable, attendance and publis
   const adminSession=(await admin.context.cookies(origin)).find(cookie=>cookie.name==='myschool_session')?.value;
   for(const [subjectId,subjectName]of [[data.mathematics,'Mathematics'],[data.english,'English']]){
    await f.store.withActor(adminSession,(client,who)=>assignmentCommand(client,who,f.settings,{token:adminSession,tenant:tenantA,action:'create',key:crypto.randomUUID(),correlationId:crypto.randomUUID(),body:{school_id:seed.school,staff_binding_id:data.teacherBinding,academic_year_id:seed.year,section_id:data.sectionA,subject_id:subjectId,starts_on:seed.today}}),{serializable:true});
-   await admin.root.getByRole('button',{name:'Schedule list',exact:true}).click();await admin.root.getByRole('button',{name:'Show schedule',exact:true}).click();
-   await admin.root.getByRole('button',{name:'Teaching assignments',exact:true}).click();
+   await admin.root.getByRole('tab',{name:'Schedule list',exact:true}).click();await admin.root.getByRole('button',{name:'Show schedule',exact:true}).click();
+   await admin.root.getByRole('tab',{name:'Teaching assignments',exact:true}).click();
    await admin.root.getByRole('table',{name:'Teaching assignments',exact:true}).getByText(subjectName,{exact:true}).waitFor();
   }
   const assignmentIds=await f.admin(async db=>Object.fromEntries((await db.query('SELECT id,subject_id FROM app.teacher_assignments WHERE tenant_id=$1 AND staff_binding_id=$2',[tenantA,data.teacherBinding])).rows.map(row=>[row.subject_id,row.id])));
-  await admin.root.getByRole('button',{name:'Weekly timetable',exact:true}).click();
+  await admin.root.getByRole('tab',{name:'Weekly timetable',exact:true}).click();
   const slotForm=admin.root.getByRole('form',{name:'Add a weekly timetable slot',exact:true});
   await slotForm.getByLabel('Assignment',{exact:true}).selectOption(assignmentIds[data.mathematics]);await slotForm.getByLabel('Day',{exact:true}).selectOption('1');
   await slotForm.getByLabel('Starts',{exact:true}).fill('09:00');await slotForm.getByLabel('Ends',{exact:true}).fill('09:45');await slotForm.getByRole('button',{name:'Add timetable slot',exact:true}).click();
@@ -503,6 +525,12 @@ test('School admin assigns a teacher to 6-A for timetable, attendance and publis
   await reviewer.root.locator('.assessment-detail-head .ui-status').getByText('Published',{exact:true}).waitFor();
   const completed=(await f.admin(db=>db.query("SELECT a.status,r.mark FROM app.assessments a JOIN app.assessment_results r ON r.tenant_id=a.tenant_id AND r.assessment_id=a.id WHERE a.tenant_id=$1 AND a.title='6-A English unit test'",[tenantA]))).rows[0];
   assert.equal(completed.status,'published');assert.equal(String(completed.mark),'18.00');assert.deepEqual(errors,[]);
+  await admin.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
+  await admin.root.getByRole('button',{name:/^Analysis/}).click();
+  await admin.root.getByLabel('Show',{exact:true}).selectOption('subject');
+  const subjectReport=admin.root.getByRole('table',{name:'Subject by class and teacher',exact:true});
+  const englishRow=subjectReport.getByRole('row').filter({hasText:'English'});await englishRow.waitFor({timeout:15000});
+  const reportCells=englishRow.getByRole('cell');assert.equal(await reportCells.nth(3).innerText(),'1');assert.equal(await reportCells.nth(4).innerText(),'1');assert.equal(await reportCells.nth(6).innerText(),'18.0%');
   assert.equal((await f.admin(db=>db.query("SELECT count(*)::int AS n FROM app.assessments WHERE tenant_id=$1 AND title='6-A English unit test'",[tenantA]))).rows[0].n,1);
   const linkedParent=await linkedParentFixture(f,seed.school,seed.student,seed.item);
   const parentSources=await f.admin(async db=>{await db.exec('BEGIN');try{await db.query("SELECT set_config('app.tenant_id',$1,true)",[tenantA]);return(await db.query("SELECT app.guardian_purpose_source($1::uuid,$2::uuid,$3::uuid,'academic') IS NOT NULL AS purpose,app.guardian_purpose_account_source($1::uuid,$2::uuid,$4::uuid,1,1) IS NOT NULL AS account,jsonb_array_length(app.guardian_portal_children_source($1::uuid,$2::uuid,$3::uuid)) AS children",[tenantA,linkedParent.member,seed.student,linkedParent.link])).rows[0];}finally{await db.exec('ROLLBACK');}});

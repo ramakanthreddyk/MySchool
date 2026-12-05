@@ -36,8 +36,8 @@ test('Organisation admin directly manages school roles from the staff settings p
    web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
    await waitForWeb(web,origin,f.base);
    browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
-   const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[],httpFailures=[];
-   page.on('pageerror',error=>errors.push(error.message));page.on('response',response=>{if(response.status()>=400)httpFailures.push(`${response.status()} ${response.url()}`);});
+   const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[],httpFailures=[],teachingReads=[];
+   page.on('pageerror',error=>errors.push(error.message));page.on('response',response=>{if(response.status()>=400)httpFailures.push(`${response.status()} ${response.url()}`);if(/\/(teacher-subjects|teaching-assignments|timetable-slots)$/.test(new URL(response.url()).pathname))teachingReads.push(response.status());});
    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
    await page.goto(origin);
    try{await page.locator('#login').waitFor({state:'visible',timeout:8000});}
@@ -50,6 +50,7 @@ test('Organisation admin directly manages school roles from the staff settings p
    await page.getByRole('button',{name:'Manage staff',exact:true}).click();
    try{await page.getByRole('heading',{name:'Teachers & staff',exact:true}).waitFor({timeout:8000});}
    catch(error){throw new Error(`${error.message}\nURL: ${page.url()}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
+   await page.getByText(/\d of 8 checks complete/).waitFor();assert.deepEqual(teachingReads,[]);
 
    const access=page.getByRole('region',{name:'Direct school staff roles'}),open=access.getByRole('button',{name:'Manage direct school roles — Fixture school',exact:true});
    await open.focus();assert.equal(await open.evaluate(element=>element===document.activeElement),true);await open.click();

@@ -18,7 +18,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  function lock(){for(const el of content.querySelectorAll('input,select,button')){if(busy||attempt){if(!Object.hasOwn(el.dataset,'lockDisabled'))el.dataset.lockDisabled=String(el.disabled);el.disabled=true;}else if(Object.hasOwn(el.dataset,'lockDisabled')){el.disabled=el.dataset.lockDisabled==='true';delete el.dataset.lockDisabled;}}}
  /** Clear private data on access loss rather than retaining stale staff names. */
  function denied(error){
-  data=null;attempt=null;content.replaceChildren();retry.hidden=true;reload.hidden=true;
+  data=null;attempt=null;tableState.query='';tableState.role='';tableState.page=1;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
   status.textContent=[403,404].includes(error.status)?'School access changed. Current staff details have been cleared.':'School access is unavailable. Reload to check your current permissions.';
   reload.hidden=[403,404].includes(error.status);

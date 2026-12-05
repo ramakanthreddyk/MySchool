@@ -68,7 +68,12 @@ export async function attendanceList(c,who,{token,tenant,query}){
      AND a.school_id=p.school_id AND a.academic_year_id=x.academic_year_id AND a.section_id=x.id AND a.status='active'
      AND a.starts_on<=$3::date AND (a.ends_on IS NULL OR a.ends_on>=$3::date)))
    ORDER BY x.name,x.id LIMIT 1001`,[tenant,school,selectedDay,teacherBinding])).rows:[];
- return{data:rows.map(r=>({...sessionOut(r),roster_count:r.roster_count,marked_count:r.marked_count,present_count:r.present_count,absent_count:r.absent_count,late_count:r.late_count,authorised_leave_count:r.authorised_leave_count})),total,classes:classes.slice(0,1000).map(({grade_name,...item})=>({...item,class_label:classLabel(grade_name,item.name)})),classes_truncated:classes.length>1000,allowed_actions:{generate}};
+ const historyClasses=query.has('offset')?(await q(c,`SELECT DISTINCT x.id,x.name,g.name AS grade_name,y.label AS academic_year_label
+  FROM app.attendance_sessions s JOIN app.sections x ON x.tenant_id=s.tenant_id AND x.id=s.section_id JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id
+  JOIN app.academic_years y ON y.tenant_id=x.tenant_id AND y.id=x.academic_year_id JOIN app.programmes p ON p.tenant_id=x.tenant_id AND p.id=x.programme_id
+  WHERE s.tenant_id=$1 AND p.school_id=$2 AND ($3::uuid IS NULL OR EXISTS(SELECT 1 FROM app.teacher_assignments a WHERE a.tenant_id=s.tenant_id AND a.staff_binding_id=$3 AND a.school_id=p.school_id AND a.academic_year_id=x.academic_year_id AND a.section_id=s.section_id AND a.status='active' AND a.starts_on<=s.local_date AND (a.ends_on IS NULL OR a.ends_on>=s.local_date)))
+  ORDER BY g.name,x.name,y.label,x.id LIMIT 1001`,[tenant,school,teacherBinding])).rows:[];
+ return{data:rows.map(r=>({...sessionOut(r),roster_count:r.roster_count,marked_count:r.marked_count,present_count:r.present_count,absent_count:r.absent_count,late_count:r.late_count,authorised_leave_count:r.authorised_leave_count})),total,classes:classes.slice(0,1000).map(({grade_name,...item})=>({...item,class_label:classLabel(grade_name,item.name)})),classes_truncated:classes.length>1000,...(query.has('offset')?{history_classes:historyClasses.slice(0,1000).map(item=>({id:item.id,label:classLabel(item.grade_name,item.name)+' · '+item.academic_year_label})),history_classes_truncated:historyClasses.length>1000}:{}),allowed_actions:{generate}};
 }
 
 /** Read one register with roster names, current marks, correction history and allowed next actions. */

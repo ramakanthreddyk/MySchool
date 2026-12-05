@@ -45,6 +45,8 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   const canList=table=>setupAllowed(context,table,'list',{school_id:school.id});
   /** Only request operational lists when the same scoped binding permits them. */
   const canOperate=key=>!(context.scope_denials||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===school.id)&&b.permission_keys.includes(key))&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===school.id)&&b.permission_keys.includes(key));
+  // Teaching reads use the existing assessment and attendance authority, not separate teaching permission keys.
+  const canReadTeaching=['assessments.list','assessments.view','attendance_sessions.list','attendance_sessions.view'].every(canOperate);
   const tasks=[
    ()=>setupAllowed(context,'schools','view',{school_id:school.id})?client.setupView(tenantId,'schools',school.id):Promise.resolve(null),
    ()=>canList('academic_years')?client.setupList(tenantId,'academic_years',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
@@ -52,9 +54,9 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
    ()=>canList('sections')?client.setupList(tenantId,'sections',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
    ()=>canList('enrolments')?client.setupList(tenantId,'enrolments',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
    ()=>canOperate('role_bindings.view')?client.employeeManagement(tenantId,school.id,{signal}):Promise.resolve(null),
-   ()=>canOperate('teacher_subjects.list')?client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}):Promise.resolve(null),
-   ()=>canOperate('teaching_assignments.list')?client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null),
-   ()=>canOperate('timetable_slots.list')?client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null)
+   ()=>canReadTeaching?client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}):Promise.resolve(null),
+   ()=>canReadTeaching?client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canReadTeaching?client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null)
   ];
   const checks=[];
   for(let i=0;i<tasks.length;i+=3){if(disposed||!isCurrent()||stamp!==revision)return;checks.push(...await Promise.allSettled(tasks.slice(i,i+3).map(task=>task())));}
@@ -69,7 +71,7 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   const canActivateYear=context.bindings?.some(binding=>(binding.scope_kind==='organisation'||binding.scope_kind==='school'&&binding.school_id===school.id)&&binding.permission_keys?.includes('academic_years.activate'))&&!context.scope_denials?.some(binding=>(binding.scope_kind==='organisation'||binding.scope_kind==='school'&&binding.school_id===school.id)&&binding.permission_keys?.includes('academic_years.activate'));
   const roleReady=management?.roles?.some(role=>management.selected_role_ids?.includes(role.id)&&role.template_key==='teacher')??false;
   const assignedRole=management?.bindings?.some(binding=>management.roles?.some(role=>role.id===binding.role_id&&role.template_key==='teacher'))??false;
-  const assignmentsReady=active(assignments).length>0;
+  const assignmentsReady=assignments?.assignment_scope==='school'&&active(assignments).length>0;
   const schoolStatus=schoolView?.record?.status||school.status;
   step('School activation',schoolStatus==='active',schoolStatus==='draft'||schoolStatus==='closing'?'Open the school record to activate it after its campus and Draft year are configured.':ownerNote,setup('schools'),'Open school record','The school is active.');
   step('Academic year',yearReady,years?canActivateYear?'Open the Draft year and activate it after checking its term dates. If this organisation has bound an independent calendar policy, its approval must still be current.':`The year is Draft. An authorised Platform Admin or setup owner must assign academic-year activation authority to the permitted Organisation Admin role. ${ownerNote}`:ownerNote,setup('academic_years'),'Open academic years','An academic year is active.');
@@ -78,12 +80,12 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   step('Staff access',assignedRole,management?'Issue a staff login, complete its first password change, then assign the selected Teacher role.':ownerNote,staff,'Manage staff','A staff account has the Teacher role.');
   step('Teaching subject and assignment',items(subjects).length>0&&assignmentsReady,subjects&&assignments?items(subjects).length===0?'No active subject exists. Ask a setup owner to provision school subjects and the required teaching setup authority.':'Assign the Teacher to a subject and active section. If this action is unavailable, ask a setup owner to review teaching setup authority.':ownerNote,schedule,'Open teaching assignments','An active subject and teaching assignment exist.');
   step('Enrolled students',active(enrolments).length>0,enrolments?'Register a Student and apply an approved enrolment to an active section.':ownerNote,setup('enrolments'),'Open enrolments','An active enrolment exists.');
-  step('Weekly timetable',active(slots).length>0,slots?'Add a timetable slot for an active teaching assignment.':ownerNote,schedule,'Open timetable','An active timetable slot exists.');
+  step('Weekly timetable',assignments?.assignment_scope==='school'&&active(slots).length>0,slots?'Add a timetable slot for an active teaching assignment.':ownerNote,schedule,'Open timetable','An active timetable slot exists.');
   summaryCount.textContent=readyCount+' of 8 checks complete';
   summaryHint.textContent=readyCount===8?'Ready for operations':8-readyCount+' need'+(8-readyCount===1?'s':'')+' attention';
   progress.setAttribute('aria-valuenow',String(readyCount));
   progressFill.style.width=(readyCount/8*100)+'%';
-  status.textContent=readyCount===8?'School is ready for Teacher and Student operations.':8-readyCount+' setup check'+(8-readyCount===1?'':'s')+' still needs attention before Teacher and Student operations.';
+  status.textContent=readyCount===8?'School is ready for Teacher and Student operations.':8-readyCount+' setup check'+(8-readyCount===1?' still needs':'s still need')+' attention before Teacher and Student operations.';
   refresh.disabled=false;
  }
  load();

@@ -900,7 +900,8 @@ body.workspace-open .ui-filter-results{border:0;background:transparent;color:#59
 body.workspace-open .ui-table-sort{background:transparent;box-shadow:none}
 body.workspace-open .ui-table-sort:hover{background:#eeedf6}
 @media(max-width:760px){body.workspace-open .workspace-main>.school-flow-card{padding:0}}
-@media(max-width:680px){.table-scroll--remote:has(>table.ui-table--responsive){max-width:100%;overflow-x:auto}.table-tools{min-width:0;max-width:100%}.table-bar{min-width:0}.table-bar>input,.table-bar>select{min-width:0;max-width:100%}}
+@media(max-width:680px){.table-scroll:has(>table.ui-table--responsive){max-width:100%;overflow-x:auto}.table-tools{min-width:0;max-width:100%}.table-bar{min-width:0}.table-bar>input,.table-bar>select{min-width:0;max-width:100%}}
 form.table-server-controls{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1fr) minmax(120px,1fr) minmax(70px,.5fr) auto;align-items:center;gap:8px;max-width:none}
 form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:40px}
 @media(max-width:680px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}form.table-server-controls>input{grid-column:1/-1}form.table-server-controls>button{justify-self:start}}
+@media(max-width:680px){.workspace-main .quick-links .payments-action{min-width:0;max-width:100%;white-space:normal}.ui-table--responsive tbody{grid-template-columns:minmax(0,1fr)}.ui-table--responsive tbody tr:not(.table-no-match-row){min-width:0}.ui-table--responsive .row-actions .payments-action{min-width:0;max-width:100%}}

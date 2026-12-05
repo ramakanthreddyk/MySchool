@@ -4,6 +4,18 @@ export function roleLabel(key){
  return labels[key]||String(key||'Assigned role').replaceAll('_',' ').replace(/\b\w/g,letter=>letter.toUpperCase());
 }
 
+/** Keep legacy section names such as “Section A” from repeating their label. */
+export function sectionLabel(name){
+ const value=String(name||'').trim();
+ return /^section\b/i.test(value)?value:'Section '+(value||'unavailable');
+}
+
+/** Format a grade and section consistently for school-facing controls. */
+export function schoolClassLabel(grade,name){return [grade,sectionLabel(name)].filter(Boolean).join(' / ');}
+
+/** Clean repeated section prefixes in labels returned by older projections. */
+export function tidyClassLabel(value){return String(value||'').replace(/\bSection\s+Section\s+/gi,'Section ');}
+
 // Small DOM primitives for the responsive web shell. They deliberately do
 // not own routes, data or authorization; callers keep those decisions local.
 /** Apply the shared native control classes without owning page behavior or permission checks. */

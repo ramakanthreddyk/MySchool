@@ -307919,6 +307919,8 @@
         ],
         "properties": {
           "total": { "type": "integer", "minimum": 0 },
+          "history_classes": { "type": "array", "maxItems": 1000, "items": { "type": "object", "additionalProperties": false, "required": ["id", "label"], "properties": { "id": { "type": "string", "format": "uuid" }, "label": { "type": "string" } } } },
+          "history_classes_truncated": { "type": "boolean" },
           "data": {
             "type": "array",
             "maxItems": 200,

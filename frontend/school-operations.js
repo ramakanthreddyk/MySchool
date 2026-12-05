@@ -1,6 +1,6 @@
 import {renderSchoolAttendance} from './school-attendance.js';
 import {notify} from './ui-feedback.js';
-import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge,schoolClassLabel,tidyClassLabel} from './ui.js';
 import {responseItems} from './school-dashboard-data.js';
 import {renderTimetableAdmin} from './timetable-admin.js';
 import {summariseResults} from './analysis-results.js';
@@ -123,7 +123,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   const gradeNames=new Map((grades||[]).map(g=>[g.id,g.name])),yearNames=new Map((years||[]).map(y=>[y.id,y.label]));
   refs={
   // Full "Class 6 / Section A" label matches the Enrolments and setup displays.
-  sections:sections&&sections.map(s=>{const class_label=gradeNames.get(s.grade_id)?`${gradeNames.get(s.grade_id)} / Section ${s.name}`:`Section ${s.name}`;return {value:s.id,label:`${class_label} · ${yearNames.get(s.academic_year_id)||'Academic year unavailable'}`,section_name:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label};}),
+  sections:sections&&sections.map(s=>{const class_label=schoolClassLabel(gradeNames.get(s.grade_id),s.name);return {value:s.id,label:`${class_label} · ${yearNames.get(s.academic_year_id)||'Academic year unavailable'}`,section_name:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label};}),
    years:years&&years.map(y=>({value:y.id,label:y.label,status:y.status,starts_on:y.starts_on})),
    grades:grades&&grades.map(g=>({value:g.id,label:g.name})),
    students:students&&students.filter(s=>s.status!=='merged').map(s=>({
@@ -277,7 +277,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(tableState.page>1&&(tableState.page-1)*tableState.pageSize>=data.total){tableState.page=Math.max(1,Math.ceil(data.total/tableState.pageSize));return load();}
    list.replaceChildren();headerActions.replaceChildren();
 
-   const classLabel=a=>a.class_label||a.section_name;
+   const classLabel=a=>tidyClassLabel(a.class_label||a.section_name);
   // Review-only users need the authorised assessment list, not creation-only teaching references.
   const assignmentData=data.allowed_actions.create?await read(signal=>client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'200'},{signal})):null;
    if(requestRevision!==listRevision)return;
@@ -291,7 +291,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(data.allowed_actions.create&&(!teacherScope||assigned.some(a=>a.status==='active'))){
     const referenceStamp=generation,r=teacherScope?null:await references();if(!current(referenceStamp)||requestRevision!==listRevision||r===undefined)return;
     const classLabelFor=id=>r?.sections?.find(s=>s.value===id)?.class_label;
-    const assignedSections=[...new Map(assigned.filter(a=>a.status==='active').map(a=>[a.section_id,{value:a.section_id,label:a.grade_name?`${a.grade_name} / Section ${a.section_name}`:classLabelFor(a.section_id)||a.section_name}])).values()];
+    const assignedSections=[...new Map(assigned.filter(a=>a.status==='active').map(a=>[a.section_id,{value:a.section_id,label:a.grade_name?schoolClassLabel(a.grade_name,a.section_name):classLabelFor(a.section_id)||a.section_name}])).values()];
     // Offer only the latest active year so an older year's "Class 6 / Section B" does not appear beside the current one.
     const latestActive=(r?.years||[]).filter(y=>y.status==='active').sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on)))[0];
     // Closed sections are rejected by the create API, so they are not offered.
@@ -337,7 +337,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    // Own status line so save and validation messages appear in this view, not on window.status.
    const status=make('p',null,{role:'status'});
    const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link','aria-label':'Back to assessments'});back.prepend(icon('ArrowLeft'));back.addEventListener('click',load);
-   const detailHead=make('div',null,{class:'assessment-detail-head'}),detailTitle=make('div',null,{class:'assessment-detail-title'});detailTitle.append(make('h5',a.title),make('p',(a.class_label||a.section_name)+' · '+(a.subject_name||'Whole class')+' · '+a.assessed_on+' · Maximum '+a.max_mark));detailHead.append(detailTitle,statusBadge(a.status));
+   const detailHead=make('div',null,{class:'assessment-detail-head'}),detailTitle=make('div',null,{class:'assessment-detail-title'});detailTitle.append(make('h5',a.title),make('p',tidyClassLabel(a.class_label||a.section_name)+' · '+(a.subject_name||'Whole class')+' · '+a.assessed_on+' · Maximum '+a.max_mark));detailHead.append(detailTitle,statusBadge(a.status));
    list.replaceChildren(back,detailHead,status);
    if(acts['enter-results']&&!a.roster.length)list.append(emptyState({title:'No students on this assessment date',description:'Students need an active enrolment in this class on the assessment date before marks can be entered.',level:5}));
    else if(acts['enter-results']){
@@ -426,7 +426,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const truncated=responseItems(assessments).length>=200||eligible.length>50;
    const views=can('assessments.view')&&scored.length?await read(async signal=>{const loaded=[];for(let offset=0;offset<scored.length;offset+=6){const batch=await Promise.all(scored.slice(offset,offset+6).map(async assessment=>{try{return await client.phase1View(tenantId,'assessments',assessment.id,{signal});}catch(error){if([403,404].includes(error.status))return null;throw error;}}));loaded.push(...batch);}return loaded;}):[];
    if(!current(stamp))return;
-   const entries=(views??[]).filter(Boolean).flatMap(response=>{const assessment=response.record||response;return (assessment.roster||[]).filter(x=>x.result).map(x=>({assessment:assessment.id,student:x.display_name,section:assessment.class_label||(assessment.grade_name?assessment.grade_name+' / Section '+assessment.section_name:assessment.section_name),subject:assessment.subject_name||'Whole class',title:assessment.title,date:assessment.assessed_on,max:Number(assessment.max_mark),result:x.result}));}).filter(e=>e.max>0);
+   const entries=(views??[]).filter(Boolean).flatMap(response=>{const assessment=response.record||response;return (assessment.roster||[]).filter(x=>x.result).map(x=>({assessment:assessment.id,student:x.display_name,sectionId:assessment.section_id,subjectId:assessment.subject_id,section:tidyClassLabel(assessment.class_label||(assessment.grade_name?assessment.grade_name+' / Section '+assessment.section_name:assessment.section_name)),subject:assessment.subject_name||'Whole class',title:assessment.title,date:assessment.assessed_on,max:Number(assessment.max_mark),result:x.result}));}).filter(e=>e.max>0);
    const teacherCount=teachers?responseItems(teachers).length:null,currentDay=today();
    const activeYears=(r.years||[]).filter(year=>year.status==='active'),currentYear=activeYears.find(year=>year.starts_on<=currentDay&&year.ends_on>=currentDay)||activeYears.sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on)))[0];
    const currentClassCount=new Set((r.sections||[]).filter(section=>section.status==='active'&&(!currentYear||section.academic_year_id===currentYear.value)).map(section=>section.value)).size;
@@ -453,7 +453,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const wholeRows=[...groupBy(e=>e.section)].flatMap(([name])=>{const s=summariseResults(entries.filter(e=>e.section===name&&e.subject==='Whole class'));return s.entered?[['Whole class test','—',name,String(s.entered),String(s.scored),String(s.absent),s.average,s.gpa,s.pass]]:[];});
     // Each row is one teacher's subject in one class, so a subject taught in several classes shows once per class.
     const rows=responseItems(teachingAssignments).filter(a=>a.status==='active').sort((x,y)=>x.subject_name.localeCompare(y.subject_name)||x.legal_name.localeCompare(y.legal_name)||x.section_name.localeCompare(y.section_name));
-    subjectRows.push(table('Subject by class and teacher',['Subject','Teacher','Class','Results','Scored','Absent','Average score','Average GPA','Pass rate'],rows.map(a=>{const s=summariseResults(entries.filter(e=>e.section===a.section_name&&e.subject===a.subject_name));return[a.subject_name,a.legal_name,a.section_name,String(s.entered),String(s.scored),String(s.absent),s.average,s.gpa,s.pass];}).concat(wholeRows)));
+    subjectRows.push(table('Subject by class and teacher',['Subject','Teacher','Class','Results','Scored','Absent','Average score','Average GPA','Pass rate'],rows.map(a=>{const s=summariseResults(entries.filter(e=>e.sectionId===a.section_id&&e.subjectId===a.subject_id));return[a.subject_name,a.legal_name,schoolClassLabel(a.grade_name,a.section_name),String(s.entered),String(s.scored),String(s.absent),s.average,s.gpa,s.pass];}).concat(wholeRows)));
    }
    sections={summary:[headcount,...attendanceNodes,...classResults],assessment:assessmentResults,grades:gradeRows,subject:subjectRows};
    showSelected();
@@ -466,15 +466,20 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
 /* ---------- fees: items, mappings and dues ---------- */
  const categories=['tuition','bus','books','sports','uniform','activity','exam','other'].map(c=>({value:c,label:label(c)}));
  async function renderFees(){
+  const loading=make('p','Loading fees…',{role:'status'});view.append(loading);
+  const referenceStamp=generation,r=await references();loading.remove();
+  if(!current(referenceStamp)||r===undefined)return;
   const items=make('section',null,{'aria-label':'Fee items'}),maps=make('section',null,{'aria-label':'Fee mappings'}),dues=make('section',null,{'aria-label':'Dues'});
+  /** Read current fee items for either tab, including after an item changes. */
+  function readFeeItems(){
+   return read(signal=>client.phase1List(tenantId,'fee_items',{schoolId:school.id},{signal}));
+  }
   const fees=viewPanels([{label:'Fee items',nodes:[items],load:()=>loadItems()},{label:'Fee mappings',nodes:[maps],load:()=>loadMaps()},{label:'Dues',nodes:[dues],load:()=>loadDues()}],{label:'Fee views'});
   view.append(pageHeader({title:'Fees and dues',level:4}),...fees.nodes);
-  const referenceStamp=generation,r=await references();if(!current(referenceStamp)||r===undefined)return;
-  let active=[];
   async function loadItems(){
    if(!can('fee_items.list'))return;
-   const data=await read(signal=>client.phase1List(tenantId,'fee_items',{schoolId:school.id},{signal}));if(!data)return;
-   active=data.data.filter(i=>i.status==='active');items.replaceChildren(make('p','Tuition, bus, books, sports and more.'));
+   const data=await readFeeItems();if(!data||!current(referenceStamp))return;
+   items.replaceChildren(make('p','Tuition, bus, books, sports and more.'));
    if(data.allowed_actions.create){
     const name=make('input',null,{required:true,maxlength:120}),category=choose('Category',categories),cur=make('input',null,{required:true,pattern:'[A-Z]{3}',maxlength:3}),amount=make('input',null,{required:true,inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?'});
     const currencies=[...new Set(data.data.map(item=>item.currency).filter(Boolean))];if(currencies.length===1)cur.value=currencies[0];
@@ -492,8 +497,11 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   async function loadMaps(){
    if(!can('fee_assignments.list'))return;
    const data=await read(signal=>client.phase1List(tenantId,'fee_assignments',{schoolId:school.id},{signal}));if(!data)return;
+   const feeItems=data.allowed_actions.create&&can('fee_items.list')?await readFeeItems():null;
+   if(!current(referenceStamp))return;
    maps.replaceChildren(make('p','Fee items applied to students or grades for a school year.'));
    if(data.allowed_actions.create){
+    const active=feeItems?.data.filter(item=>item.status==='active')||[];
     if(!r?.years||!r?.grades||!r?.sections||!r?.students)maps.append(refHelp());
     const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',r?.years),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}],{value:'academic_year'});
     const grade=picker('Grade',r?.grades,{required:false}),section=picker('Section',r?.sections,{required:false}),student=picker('Student',r?.students,{required:false}),period=make('input',null,{required:true,maxlength:60,placeholder:'e.g. Term 1'}),due=make('input',null,{type:'date',required:true});
@@ -900,11 +908,21 @@ function withIcon(heading,iconName){
    if(s.allowed_actions.record_payment&&open.length){
     const method=choose('Payment method',[{value:'cash',label:'Cash'},{value:'bank_transfer',label:'Bank transfer'},{value:'cheque',label:'Cheque'},{value:'card_terminal',label:'Card terminal'},{value:'other',label:'Other'}],{value:'cash'}),on=make('input',null,{type:'date',required:true}),ref=make('input',null,{maxlength:100}),note=make('input',null,{maxlength:500});on.value=today();
     const full=make('button','Pay all outstanding',{type:'button'});full.addEventListener('click',()=>{for(const a of allocations)a.pay.value=a.c.outstanding;});
-    const form=make('form',null,{class:'inline','aria-label':'Record a payment'});form.append(full,field('Method',method),field('Received on',on),field('Reference',ref),field('Note',note),submitAction('Record payment and issue receipt','Payments'));statementBox.append(disclose('Record a payment',form));
-    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;
-     const lines=allocations.filter(a=>a.pay.value!==''&&Number(a.pay.value)>0).map(a=>({charge_id:a.c.id,amount:a.pay.value}));if(!lines.length){status.textContent='Enter an amount for at least one charge.';return;}
-     // Sum in integer cents to avoid binary float rounding.
-     const cents=lines.reduce((t,l)=>{const [w,f='']=l.amount.split('.');return t+BigInt(w)*100n+BigInt((f+'00').slice(0,2));},0n),amount=(cents/100n)+'.'+String(cents%100n).padStart(2,'0');
+    const paymentStatus=make('p',null,{role:'alert'});
+    const form=make('form',null,{class:'inline','aria-label':'Record a payment',novalidate:''});form.append(full,field('Method',method),field('Received on',on),field('Reference',ref),field('Note',note),submitAction('Record payment and issue receipt','Payments'),paymentStatus);statementBox.append(disclose('Record a payment',form));
+    form.addEventListener('submit',e=>{
+     e.preventDefault();paymentStatus.textContent='';
+     // Invalid allocations may be on a different table page, where native validation cannot focus them.
+     const invalid=allocations.find(({pay})=>!pay.validity.valid);
+     if(invalid){
+      paymentStatus.textContent=`Enter a valid amount for ${invalid.c.description} (${invalid.c.period_label}) using up to two decimal places, or leave it blank.`;
+      if(invalid.pay.getClientRects().length)invalid.pay.reportValidity();
+      return;
+     }
+     if(!form.reportValidity())return;
+     const lines=allocations.filter(({pay})=>toCents(pay.value)>0n).map(({c,pay})=>({charge_id:c.id,amount:pay.value}));
+     if(!lines.length){paymentStatus.textContent='Enter an amount for at least one charge.';return;}
+     const amount=formatCents(lines.reduce((total,line)=>total+toCents(line.amount),0n));
      write({resource:'fee_payments',action:'record',body:{student_id:s.student.id,method:method.value,amount,received_on:on.value,reference:ref.value||null,note:note.value||null,allocations:lines},done:'Payment recorded.',reload:()=>statement(id)},async p=>{await statement(id);await receipt(p.id);await loadList();});
     });
    }
