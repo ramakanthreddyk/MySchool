@@ -103,7 +103,7 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   await staff.page.route(registerRoute,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'UNAVAILABLE',message:'Unavailable'})}));
   await attendanceArea.click();
   await staff.root.getByRole('status').getByText('The service could not be reached. Please try again shortly.',{exact:true}).waitFor();
-  assert.equal(await staff.root.getByRole('button',{name:/Open class register$/}).count(),0);
+  assert.equal(await staff.root.getByRole('button',{name:/Open daily register$/}).count(),0);
   await staff.page.unroute(registerRoute);await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
   await staff.page.route(registerRoute,route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'FORBIDDEN',message:'Unavailable'})}));
   await staff.root.getByRole('button',{name:/^Attendance/}).click();

@@ -6513,6 +6513,20 @@
       ],
       "privacy": "Owner ID/version/state and authorized school only; no student names, marks, fee amounts, payer values, contact values, reasons or receipt data",
       "emission": "One event for a committed owner state change; validation failure, no-op and exact-key replay emit none"
+    },
+    {
+      "type": "F02.tenant_memberships.restore.v1",
+      "producer": "identity",
+      "source_workflow": null,
+      "source_operation": "tenant_user_access_set",
+      "payload_schema": "Payload_outbox_events_minimal_payload",
+      "sequence": "Membership version",
+      "atomic": "Membership status, audit and event commit together",
+      "consumers": [
+        "authorized owner projections"
+      ],
+      "privacy": "Membership ID, version, state and optional school only",
+      "emission": "Committed restoration only"
     }
   ],
   "global_catalogue_policy": "Platform catalogue changes commit platform_audit_records atomically and use current offered projections; never invent a tenant event or mutate pinned accepted contracts"

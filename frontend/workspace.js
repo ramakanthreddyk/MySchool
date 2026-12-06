@@ -7,6 +7,7 @@ import {mountEmployeeAccess} from './employee-access.js';
 import {mountEmployeeDirectRole} from './employee-direct-role.js';
 import {mountEmployeeInvitations} from './employee-invitations.js';
 import {mountSchoolStaffLogins} from './school-staff-logins.js';
+import {mountUserAccess} from './user-access.js';
 import {mountSchoolOperations} from './school-operations.js';
 import {mountSchoolDashboard} from './school-dashboard.js';
 import {mountSchoolReadiness} from './school-readiness.js';
@@ -163,13 +164,16 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   };
   /** Show the management link only when at least one staff control is available. */
   const canManageStaff=school=>{const access=staffManagementAccess(school);return access.issue||access.roles;};
+  const organisationAccess=(context.bindings||[]).some(b=>b.role_key==='owner'&&b.scope_kind==='organisation');
+  const accessSchools=organisationAccess?visibleSchools:visibleSchools.filter(school=>(context.bindings||[]).some(b=>b.role_key==='school_admin'&&b.scope_kind==='school'&&b.school_id===school.id));
+  const userAccessAvailable=organisationAccess||accessSchools.length>0;
   const setupAllowedHere=workspaceSetupAvailable(context,visibleSchools);
   const guardiansAllowed=canOpen('guardians','list',{},true)||canListSchool('guardians');
   const staffAvailable=visibleSchools.some(staffAllowed);
   const familyProjectionReleased=isFamilyPortalEnabled();
   const familyAvailable=familyProjectionReleased&&context.permission_keys.includes('portal.children');
   // Parents have no operational dashboard; retain it for accounts that also do school work.
-  const familyOnly=familyAvailable&&!setupAllowedHere&&!staffAvailable&&!guardiansAllowed;
+  const familyOnly=familyAvailable&&!setupAllowedHere&&!staffAvailable&&!guardiansAllowed&&!userAccessAvailable;
   if(familyOnly&&currentView==='dashboard'){
    currentView='family';
    history.replaceState(history.state,'',`/tenants/${member.tenant_id}/family`);
@@ -200,6 +204,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
    ]},
    {label:'People',items:[
     {label:'Teachers & staff',path:dashboardSchool?workspacePath(member.tenant_id,{view:'users',schoolId:dashboardSchool.id}):null,active:currentView==='users',available:!!dashboardSchool&&canManageStaff(dashboardSchool),iconName:'Staff'},
+    {label:'User access',path:workspacePath(member.tenant_id,{view:'user-access'}),active:currentView==='user-access',available:userAccessAvailable,iconName:'Settings'},
     {label:'Parents & guardians',path:'/tenants/'+member.tenant_id+'/admin/guardians',active:['guardians','guardian_links'].includes(setupTarget?.table),available:guardiansAllowed,iconName:'Guardians'}
    ]},
    {label:'Operations',items:[
@@ -226,7 +231,8 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
    contextSelect.addEventListener('change',()=>{
     const school=visibleSchools.find(item=>item.id===contextSelect.value);
     let target;
-    if(['staff','users'].includes(currentView))target=school?workspacePath(member.tenant_id,{view:currentView,schoolId:school.id}):'/tenants/'+member.tenant_id+'/workspace/staff';
+    if(currentView==='user-access')target=workspacePath(member.tenant_id,{view:'user-access'})+(school?'?school='+encodeURIComponent(school.id):'');
+    else if(['staff','users'].includes(currentView))target=school?workspacePath(member.tenant_id,{view:currentView,schoolId:school.id}):'/tenants/'+member.tenant_id+'/workspace/staff';
     else if(currentView==='setup')target=school&&setupTarget?.schoolId&&schoolSetupTables.includes(setupTarget.table)?setupPath(setupTarget.table,member.tenant_id,{schoolId:school.id}):'/tenants/'+member.tenant_id+'/admin/schools'+(school?'?school='+encodeURIComponent(school.id):'');
     else target=workspacePath(member.tenant_id,{view:'dashboard',schoolId:school?.id||null});
     if(target)openRoute(target);
@@ -279,7 +285,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   main.append(mobileBar);
   // One header pattern for every workspace page: breadcrumb, title and an optional single-line subtitle.
   const pageTitles={attendance:['Attendance','Take and review daily class registers.'],assessments:['Exams & results','Enter marks, review them and publish results to families.'],schedule:['Timetable','Lessons, teaching assignments and weekly workload.'],fees:['Fees','Fee items, fee mappings and student charges.'],payments:['Payments','Record payments and print statements and receipts.'],analysis:['Reports','Attendance and academic trends for this school.']};
-  const pageTitle=currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Teachers & staff','Staff logins, school roles and class assignments.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Attendance, published results and school notices for your children.']:['Your schools',''];
+  const pageTitle=currentView==='user-access'?['User access','']:currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Teachers & staff','Staff logins, school roles and class assignments.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Attendance, published results and school notices for your children.']:['Your schools',''];
   if(currentView!=='family'){
    const breadcrumb=document.createElement('nav');breadcrumb.className='workspace-breadcrumbs';breadcrumb.setAttribute('aria-label','Breadcrumb');
    const crumbs=document.createElement('ol');
@@ -312,6 +318,12 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
    }
   }else if(currentView==='setup'){
    main.append(setupRoot);
+  }else if(currentView==='user-access'){
+   if(userAccessAvailable){
+    const accessRoot=document.createElement('section'),stamp=getEpoch();
+    accessRoot.className='school-flow-card';main.append(accessRoot);
+    employeeDisposers.push(mountUserAccess({root:accessRoot,client,tenantId:member.tenant_id,schools:accessSchools,allSchools:organisationAccess,initialSchoolId:new URLSearchParams(location.search).get('school'),isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')}));
+   }else main.append(emptyState({title:'User access unavailable',description:'This page is available to current Organisation and School Admins.',level:4}));
   }else if(currentView==='staff'||currentView==='users'){
    if(!route?.schoolId){
     const schoolChooser=document.createElement('section');
@@ -399,7 +411,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
     const schoolKeys=new Set((context.bindings||[])
      .filter(b=>b.scope_kind==='school'&&b.school_id===school.id||b.scope_kind==='organisation')
      .flatMap(b=>b.permission_keys));
-    if(currentView==='users'&&mayManage)schoolShell.append(emptyState({title:'Locking a staff login',description:'Login locking is not available yet. Removing a school role does not lock the account or sign the person out.',level:4}));
+    if(currentView==='users'&&userAccessAvailable)schoolShell.append(quickButton('Open User access',workspacePath(member.tenant_id,{view:'user-access'})+'?school='+encodeURIComponent(school.id),{variant:'quiet'}));
     if(currentView==='staff'&&phase1Keys.some(k=>schoolKeys.has(k))){
      const operationsSection=document.createElement('section'),stamp=getEpoch();
      operationsSection.setAttribute('aria-label','School operations for '+school.name);

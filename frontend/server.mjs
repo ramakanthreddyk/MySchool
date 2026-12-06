@@ -10,6 +10,7 @@ const files={'/':'index.html','/login':'index.html','/logout':'index.html','/ses
 Object.assign(files,{'/onboarding.js':'onboarding.js','/platform/onboarding':'index.html'});
 files['/employee-access.js']='employee-access.js';
 files['/employee-direct-role.js']='employee-direct-role.js';
+files['/user-access.js']='user-access.js';
 files['/school-readiness.js']='school-readiness.js';
 files['/employee-invitations.js']='employee-invitations.js';
 files['/school-operations.js']='school-operations.js';

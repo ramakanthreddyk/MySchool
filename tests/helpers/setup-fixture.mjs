@@ -1,6 +1,26 @@
 import {tenantA} from './auth-fixture.mjs';
 import crypto from 'node:crypto';
 export const setupKeys=['schools','campuses','accounting_entities'].flatMap(t=>['list','view','create','edit'].map(a=>t+'.'+a));
+export const schoolCoreKeys=[
+ 'tenancy.schools.list','tenancy.schools.view','tenancy.schools.create','tenancy.schools.edit',
+ 'academic-structure.academic_years.activate','academic-structure.academic_years.create','academic-structure.academic_years.edit','academic-structure.academic_years.list','academic-structure.academic_years.view',
+ 'academic-structure.grades.create','academic-structure.grades.edit','academic-structure.grades.list','academic-structure.grades.view',
+ 'academic-structure.sections.create','academic-structure.sections.edit','academic-structure.sections.list','academic-structure.sections.view',
+ 'academic-structure.terms.create','academic-structure.terms.edit','academic-structure.terms.list','academic-structure.terms.view',
+ 'academic-structure.programmes.create','academic-structure.programmes.edit','academic-structure.programmes.list','academic-structure.programmes.view',
+ 'students.students.create','students.students.edit','students.students.list','students.students.view',
+ 'students.guardians.create','students.guardians.edit','students.guardians.list','students.guardians.view',
+ 'students.guardian_links.create','students.guardian_links.edit','students.guardian_links.list','students.guardian_links.view'
+];
+/** Seed catalogue entries that migration-backed production databases already contain. */
+export async function seedSchoolCoreCatalogue(f){
+ await f.admin(async db=>{
+  for(const key of schoolCoreKeys){
+   const [module,action]=[key.split('.')[0],key.split('.').pop()];
+   await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,$2,$3,false,$4) ON CONFLICT (key) DO NOTHING",[key,module,action,{schema_version:1,kind:'manifest',entries:[]}]);
+  }
+ });
+}
 export async function assignModuleProfile(f,profile='core'){
  if(!['core','learning','complete'].includes(profile))throw new Error('Unknown synthetic access profile');
  return f.admin(db=>db.query("INSERT INTO app.tenant_access_profiles(tenant_id,profile_key,assigned_by_user_id,command_hash,request_hash) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (tenant_id) DO UPDATE SET profile_key=EXCLUDED.profile_key,assigned_by_user_id=EXCLUDED.assigned_by_user_id,command_hash=EXCLUDED.command_hash,request_hash=EXCLUDED.request_hash",[tenantA,profile,f.user,crypto.randomBytes(32),crypto.randomBytes(32)]));

@@ -10,31 +10,36 @@ export function mountLocalIdentity({root,client,onSignedIn}){
   return formBody;
  }
  function clear(){++generation;controller?.abort();for(const input of root.querySelectorAll('input'))input.value='';root.replaceChildren();root.hidden=true;mode='hidden';busy=false;}
- function render(next,message=''){
+ function render(next,message='',reauthUsername=''){
   clear();mode=next;root.hidden=false;
-  const form=make('form',null,{'aria-label':next==='login'?'Username and password sign-in':next==='temporary'?'Replace temporary password':'Change your password'}),status=make('p',message,{role:'status','aria-live':'polite'}),fields={};
+  const form=make('form',null,{'aria-label':next==='reauth'?'Confirm Platform Admin access':next==='login'?'Username and password sign-in':next==='temporary'?'Replace temporary password':'Change your password'}),status=make('p',message,{role:'status','aria-live':'polite'}),fields={};
   if(next==='login')form.append(make('p','Use the username issued to you by your school or platform administrator.',{class:'note'}));
+  if(next==='reauth')form.append(make('p','Confirm your password to save this platform change. Your form will stay on this page.',{class:'note'}));
   function field(name,label,type,autocomplete,minLength,extra={}){
    if(type==='password'){const control=passwordField(label,{name,autocomplete,minLength,maxLength:128,hint:minLength?'Use 15 to 128 characters.':undefined});fields[name]=control.input;form.append(control.field);return;}
    const input=make('input',null,{name,type,required:'required',autocomplete,maxLength:'64',...(minLength?{minLength:String(minLength)}:{}),...extra});fields[name]=input;form.append(formField(label,input));
   }
-  if(next==='login'){field('username','Username','text','username',3,{autocapitalize:'none',autocorrect:'off',spellcheck:'false',autofocus:'autofocus'});field('password','Password','password','current-password');}
+  if(next==='login'||next==='reauth'){
+   if(next==='login')field('username','Username','text','username',3,{autocapitalize:'none',autocorrect:'off',spellcheck:'false',autofocus:'autofocus'});
+   field('password','Password','password','current-password');
+  }
   else{
    if(next==='temporary')form.append(pageHeader({title:'Set your password',description:'Your administrator issued a one-time password. Choose a private password before opening your workspace.',level:3}));
    else field('current_password','Current password','password','current-password');
    field('new_password','New password','password','new-password',15);field('confirm','Confirm new password','password','new-password',15);
   }
-  const submit=make('button',next==='login'?'Sign in with password':'Save new password',{type:'submit'});form.append(submit,status);root.append(form);
-  if(next!=='login'){const back=make('button',next==='temporary'?'Back to sign in':'Cancel',{type:'button'});back.addEventListener('click',()=>{if(next==='temporary')render('login');else onSignedIn();});root.append(back);}
+  const submit=make('button',next==='reauth'?'Confirm and save':next==='login'?'Sign in with password':'Save new password',{type:'submit'});form.append(submit,status);root.append(form);
+  if(!['login','reauth'].includes(next)){const back=make('button',next==='temporary'?'Back to sign in':'Cancel',{type:'button'});back.addEventListener('click',()=>{if(next==='temporary')render('login');else onSignedIn();});root.append(back);}
   const n=generation;
   form.addEventListener('submit',async event=>{
    event.preventDefault();if(!alive||n!==generation||busy||!form.reportValidity())return;
    if(fields.confirm&&fields.confirm.value!==fields.new_password.value){status.textContent='The new passwords do not match.';return;}
    const body=normalizeLogin(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='confirm').map(([key,input])=>[key,input.value])));
+   if(next==='reauth')body.username=reauthUsername;
    let restorePasswordFocus=false;
    busy=true;form.setAttribute('aria-busy','true');controller=new AbortController();for(const input of Object.values(fields))input.disabled=true;submit.disabled=true;status.textContent='';
    try{
-    const api=client(),options={signal:controller.signal},result=await(next==='login'?api.localLogin(body,options):next==='temporary'?api.changeTemporaryPassword(body,options):api.changeOwnPassword(body,options));
+    const api=client(),options={signal:controller.signal},result=await(['login','reauth'].includes(next)?api.localLogin(body,options):next==='temporary'?api.changeTemporaryPassword(body,options):api.changeOwnPassword(body,options));
     if(!alive||n!==generation)return;
     if(result.status==='password_change_required')render('temporary');
     else{clear();await onSignedIn();if(next!=='login')notify('Password updated.');}
@@ -76,6 +81,7 @@ export function mountLocalIdentity({root,client,onSignedIn}){
  }
  return{
   clear,
+  reauthenticate(username){render('reauth','',username);},
   signedOut(){if(mode!=='temporary'&&mode!=='login')render('login');},
   signedIn(){clear();root.hidden=false;const open=make('button','Change password',{type:'button'});open.addEventListener('click',()=>render('own'));root.append(open);renderMfa();},
   dispose(){clear();alive=false;}

@@ -72,11 +72,11 @@
     "target_tables": 316,
     "installed_tables": 104,
     "target_operations": 1215,
-    "implemented_operations": 142,
+    "implemented_operations": 146,
     "missing_tables": 212,
-    "missing_operations": 1073,
+    "missing_operations": 1069,
     "target_modules": 24,
-    "partial_setup_screens": 13,
+    "partial_setup_screens": 14,
     "outstanding_tasks": 1825
   },
   "modules": [
@@ -496,13 +496,13 @@
         "sections_view",
         "sections_create",
         "sections_edit",
-        "academic_years_activate"
-      ],
-      "missing_operations": [
         "subjects_list",
         "subjects_view",
         "subjects_create",
         "subjects_edit",
+        "academic_years_activate"
+      ],
+      "missing_operations": [
         "teaching_assignments_list",
         "teaching_assignments_view",
         "teaching_assignments_create",
@@ -548,10 +548,10 @@
         "F04.terms",
         "F04.programmes",
         "F04.grades",
-        "F04.sections"
+        "F04.sections",
+        "F04.subjects"
       ],
       "missing_screens": [
-        "F04.subjects",
         "F04.teaching_assignments",
         "F04.curriculum_versions",
         "F04.teaching_groups",

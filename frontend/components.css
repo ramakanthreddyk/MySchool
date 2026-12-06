@@ -441,6 +441,11 @@ table.data td .ui-control,table.ui-table td .ui-control{min-height:40px;font-siz
 .platform-organisation-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .platform-organisation-form>p,.platform-organisation-form>details,.platform-organisation-form>button{grid-column:1/-1}
 .platform-organisation-form>button{justify-self:start}
+.platform-advanced-settings{grid-column:1/-1;padding:0;margin:8px 0 4px;border:1px solid var(--ui-border);border-radius:8px;background:#faf9fd}
+.platform-advanced-settings>summary{display:flex;align-items:center;min-height:46px;padding:0 14px;cursor:pointer;color:var(--ui-navy);font-size:.84rem;font-weight:650}
+.platform-advanced-settings>.note,.platform-advanced-settings>.ui-field{margin:10px 14px}
+.platform-advanced-settings>.note{color:var(--ui-muted);line-height:1.6}
+.platform-advanced-settings[open]{padding-bottom:5px}
 #onboarding .platform-form-step.is-complete{border-color:#b9d9c7}
 .platform-plan-controls{display:grid;grid-template-columns:minmax(130px,1fr) 90px auto;gap:10px;align-items:end;width:100%}
 .platform-plan-controls>.ui-field{margin:0;min-width:0;font-size:.7rem;color:var(--ui-muted)}
@@ -492,14 +497,14 @@ table.data td .ui-control,table.ui-table td .ui-control{min-height:40px;font-siz
 .platform-metric strong{font-size:2rem;font-weight:650;line-height:1.1;color:var(--ui-navy)}
 .platform-actions{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:32px}
 .platform-checklist{display:grid;gap:15px;max-width:70ch;padding-left:22px;color:var(--ui-muted);line-height:1.7;font-size:.9rem}
-.platform-create-grid{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:24px;align-items:start}
+.platform-create-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;max-width:1100px}
 #onboarding .platform-form-step{min-width:0;margin:0;padding:24px;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface);box-shadow:none}
 .platform-form-step>.ui-page-header{display:block}
 #onboarding form{width:100%;max-width:none}
 .platform-form-step form{margin:0}
 .platform-form-step .ui-field{min-width:0}
 .platform-form-step input,.platform-form-step select{min-width:0;width:100%}
-.platform-existing-admin{padding:12px 0;border-block:1px solid var(--ui-border);color:var(--ui-muted);font-size:.82rem}
+.platform-existing-admin{padding:12px 0;margin-top:4px;border-block:1px solid var(--ui-border);color:var(--ui-muted);font-size:.82rem}
 .platform-existing-admin summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ui-navy)}
 .platform-existing-admin[open]>.ui-field{margin-top:8px}
 .profile-definitions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0;list-style:none}
@@ -516,6 +521,12 @@ table.data td .ui-control,table.ui-table td .ui-control{min-height:40px;font-siz
 .platform-module-toolbar>div{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .platform-module-toolbar h4{margin:0;font-size:.97rem;color:var(--ui-navy)}
 .platform-module-count{padding:3px 9px;border-radius:20px;background:var(--ui-lavender);color:var(--ui-accent);font-size:.73rem;font-weight:600}
+.platform-setup-guide{display:grid;gap:8px;margin:0 0 24px;padding:18px 20px;border:1px solid #cbc3ec;border-radius:10px;background:linear-gradient(135deg,#f7f4ff,#fff)}
+.platform-setup-guide h4{margin:0;color:var(--ui-navy);font-size:1rem}
+.platform-setup-guide p{margin:0;color:var(--ui-muted);font-size:.84rem;line-height:1.55}
+.platform-setup-eyebrow{color:var(--ui-accent);font-size:.7rem;font-weight:750;letter-spacing:.06em;overflow-wrap:anywhere}
+.platform-setup-steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.platform-setup-steps span{padding:5px 9px;border:1px solid var(--ui-border);border-radius:999px;background:var(--ui-surface);color:var(--ui-navy);font-size:.72rem;font-weight:600}
 #onboarding #platform-modules .platform-table-scroll{margin-top:0;max-height:none}
 #platform-modules .ui-table caption{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #platform-modules .ui-table th{padding-block:12px;font-size:.69rem;letter-spacing:.04em}
@@ -587,7 +598,7 @@ table.data td .ui-control,table.ui-table td .ui-control{min-height:40px;font-siz
 #onboarding [role=status]:empty{display:none}
 #platform-organisations>.ui-field{max-width:520px;margin:20px 0}
 #platform-organisations .button-row{display:flex;flex-wrap:wrap;gap:10px}
-@media(max-width:1000px){.platform-create-grid{grid-template-columns:minmax(0,1fr)}.platform-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.platform-create-grid{grid-template-columns:minmax(0,1fr);max-width:720px}.platform-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
  body.platform-view{--workspace-header-height:64px}
  body.platform-view .masthead{padding:10px 16px}
@@ -832,11 +843,24 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 }
 
 /* Teacher attendance and assessment components */
-.attendance-page-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 16px}
-.attendance-page-head>.ui-page-header{flex:1 1 420px;margin:0}
-.attendance-page-head .attendance-date{flex:0 0 190px;align-items:end;gap:0;width:190px;max-width:190px;margin:0}
-.attendance-page-head .attendance-date .field{width:190px;min-width:0;gap:5px}
-.attendance-page-head .attendance-date input{min-height:42px}
+.attendance-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid var(--ui-border)}
+.attendance-toolbar .attendance-date{flex:0 0 190px;align-items:end;gap:0;width:190px;max-width:190px;margin:0}
+.attendance-toolbar .attendance-date .field{width:190px;min-width:0;gap:5px}
+.attendance-toolbar .attendance-date input{min-height:42px}
+.attendance-toolbar-actions{display:flex;justify-content:flex-end}
+.attendance-toolbar-actions .ui-action{min-height:42px;white-space:nowrap}
+.timetable-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0 18px;padding:14px;border:1px solid var(--ui-border);border-radius:10px;background:#f8f7fc}
+.timetable-toolbar>.ui-field{flex:1 1 170px;margin:0;min-width:0}
+.timetable-toolbar select{width:100%}
+.timetable-configure{margin:22px 0;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface)}
+.timetable-configure>summary{display:flex;align-items:center;min-height:50px;padding:0 16px;cursor:pointer;color:var(--ui-navy);font-size:.9rem;font-weight:700}
+.timetable-configure-body{display:grid;gap:22px;padding:18px;border-top:1px solid var(--ui-border)}
+.timetable-configure-body>section,.timetable-configure-body>form{min-width:0}
+.timetable-summary{margin:0 0 12px;padding:9px 12px;border-radius:8px;background:#f0f9f5;color:#206b3f;font-size:.84rem;font-weight:650}
+.timetable-add-lesson{margin:16px 0;padding:0 14px;border:1px solid var(--ui-border);border-radius:10px;background:#f8f7fc}
+.timetable-add-lesson>summary{display:flex;align-items:center;min-height:46px;cursor:pointer;color:var(--ui-navy);font-size:.86rem;font-weight:700}
+.timetable-add-lesson[open]{padding-bottom:14px}
+.timetable-add-lesson form{margin:10px 0 0}
 .attendance-content>h5{margin:18px 0 12px;font-size:1.05rem;font-weight:650;color:#25243d}
 .attendance-content,.attendance-content .table-tools,.attendance-content .table-scroll{min-width:0;max-width:100%}
 .attendance-content>.note{margin:0 0 12px}
@@ -861,15 +885,10 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .attendance-help{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:20px;padding:16px;border:1px solid #dfe7f0;border-radius:10px;background:#f8fafc}
 .attendance-help p{flex:1 1 320px;margin:0;max-width:620px;font-weight:500;color:#25243d}
 .attendance-help a{text-decoration:none;white-space:nowrap}
-.attendance-register-kind{font-size:.8rem;color:var(--muted)}
-.attendance-register-kind summary{padding:10px 0;cursor:pointer;font-weight:600;color:#3d3566;user-select:none}
-.attendance-register-kind summary:hover{color:#554994}
-.attendance-register-kind[open]{flex-basis:100%}
 .attendance-form-wrapper{margin:14px 0 20px;padding:16px;background:#f8fafc;border:1px solid #dfe7f0;border-radius:10px}
 .attendance-form-wrapper .attendance-form-primary{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 14px;margin:0}
 .attendance-form-wrapper .attendance-form-primary>.ui-action{flex:0 0 auto;min-height:44px;white-space:nowrap}
 .attendance-form-wrapper .attendance-form-primary>.ui-action .ui-icon{width:18px;height:18px;flex:0 0 18px}
-.attendance-form-wrapper .attendance-register-kind{align-self:center}
 .attendance-totals{display:flex;flex-wrap:wrap;gap:12px 28px;margin:14px 0;padding:14px 16px;border-radius:10px;background:#f0edfb;border:1px solid #e5def5}
 .attendance-totals>div{display:flex;align-items:baseline;gap:8px;padding:4px 8px}
 .attendance-totals dt{font-size:.8rem;font-weight:600;color:#554994}
@@ -881,8 +900,7 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .note--info{background:#eef7ff;border:1px solid #c5dff8;border-radius:8px;padding:11px 12px;color:#2c5aa0;font-weight:500}
 .note--warning{background:#fff7e6;border:1px solid #ffd699;border-radius:8px;padding:11px 12px;color:#9a681a;font-weight:500}
 .note--status{background:#f0f9f5;border:1px solid #c5e6d9;border-radius:8px;padding:11px 12px;color:#206b3f;font-weight:500;margin:12px 0}
-@media(max-width:680px){.attendance-page-head{align-items:stretch;flex-direction:column;gap:12px}.attendance-page-head .attendance-date,.attendance-page-head .attendance-date .field{width:100%}.attendance-help{flex-direction:column;align-items:flex-start}.attendance-help a{width:100%}}
-@media(max-width:680px){.attendance-page-head>.ui-page-header,.attendance-page-head .attendance-date{flex:0 0 auto}.attendance-page-head .attendance-date{max-width:none}}
+@media(max-width:680px){.attendance-toolbar{align-items:stretch;flex-direction:column;gap:12px}.attendance-toolbar .attendance-date,.attendance-toolbar .attendance-date .field{width:100%}.attendance-toolbar .attendance-date{max-width:none}.attendance-toolbar-actions,.attendance-toolbar-actions .ui-action{width:100%}.attendance-toolbar-actions .ui-action{justify-content:center}.attendance-help{flex-direction:column;align-items:flex-start}.attendance-help a{width:100%}}
 @media(max-width:680px){
  .attendance-register-head,.assessment-detail-head{flex-direction:column;gap:8px}
  .attendance-form-wrapper{padding:12px}

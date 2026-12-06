@@ -1,5 +1,21 @@
 // Generated identity routes from OpenAPI.
 export const identityRoutes = {
+  "tenant_user_access_list": {
+    "path": "/api/v1/tenants/{tenantId}/user-access",
+    "method": "GET"
+  },
+  "tenant_user_access_set": {
+    "path": "/api/v1/tenants/{tenantId}/user-access/{id}",
+    "method": "PUT"
+  },
+  "platform_user_access_list": {
+    "path": "/api/v1/platform/organisations/{tenantId}/user-access",
+    "method": "GET"
+  },
+  "platform_user_access_set": {
+    "path": "/api/v1/platform/organisations/{tenantId}/user-access/{id}",
+    "method": "PUT"
+  },
   "guardian_admin_relationship_context": {
     "path": "/api/v1/tenants/{tenantId}/guardian-links/{id}/admin-relationship",
     "method": "GET"

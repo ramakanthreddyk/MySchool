@@ -21,6 +21,7 @@ export async function grantIdentity(client,role){
  await client.query('GRANT EXECUTE ON FUNCTION app.platform_access_profile_list(text),app.platform_access_profile_assign(text,uuid,text,integer,text,bytea) TO '+quoted);
  await client.query('GRANT EXECUTE ON FUNCTION app.platform_school_plan_list(text),app.platform_school_plan_assign(text,uuid,uuid,integer,integer,text,bytea) TO '+quoted);
  await client.query('GRANT EXECUTE ON FUNCTION app.platform_organisation_directory(text),app.platform_organisation_update(text,uuid,integer,text,text,text),app.platform_organisation_schools(text,uuid),app.platform_org_admin_list(text,uuid),app.platform_org_admin_reset(text,uuid,uuid,integer,bytea,bytea),app.platform_org_admin_set_enabled(text,uuid,uuid,integer,boolean) TO '+quoted);
+ await client.query('GRANT EXECUTE ON FUNCTION app.user_access_directory(text,uuid,uuid,boolean,text,integer),app.user_access_set(text,uuid,uuid,boolean,uuid,integer,text) TO '+quoted);
  await client.query('REVOKE INSERT ON app.sessions FROM '+quoted);
  await client.query('GRANT INSERT (user_id,token_hash,provider_session_ref,issued_at,expires_at,security_version,auth_level) ON app.sessions TO '+quoted);
  await client.query('GRANT INSERT ON app.platform_audit_records,app.auth_login_transactions TO '+quoted);

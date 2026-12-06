@@ -1,4 +1,4 @@
-import {dom as make,formField as field,searchableTable as table,serverTable,pageHeader,emptyState,actionButton,statusBadge,icon,tidyClassLabel} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,serverTable,emptyState,actionButton,statusBadge,icon,tidyClassLabel} from './ui.js';
 import {setupPath} from './setup-routing.js';
 
 /** Keep school calendar days readable without shifting them through the browser's time zone. */
@@ -24,14 +24,15 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
  if(permissions.has('students.create'))links.append(attendanceLink('Add students',setupPath('students',tenantId,{schoolId:school.id})+'/new','Students','primary'));
  if(permissions.has('enrolments.list'))links.append(attendanceLink('Manage enrolments',setupPath('enrolments',tenantId,{schoolId:school.id}),'Enrolments','secondary'));
  const list=make('div',null,{class:'attendance-content'});
- const heading=make('div',null,{class:'attendance-page-head'});
- heading.append(pageHeader({title:'Attendance',description:'Choose a date, then start or continue a class register.',level:4}),filter);
- const historyButton=actionButton({label:'Register history',onClick:()=>{historyMode=true;loadHistory();}});
- heading.append(historyButton);
+ const heading=make('div',null,{class:'attendance-toolbar'});
+ const historyButton=actionButton({label:'View register history',iconName:'Clock',variant:'quiet',onClick:()=>{historyMode=true;loadHistory();}});
+ const actions=make('div',null,{class:'attendance-toolbar-actions'});actions.append(historyButton);
+ heading.append(filter,actions);
  root.append(heading,list,help);
 
  /** Show saved registers across dates without changing the daily register-generation workflow. */
  async function loadHistory(){
+  heading.hidden=true;
   const current=++revision;loadController?.abort();loadController=new AbortController();const signal=loadController.signal;
   list.replaceChildren(make('p','Loading registers…',{role:'status'}));help.hidden=true;
   const data=await read(parent=>client.phase1List(tenantId,'attendance_sessions',{schoolId:school.id,from:historyState.from,to:historyState.to,sectionId:historyState.section,status:historyState.status,q:historyState.query,sort:historyState.sort,order:historyState.order,limit:String(historyState.pageSize),offset:String((historyState.page-1)*historyState.pageSize)},{signal:AbortSignal.any([parent,signal])}));
@@ -51,6 +52,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
  async function load(){
+  heading.hidden=false;
   const current=++revision;loadController?.abort();loadController=new AbortController();const localSignal=loadController.signal,selectedDay=day.value;
   list.replaceChildren();
   const result=await read(async parentSignal=>{
@@ -66,15 +68,14 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   if(!canGenerate)list.append(make('p','View only. Your role can see attendance for this school but cannot start or mark registers. Ask a class teacher or attendance administrator to take attendance.',{class:'note note--warning'}));
   const eligibleClasses=classes.filter(item=>item.studentCount>0);
   if(canGenerate&&eligibleClasses.length){
-   const section=choose('Class / section',eligibleClasses),kind=choose('Register kind',[{value:'daily',label:'Daily attendance'},{value:'session',label:'Lesson session'}],{value:'daily'});
-   const form=make('form',null,{class:'inline attendance-form-primary','aria-label':'Start an attendance register'}),advanced=make('details',null,{class:'attendance-register-kind'});
-   advanced.append(make('summary','Register options'),field('Register kind',kind));
+   const section=choose('Class / section',eligibleClasses);
+   const form=make('form',null,{class:'inline attendance-form-primary','aria-label':'Open a daily attendance register'});
    if(eligibleClasses.length===1)section.value=eligibleClasses[0].value;
-   const openRegister=actionButton({label:'Open class register',iconName:'Attendance'});
+   const openRegister=actionButton({label:'Open daily register',iconName:'Attendance'});
    openRegister.type='submit';
-   form.append(field('Class / section',section),openRegister,advanced);
+   form.append(field('Class / section',section),openRegister);
    const wrapper=make('div',null,{class:'attendance-form-wrapper'});wrapper.append(form);list.append(wrapper);
-   form.addEventListener('submit',event=>{event.preventDefault();if(form.reportValidity())openClass(section.value,kind.value);});
+   form.addEventListener('submit',event=>{event.preventDefault();if(form.reportValidity())openClass(section.value);});
   }
   const daily=registers.filter(item=>item.kind==='daily'),classRows=daily.map(item=>({classId:item.section_id,name:item.class_label||item.section_name,record:item}));
   for(const item of classes)if(data.data.length<200&&!daily.some(register=>register.section_id===item.value))classRows.push({classId:item.value,name:item.label,record:null,studentCount:item.studentCount});
@@ -107,6 +108,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
 
  /** Keep marking, saving and submitting in one roster with the next required action made explicit. */
  async function session(id,focusSubmit=false){
+  heading.hidden=true;
   const current=++revision;loadController?.abort();
   const got=await read(signal=>client.phase1View(tenantId,'attendance_sessions',id,{signal}));if(!got||current!==revision||!isCurrent())return;
   const s=got.record,etag=got.etag||'"'+s.version+'"',codes=[{value:'present',label:'Present'},{value:'absent',label:'Absent'},{value:'late',label:'Late'},{value:'authorised_leave',label:'Leave'}];

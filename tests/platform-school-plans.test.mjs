@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {fixture,tenantA} from './helpers/auth-fixture.mjs';
-import {assignModuleProfile,seedSetup} from './helpers/setup-fixture.mjs';
+import {assignModuleProfile,seedSchoolCoreCatalogue,seedSetup} from './helpers/setup-fixture.mjs';
 import {prepareOnboarding} from './helpers/onboarding-fixture.mjs';
 
 const now=()=>Math.floor(Date.now()/1000);
@@ -30,28 +30,6 @@ async function assignProfile(f,session,tenantId,profileKey='core',version=0,key=
 async function createSchool(f,session,tenant,body,key=crypto.randomUUID()){
  const response=await fetch(f.base+'/api/v1/tenants/'+tenant+'/schools',{method:'POST',headers:{Cookie:session,Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Idempotency-Key':key,'Content-Type':'application/json'},body:JSON.stringify(body)});
  return{status:response.status,data:await response.json(),etag:response.headers.get('ETag')};
-}
-
-// Mirrors the 37 School Core keys that app.platform_school_plan_assign (migration 0074) requires in the catalogue.
-const schoolCoreKeys=[
- 'tenancy.schools.list','tenancy.schools.view','tenancy.schools.create','tenancy.schools.edit',
- 'academic-structure.academic_years.activate','academic-structure.academic_years.create','academic-structure.academic_years.edit','academic-structure.academic_years.list','academic-structure.academic_years.view',
- 'academic-structure.grades.create','academic-structure.grades.edit','academic-structure.grades.list','academic-structure.grades.view',
- 'academic-structure.sections.create','academic-structure.sections.edit','academic-structure.sections.list','academic-structure.sections.view',
- 'academic-structure.terms.create','academic-structure.terms.edit','academic-structure.terms.list','academic-structure.terms.view',
- 'academic-structure.programmes.create','academic-structure.programmes.edit','academic-structure.programmes.list','academic-structure.programmes.view',
- 'students.students.create','students.students.edit','students.students.list','students.students.view',
- 'students.guardians.create','students.guardians.edit','students.guardians.list','students.guardians.view',
- 'students.guardian_links.create','students.guardian_links.edit','students.guardian_links.list','students.guardian_links.view'];
-
-// Test-only: the production catalogue already holds these definitions; the PGlite fixture must seed them.
-async function seedSchoolCoreCatalogue(f){
- await f.admin(async db=>{
-  for(const key of schoolCoreKeys){
-   const [module,action]=[key.split('.')[0],key.split('.').pop()];
-   await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,$2,$3,false,$4) ON CONFLICT (key) DO NOTHING",[key,module,action,{schema_version:1,kind:'manifest',entries:[]}]);
-  }
- });
 }
 
 async function seedSchoolPolicy(f,tenantId,requestedByUserId){
@@ -86,6 +64,7 @@ test('Platform school-plan assignment enforces two-school limit without changing
   await seedSchoolPolicy(f,targetTenant,f.user);
   await seedSchoolCoreCatalogue(f);
 
+  await f.admin(db=>db.query("UPDATE app.sessions SET issued_at=now()-interval '11 minutes' WHERE token_hash=sha256(convert_to($1,'UTF8'))",[operator.split('=')[1]]));
   const listed=await listPlans(f,operator);
   assert.equal(listed.status,200,JSON.stringify(listed.data));
   const schoolCore=listed.data.plans.find(plan=>plan.key==='school-core');
@@ -93,7 +72,8 @@ test('Platform school-plan assignment enforces two-school limit without changing
   const targetRow=listed.data.organisations.find(org=>org.tenant_id===targetTenant);
   assert.ok(targetRow);
 
-  const assign=await assignPlan(f,operator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},targetRow.assignment_version??0,'plan-assign-key-001');
+  const freshOperator=(await f.login({overrides:{acr:'urn:fixture:strong',auth_time:now()}})).session;
+  const assign=await assignPlan(f,freshOperator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},targetRow.assignment_version??0,'plan-assign-key-001');
   assert.equal(assign.status,200,JSON.stringify(assign.data));
   assert.equal(assign.data.school_limit,2);
   const provisioned=await f.admin(async db=>({
@@ -106,9 +86,9 @@ test('Platform school-plan assignment enforces two-school limit without changing
   assert.ok(!provisioned.owner.includes('fee_items.create'),'core profile must not provision financial write permission');
   assert.equal(provisioned.teacher.length,1);assert.ok(provisioned.teacher[0].permission_ceiling.entries.some(e=>e.key==='scope_kind'&&e.text==='school'));
 
-  const complete=await assignProfile(f,operator,targetTenant,'complete',1,'plan-complete-profile-001');
+  const complete=await assignProfile(f,freshOperator,targetTenant,'complete',1,'plan-complete-profile-001');
   assert.equal(complete.status,200,JSON.stringify(complete.data));
-  const reconcile=await assignPlan(f,operator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},assign.data.assignment_version,'plan-reconcile-key-001');
+  const reconcile=await assignPlan(f,freshOperator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},assign.data.assignment_version,'plan-reconcile-key-001');
   assert.equal(reconcile.status,200,JSON.stringify(reconcile.data));
   const completeProvisioned=await f.admin(async db=>({
    grants:(await db.query("SELECT d.key FROM app.entitlement_grants g JOIN app.capability_definitions d ON d.id=g.capability_id WHERE g.tenant_id=$1 AND g.state='active'",[targetTenant])).rows.map(row=>row.key),

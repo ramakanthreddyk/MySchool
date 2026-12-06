@@ -169,8 +169,8 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   const filter=make('form',null,{class:'inline','aria-label':'View schedule range'}),list=make('div'),teaching=make('section',null,{'aria-label':'Teaching assignments and timetable'});
   filter.append(field('From',from),field('To',to),field('Class / section',section),make('button','Show schedule',{type:'submit'}));
   const timetable=make('section',null,{'aria-label':'Weekly timetable'});
-  const scheduleViews=viewPanels([{label:'Teaching assignments',nodes:[teaching]},{label:'Weekly timetable',nodes:[timetable]},{label:'Schedule list',nodes:[filter,list]}],{label:'Schedule views'});
-  view.append(pageHeader({title:'Schedule and workload',level:4}),...scheduleViews.nodes);
+  const scheduleViews=viewPanels([{label:'Timetable',nodes:[timetable]},{label:'Teachers & subjects',nodes:[teaching]},{label:'Attendance & exams',nodes:[filter,list]}],{label:'Schedule views'});
+  view.append(...scheduleViews.nodes);
   const canManageTeaching=can('assessments.create')&&can('attendance_sessions.generate');
   async function load(){
    if(from.value>to.value){status.textContent='From date must be on or before To date.';return;}
@@ -218,16 +218,18 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        if(cancel!=='—')cancel.addEventListener('click',()=>write({resource:'timetable_slots',action:'cancel',id:slot.id,etag:'"'+slot.version+'"',body:{},done:'Timetable slot cancelled.',reload:load},load));
        return[weekdayNames[slot.weekday-1],timeText(slot.start_minute)+'–'+timeText(slot.end_minute),classLabel(slot),slot.subject_name,slot.legal_name,label(slot.status),cancel];
       });
-      timetable.append(pageHeader({title:'Weekly timetable',level:5}),table('Weekly timetable',['Day','Time','Class','Subject','Teacher','Status','Action'],slotRows));
-      await renderTimetableAdmin({root:timetable,client,tenantId,school,assignments:rows,slots:slots.data||[],sectionLabels,admin:canManageTeaching&&schoolAssignmentScope,read,write,onReload:load,isCurrent:()=>current(referenceStamp)});
+       const activeSlotCount=(slots.data||[]).filter(slot=>slot.status==='active').length;
+       timetable.append(make('p',activeSlotCount+' active '+(activeSlotCount===1?'lesson':'lessons')+' scheduled.',{class:'timetable-summary',role:'status'}));
+       await renderTimetableAdmin({root:timetable,client,tenantId,school,assignments:rows,slots:slots.data||[],sectionLabels,admin:canManageTeaching&&schoolAssignmentScope,read,write,onReload:load,isCurrent:()=>current(referenceStamp)});
       const activeAssignments=rows.filter(row=>row.status==='active');
       if(canManageTeaching&&schoolAssignmentScope&&activeAssignments.length){
-       const assignment=choose('Assignment',activeAssignments.map(row=>({value:row.id,label:row.legal_name+' — '+row.section_name+' / '+row.subject_name})));
+       const assignment=choose('Assignment',activeAssignments.map(row=>({value:row.id,label:schoolClassLabel(row.grade_name,row.section_name)+' · '+row.subject_name+' · '+row.legal_name})));
        const weekday=choose('Day',weekdayNames.map((name,index)=>({value:String(index+1),label:name})));
        const start=make('input',null,{type:'time',required:true}),end=make('input',null,{type:'time',required:true});
        const form=make('form',null,{class:'inline','aria-label':'Add a weekly timetable slot'});
-       form.append(field('Assignment',assignment),field('Day',weekday),field('Starts',start),field('Ends',end),make('button','Add timetable slot',{type:'submit'}));
-       timetable.append(form);
+       const addLesson=make('details',null,{class:'timetable-add-lesson'});
+       form.append(field('Teacher, class and subject',assignment),field('Day',weekday),field('Starts',start),field('Ends',end),make('button','Add lesson',{type:'submit'}));
+       addLesson.append(make('summary','Add a single lesson'),form);timetable.append(addLesson);
        form.addEventListener('submit',event=>{
         event.preventDefault();if(!form.reportValidity())return;
         const minutes=value=>{const [hours,mins]=value.split(':').map(Number);return hours*60+mins;};
@@ -343,11 +345,11 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    else if(acts['enter-results']){
     const rows=[],form=make('form',null,{'aria-label':'Enter results',class:'assessment-results-form'}),resultStatus=make('p',null,{class:'op-dialog-status',role:'alert'});form.append(make('p','Enter a mark or mark a student absent. Save when your entries are ready; an administrator reviews and publishes results.',{class:'note'}));
     // Admission number tells apart students who share a display name; the API keys saves on student_id.
-    const marksTable=table('Results',['Student','Mark','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}));marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(marksTable);
+    const marksTable=table('Results',['Student','Mark (max '+a.max_mark+')','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who+' (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}));marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(make('p','Enter a mark from 0 to '+a.max_mark+', or leave Mark blank and choose a Grade / GPA. Absent students do not receive a mark.',{class:'note'}),marksTable);
     form.append(resultStatus,make('button','Save results',{type:'submit'}));list.append(form);
     form.addEventListener('submit',e=>{
      e.preventDefault();
-     if(!form.reportValidity()){resultStatus.textContent='Enter marks as numbers with up to two decimal places.';return;}
+     if(!form.reportValidity()){resultStatus.textContent='Enter marks from 0 to '+a.max_mark+' with up to two decimal places, or use Grade / GPA instead.';return;}
      const invalid=rows.find(x=>!x.absent.checked&&x.mark.value!==''&&Number(x.mark.value)>Number(a.max_mark));
      if(invalid){resultStatus.textContent=`${invalid.r.display_name}: mark must be between 0 and ${a.max_mark}.`;invalid.mark.focus();return;}
      const results=rows.filter(x=>x.absent.checked||x.mark.value!==''||x.grade.value.trim()!=='').map(x=>({student_id:x.r.student_id,...(x.absent.checked?{absent:true,mark:null}:{absent:false,mark:x.mark.value===''?null:x.mark.value}),grade_label:x.grade.value.trim()||null,remark:x.remark.value||null}));
@@ -377,7 +379,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     list.append(make('p',missing.length?`Review is blocked: ${missing.length} of ${a.roster.length} students still need a mark or an absence. Save every roster result, then a different authorised reviewer can mark this assessment as reviewed.`:'Review requires a different staff member from the one who entered the results and permission to review assessments.',{class:'note'}));
    }
    if(acts.correct){
-    const withResults=a.roster.filter(r=>r.result),who=choose('Student',withResults.map(r=>({value:r.result.id,label:r.display_name}))),mark=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?'}),absent=make('input',null,{type:'checkbox'}),grade=gradeSelect('Grade / GPA'),reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'});
+    const withResults=a.roster.filter(r=>r.result),who=choose('Student',withResults.map(r=>({value:r.result.id,label:r.display_name}))),mark=make('input',null,{inputmode:'decimal',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?', 'aria-label':'Corrected mark (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox'}),grade=gradeSelect('Grade / GPA'),reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'});
     const form=make('form',null,{class:'inline','aria-label':'Correct a published result'});form.append(field('Student',who),field('Corrected mark',mark),field('Absent',absent),field('Grade / GPA',grade),field('Reason',reason),make('button','Record correction',{type:'submit'}));list.append(form);
     form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!absent.checked&&mark.value===''&&grade.value.trim()===''){status.textContent='Enter a corrected mark, grade/GPA, or mark the student absent.';return;}write({resource:'assessments',action:'correct',id:a.id,etag,body:{result_id:who.value,absent:absent.checked,mark:absent.checked||mark.value===''?null:mark.value,grade_label:grade.value.trim()||null,reason:reason.value},done:'Correction recorded.',reload},reload);});
    }

@@ -4,7 +4,7 @@
 This is the single current location for full-catalogue progress. The generated
 snapshot below reflects the source at the most recent successful audit; dated
 notes elsewhere are historical checkpoints. Counts do not establish feature
-completion or release acceptance. See [STATUS](../../STATUS.md) for current verification limits and next work.
+completion or release acceptance. See the latest HANDOFF for verification limits.
 <!-- END CATALOGUE FRESHNESS -->
 
 ## Current priority gaps
@@ -398,7 +398,7 @@ School-admin setup execution update (2026-10-28): local seeded path now bootstra
 <!-- BEGIN GENERATED CATALOGUE PROGRESS -->
 ## Full target and first milestone
 
-The target covers all 24 groups. Phase 1 first delivers one-school setup, employee access, student registration and placement, attendance and published results, fees/payments, and verified parent views. See [Phase 1 plan](../delivery/60_Phase1_School_ERP_Plan.md). Generated snapshot: **104 installed table declarations** and **142 catalogue operations counted as implemented**. These are inventory counts, not acceptance.
+The target covers all 24 groups. Phase 1 first delivers one-school setup, employee access, student registration and placement, attendance and published results, fees/payments, and verified parent views. See [Phase 1 plan](../delivery/60_Phase1_School_ERP_Plan.md). Generated snapshot: **104 installed table declarations** and **146 catalogue operations counted as implemented**. These are inventory counts, not acceptance.
 Scope: Deliver all 24 target groups in dependency order. Phase 1 Essential School ERP (document 60) is the first milestone. Responsive web precedes optional mobile, and provider selection remains deferred. Railway database and local runtime foundations exist; authenticated release and production deployment require separate evidence.
 
 ## Delivery stage
@@ -411,14 +411,14 @@ Local and external operator bootstrap and platform-only local MFA have partial i
 
 ## Full catalogue progress
 
-The target catalogue contains 316 tables and 1215 operations; 212 table declarations and 1073 operations are not counted as implemented. Counts do not establish completed workflows.
+The target catalogue contains 316 tables and 1215 operations; 212 table declarations and 1069 operations are not counted as implemented. Counts do not establish completed workflows.
 
 | Module | Planned stage | Tables installed/catalogue | APIs counted implemented/catalogue | Partial screens |
 |---|---|---|---|---|
 | F01 Governance | R1A | 9/14 | 17/66 | 4 |
 | F02 Access | R1A; SSO/offline R4 | 29/38 | 0/61 | 0 |
 | F03 Registry | R1A; group transfers R4 | 17/22 | 27/67 | 4 |
-| F04 Academics | R1A; timetable R3 | 8/15 | 21/64 | 5 |
+| F04 Academics | R1A; timetable R3 | 8/15 | 25/64 | 6 |
 | F05 Workforce | R1A; leave R3 | 2/9 | 0/39 | 0 |
 | F06 Attendance | R1A | 5/5 | 6/17 | 0 |
 | F07 Fees | R1B | 3/18 | 15/81 | 0 |
