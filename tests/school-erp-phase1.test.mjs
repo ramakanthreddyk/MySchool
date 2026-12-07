@@ -85,6 +85,17 @@ test('Phase 1 staff journey: attendance, reviewed results, fee mapping, payment 
   // Fees: a bus fee mapped to the whole year charges the placed student once.
   const item=ok(await staff('fee-items',{body:{school_id:seed.school,code:'BUS-T1',name:'Bus term 1',category:'bus',currency:'USD',amount:'100.00'}}),201);
   const assignment={fee_item_id:item.id,academic_year_id:seed.year,target_kind:'academic_year',period_label:'Term 1',due_on:seed.today};
+  for(const invalid of [
+   {...assignment,due_on:'2099-01-01'},
+   {...assignment,academic_year_id:crypto.randomUUID(),target_kind:'section',section_id:seed.section},
+   {...assignment,target_kind:'section',section_id:crypto.randomUUID()}
+  ]){
+   for(const path of ['fee-assignments/commands/preview','fee-assignments']){
+    const rejected=await staff(path,{body:invalid});
+    assert.equal(rejected.status,409,JSON.stringify(rejected.data));
+    assert.equal(rejected.data.code,'PREREQUISITES_NOT_MET');
+   }
+  }
   const preview=ok(await staff('fee-assignments/commands/preview',{body:assignment}));assert.equal(preview.student_count,1);assert.equal(preview.total,'100.00');
   const mapped=ok(await staff('fee-assignments',{body:assignment}),201);assert.equal(mapped.charge_count,1);
   ok(await staff(`fee-assignments/${mapped.id}/commands/generate`,{body:{},version:mapped.version}));
@@ -93,6 +104,11 @@ test('Phase 1 staff journey: attendance, reviewed results, fee mapping, payment 
   // Payments: partial payment issues a receipt, exact retry replays, recorder cannot reverse, a reviewer can.
   const payment={student_id:seed.student,method:'cash',amount:'60.00',received_on:seed.today,reference:null,note:null,allocations:[{charge_id:statement.charges[0].id,amount:'60.00'}]};
   const key=crypto.randomUUID(),paid=ok(await staff('fee-payments',{body:payment,key}),201);assert.match(paid.receipt_number,/\S/);
+  const mappingPath='fee-assignments/'+mapped.id;
+  const paidMapping=ok(await staff(mappingPath));
+  assert.equal(paidMapping.has_recorded_payments,true);
+  assert.equal(paidMapping.allowed_actions.cancel,false);
+  assert.equal((await staff(mappingPath+'/commands/cancel',{body:{reason:'Remove mapping'},version:paidMapping.version})).status,409);
   assert.deepEqual((await staff('fee-payments',{body:payment,key})).data,paid);
   assert.equal((await staff('fee-payments',{body:{...payment,amount:'70.00',allocations:[{charge_id:statement.charges[0].id,amount:'70.00'}]},key})).status,409);
   assert.equal((await staff('fee-payments',{body:{...payment,amount:'50.00',allocations:[{charge_id:statement.charges[0].id,amount:'50.00'}]}})).status,409,'overpayment is rejected');
@@ -102,11 +118,43 @@ test('Phase 1 staff journey: attendance, reviewed results, fee mapping, payment 
   assert.equal((await reviewer(`fee-payments/${paid.id}/commands/reverse`,{body:{reason:'Stale'},version:receipt.version+1})).status,412);
   ok(await reviewer(`fee-payments/${paid.id}/commands/reverse`,{body:{reason:'Counterfeit note'},version:receipt.version}));
   statement=ok(await staff('fee-statements/'+seed.student));assert.equal(statement.totals.outstanding,'100.00');
+  const unpaidMapping=ok(await staff(mappingPath));
+  assert.equal(unpaidMapping.has_recorded_payments,false);
+  assert.equal(unpaidMapping.allowed_actions.cancel,true);
+  assert.equal(ok(await staff(mappingPath+'/commands/cancel',{body:{reason:'Remove mapping'},version:unpaidMapping.version})).status,'cancelled');
 
   // Transport guards: writes need the same-origin custom header; collection writes reject If-Match.
   assert.equal((await staff('fee-items',{body:{school_id:seed.school,code:'X',name:'X',category:'other',currency:'USD',amount:'1.00'},headers:{'X-Requested-With':'other'}})).status,403);
   assert.equal((await staff('fee-items',{body:{school_id:seed.school,code:'X',name:'X',category:'other',currency:'USD',amount:'1.00'},version:1})).status,422);
   assert.equal((await staff(`fee-items?schoolId=${seed.school}&unexpected=1`)).status,422);
   const anonymous=await fetch(f.base+`/api/v1/tenants/${tenantA}/fee-items?schoolId=${seed.school}`);assert.equal(anonymous.status,401);
+ }finally{await f.close();}
+});
+
+test('Student notice retries keep one publication and require current organisation owner access',async()=>{
+ const f=await fixture();
+ try{
+  const seed=await prepareEnrolment(f);
+  await assignModuleProfile(f,'complete');
+  const send=actor(f,(await f.login()).session),path='schools/'+seed.school+'/student-notices';
+  const body={student_id:seed.student,purpose:'academic',title:'Fixture update',body:'Line one\nLine two'};
+  const key=crypto.randomUUID();
+  await setupBinding(f,{keys:['notices.create'],kind:'school',school:seed.school});
+  assert.equal((await send(path,{body,key})).status,403);
+  const owner=await setupBinding(f,{keys:['notices.create']});
+  const sent=await send(path,{body,key});
+  assert.equal(sent.status,201,JSON.stringify(sent.data));
+  assert.equal(sent.data.recipient_count,0);
+  const replay=await send(path,{body,key});
+  assert.equal(replay.status,201,JSON.stringify(replay.data));
+  assert.deepEqual(replay.data,sent.data);
+  assert.equal((await send(path,{body:{...body,title:'Changed title'},key})).status,409);
+  assert.equal((await send(path,{body,key:''})).status,422);
+  await f.admin(async db=>{
+   assert.equal((await db.query('SELECT count(*)::int AS n FROM app.notices WHERE tenant_id=$1',[tenantA])).rows[0].n,1);
+   assert.equal((await db.query("SELECT count(*)::int AS n FROM app.platform_audit_records WHERE action='notices.sent' AND resource_id=$1",[sent.data.notice_id])).rows[0].n,1);
+   await db.query('DELETE FROM app.role_permissions WHERE role_id=$1',[owner.role]);
+  });
+  assert.equal((await send(path,{body,key})).status,403);
  }finally{await f.close();}
 });

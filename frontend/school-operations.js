@@ -253,7 +253,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        await renderTimetableAdmin({root:timetable,client,tenantId,school,assignments:rows,slots:slots.data||[],sectionLabels,admin:canManageTeaching&&schoolAssignmentScope,read,write,onReload:load,isCurrent:()=>current(referenceStamp)});
       const activeAssignments=rows.filter(row=>row.status==='active');
       if(canManageTeaching&&schoolAssignmentScope&&activeAssignments.length){
-       const assignment=choose('Assignment',activeAssignments.map(row=>({value:row.id,label:schoolClassLabel(row.grade_name,row.section_name)+' · '+row.subject_name+' · '+row.legal_name})));
+       const assignment=choose('Teacher, class and subject',activeAssignments.map(row=>({value:row.id,label:schoolClassLabel(row.grade_name,row.section_name)+' · '+row.subject_name+' · '+row.legal_name})));
        const weekday=choose('Day',weekdayNames.map((name,index)=>({value:String(index+1),label:name})));
        const start=make('input',null,{type:'time',required:true}),end=make('input',null,{type:'time',required:true});
        const form=make('form',null,{class:'inline','aria-label':'Add a weekly timetable slot'});

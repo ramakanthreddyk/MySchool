@@ -10,7 +10,6 @@ import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {setupBinding} from '../helpers/setup-fixture.mjs';
 import {phase1Actions,capabilityKey} from '../../backend/setup/catalogue.mjs';
-import {assignmentCommand} from '../../backend/academics/teaching.mjs';
 import {waitForWeb} from '../helpers/web-fixture.mjs';
 import {encodeReceipt} from '../../backend/commands/receipts.mjs';
 
@@ -445,36 +444,48 @@ test('School admin assigns a teacher to 6-A for timetable, attendance and publis
   return{context,page,root:page.getByRole('region',{name:'School operations for Placement school',exact:true}),phaseResponses};
   }
   const admin=await signedPage('subject-one');await admin.root.getByRole('button',{name:/^Schedule and workload/}).click();
+  await admin.root.getByRole('tab',{name:'Teachers & subjects',exact:true}).click();
   const assignmentForm=admin.root.getByRole('form',{name:'Assign a teacher',exact:true});
   try{await assignmentForm.getByLabel('Teacher',{exact:true}).waitFor({timeout:5000});}catch(error){
    const headers={Origin:origin,'X-Requested-With':'MySchool'},base=f.base+'/api/v1/tenants/'+tenantA+'/';
    const diagnostics={};for(const resource of ['teaching-assignments?schoolId='+seed.school,'teacher-candidates?schoolId='+seed.school,'teacher-subjects?schoolId='+seed.school]){const response=await admin.context.request.get(base+resource,{headers});diagnostics[resource]={status:response.status(),body:(await response.text()).slice(0,500)};}
-   throw new Error('Assignment form unavailable. Status: '+await admin.root.getByRole('status').innerText()+'; endpoints: '+JSON.stringify(diagnostics)+'; content: '+(await admin.root.innerText()).slice(-1200),{cause:error});
+   throw new Error('Assignment form unavailable. Status: '+(await admin.root.getByRole('status').allTextContents()).join(' / ')+'; endpoints: '+JSON.stringify(diagnostics)+'; content: '+(await admin.root.innerText()).slice(-1200),{cause:error});
   }
-  const adminSession=(await admin.context.cookies(origin)).find(cookie=>cookie.name==='myschool_session')?.value;
   for(const [subjectId,subjectName]of [[data.mathematics,'Mathematics'],[data.english,'English']]){
-   await f.store.withActor(adminSession,(client,who)=>assignmentCommand(client,who,f.settings,{token:adminSession,tenant:tenantA,action:'create',key:crypto.randomUUID(),correlationId:crypto.randomUUID(),body:{school_id:seed.school,staff_binding_id:data.teacherBinding,academic_year_id:seed.year,section_id:data.sectionA,subject_id:subjectId,starts_on:seed.today}}),{serializable:true});
-   await admin.root.getByRole('tab',{name:'Schedule list',exact:true}).click();await admin.root.getByRole('button',{name:'Show schedule',exact:true}).click();
-   await admin.root.getByRole('tab',{name:'Teaching assignments',exact:true}).click();
+   await assignmentForm.getByLabel('Teacher',{exact:true}).selectOption(data.teacherBinding);
+   await assignmentForm.getByLabel('Class / section',{exact:true}).selectOption(data.sectionA);
+   await assignmentForm.getByLabel('Subject',{exact:true}).selectOption(subjectId);
+   await assignmentForm.getByLabel('Starts on',{exact:true}).fill(seed.today);
+   const response=admin.page.waitForResponse(res=>res.request().method()==='POST'&&new URL(res.url()).pathname.endsWith('/teaching-assignments'));
+   await assignmentForm.getByRole('button',{name:'Assign teacher',exact:true}).click();
+   assert.equal((await response).status(),201);
    await admin.root.getByRole('table',{name:'Teaching assignments',exact:true}).getByText(subjectName,{exact:true}).waitFor();
   }
   const assignmentIds=await f.admin(async db=>Object.fromEntries((await db.query('SELECT id,subject_id FROM app.teacher_assignments WHERE tenant_id=$1 AND staff_binding_id=$2',[tenantA,data.teacherBinding])).rows.map(row=>[row.subject_id,row.id])));
-  await admin.root.getByRole('tab',{name:'Weekly timetable',exact:true}).click();
+  await admin.root.getByRole('tab',{name:'Timetable',exact:true}).click();
+  const timetable=admin.root.getByRole('region',{name:'Weekly timetable',exact:true});
+  await timetable.getByText('Add a single lesson',{exact:true}).click();
   const slotForm=admin.root.getByRole('form',{name:'Add a weekly timetable slot',exact:true});
-  await slotForm.getByLabel('Assignment',{exact:true}).selectOption(assignmentIds[data.mathematics]);await slotForm.getByLabel('Day',{exact:true}).selectOption('1');
-  await slotForm.getByLabel('Starts',{exact:true}).fill('09:00');await slotForm.getByLabel('Ends',{exact:true}).fill('09:45');await slotForm.getByRole('button',{name:'Add timetable slot',exact:true}).click();
-  await admin.root.getByRole('table',{name:'Weekly timetable',exact:true}).getByText('09:00–09:45',{exact:true}).waitFor();
+  await slotForm.getByLabel('Teacher, class and subject',{exact:true}).selectOption(assignmentIds[data.mathematics]);await slotForm.getByLabel('Day',{exact:true}).selectOption('1');
+  await slotForm.getByLabel('Starts',{exact:true}).fill('09:00');await slotForm.getByLabel('Ends',{exact:true}).fill('09:45');await slotForm.getByRole('button',{name:'Add lesson',exact:true}).click();
+  await timetable.getByText('1 active lesson scheduled.',{exact:true}).waitFor();
+  await timetable.getByLabel('Class or Teacher',{exact:true}).selectOption(data.sectionA);
+  await timetable.locator('.timetable-toolbar').getByLabel('Day',{exact:true}).selectOption('1');
+  const daily=timetable.getByRole('table',{name:/^Daily timetable.*Monday$/});
+  await daily.getByRole('row').filter({hasText:'09:00–09:45'}).getByText('Mathematics',{exact:true}).waitFor();
+  await timetable.getByText('Add a single lesson',{exact:true}).click();
   const conflictForm=admin.root.getByRole('form',{name:'Add a weekly timetable slot',exact:true});
-  await conflictForm.getByLabel('Assignment',{exact:true}).selectOption(assignmentIds[data.english]);await conflictForm.getByLabel('Day',{exact:true}).selectOption('1');
+  await conflictForm.getByLabel('Teacher, class and subject',{exact:true}).selectOption(assignmentIds[data.english]);await conflictForm.getByLabel('Day',{exact:true}).selectOption('1');
   await conflictForm.getByLabel('Starts',{exact:true}).fill('09:30');await conflictForm.getByLabel('Ends',{exact:true}).fill('10:00');
   const conflictResponse=admin.page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname.endsWith('/timetable-slots'));
-  await conflictForm.getByRole('button',{name:'Add timetable slot',exact:true}).click();
+  await conflictForm.getByRole('button',{name:'Add lesson',exact:true}).click();
   assert.equal((await conflictResponse).status(),409);
   await admin.root.getByText('The lesson could not be added. Check for overlapping lessons or a changed teaching assignment, then try again.',{exact:true}).waitFor();
   const activeSlots=(await f.admin(db=>db.query("SELECT id FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND status='active'",[tenantA]))).rows;
   assert.equal(activeSlots.length,1);
 
   const teacher=await signedPage('teacher-workflow');await teacher.root.getByRole('button',{name:/^Schedule and workload/}).click();
+  await teacher.root.getByRole('tab',{name:'Teachers & subjects',exact:true}).click();
   const assignedTable=teacher.root.getByRole('table',{name:'Teaching assignments',exact:true});
   try{await assignedTable.getByText(/6-A/).first().waitFor({timeout:5000});}catch(error){throw new Error('Teacher assignment view: '+(await teacher.root.innerText()).slice(-1500)+'; responses: '+JSON.stringify(teacher.phaseResponses),{cause:error});}assert.equal(await assignedTable.getByText(/7-B/).count(),0);
   const teacherAssignments=await teacher.context.request.get(f.base+'/api/v1/tenants/'+tenantA+'/teaching-assignments?schoolId='+seed.school);

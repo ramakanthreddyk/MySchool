@@ -49,6 +49,10 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+**Focused form/API verification (2026-12-07):** Notice testing exposed a missing database grant for the organisation sign-in path. Both notice functions now receive their grants through shared school access. The 13-test focused run passed, including same-key notice replay with one notice and one audit entry, permission revocation, fee preview/create parity, payment-blocked cancellation, and rollover browser validation. The desktop and phone guardian browser regression passed for email, phone, duplicates and primary contacts. Restarted the existing preview using the standard workflow and confirmed readiness. The configured Organisation Admin credential pair was unavailable in `.env.runtime`, so signed-in browser verification used isolated fixtures.
+
+**School operations browser verification (2026-12-07):** The fees, receipts and reversal journey and the large-roster filters passed. Updated the teacher journey to create assignments through the browser and use the current timetable controls. Aligned the lesson picker’s accessible name with its visible label. The targeted rerun passed for adding and viewing a lesson by class and day, rejecting an overlap, taking attendance, publishing marks and viewing them as the linked parent.
+
 **Additional form/API fixes (2026-12-07):** Student notices use the organisation-owner permission gate and record a transactional receipt for same-key retries. Fee preview and creation share academic-year, date and target checks. Fee mappings with recorded payments show why cancellation is unavailable. Rollover filters out overlapping years and requires target classes for repeaters and transfers before preview. Guardian contact forms check email and phone formats, duplicate contacts and primary-contact conflicts against the draft and accessible saved contacts. JavaScript syntax and OpenAPI validation passed, and the typed client was regenerated. Automated and browser tests were not run.
 
 **Form/API fixes (2026-12-07):** Evidence and invitation validation failures leave editable inputs while uncertain requests retain their original retry keys. Payment reference and date checks, assessment maximum marks, onboarding field visibility, setup addresses, issued-login usernames, timetable inputs, enrolment end dates and attendance corrections now align with server rules. Reviewed staff invitations trim names and keep the draft on validation rejection. Role assignment can search eligible school-issued staff logins by name or exact username when the picker exceeds 100. Migration 0128 applied to the configured TEST database. Client generation, syntax, OpenAPI and whitespace checks passed. Automated and browser tests were not run.
@@ -558,7 +562,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 ## Next
 
-Focused runtime verification remains pending for notice retries, fee mapping preview and cancellation, rollover choices and guardian contact validation.
+The five recent form/API fixes have focused fixture coverage. A signed-in run against the configured app remains pending until the existing Organisation Admin credential pair is available.
 
 The eleven form/API repairs are implemented. Focused runtime verification remains pending, including an eligibility search above 100 staff logins and correction of a rejected verification request.
 

@@ -56,12 +56,18 @@ test('Organisation Admin browser completes year rollover and reloads the saved r
   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
   await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();await page.goto(`${origin}/tenants/${tenantA}/schools/${seed.school}/academic-years`);
   await page.getByRole('button',{name:'Promote students from Current fixture'}).click();await page.getByRole('heading',{name:'Promote students to the next year',exact:true}).waitFor();
+  const targetYear=page.getByRole('combobox',{name:'Target academic year'});
+  await targetYear.getByRole('option',{name:'Next fixture',exact:true}).waitFor({state:'attached'});
+  assert.equal(await targetYear.getByRole('option',{name:'Current fixture',exact:true}).count(),0);
   await page.getByRole('button',{name:'Load classes'}).click();const mappings=page.getByRole('table',{name:'Class mappings'});await mappings.waitFor();
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await mappings.getByRole('combobox',{name:'New year class for Grade / Section A',exact:true}).selectOption(seed.targetSections.promote);
   await mappings.getByRole('combobox',{name:'New year class for Class 7 / Section B',exact:true}).selectOption(seed.targetSections.upper);
   /** Select an exception through the same accessible names that identify its student. */
   const decision=async(name,value,targetId=null)=>{const table=page.getByRole('table',{name:'Student rollover decisions'});await table.getByRole('combobox',{name:new RegExp('^Decision for '+name+' \\(')}).selectOption(value);if(targetId)await table.getByRole('combobox',{name:new RegExp('^Override class for '+name+' \\(')}).selectOption(targetId);};
+  await decision('repeat','repeat');
+  assert.equal(await page.getByRole('button',{name:'Preview placements'}).isDisabled(),true);
+  await page.getByText('Choose a target class for every student marked Repeat or Transfer.').waitFor();
   await decision('repeat','repeat',seed.targetSections.repeat);await decision('transfer','transfer',seed.targetSections.transfer);await decision('leave','leave');await decision('graduate','graduate');await decision('hold','hold');
   await page.getByRole('button',{name:'Preview placements'}).click();try{await page.getByText('7 students checked. Ready to apply after confirmation.').waitFor({timeout:7000});}catch(error){const info=await page.evaluate(()=>({mappings:[...document.querySelectorAll('table[aria-label="Class mappings"] tbody select')].map(s=>s.value),students:[...document.querySelectorAll('table[aria-label="Student rollover decisions"] tbody tr')].map(r=>({name:r.cells[0].textContent,decision:r.querySelectorAll('select')[0].value,target:r.querySelectorAll('select')[1].value,error:r.cells[4].textContent}))}));throw new Error(JSON.stringify(info),{cause:error});}await page.getByLabel('I have reviewed the proposed placements and exceptions').check();await page.getByRole('button',{name:'Confirm and apply rollover'}).click();await page.getByRole('heading',{name:'Rollover results'}).waitFor();await page.reload();await page.getByText('Saved rollover reloaded.').waitFor();assert.equal(await page.getByRole('table',{name:'Rollover summary'}).getByText('4',{exact:true}).count()>0,true);assert.deepEqual(errors,[]);
  }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}});

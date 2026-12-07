@@ -36,7 +36,6 @@ export async function grantLocalIdentity(client,role){
  await client.query('GRANT EXECUTE ON FUNCTION app.local_auth_throttle(bytea,bytea),app.local_credential_lookup(text),app.local_password_login(text,integer,integer,bytea,bytea),app.local_password_change_source(bytea),app.local_password_change(bytea,integer,bytea,bytea,bytea),app.local_password_own_source(bytea),app.local_password_own_change(bytea,integer,bytea,bytea,bytea),app.local_has_credential(bytea),app.platform_issue_local_account(text,text,bytea,text,text,bytea,bytea),app.local_totp_begin(bytea,bytea),app.local_totp_source(bytea),app.local_totp_complete(bytea,bigint,integer),app.local_totp_verify(bytea,bigint,integer),app.school_issue_local_account(text,uuid,uuid,text,bytea,text,text,bytea,bytea),app.school_reset_local_password(text,uuid,uuid,text,bytea,text,bytea,bytea) TO '+quoted);
  await client.query('GRANT EXECUTE ON FUNCTION app.school_set_status(text,uuid,uuid,integer,text) TO '+quoted);
  await client.query('GRANT EXECUTE ON FUNCTION app.school_assign_parent_portal_role(text,uuid,uuid,uuid,uuid) TO '+quoted);
- await client.query('GRANT EXECUTE ON FUNCTION app.school_notice_send(text,uuid,uuid,uuid,text,text,text),app.guardian_portal_notices_source(uuid,uuid,uuid) TO '+quoted);
 }
 export async function grantAccess(client,role){
  await grantIdentity(client,role);const q='"'+role.replaceAll('"','""')+'"';
