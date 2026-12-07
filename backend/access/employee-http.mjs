@@ -14,7 +14,15 @@ export function employeeHttp({store,settings}){
    const direct=url.pathname.includes('/direct-grants'),selection=url.pathname.endsWith('/role-options'),management=url.pathname.endsWith('/management'),id=direct?m[3]:m[4];
    if(!uuid.test(m[1])||!uuid.test(m[2])||id&&!uuid.test(id)||url.search&&!management)throw new AuthError('VALIDATION_FAILED',422);
    let page;
-   if(management&&url.search){const p=url.searchParams;if([...p.keys()].some(k=>!['q','role','sort','order','limit','offset'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);const q=(p.get('q')||'').trim(),role=p.get('role')||'',sort=p.get('sort')||'name',order=p.get('order')||'asc',limit=p.get('limit')||'10',offset=p.get('offset')||'0';if(!q.isWellFormed()||q.length>100||/[\u0000-\u001f]/.test(q)||!role.isWellFormed()||role.length>200||/[\u0000-\u001f]/.test(role)||!['name','role'].includes(sort)||!['asc','desc'].includes(order)||!['10','25','50'].includes(limit)||!/^\d{1,7}$/.test(offset))throw new AuthError('VALIDATION_FAILED',422);page={q,role,sort,order,limit:Number(limit),offset:Number(offset)};}
+   if(management&&url.search){
+    const p=url.searchParams;
+    if([...p.keys()].some(k=>!['q','role','sort','order','limit','offset','memberQuery'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
+    const q=(p.get('q')||'').trim(),memberQuery=(p.get('memberQuery')||'').trim(),role=p.get('role')||'';
+    const sort=p.get('sort')||'name',order=p.get('order')||'asc',limit=p.get('limit')||'10',offset=p.get('offset')||'0';
+    if(!q.isWellFormed()||q.length>100||/[\u0000-\u001f]/.test(q)||!memberQuery.isWellFormed()||memberQuery.length>100||/[\u0000-\u001f\u007f]/.test(memberQuery)||
+     !role.isWellFormed()||role.length>200||/[\u0000-\u001f]/.test(role)||!['name','role'].includes(sort)||!['asc','desc'].includes(order)||!['10','25','50'].includes(limit)||!/^\d{1,7}$/.test(offset))throw new AuthError('VALIDATION_FAILED',422);
+    page={q,memberQuery,role,sort,order,limit:Number(limit),offset:Number(offset)};
+   }
    const args={token,tenant:m[1],school:m[2],id,page,correlationId:headers['X-Correlation-ID']},read=management||!direct&&!url.pathname.includes('/grants')&&!selection;
    if(req.method!==(read?'GET':'POST'))throw new AuthError('METHOD_NOT_ALLOWED',405);
    if(read)send(200,await store.withActor(token,c=>management?employeeManagementContext(c,args):employeeContext(c,args),{serializable:true}));

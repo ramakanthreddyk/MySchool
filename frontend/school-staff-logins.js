@@ -1,5 +1,5 @@
 import {notify} from './ui-feedback.js';
-import {dom as make,pageHeader,formField,passwordField} from './ui.js';
+import {dom as make,pageHeader,formField,passwordField,configureUsernameField} from './ui.js';
 /** Generate a strong temporary password using browser cryptographic randomness. */
 function temporaryPassword(){
  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789_-!';
@@ -33,6 +33,7 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,on
  for(const [name,label,type,max]of [['username','Staff username','text',64],['temporary_password','New temporary password','password',128]]){
   if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});resetFields[name]=control.input;resetFields[name].value=temporaryPassword();resetForm.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
  }
+ configureUsernameField(fields.username);configureUsernameField(resetFields.username);
  const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);root.append(pageHeader({title:'Reset a staff password',level:4}),make('p','Only a login issued for this school and still limited to this school can be reset here. The staff member will sign out everywhere and change the new temporary password on first sign-in.'),resetForm,resetRetry);
  const current=()=>!disposed&&isCurrent();
  /** Keep displayed inputs consistent with any immutable unconfirmed request. */

@@ -3,6 +3,7 @@ import {AuthError} from '../auth/store.mjs';
 import {appendAudit} from '../auth/audit.mjs';
 import {authorize} from '../access/policy.mjs';
 import {setupAuthority} from './service.mjs';
+import {claim,closed,commandMeta,prior} from '../phase1/kernel.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const purposes=['transaction','academic'];
@@ -13,20 +14,38 @@ const purposes=['transaction','academic'];
  * notices.create permission in the school scope; no MFA, approval or evidence step applies. Only guardians with an
  * active confirmed link and grant receive it, and the database re-checks the student belongs to the school.
  */
-export async function sendSchoolNotice(c,who,settings,{token,tenant,school,body,correlationId}){
- if(!uuid.test(tenant)||!uuid.test(school)||!body||Array.isArray(body)||typeof body!=='object')throw new AuthError('VALIDATION_FAILED',422);
+export async function sendSchoolNotice(c,who,settings,{token,tenant,school,body,key,correlationId}){
+ commandMeta({tenant,key},{versioned:false});
+ if(!uuid.test(school))throw new AuthError('VALIDATION_FAILED',422);
+ closed(body,['student_id','purpose','title','body']);
  const {student_id:student,purpose,title,body:text}=body;
- if(!uuid.test(String(student))||!purposes.includes(purpose)||typeof title!=='string'||typeof text!=='string')throw new AuthError('VALIDATION_FAILED',422);
+ if(typeof student!=='string'||!uuid.test(student)||!purposes.includes(purpose)||typeof title!=='string'||typeof text!=='string')throw new AuthError('VALIDATION_FAILED',422);
+ const input={school,student,purpose,title:title.trim(),text:text.trim()};
+ for(const [value,max] of [[input.title,200],[input.text,2000]]){
+  if(!value||!value.isWellFormed()||value.includes('\0')||[...value].length>max)throw new AuthError('VALIDATION_FAILED',422);
+ }
  await c.query("SET LOCAL statement_timeout='5s'");await c.query("SET LOCAL lock_timeout='2s'");
  const state=await setupAuthority(c,token,tenant);
  if(state.who.user_id!==who.user_id||state.who.organisation_status!=='active')throw new AuthError('FORBIDDEN',403);
  const args={permission:'notices.create',resource:{tenant_id:tenant,school_id:school},authLevel:state.who.auth_level,requiredAuth:'basic',relationship:true,workflow:true,policy:true,operationReady:true};
  if(!authorize(state.bindings.filter(b=>b.template_key==='owner'&&b.kind==='organisation'),args))throw new AuthError('FORBIDDEN',403);
  try{
-  const row=(await c.query('SELECT * FROM app.school_notice_send($1,$2,$3,$4,$5,$6,$7)',[token,tenant,school,student,purpose,title,text])).rows[0];
+  const commandArgs={tenant,user:who.user_id,operation:'notices.send_student',key};
+  const {previous,digest}=await prior(c,{...commandArgs,body:input});
+  if(previous){
+   const receipt=previous.safe_result;
+   if(previous.result_resource_type!=='notices'||!receipt||Object.keys(receipt).length!==2||!uuid.test(previous.result_resource_id)||receipt.notice_id!==previous.result_resource_id||!Number.isInteger(receipt.recipient_count)||receipt.recipient_count<0)throw new AuthError('CONFLICT',409);
+   const studentExists=await c.query('SELECT 1 FROM app.students WHERE tenant_id=$1 AND school_id=$2 AND id=$3',[tenant,school,student]);
+   if(!studentExists.rowCount)throw new AuthError('NOT_FOUND',404);
+   return{notice_id:receipt.notice_id,recipient_count:receipt.recipient_count};
+  }
+  const command=await claim(c,{...commandArgs,digest});
+  const row=(await c.query('SELECT * FROM app.school_notice_send($1,$2,$3,$4,$5,$6,$7)',[token,tenant,school,student,purpose,input.title,input.text])).rows[0];
   if(!row)throw new AuthError('UNAVAILABLE',503);
   await appendAudit(c,settings,{userId:who.user_id,action:'notices.sent',resourceId:row.notice_id,resourceType:'notices',correlationId,authLevel:who.auth_level,safeChanges:{tenant_id:tenant,school_id:school,recipient_count:row.recipient_count}});
-  return{notice_id:row.notice_id,recipient_count:row.recipient_count};
+  const receipt={notice_id:row.notice_id,recipient_count:row.recipient_count};
+  await c.query("UPDATE app.command_requests SET status='completed',result_resource_type='notices',result_resource_id=$3,safe_result=$4,completed_at=clock_timestamp(),updated_at=clock_timestamp(),version=version+1 WHERE tenant_id=$1 AND id=$2",[tenant,command,row.notice_id,receipt]);
+  return receipt;
  }catch(error){
   if(error instanceof AuthError)throw error;
   const status=error.code==='42501'?403:error.code==='P0404'?404:['P0001','23505','55P03','57014','40001'].includes(error.code)?409:['22023','23503','23514','22P02'].includes(error.code)?422:503;

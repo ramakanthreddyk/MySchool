@@ -97,10 +97,15 @@ export async function feeItemCommand(c,who,settings,args){
 const assignmentOut=r=>({id:r.id,version:r.version,school_id:r.school_id,fee_item_id:r.fee_item_id,fee_item_name:r.fee_item_name,category:r.category,academic_year_id:r.academic_year_id,academic_year_label:r.academic_year_label,
  target_kind:r.target_kind,grade_id:r.grade_id,grade_name:r.grade_name??null,section_id:r.section_id,section_name:r.section_name??null,student_id:r.student_id,student_name:r.student_name??null,
  period_label:r.period_label,due_on:r.due_on,currency:r.currency,amount:s(r.amount),status:r.status,cancelled_reason:r.cancelled_reason,
- charge_count:r.charge_count??0,charged_total:s(r.charged_total??'0.00'),updated_at:r.updated_at});
+ charge_count:r.charge_count??0,charged_total:s(r.charged_total??'0.00'),has_recorded_payments:r.has_recorded_payments,updated_at:r.updated_at});
+const recordedPayments=`SELECT 1 FROM app.student_charges ch
+ JOIN app.fee_payment_allocations al ON al.tenant_id=ch.tenant_id AND al.charge_id=ch.id
+ JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id
+ WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open' AND p.status='recorded'`;
 const ASSIGNMENT_SQL=`SELECT a.*,i.name AS fee_item_name,i.category,y.label AS academic_year_label,g.name AS grade_name,x.name AS section_name,coalesce(st.preferred_name,st.legal_name) AS student_name,
  (SELECT count(*) FROM app.student_charges ch WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open')::int AS charge_count,
- (SELECT coalesce(sum(ch.amount),0) FROM app.student_charges ch WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open') AS charged_total
+ (SELECT coalesce(sum(ch.amount),0) FROM app.student_charges ch WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open') AS charged_total,
+ EXISTS (${recordedPayments}) AS has_recorded_payments
  FROM app.fee_assignments a JOIN app.fee_items i ON i.tenant_id=a.tenant_id AND i.id=a.fee_item_id JOIN app.academic_years y ON y.tenant_id=a.tenant_id AND y.id=a.academic_year_id
  LEFT JOIN app.grades g ON g.tenant_id=a.tenant_id AND g.id=a.grade_id LEFT JOIN app.sections x ON x.tenant_id=a.tenant_id AND x.id=a.section_id LEFT JOIN app.students st ON st.tenant_id=a.tenant_id AND st.id=a.student_id`;
 async function loadAssignment(c,tenant,assignmentId,lock=false){
@@ -125,6 +130,18 @@ async function assignmentInput(c,tenant,body){
  const item=(await q(c,'SELECT * FROM app.fee_items WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenant,input.fee_item_id])).rows[0];if(!item)fail('NOT_FOUND',404);
  return{input,item};
 }
+/** Reject proposals the assignment trigger would reject, before listing or writing any charges. */
+async function ensureAssignmentTarget(c,tenant,input,item){
+ if(item.status!=='active')fail('PREREQUISITES_NOT_MET',409);
+ const row=(await q(c,`SELECT EXISTS (SELECT 1 FROM app.academic_years y
+  WHERE y.tenant_id=$1 AND y.school_id=$2 AND y.id=$3 AND y.status IN ('draft','active')
+   AND $4::date BETWEEN y.starts_on - 90 AND y.ends_on
+   AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM app.grades g WHERE g.tenant_id=y.tenant_id AND g.school_id=y.school_id AND g.id=$5))
+   AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM app.sections s WHERE s.tenant_id=y.tenant_id AND s.academic_year_id=y.id AND s.id=$6))
+   AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM app.students s WHERE s.tenant_id=y.tenant_id AND s.school_id=y.school_id AND s.id=$7))) AS valid`,
+ [tenant,item.school_id,input.academic_year_id,input.due_on,input.grade_id,input.section_id,input.student_id])).rows[0];
+ if(!row.valid)fail('PREREQUISITES_NOT_MET',409);
+}
 /** List fee mappings for a school with live charge totals. */
 export async function feeAssignmentList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','academicYearId','status','limit']);
@@ -137,12 +154,13 @@ export async function feeAssignmentList(c,who,{token,tenant,query}){
 export async function feeAssignmentView(c,who,{token,tenant,id:assignmentId}){
  const state=await begin(c,token,tenant);if(!isUuid(assignmentId))fail('NOT_FOUND',404);
  const r=await loadAssignment(c,tenant,assignmentId);staff(state,who,tenant,'fee_assignments','view',r.school_id);
- return{...assignmentOut(r),allowed_actions:{generate:r.status==='active'&&may(state,tenant,'fee_assignments','generate',r.school_id),cancel:r.status==='active'&&may(state,tenant,'fee_assignments','cancel',r.school_id)}};
+ return{...assignmentOut(r),allowed_actions:{generate:r.status==='active'&&may(state,tenant,'fee_assignments','generate',r.school_id),cancel:r.status==='active'&&!r.has_recorded_payments&&may(state,tenant,'fee_assignments','cancel',r.school_id)}};
 }
 /** Preview (no write) which students a proposed mapping would charge and who is already charged. */
 export async function feeAssignmentPreview(c,who,{token,tenant,body}){
  const state=await begin(c,token,tenant),{input,item}=await assignmentInput(c,tenant,body);
  staff(state,who,tenant,'fee_assignments','create',item.school_id);
+ await ensureAssignmentTarget(c,tenant,input,item);
  const list=await targets(c,tenant,{...input,school_id:item.school_id});
  return{fee_item_id:item.id,currency:item.currency,amount:s(item.amount),student_count:list.length,total:fromCents(toCents(item.amount)*BigInt(list.length)),students:list.slice(0,200).map(t=>({student_id:t.student_id,display_name:t.display_name}))};
 }
@@ -167,7 +185,7 @@ export async function feeAssignmentCommand(c,who,settings,args){
   staff(state,who,tenant,'fee_assignments','create',item.school_id,{write:true});
   const {previous,digest}=await prior(c,{tenant,user:who.user_id,operation,key,body:{action,input}});
   if(previous)return replay(previous,'fee_assignments',assignmentOut(await loadAssignment(c,tenant,previous.result_resource_id)));
-  if(item.status!=='active')fail('PREREQUISITES_NOT_MET',409);
+  await ensureAssignmentTarget(c,tenant,input,item);
   const command=await claim(c,{tenant,user:who.user_id,operation,key,digest});
   const created=await guarded(async()=>{
    const a=(await q(c,'INSERT INTO app.fee_assignments(tenant_id,school_id,fee_item_id,academic_year_id,target_kind,grade_id,section_id,student_id,period_label,due_on,currency,amount) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *',
@@ -196,8 +214,7 @@ export async function feeAssignmentCommand(c,who,settings,args){
    await generateCharges(c,tenant,current,{...item,name:item.name});
    await q(c,'UPDATE app.fee_assignments SET version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenant,assignmentId]);
   }else{
-   const paid=(await q(c,"SELECT count(*)::int AS n FROM app.student_charges ch JOIN app.fee_payment_allocations al ON al.tenant_id=ch.tenant_id AND al.charge_id=ch.id JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id WHERE ch.tenant_id=$1 AND ch.assignment_id=$2 AND ch.status='open' AND p.status='recorded'",[tenant,assignmentId])).rows[0].n;
-   if(paid)fail('PREREQUISITES_NOT_MET',409);
+   if(current.has_recorded_payments)fail('PREREQUISITES_NOT_MET',409);
    await q(c,"UPDATE app.student_charges SET status='cancelled',cancelled_reason=$3,cancelled_by_user_id=$4,cancelled_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND assignment_id=$2 AND status='open'",[tenant,assignmentId,input.reason,who.user_id]);
    await q(c,"UPDATE app.fee_assignments SET status='cancelled',cancelled_reason=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2",[tenant,assignmentId,input.reason]);
   }

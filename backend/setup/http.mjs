@@ -39,7 +39,7 @@ export function setupHttp({store,settings}){
     if([...url.searchParams.keys()].length||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw new AuthError('VALIDATION_FAILED',422);
     const chunks=[];let length=0;for await(const chunk of req){length+=chunk.length;if(length>32768)throw new AuthError('VALIDATION_FAILED',422);chunks.push(chunk);}
     let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));}catch{throw new AuthError('VALIDATION_FAILED',422);}
-    send(201,await store.withActor(token,(c,who)=>sendSchoolNotice(c,who,settings,{token,tenant:notice[1],school:notice[2],body,correlationId:headers['X-Correlation-ID']}),{serializable:true}));
+    send(201,await store.withActor(token,(c,who)=>sendSchoolNotice(c,who,settings,{token,tenant:notice[1],school:notice[2],body,key:req.headers['idempotency-key'],correlationId:headers['X-Correlation-ID']}),{serializable:true}));
    }catch(error){const safe=setupError(error);send(safe.status,{code:safe.code,message:'The notice could not be sent.',correlation_id:headers['X-Correlation-ID']});}
    return true;
   }

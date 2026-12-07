@@ -79,10 +79,13 @@ export async function employeeManagementContext(c,args){
  const configured=set?(await c.query('SELECT role_id,role_version,role_digest FROM app.school_employee_role_options WHERE tenant_id=$1 AND role_set_id=$2 ORDER BY role_id',[tenant,set.id])).rows:[];
  const eligibleById=new Map(eligible.map(r=>[r.id,r]));
  const selected=configured.filter(o=>{const r=eligibleById.get(o.role_id);return r&&r.version===o.role_version&&employeeRoleDigest(r)===Buffer.from(o.role_digest).toString('hex');}).map(o=>o.role_id);
- const candidateRows=(await c.query('SELECT app.employee_direct_candidates($1,$2,$3) AS members',[token,tenant,school])).rows[0].members;
+ const memberQuery=args.page?.memberQuery;
+ const candidateRows=(memberQuery
+  ?await c.query('SELECT app.employee_direct_candidate_search($1,$2,$3,$4) AS members',[token,tenant,school,memberQuery])
+  :await c.query('SELECT app.employee_direct_candidates($1,$2,$3) AS members',[token,tenant,school])).rows[0].members;
  const candidatesTruncated=candidateRows.length>100;
  if((candidatesTruncated&&!args.page)||configured.length>100)throw new AuthError('CAPACITY_EXCEEDED',409);
- const members=candidatesTruncated?[]:candidateRows;
+ const members=candidatesTruncated?(memberQuery?candidateRows.slice(0,100):[]):candidateRows;
  const page=args.page?(await c.query('SELECT app.employee_direct_assigned_page($1,$2,$3,$4,$5,$6,$7,$8,$9) AS result',[token,tenant,school,args.page.q,args.page.role,args.page.sort,args.page.order,args.page.limit,args.page.offset])).rows[0].result:null;
  const bindings=page?page.items:(await c.query('SELECT app.employee_direct_assigned($1,$2,$3) AS bindings',[token,tenant,school])).rows[0].bindings;
  if(!page&&bindings.length>100)throw new AuthError('CAPACITY_EXCEEDED',409);

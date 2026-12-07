@@ -118,6 +118,15 @@ export function formField(text,control,{hint}={}){
 }
 
 /** Password control with an accessible, non-persistent visibility toggle. */
+/** Match locally issued login names to the server's canonical username format. */
+export function configureUsernameField(control){
+ control.addEventListener('input',()=>{
+  const value=control.value.trim();
+  control.setCustomValidity(control.value&&!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(value)?
+   'Use 3 to 64 letters, digits, dots, underscores or hyphens, starting with a letter or digit.':'');
+ });
+}
+
 export function passwordField(text,{name,autocomplete='current-password',required=true,minLength,maxLength=128,hint}={}){
  const input=dom('input',null,{name,type:'password',required,autocomplete,maxLength,'aria-label':text,...(minLength?{minLength}: {})});
  const toggle=actionButton({label:'Show',variant:'quiet',ariaLabel:'Show '+text.toLowerCase()});

@@ -19,10 +19,13 @@ export function mountEvidence({root,client,tenantId,ownerId,ownerVersion,isCurre
  const observer=new MutationObserver(()=>{if(!root.isConnected||!isCurrent())dispose();});observer.observe(document.body,{childList:true,subtree:true});
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(busy||!current()||!form.reportValidity())return;
+  const cleanedReason=reason.value.trim().replace(/[\r\n\t]+/g,' ');
+  if(!completeKey&&!cleanedReason){status.textContent='Enter a reason for the evidence.';return;}
   if(!selection){
    const chosen=file.files[0];if(!chosen||!['application/pdf','image/png','image/jpeg'].includes(chosen.type)||chosen.size<1||chosen.size>52428800){status.textContent='Choose a PDF, PNG or JPEG file up to 50 MB.';return;}
-   selection=chosen;uploadKey=crypto.randomUUID();completeKey=crypto.randomUUID();reasonValue=reason.value;
+   selection=chosen;uploadKey=crypto.randomUUID();
   }
+  if(!completeKey){completeKey=crypto.randomUUID();reasonValue=cleanedReason;}
   busy=true;submit.disabled=true;file.disabled=true;reason.disabled=true;status.textContent='';
   try{
    if(!reserved){let bytes;try{bytes=await selection.arrayBuffer();const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');if(!current())return;reserved=await client.objectReserve(tenantId,{owner_type:ownerType,owner_id:ownerId,content_type:selection.type,byte_size:selection.size,checksum:digest},{etag:'"'+ownerVersion+'"',key:uploadKey,signal:controller.signal});}finally{if(bytes)new Uint8Array(bytes).fill(0);}}
@@ -32,7 +35,13 @@ export function mountEvidence({root,client,tenantId,ownerId,ownerVersion,isCurre
    status.textContent=result.status==='clean'?(ownerType==='guardian_account_invitations'?'Identity evidence checked and ready for independent account review.':ownerType==='guardian_contacts'?'Evidence checked and ready for independent contact review.':'Evidence checked and ready for review. This link still awaits verification.'):result.status==='rejected'?'This file could not be accepted.':'The check did not complete. Evidence remains unavailable for use.';
    if(result.status==='clean')notify('Evidence ready for review.');download.hidden=result.status!=='clean';submit.textContent=result.status==='quarantined'?'Retry evidence check':'Evidence check complete';submit.disabled=result.status!=='quarantined';
    if(result.status==='quarantined'){etag='"'+result.version+'"';completeKey=crypto.randomUUID();}
-  }catch(e){failure(e);if(current())submit.textContent='Retry the same evidence request';}
+  }catch(e){
+   failure(e);
+   if(current()&&[400,422].includes(e.status)){
+    if(!etag){selection=reserved=null;uploadKey=null;file.disabled=false;}
+    completeKey=reasonValue=null;reason.disabled=false;submit.textContent='Upload and check evidence';
+   }else if(current())submit.textContent='Retry the same evidence request';
+  }
   finally{if(current()){busy=false;if(!result||result.status==='quarantined')submit.disabled=false;}}
  });
  download.addEventListener('click',async()=>{
@@ -74,7 +83,29 @@ export function mountGuardianReview({root,client,tenantId,ownerId,ownerVersion,i
  }
  list.addEventListener('change',()=>{if(attempt)return;selected=list.value||null;reviewed=false;submit.disabled=true;download.disabled=!selected;});refresh.addEventListener('click',load);
  download.addEventListener('click',async()=>{if(busy||attempt||!current()||!selected)return;busy=true;download.disabled=true;list.disabled=true;refresh.disabled=true;try{const id=selected,link=await client.objectDownload(tenantId,id,{signal:controller.signal});if(!current())return;const blob=await client.objectBytes(tenantId,id,link.authorized_url,{signal:controller.signal});if(!current())return;const url=URL.createObjectURL(blob),a=make('a',null,{href:url,download:'evidence.'+({'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[blob.type]||'bin')});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);reviewed=true;submit.disabled=false;status.textContent='Review the downloaded evidence before recording your verification.';}catch(e){failure(e);}finally{if(current()){busy=false;download.disabled=false;list.disabled=refresh.disabled=false;}}});
- form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!current()||!reviewed||!selected||!form.reportValidity())return;if(!attempt)attempt={key:crypto.randomUUID(),body:{reason:reason.value,evidence_object_id:selected}};busy=true;if(identityConfirm)identityConfirm.disabled=true;submit.disabled=list.disabled=reason.disabled=download.disabled=refresh.disabled=true;status.textContent='';try{const body=subject==='account-renewal'?{...attempt.body,confirm_identity:true,invitation_version:invitationVersion}:attempt.body;await client.verifyGuardianLink(tenantId,ownerId,body,{etag:'"'+ownerVersion+'"',key:attempt.key,signal:controller.signal});if(!current())return;dispose();notify('Review recorded.');onVerified();}catch(e){failure(e);if(current()){submit.disabled=false;submit.textContent='Retry the same verification';}}finally{if(current())busy=false;}});
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(busy||!current()||!reviewed||!selected||!form.reportValidity())return;
+  const cleanedReason=reason.value.trim().replace(/[\r\n\t]+/g,' ');
+  if(!attempt&&!cleanedReason){status.textContent='Enter a reason for verification.';return;}
+  attempt??={key:crypto.randomUUID(),body:{reason:cleanedReason,evidence_object_id:selected}};
+  const originalLabel=subject==='contact'?'Verify contact':subject==='account'?'Bind guardian account':subject==='account-renewal'?'Renew active account identity proof':'Verify guardian link';
+  busy=true;if(identityConfirm)identityConfirm.disabled=true;
+  submit.disabled=list.disabled=reason.disabled=download.disabled=refresh.disabled=true;status.textContent='';
+  try{
+   const body=subject==='account-renewal'?{...attempt.body,confirm_identity:true,invitation_version:invitationVersion}:attempt.body;
+   await client.verifyGuardianLink(tenantId,ownerId,body,{etag:'"'+ownerVersion+'"',key:attempt.key,signal:controller.signal});
+   if(!current())return;dispose();notify('Review recorded.');onVerified();
+  }catch(e){
+   failure(e);
+   if(current()){
+    submit.disabled=false;
+    if([400,422].includes(e.status)){
+     attempt=null;list.disabled=reason.disabled=download.disabled=refresh.disabled=false;if(identityConfirm)identityConfirm.disabled=false;
+     status.textContent='Check the verification reason and try again.';submit.textContent=originalLabel;
+    }else submit.textContent='Retry the same verification';
+   }
+  }finally{if(current())busy=false;}
+ });
  if(subject==='contact'){submit.textContent='Verify contact';form.setAttribute('aria-label','Independent contact verification');form.querySelector('p.note').textContent='A different authorized person from the contact author and evidence uploader must decide this contact. Verification does not enable messaging or family access.';}
  if(subject==='account'){submit.textContent='Bind guardian account';form.setAttribute('aria-label','Independent account identity review');form.querySelector('p.note').textContent='A reviewer different from the issuer, claimed account and evidence uploader must independently verify identity. Binding creates no family purpose or portal access.';identityConfirm=make('input',null,{type:'checkbox',required:'required'});const confirmation=make('label','I independently reviewed this identity evidence for the actual claimed account under the approved review policy.');confirmation.prepend(identityConfirm);form.insertBefore(confirmation,submit);}
  if(subject==='account-renewal'){submit.textContent='Renew active account identity proof';form.setAttribute('aria-label','Independent account proof renewal');form.querySelector('p.note').textContent='Renewal preserves the same active guardian/account pair. Revoked bindings and prior purpose grants are never restored.';identityConfirm=make('input',null,{type:'checkbox',required:'required'});const confirmation=make('label','I independently reviewed this fresh identity evidence for the same active account under the approved renewal policy.');confirmation.prepend(identityConfirm);form.insertBefore(confirmation,submit);}
@@ -86,5 +117,26 @@ export function mountLinkLifecycle({root,client,tenantId,record,actions,isCurren
  const form=make('form'),select=make('select'),reason=make('textarea'),submit=make('button','Record decision'),status=make('p'),note=make('p','Restriction or revocation permanently ends existing purpose grants. Activation does not grant family access.');form.setAttribute('aria-label','Guardian link status decision');select.setAttribute('aria-label','Link decision');reason.setAttribute('aria-label','Decision reason');reason.required=true;reason.maxLength=1000;submit.type='submit';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  for(const action of actions){const option=make('option',({activate:'Activate link',restrict:'Restrict link',revoke:'Revoke link'})[action]);option.value=action;select.append(option);}form.append(note,formField('Link decision',select),formField('Reason for decision',reason),submit,status);root.append(form);
  const current=()=>!disposed&&isCurrent();function dispose(){if(disposed)return;disposed=true;controller.abort();observer.disconnect();attempt=null;reason.value='';root.replaceChildren();}const observer=new MutationObserver(()=>{if(!root.isConnected||!isCurrent())dispose();});observer.observe(document.body,{childList:true,subtree:true});
- form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!current()||!form.reportValidity())return;if(!attempt)attempt={action:select.value,body:{reason:reason.value},key:crypto.randomUUID()};busy=true;submit.disabled=select.disabled=reason.disabled=true;status.textContent='';try{await client.linkLifecycle(tenantId,record.id,attempt.action,attempt.body,{key:attempt.key,etag:'"'+record.version+'"',signal:controller.signal});if(!current())return;dispose();onChanged();}catch(e){if(!current())return;if(e.status===401){dispose();onSessionEnded();return;}if([403,404].includes(e.status)){dispose();onAccessLost();return;}status.textContent=e.status===412?'This link changed. Reopen it before deciding.':['SOURCE_CHANGED','EVIDENCE_NOT_CLEAN','PREREQUISITES_NOT_MET'].includes(e.code)?'The current link proof or approved prerequisites do not permit this decision. Reopen the record for review.':e.code==='POLICY_NOT_APPROVED'?'This decision is unavailable under the current approved settings.':'The result could not be confirmed. Retry the same decision to confirm it.';submit.textContent='Retry the same decision';submit.disabled=false;}finally{if(current())busy=false;}});return dispose;
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(busy||!current()||!form.reportValidity())return;
+  const cleanedReason=reason.value.trim().replace(/[\r\n\t]+/g,' ');
+  if(!attempt&&!cleanedReason){status.textContent='Enter a reason for the decision.';return;}
+  attempt??={action:select.value,body:{reason:cleanedReason},key:crypto.randomUUID()};
+  busy=true;submit.disabled=select.disabled=reason.disabled=true;status.textContent='';
+  try{
+   await client.linkLifecycle(tenantId,record.id,attempt.action,attempt.body,{key:attempt.key,etag:'"'+record.version+'"',signal:controller.signal});
+   if(!current())return;dispose();onChanged();
+  }catch(e){
+   if(!current())return;
+   if(e.status===401){dispose();onSessionEnded();return;}
+   if([403,404].includes(e.status)){dispose();onAccessLost();return;}
+   if([400,422].includes(e.status)){
+    attempt=null;select.disabled=reason.disabled=false;status.textContent='Check the decision reason and try again.';submit.textContent='Record decision';
+   }else{
+    status.textContent=e.status===412?'This link changed. Reopen it before deciding.':['SOURCE_CHANGED','EVIDENCE_NOT_CLEAN','PREREQUISITES_NOT_MET'].includes(e.code)?'The current link proof or approved prerequisites do not permit this decision. Reopen the record for review.':e.code==='POLICY_NOT_APPROVED'?'This decision is unavailable under the current approved settings.':'The result could not be confirmed. Retry the same decision to confirm it.';
+    submit.textContent='Retry the same decision';
+   }
+   submit.disabled=false;
+  }finally{if(current())busy=false;}
+ });return dispose;
 }

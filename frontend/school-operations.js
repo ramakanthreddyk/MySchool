@@ -147,7 +147,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   refs={
   // Full "Class 6 / Section A" label matches the Enrolments and setup displays.
   sections:sections&&sections.map(s=>{const class_label=schoolClassLabel(gradeNames.get(s.grade_id),s.name);return {value:s.id,label:`${class_label} · ${yearNames.get(s.academic_year_id)||'Academic year unavailable'}`,section_name:s.name,status:s.status,academic_year_id:s.academic_year_id,class_label};}),
-   years:years&&years.map(y=>({value:y.id,label:y.label,status:y.status,starts_on:y.starts_on})),
+   years:years&&years.map(y=>({value:y.id,label:y.label,status:y.status,starts_on:y.starts_on,ends_on:y.ends_on})),
    grades:grades&&grades.map(g=>({value:g.id,label:g.name})),
    students:students&&students.filter(s=>s.status!=='merged').map(s=>({
     value:s.id,
@@ -353,6 +353,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      // Name the missing fields in plain text; native validation bubbles alone were easy to miss.
      const missing=[];if(!section.value)missing.push('Class / section');if(!wholeClass.checked&&!subject.value)missing.push(teacherScope?'Subject':'Subject (or tick Whole class test)');if(teacherScope&&!title.value.trim())missing.push('Assessment name');if(!on.value)missing.push('Date');if(!max.value)missing.push('Maximum mark');
      if(missing.length){status.textContent='Complete '+missing.join(', ')+' before creating the assessment.';return;}
+     if(Number(max.value)<=0||Number(max.value)>10000){status.textContent='Enter a maximum mark from 0.01 to 10,000.';max.focus();return;}
      if(!form.reportValidity()){const bad=form.querySelector(':invalid');const name=bad?.closest('label')?.firstChild?.textContent?.trim();status.textContent=name?`Complete the ${name} field.`:'Complete the highlighted fields.';return;}
      const sectionLabel=teacherScope?assignedSections.find(item=>item.value===section.value)?.label:classLabelFor(section.value);const whole=wholeClass.checked;const subjectAssignment=whole||!teacherScope?null:assigned.find(a=>a.status==='active'&&a.section_id===section.value&&a.subject_id===subject.value&&a.starts_on<=on.value&&(!a.ends_on||a.ends_on>=on.value));const subjectId=whole?null:teacherScope?subjectAssignment?.subject_id:subject.value;const subjectName=whole?null:teacherScope?subjectAssignment?.subject_name:subject.options[subject.selectedIndex]?.textContent;if(!whole&&teacherScope&&!subjectAssignment){status.textContent='Choose a subject currently assigned to this class.';return;}const periodLabel=period.value?period.options[period.selectedIndex].textContent:'';const computedTitle=title.value.trim()||(sectionLabel||periodLabel?[sectionLabel,periodLabel||'Assessment'].filter(Boolean).join(' '):(subjectName||'Class test').trim());status.textContent='';write({resource:'assessments',action:'create',body:{section_id:section.value,...(subjectId?{subject_id:subjectId,subject_name:subjectName}:{}),title:computedTitle,assessed_on:on.value,max_mark:max.value},done:'Assessment created.',reload:load,onError:message=>{status.textContent=message||'Could not create the assessment. Review the fields and try again.';}},record=>detail(record.id));});
    }else if(data.allowed_actions.create&&teacherScope){
@@ -408,7 +409,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     editForm.addEventListener('submit',e=>{e.preventDefault();
      if(!editTitle.value.trim()){editStatus.textContent='Enter an assessment title.';return;}
      if(!editOn.value||!editMax.value){editStatus.textContent='Choose a date and a maximum mark.';return;}
-     if(!editForm.reportValidity()){editStatus.textContent='Check the Maximum mark: enter a number such as 100 or 45.5.';return;}
+     if(!editForm.reportValidity()||Number(editMax.value)<=0||Number(editMax.value)>10000){editStatus.textContent='Enter a maximum mark from 0.01 to 10,000.';editMax.focus();return;}
      write({resource:'assessments',action:'edit',id:a.id,etag,body:{title:editTitle.value.trim(),assessed_on:editOn.value,max_mark:editMax.value},done:'Assessment updated.',reload,onError:message=>{editStatus.textContent=message;}},reload);});
    }
    if(a.status==='draft'&&!acts.review){
@@ -562,19 +563,48 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(data.allowed_actions.create){
     const active=feeItems?.data.filter(item=>item.status==='active')||[];
     if(!r?.years||!r?.grades||!r?.sections||!r?.students)maps.append(refHelp());
-    const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',r?.years),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}],{value:'academic_year'});
+    const eligibleYears=r?.years?.filter(y=>['active','draft'].includes(y.status));
+    const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',eligibleYears),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}],{value:'academic_year'});
     const grade=picker('Grade',r?.grades,{required:false}),section=picker('Section',r?.sections,{required:false}),student=picker('Student',r?.students,{required:false}),period=make('input',null,{required:true,maxlength:60,placeholder:'e.g. Term 1'}),due=make('input',null,{type:'date',required:true});
     const targetFields={grade:field('Grade',grade),section:field('Section',section),student:field('Student',student)};
-    const sync=()=>{for(const [k,f]of Object.entries(targetFields)){f.hidden=kind.value!==k;f.querySelector('select,input').required=kind.value===k;}};kind.addEventListener('change',sync);sync();
     const preview=make('button','Preview students',{type:'button'}),out=make('div',null,{'aria-live':'polite'});
+    /** Match the due date window and section choices to the selected fee year. */
+    function sync(){
+     for(const [k,f]of Object.entries(targetFields)){f.hidden=kind.value!==k;f.querySelector('select,input').required=kind.value===k;}
+     const selected=eligibleYears?.find(y=>y.value===year.value);
+     due.removeAttribute('min');due.removeAttribute('max');
+     if(selected?.starts_on&&selected.ends_on){
+      const earliest=new Date(selected.starts_on+'T00:00:00Z');earliest.setUTCDate(earliest.getUTCDate()-90);
+      due.min=earliest.toISOString().slice(0,10);due.max=selected.ends_on;
+     }
+     if(section.options){
+      const available=new Set(r.sections.filter(s=>s.academic_year_id===year.value).map(s=>s.value));
+      for(const option of section.options)if(option.value)option.hidden=option.disabled=!available.has(option.value);
+      if(section.selectedOptions[0]?.disabled)section.value='';
+     }
+    }
+    kind.addEventListener('change',sync);year.addEventListener('change',sync);sync();
     const form=make('form',null,{class:'inline','aria-label':'Map a fee item to students'});form.append(field('Fee item',item),field('Academic year',year),field('Applies to',kind),...Object.values(targetFields),field('Period',period),field('Due date',due),preview,make('button','Create mapping and charges',{type:'submit'}));maps.append(disclose('Map a fee item to students',form),out);
     const body=()=>({fee_item_id:item.value,academic_year_id:year.value,target_kind:kind.value,...(kind.value!=='academic_year'?{[kind.value+'_id']:{grade,section,student}[kind.value].value}:{}),period_label:period.value,due_on:due.value});
-    preview.addEventListener('click',()=>{if(!form.reportValidity())return;write({preview:true,body:body(),done:'Preview ready.'},p=>{out.replaceChildren(make('p',p.student_count+' students will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
-    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_assignments',action:'create',body:body(),done:'Fee mapped; charges created for placed students.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
+    const resetPreview=()=>out.replaceChildren();
+    form.addEventListener('input',resetPreview);form.addEventListener('change',resetPreview);
+    const prerequisiteMessage='Choose an active fee item, an active or draft academic year, and a target in this school and year. The due date can be up to 90 days before the year starts and must fall on or before the year ends.';
+    preview.addEventListener('click',()=>{if(!form.reportValidity())return;const proposal=body();resetPreview();write({preview:true,body:proposal,prerequisiteMessage},p=>{if(out.isConnected&&JSON.stringify(proposal)===JSON.stringify(body()))out.replaceChildren(make('p',p.student_count+' students will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
+    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_assignments',action:'create',body:body(),prerequisiteMessage,done:'Fee mapped; charges created for placed students.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
    }
    maps.append(table('Fee mappings',['Fee','Year','Applies to','Period','Due','Charges','Status','Actions'],data.data.map(a=>{const cell=make('div',null,{class:'row-actions'}),etag='"'+a.version+'"';
     if(a.status==='active'&&can('fee_assignments.generate')){const b=make('button','Charge newly placed students',{type:'button'});b.addEventListener('click',()=>write({resource:'fee_assignments',action:'generate',id:a.id,etag,body:{},done:'Charges brought up to date.',reload:loadMaps},async()=>{await loadMaps();await loadDues();}));cell.append(b);}
-    if(a.status==='active'&&can('fee_assignments.cancel')){const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to cancel '+a.fee_item_name});const f=make('form',null,{class:'inline','aria-label':'Cancel mapping '+a.fee_item_name});f.append(reason,make('button','Cancel unpaid charges',{type:'submit'}));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_assignments',action:'cancel',id:a.id,etag,body:{reason:reason.value},done:'Mapping cancelled.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});cell.append(f);}
+    if(a.status==='active'&&can('fee_assignments.cancel')){
+     const paymentMessage='This mapping has recorded payments and cannot be cancelled.';
+     if(a.has_recorded_payments)cell.append(make('p',paymentMessage));
+     else{
+      const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to cancel '+a.fee_item_name});
+      const f=make('form',null,{class:'inline','aria-label':'Cancel mapping '+a.fee_item_name});
+      f.append(reason,make('button','Cancel mapping and charges',{type:'submit'}));
+      f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_assignments',action:'cancel',id:a.id,etag,body:{reason:reason.value},prerequisiteMessage:paymentMessage,done:'Mapping and charges cancelled.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
+      cell.append(f);
+     }
+    }
     const target=a.target_kind==='academic_year'?'Whole year':a.grade_name||a.section_name||a.student_name||label(a.target_kind);
     return[a.fee_item_name,a.academic_year_label,target,a.period_label,a.due_on,a.charge_count+' ('+money(a.currency,a.charged_total)+')',label(a.status),collapseRowActions(a.fee_item_name,cell)];})));
   }
@@ -1034,6 +1064,12 @@ function withIcon(heading,iconName){
    if(s.allowed_actions.record_payment&&open.length){
     const method=choose('Payment method',[{value:'cash',label:'Cash'},{value:'bank_transfer',label:'Bank transfer'},{value:'cheque',label:'Cheque'},{value:'card_terminal',label:'Card terminal'},{value:'other',label:'Other'}],{value:'cash'}),on=make('input',null,{type:'date',required:true}),ref=make('input',null,{maxlength:100}),note=make('input',null,{maxlength:500});on.value=today();
     const paymentStatus=make('p',null,{role:'alert'});
+    on.value=on.max=s.today;
+    /** Reflect the receipt reference required by each payment method. */
+    function updateReference(){
+     ref.required=['bank_transfer','cheque','card_terminal'].includes(method.value);
+    }
+    method.addEventListener('change',updateReference);updateReference();
     const currencies=[...new Set(open.map(charge=>charge.currency))].sort();
     const paymentCurrency=choose('Currency to fill',currencies.map(code=>({value:code,label:code})),{required:false,value:currencies.length===1?currencies[0]:''});
     const paymentMaximum=10_000_000_000n;
@@ -1053,6 +1089,8 @@ function withIcon(heading,iconName){
     const form=make('form',null,{class:'inline','aria-label':'Record a payment',novalidate:''});form.append(...(currencies.length>1?[field('Currency to fill',paymentCurrency)]:[]),full,field('Method',method),field('Received on',on),field('Reference',ref),field('Note',note),submitAction('Record payment and issue receipt','Payments'),paymentStatus);statementBox.append(disclose('Record a payment',form));
     form.addEventListener('submit',e=>{
      e.preventDefault();paymentStatus.textContent='';
+     if(ref.required&&!ref.value.trim()){paymentStatus.textContent='Enter a payment reference for this method.';ref.focus();return;}
+     if(on.value>s.today){paymentStatus.textContent='Received on must be today or earlier.';on.focus();return;}
      // Invalid allocations may be on a different table page, where native validation cannot focus them.
      const invalid=allocations.find(({pay})=>!pay.validity.valid);
      if(invalid){

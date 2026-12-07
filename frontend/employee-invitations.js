@@ -37,7 +37,8 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,isCur
    form.addEventListener('submit',event=>{
     event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;
     const m=access.members.find(m=>m.id===member.value),r=access.roles.find(r=>r.id===role.value);if(!m||!r)return;
-    attempt={action:'invite',key:crypto.randomUUID(),schoolId:school.id,body:{membership_id:m.id,membership_version:m.version,role_id:r.id,role_version:r.version,reason:reason.value,legal_name:name.value,staff_reference:reference.value}};run();
+    if(!name.value.trim()||!reason.value.trim()){status.textContent='Enter a legal name and a reason for the invitation.';return;}
+    attempt={action:'invite',key:crypto.randomUUID(),schoolId:school.id,body:{membership_id:m.id,membership_version:m.version,role_id:r.id,role_version:r.version,reason:reason.value.trim(),legal_name:name.value.trim(),staff_reference:reference.value}};run();
    });
   }
   const list=make('ul',null,{'aria-label':school?'Staff invitations':'Your pending staff invitations'});
@@ -80,7 +81,8 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,isCur
   }catch(error){
    if(!current(stamp))return;
    if([401,403,404].includes(error.status)){denied(error);return;}
-   if([400,409,412,422].includes(error.status)){attempt=null;access=null;items=[];content.replaceChildren();reload.hidden=false;status.textContent='The invitation was rejected or its source changed. Reload before making another request.';return;}
+   if([400,422].includes(error.status)){attempt=null;reload.hidden=false;status.textContent='Check the invitation details and try again.';return;}
+   if([409,412].includes(error.status)){attempt=null;access=null;items=[];content.replaceChildren();reload.hidden=false;status.textContent='The invitation or its source changed. Reload before making another request.';return;}
    retry.hidden=false;status.textContent='The invitation outcome could not be confirmed. Retry the same request.';
   }finally{if(current(stamp)){busy=false;lock();}}
  }

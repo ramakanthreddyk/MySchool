@@ -127,7 +127,8 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  configure.append(make('summary','Configure timetable'),configureBody);
  const weekdays=make('div',null,{class:'inline'}),start=make('input',null,{type:'time',required:true}),duration=make('input',null,{type:'number',min:'5',max:'240',required:true}),count=make('input',null,{type:'number',min:'1',max:'20',required:true}),breaks=make('input',null,{type:'text',placeholder:'e.g. 3, 5'});
  const weekdayChecks=DAYS.map((name,index)=>{const check=make('input',null,{type:'checkbox',value:String(index+1)}),label=make('label',name);label.prepend(check);weekdays.append(label);return check;});
- sectionForm.append(field('Working days',weekdays),field('Starts',start),field('Minutes per period',duration),field('Periods per day',count),field('Break period numbers',breaks),make('button','Save section settings',{type:'submit'}));
+ const gridStatus=make('p',null,{role:'alert'});
+ sectionForm.append(field('Working days',weekdays),field('Starts',start),field('Minutes per period',duration),field('Periods per day',count),field('Break period numbers',breaks),make('button','Save section settings',{type:'submit'}),gridStatus);
  /** Reload the selected section's stored settings into the form. */
  function showSection(){
   const grid=bySection.get(sectionPicker.value)?.settings||{weekdays:[1,2,3,4,5],day_start:540,period_minutes:45,period_count:6,break_periods:[]};
@@ -138,13 +139,15 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  sectionForm.addEventListener('submit',event=>{
   event.preventDefault();if(!sectionForm.reportValidity())return;
   const section=bySection.get(sectionPicker.value),breakPeriods=breaks.value.trim()?breaks.value.split(',').map(value=>Number(value.trim())):[];
-  if(!weekdayChecks.some(check=>check.checked)||breakPeriods.some(value=>!Number.isInteger(value)||value<1||value>Number(count.value))){sectionForm.append(make('p','Choose a working day and enter valid break period numbers.',{role:'alert'}));return;}
+  gridStatus.textContent='';
+  if(!section||!weekdayChecks.some(check=>check.checked)||breakPeriods.some(value=>!Number.isInteger(value)||value<1||value>Number(count.value))){gridStatus.textContent='Choose a class and working day, and enter valid break period numbers.';return;}
+  if(minute(start.value)+Number(duration.value)*Number(count.value)>1440){gridStatus.textContent='The last period must end by midnight. Adjust the start, period length or number of periods.';return;}
   const body={school_id:school.id,sections:[{section_id:section.section_id,version:section.version,settings:{weekdays:weekdayChecks.flatMap((check,index)=>check.checked?[index+1]:[]),day_start:minute(start.value),period_minutes:Number(duration.value),period_count:Number(count.value),break_periods:breakPeriods.map(value=>value-1)}}],requirements:[]};
   write({resource:'timetable_configuration',action:'save',body,done:'Section timetable settings saved.',reload:onReload},onReload);
  });
  settings.append(pageHeader({title:'1. Working days and periods',level:5}),field('Class / section',sectionPicker),sectionForm);
 
- const requirementForm=make('form',null,{'aria-label':'Save weekly subject requirements'}),requirementInputs=new Map();
+ const requirementForm=make('form',null,{'aria-label':'Save weekly subject requirements'}),requirementInputs=new Map(),requirementStatus=make('p',null,{role:'alert'});
  const requirementRows=config.requirements.map(row=>{
   const lessons=make('input',null,{type:'number',min:'1',max:'20','aria-label':'Lessons per week for '+row.subject_name+' '+row.teacher_name});
   lessons.value=row.lessons_per_week??'';
@@ -155,9 +158,12 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  requirementForm.append(pageHeader({title:'Weekly subject requirements',level:5}),requirementRows.length?table('Weekly subject requirements',['Class','Subject','Teacher','Lessons / week','Periods / lesson'],requirementRows):make('p','Assign a Teacher before adding weekly lessons.'),make('p','A blank lessons field leaves an unsaved requirement unchanged. Double periods use 2 periods per lesson.',{class:'note'}),make('button','Save weekly requirements',{type:'submit'}));
  requirementForm.addEventListener('submit',event=>{
   event.preventDefault();if(!requirementForm.reportValidity())return;
+  requirementStatus.textContent='';
+  const invalid=[...requirementInputs.values()].find(({lessons,block})=>lessons.value!==''&&(!lessons.validity.valid||!block.value||!block.validity.valid));
+  if(invalid){requirementStatus.textContent='Enter 1–20 lessons per week and 1–3 periods per lesson for '+invalid.row.subject_name+' ('+invalid.row.teacher_name+').';return;}
   const requirements=[...requirementInputs.values()].filter(({lessons})=>lessons.value!=='').map(({row,lessons,block})=>({assignment_id:row.assignment_id,version:row.version,lessons_per_week:Number(lessons.value),block_periods:Number(block.value)}));
   write({resource:'timetable_configuration',action:'save',body:{school_id:school.id,sections:[],requirements},done:'Weekly requirements saved.',reload:onReload},onReload);
- });settings.append(requirementForm);
+ });requirementForm.append(requirementStatus);settings.append(requirementForm);
 
  const availabilityForm=make('form',null,{'aria-label':'Save teacher availability'}),teacher=select('Teacher availability',teachers),day=select('Availability day',DAYS.map((name,index)=>({value:String(index+1),label:name}))),from=make('input',null,{type:'time'}),until=make('input',null,{type:'time'}),windowList=make('div');
  let windows=config.availability.map(w=>({...w}));

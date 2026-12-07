@@ -1,5 +1,5 @@
 import {notify} from './ui-feedback.js';
-import {dom as make,pageHeader,formField,passwordField} from './ui.js';
+import {dom as make,pageHeader,formField,passwordField,configureUsernameField} from './ui.js';
 
 /** Issue a school-scoped Parent login for the viewed guardian without granting child data. */
 export function mountParentLogin({root,client,tenantId,guardian,schools,isCurrent,onSessionEnded,onAccessLost}){
@@ -7,6 +7,7 @@ export function mountParentLogin({root,client,tenantId,guardian,schools,isCurren
  const controller=new AbortController(),form=make('form',null,{'aria-label':'Create Parent login'}),status=make('p',null,{role:'status','aria-live':'polite'});
  const school=make('select',null,{required:'required'}),username=make('input',null,{required:'required',maxLength:'64',autocomplete:'off'}),temporary=passwordField('Temporary password',{name:'temporary_password',autocomplete:'new-password',minLength:15,maxLength:128});
  school.append(make('option','Choose school',{value:''}));for(const item of schools)school.append(make('option',item.name,{value:item.id}));
+ configureUsernameField(username);
  const submit=make('button','Create Parent login',{type:'submit'}),retry=make('button','Retry the same Parent login',{type:'button'});retry.hidden=true;
  form.append(formField('School',school),formField('Parent username',username),temporary.field,submit,status);
  root.append(pageHeader({title:'Parent login',description:'Create a temporary login for this guardian. The Parent changes the password on first sign-in. Family access starts only after the guardian account and child relationship are verified.',level:4}),form,retry);

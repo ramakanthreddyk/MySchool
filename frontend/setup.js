@@ -356,7 +356,21 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   if(table==='programmes')editor.append(element('p','Classes in this programme share one learning path.',{class:'note'}));
   if(table==='sections')editor.append(element('p','Sections stay in preparation until their placement and enrolment prerequisites are approved.',{class:'note'}));
   if(row&&(table==='campuses'||table==='accounting_entities'))editor.append(element('p',table==='campuses'?'Moving a campus requires a separate reviewed migration.':'Changing currency requires a separate reviewed migration.',{class:'note'}));
-  const contacts=table==='guardians'&&contactAllowed(action)?contactEditor(editor,element,button):()=>[];
+  const contacts=table==='guardians'&&contactAllowed(action)?contactEditor(editor,element,button):null;
+  /** Load only contacts this editor is authorised to check, and discard stale responses. */
+  async function refreshExistingContacts(){
+   if(!contacts||!row)return;
+   const existing=[];let cursor=null;
+   try{
+    do{
+     const page=await client.guardianContacts(tenantId,row.id,{limit:'100',...(cursor?{cursor}:{})});
+     if(!current(n)||!contactAllowed(action))return;
+     existing.push(...page.items);cursor=page.next_cursor;
+    }while(cursor);
+    contacts.setExisting(existing);
+   }catch{if(current(n))contacts.setExisting([]);}
+  }
+  void refreshExistingContacts();
   if(table==='guardian_links')editor.append(element('p','New links await verification. They do not give access to family services.',{class:'note'}));
   if(row&&table==='students')editor.append(element('p','School and student number are fixed once saved.',{class:'note'}));
   const save=actionButton({label:'Save',variant:'primary'}),cancel=actionButton({label:'Cancel',onClick:()=>row?showRecord(table,row.id):load(table,schoolId)});
@@ -369,6 +383,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table==='guardian_links'&&(!editable(table,fresh.record)||fresh.record.school_id!==schoolId)){content.replaceChildren();message.textContent='Current access or link status changed. This guardian link form has closed.';return;}
    // Reload the baseline/version while retaining the user's draft values.
    row=fresh.record;etag=fresh.etag;receipt=null;reload.hidden=true;message.textContent='Current version loaded. Your draft is kept; review it before saving.';
+   await refreshExistingContacts();
   }
   editor.addEventListener('submit',async event=>{
    event.preventDefault();if(busy||!current(n))return;
@@ -386,6 +401,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    }
    errorSummary.textContent='';
    const body={};for(const [name,input] of inputs){if(action==='edit'&&setupMeta[table].immutable.includes(name))continue;const field=setupFields[table].find(f=>f.name===name);body[name]=input.value===''&&field.nullable?null:field.type==='integer'?Number(input.value):field.type==='boolean'?input.value==='true':input.value;}
+   if(typeof body.address==='string')body.address=body.address.trim().replace(/[\r\n\t]+/g,' ')||null;
    if(action==='create'&&['campuses','programmes','grades','subjects'].includes(table)){
     const readable=String(body.name||'').normalize('NFKD').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').toUpperCase();
     const prefix={campuses:'CAMPUS',programmes:'PROGRAMME',grades:'GRADE',subjects:'SUBJECT'}[table];
@@ -393,7 +409,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    }
    if(table==='programmes'&&action==='create')body.parallel_allowed=false;
    if(table==='guardians'&&action==='create')body.contact_visibility='normal';
-   const children=contacts();if(children.length)body.children={guardian_contacts:children};
+   const children=contacts?.values()||[];if(children.length)body.children={guardian_contacts:children};
    const resource=resourceFor(table,row||body,schoolId);
    if(!allowed(table,action,resource)){message.textContent='This action is outside your current scope.';return;}
    const fingerprint=JSON.stringify({body,id:row?.id||null,etag:etag||null});if(receipt?.fingerprint!==fingerprint)receipt={fingerprint,key:crypto.randomUUID()};
@@ -404,7 +420,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      if(!allowed(table,action,resource)||children.length&&!contactAllowed(action)){if(['students','guardians','guardian_links',...academicSetup].includes(table))closePrivateForm(table);else message.textContent='Current access changed. Your draft has not been sent.';return;}
     await client.setupWrite(tenantId,table,action,body,{id:row?.id,etag,key:receipt.key});if(!current(n))return;
     const pending=table==='students'&&row?showRecord(table,row.id):load(table,schoolId),savedRevision=revision;await pending;if(current(savedRevision))notify(table==='students'&&row?'Student updated.':table==='students'?'Student added as a Prospect. Choose Enrol to place them in a class.':table==='enrolments'&&!row?'Enrolment saved as Draft. Open it to approve and apply the placement.':'Saved.');
-    }catch(error){if(current(n)){if((['students','guardians','guardian_links'].includes(table)||academicSetup.includes(table))&&[403,404].includes(error.status))closePrivateForm(table);else{showError(error,{saving:true});reload.hidden=error.status!==412;}}}
+    }catch(error){if(current(n)){if((['students','guardians','guardian_links'].includes(table)||academicSetup.includes(table))&&[403,404].includes(error.status))closePrivateForm(table);else if(children.length&&error.code==='CONFLICT'){message.textContent='Check for duplicate contacts or a primary contact that already exists for the same kind and purpose.';await refreshExistingContacts();}else{showError(error,{saving:true});reload.hidden=error.status!==412;}}}
    finally{if(current(n)){busy=false;editor.removeAttribute('aria-busy');save.disabled=false;cancel.disabled=false;reload.disabled=false;if(back)back.disabled=false;}}
   });
  }
@@ -459,7 +475,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     const actions=['approve','apply','end'].filter(a=>(a==='approve'?row.status==='draft':a==='apply'?row.status==='approved':['scheduled','active'].includes(row.status))&&setupAllowed(context,table,a,r));
     if(actions.length){
      const controls=element('section',null,{'aria-label':'Enrolment lifecycle'});content.append(controls);
-     lifecycleDisposer=mountEnrolmentLifecycle({root:controls,client,tenantId,record:row,actions,isCurrent:()=>current(n),onSessionEnded,onChanged:()=>detail(table,id),onAccessLost:()=>{if(current(n)){clearLifecycle();content.replaceChildren();message.textContent='Current enrolment access or source changed. Private entries have been cleared.';}},authorize:async action=>{
+     lifecycleDisposer=mountEnrolmentLifecycle({root:controls,client,tenantId,record:row,calendarTimezone:context.schools.find(item=>item.id===row.school_id)?.timezone,actions,isCurrent:()=>current(n),onSessionEnded,onChanged:()=>detail(table,id),onAccessLost:()=>{if(current(n)){clearLifecycle();content.replaceChildren();message.textContent='Current enrolment access or source changed. Private entries have been cleared.';}},authorize:async action=>{
       if(!await refreshContext(n))throw{status:404};
       const updated=await client.setupView(tenantId,table,id);
       if(!current(n)||updated.record.school_id!==row.school_id||!setupAllowed(context,table,action||'view',resourceFor(table,updated.record,schoolId)))throw{status:404};
@@ -507,7 +523,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table!=='students'&&editable(table,row)&&allowed(table,'edit',r))content.append(button('Edit record',()=>edit(table,id)));
    if(['schools','academic_years'].includes(table)&&row.status==='draft'&&allowed(table,'activate',r))content.append(button('Activate record',()=>activationForm(table,row,fresh.etag)));
    if(table==='schools'&&['active','suspended'].includes(row.status)&&allowed(table,'activate',r))content.append(button(row.status==='active'?'Deactivate school':'Reactivate school',()=>toggleSchoolStatus(row,fresh.etag)));
-   if(table==='students'&&row.school_id&&allowed(table,'edit',r))content.append(studentNoticeSection(row));
+   if(table==='students'&&row.school_id&&context.bindings.some(b=>b.scope_kind==='organisation'&&b.role_key==='owner'&&b.max_amount===null&&b.currency===null&&b.permission_keys.includes('notices.create')))content.append(studentNoticeSection(row));
    message.textContent='';
   }catch(error){if(current(n)){content.removeAttribute('aria-busy');content.replaceChildren(back);showError(error);content.append(button('Retry loading',()=>detail(table,id)));}}
  }
@@ -667,6 +683,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
  // Generated by GitHub Copilot - Oct-23-2026
  /** Admin notice form for one student; the server alone picks recipients from confirmed, active parent links. */
  function studentNoticeSection(row){
+  let attempt=null;
   const section=element('section',null,{'aria-label':'Send notice to parents'});
   const purposeId=`notice-purpose-${row.id}`,titleId=`notice-title-${row.id}`,bodyId=`notice-body-${row.id}`;
   const purpose=element('select',null,{id:purposeId});
@@ -678,12 +695,29 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   const form=element('form',null,{'aria-label':'Send notice to parents'});
   form.append(element('h4','Send notice to parents'),element('label','Notice type',{for:purposeId}),purpose,element('label','Title',{for:titleId}),title,element('label','Message',{for:bodyId}),body,submit,status);
   form.addEventListener('submit',async event=>{
-   event.preventDefault();submit.disabled=true;status.textContent='Sending…';
+   event.preventDefault();
+   if(submit.disabled)return;
+   if(!title.value.trim()||!body.value.trim()){status.textContent='Enter a title and message.';return;}
+   attempt??={body:{student_id:row.id,purpose:purpose.value,title:title.value.trim(),body:body.value.trim()},key:crypto.randomUUID()};
+   submit.disabled=true;status.textContent='Sending…';
+   for(const input of [purpose,title,body])input.disabled=true;
    try{
-    const sent=await client.studentNotice(tenantId,row.school_id,{student_id:row.id,purpose:purpose.value,title:title.value.trim(),body:body.value.trim()},{key:crypto.randomUUID()});
-    status.textContent=`Notice sent to ${sent.recipient_count} linked guardian${sent.recipient_count===1?'':'s'}.`;form.reset();
-   }catch{status.textContent='The notice could not be sent. Check that the student has a confirmed parent link.';}
-   finally{submit.disabled=false;}
+    const sent=await client.studentNotice(tenantId,row.school_id,attempt.body,{key:attempt.key});
+    if(!section.isConnected)return;
+    attempt=null;
+    status.textContent=sent.recipient_count===0?'No eligible linked guardians received this notice.':`Notice sent to ${sent.recipient_count} linked guardian${sent.recipient_count===1?'':'s'}.`;
+    form.reset();
+   }catch(error){
+    if(!section.isConnected)return;
+    if([400,401,403,404,422].includes(error.status)){
+     attempt=null;
+     status.textContent=error.status===400||error.status===422?'Check the notice title and message.':'Your current access to send this notice is unavailable.';
+    }else status.textContent='Sending could not be confirmed. Retry this notice using the same message.';
+   }finally{
+    for(const input of [purpose,title,body])input.disabled=Boolean(attempt);
+    submit.textContent=attempt?'Retry notice':'Send notice';
+    submit.disabled=false;
+   }
   });
   section.append(form);return section;
  }

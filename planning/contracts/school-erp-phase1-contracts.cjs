@@ -49,7 +49,7 @@ module.exports=function({api,catalogue,ui}){
 
  S.Phase1FeeAssignment=obj({id:uuid,version,school_id:uuid,fee_item_id:uuid,fee_item_name:str(120),category:{enum:categories},academic_year_id:uuid,academic_year_label:str(200),target_kind:{enum:['academic_year','grade','section','student']},
   grade_id:nuuid,grade_name:nstr(200),section_id:nuuid,section_name:nstr(200),student_id:nuuid,student_name:nstr(200),period_label:str(60),due_on:date,currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,status:{enum:['active','cancelled']},cancelled_reason:nstr(500),charge_count:count,charged_total:money,updated_at:ts,
-  allowed_actions:actions(['generate','cancel'])},['id','version','school_id','fee_item_id','academic_year_id','target_kind','period_label','due_on','currency','amount','status']);
+  has_recorded_payments:{type:'boolean'},allowed_actions:actions(['generate','cancel'])},['id','version','school_id','fee_item_id','academic_year_id','target_kind','period_label','due_on','currency','amount','status','has_recorded_payments']);
  S.Phase1FeeAssignmentList=list('Phase1FeeAssignment',['create']);
  S.Phase1FeeAssignmentInput=obj({fee_item_id:uuid,academic_year_id:uuid,target_kind:{enum:['academic_year','grade','section','student']},grade_id:uuid,section_id:uuid,student_id:uuid,period_label:str(60),due_on:date},['fee_item_id','academic_year_id','target_kind','period_label','due_on']);
  S.Phase1FeeAssignmentPreview=obj({fee_item_id:uuid,currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,student_count:count,total:dec,students:{type:'array',maxItems:200,items:obj({student_id:uuid,display_name:str(200)})}});

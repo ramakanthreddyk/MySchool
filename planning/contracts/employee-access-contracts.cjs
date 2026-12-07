@@ -42,6 +42,7 @@ module.exports=function({api,catalogue,ui}){
    evaluation:['scoped role selection and direct grant/revoke','cross-school and cross-tenant denial','self-escalation denial','unselected role denial','role/member version mismatch','delegation and denial bounds','same-key retry and changed-key conflict','revoked manager replay','atomic rollback','existing policy-pinned invitation compatibility']};
   catalogue.operations.push(operation);
   const parameters=[{name:'tenantId',in:'path',required:true,schema:uuid},{name:'schoolId',in:'path',required:true,schema:uuid}];
+  if(id==='employee_management_context')parameters.push({name:'memberQuery',in:'query',schema:{type:'string',maxLength:100}});
   if(path.includes('{id}'))parameters.push({name:'id',in:'path',required:true,schema:uuid});
   if(method==='post')parameters.push({name:'Origin',in:'header',required:true,schema:{type:'string'}},{name:'X-Requested-With',in:'header',required:true,schema:{type:'string',const:'MySchool'}},{name:'Idempotency-Key',in:'header',required:true,schema:{type:'string',minLength:16,maxLength:100}});
   if(['employee_role_revoke','employee_direct_role_revoke'].includes(id))parameters.push({name:'If-Match',in:'header',required:true,schema:{type:'string',pattern:'^"[1-9][0-9]*"$'}});

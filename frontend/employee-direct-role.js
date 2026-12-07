@@ -4,7 +4,7 @@ import {dom as make,formField,pageHeader,emptyState,serverTable} from './ui.js';
 /** Configure school roles and directly assign them to completed school-issued staff logins. */
 export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,onSessionEnded}){
  let disposed=false,busy=false,attempt=null,data=null,generation=0,opened=false;
- const tableState={query:'',role:'',page:1,pageSize:10,sort:'name',order:'asc'};
+ const tableState={query:'',memberQuery:'',role:'',page:1,pageSize:10,sort:'name',order:'asc'};
  const controller=new AbortController();
  /** Construct safe labelled DOM, never HTML from private names. */
  const open=make('button','Manage direct school roles — '+school.name,{type:'button'}),content=make('div'),status=make('p',null,{role:'status','aria-live':'polite'});
@@ -18,7 +18,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  function lock(){for(const el of content.querySelectorAll('input,select,button')){if(busy||attempt){if(!Object.hasOwn(el.dataset,'lockDisabled'))el.dataset.lockDisabled=String(el.disabled);el.disabled=true;}else if(Object.hasOwn(el.dataset,'lockDisabled')){el.disabled=el.dataset.lockDisabled==='true';delete el.dataset.lockDisabled;}}}
  /** Clear private data on access loss rather than retaining stale staff names. */
  function denied(error){
-  data=null;attempt=null;tableState.query='';tableState.role='';tableState.page=1;content.replaceChildren();retry.hidden=true;reload.hidden=true;
+  data=null;attempt=null;tableState.query='';tableState.memberQuery='';tableState.role='';tableState.page=1;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
   status.textContent=[403,404].includes(error.status)?'School access changed. Current staff details have been cleared.':'School access is unavailable. Reload to check your current permissions.';
   reload.hidden=[403,404].includes(error.status);
@@ -47,6 +47,14 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
     attempt={action:'selection',key:crypto.randomUUID(),body:{expected_version:data.selection_version,roles}};run();
    });
   }
+  if(data.can_grant&&data.selected_role_ids.length&&(data.candidates_truncated||tableState.memberQuery)){
+   const searchForm=make('form',null,{class:'inline','aria-label':'Find an eligible staff login'});
+   const search=make('input',null,{type:'search',maxlength:100,value:tableState.memberQuery,autocomplete:'off'});
+   searchForm.append(formField('Staff name or exact username',search),make('button','Find staff login',{type:'submit'}));
+   searchForm.addEventListener('submit',event=>{event.preventDefault();tableState.memberQuery=search.value.trim();load();});
+   content.append(searchForm);
+   if(data.candidates_truncated)content.append(make('p',tableState.memberQuery?'Showing the first 100 matches. Narrow the search if needed.':'Search for a staff login to assign a role.',{class:'note'}));
+  }
   if(data.can_grant&&data.members.length&&data.selected_role_ids.length){
    const form=make('form',null,{'aria-label':'Assign staff a school role'}),member=make('select',null,{required:'required','aria-label':'Staff login'}),role=make('select',null,{required:'required','aria-label':'Role'});
    const choices=[['member','Staff login',member,'Choose staff login',data.members.map(item=>({id:item.id,label:item.label}))],['role','Role',role,'Choose role',data.roles.filter(item=>data.selected_role_ids.includes(item.id)).map(item=>({id:item.id,label:item.name}))]];
@@ -62,7 +70,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
     attempt={action:'assign',key:crypto.randomUUID(),body:{membership_id:m.id,membership_version:m.version,role_id:r.id,role_version:r.version,legal_name:m.label,staff_reference:staffReference,reason}};
     run();
    });
-  }else if(data.can_grant)content.append(emptyState(data.candidates_truncated?{title:'Staff login selection is unavailable',description:'Too many eligible logins are available for this selector. Contact an administrator to review staff access.',level:4}:{title:'Ready a staff login and select a school role',description:'Only completed logins issued by this school can be assigned here. The staff member must replace the temporary password first.',level:4}));
+  }else if(data.can_grant&&!data.candidates_truncated)content.append(emptyState(tableState.memberQuery?{title:'No matching staff logins',description:'Try another name or the exact username.',level:4}:{title:'Ready a staff login and select a school role',description:'Only completed logins issued by this school can be assigned here. The staff member must replace the temporary password first.',level:4}));
   
   content.append(pageHeader({title:'Active staff roles',level:4}));
   {
@@ -88,7 +96,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  async function load(){
   if(disposed||!isCurrent()||busy)return;const stamp=++generation;busy=true;open.disabled=true;reload.hidden=true;content.replaceChildren();data=null;status.textContent='';
   try{
-   const fresh=await client.employeeManagement(tenantId,school.id,{signal:controller.signal,query:{q:tableState.query,role:tableState.role,sort:tableState.sort,order:tableState.order,limit:tableState.pageSize,offset:(tableState.page-1)*tableState.pageSize}});if(!current(stamp))return;
+   const fresh=await client.employeeManagement(tenantId,school.id,{signal:controller.signal,query:{q:tableState.query,memberQuery:tableState.memberQuery,role:tableState.role,sort:tableState.sort,order:tableState.order,limit:tableState.pageSize,offset:(tableState.page-1)*tableState.pageSize}});if(!current(stamp))return;
    if(tableState.page>1&&(tableState.page-1)*tableState.pageSize>=fresh.total){tableState.page=Math.max(1,Math.ceil(fresh.total/tableState.pageSize));busy=false;return load();}
    data=fresh;render();status.textContent='School access is current.';reload.hidden=false;return true;
   }catch(error){if(current(stamp))denied(error);}

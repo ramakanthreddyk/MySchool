@@ -926,6 +926,17 @@
             }
           },
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100,
+              "pattern": "^[!-~]+$"
+            }
+          },
+          {
             "name": "X-Requested-With",
             "in": "header",
             "required": true,
@@ -207302,6 +207313,7 @@
             }
           },
           { "name": "q", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
+          { "name": "memberQuery", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
           { "name": "role", "in": "query", "schema": { "type": "string", "maxLength": 200 } },
           { "name": "sort", "in": "query", "schema": { "type": "string", "enum": ["name", "role"] } },
           { "name": "order", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"] } },
@@ -309522,7 +309534,8 @@
           "due_on",
           "currency",
           "amount",
-          "status"
+          "status",
+          "has_recorded_payments"
         ],
         "properties": {
           "id": {
@@ -309655,6 +309668,9 @@
           "charged_total": {
             "type": "string",
             "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "has_recorded_payments": {
+            "type": "boolean"
           },
           "updated_at": {
             "type": "string",

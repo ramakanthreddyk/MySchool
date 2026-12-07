@@ -49,6 +49,14 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+**Additional form/API fixes (2026-12-07):** Student notices use the organisation-owner permission gate and record a transactional receipt for same-key retries. Fee preview and creation share academic-year, date and target checks. Fee mappings with recorded payments show why cancellation is unavailable. Rollover filters out overlapping years and requires target classes for repeaters and transfers before preview. Guardian contact forms check email and phone formats, duplicate contacts and primary-contact conflicts against the draft and accessible saved contacts. JavaScript syntax and OpenAPI validation passed, and the typed client was regenerated. Automated and browser tests were not run.
+
+**Form/API fixes (2026-12-07):** Evidence and invitation validation failures leave editable inputs while uncertain requests retain their original retry keys. Payment reference and date checks, assessment maximum marks, onboarding field visibility, setup addresses, issued-login usernames, timetable inputs, enrolment end dates and attendance corrections now align with server rules. Reviewed staff invitations trim names and keep the draft on validation rejection. Role assignment can search eligible school-issued staff logins by name or exact username when the picker exceeds 100. Migration 0128 applied to the configured TEST database. Client generation, syntax, OpenAPI and whitespace checks passed. Automated and browser tests were not run.
+
+**Form/API review continued (2026-12-07):** The enrolment end picker accepts future and pre-placement dates and discards the form after a validation rejection. Attendance correction offers the existing status even though the server rejects a no-op. Reviewed staff invitations send untrimmed legal names even though the server requires trimmed names, then discard the form after rejection. The direct role-assignment selector becomes empty once eligible logins exceed 100. Findings were traced in source. Application code was unchanged and tests were not run.
+
+**Form/API review (2026-12-07):** Compared existing form submit handlers and generated client calls with server validation. Confirmed mismatches in evidence and invitation retries after validation rejection, conditional payment references and received dates, assessment mark ranges, collapsed onboarding controls, school and campus multiline addresses, staff and parent username rules, and timetable requirement and grid validation. Findings were traced in source. Application code was unchanged and automated or browser tests were not run.
+
 **Assessment, timetable and receipts fixes:** Published result corrections prefill the saved mark, grade and absence. Draft date edits with saved results reject roster or enrolment changes. Timetable moves preserve the original duration and verify every destination period; administrators can cancel an individual scheduled lesson. The existing staff payment history now pages through receipts, supports exact receipt-number search and can open already filtered from a student statement. Syntax, OpenAPI and whitespace checks passed. Automated and browser tests were not run.
 
 **Assessment, timetable and receipts review:** Published result corrections start with blank values and can clear an existing mark or grade when staff change only the other field. Draft assessment date edits can carry saved results across a changed roster. Timetable cancellation controls are built but never rendered, and moving a generated multi-period lesson replaces it with one period. Staff receipt history exposes only a fixed recent list and a capped student statement. Findings are from source inspection. Application code was unchanged and tests were not run.
@@ -549,6 +557,10 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 - Earlier guardian collection 403 correction remains applied through [0099_owner_guardian_link_collection.sql](database/migrations/0099_owner_guardian_link_collection.sql). No additional general role grants were introduced for confirmation. The existing Parent credentials were reused without another reset or password change in this slice.
 
 ## Next
+
+Focused runtime verification remains pending for notice retries, fee mapping preview and cancellation, rollover choices and guardian contact validation.
+
+The eleven form/API repairs are implemented. Focused runtime verification remains pending, including an eligibility search above 100 staff logins and correction of a rejected verification request.
 
 The assessment, timetable and receipt repairs are implemented. Focused runtime verification remains pending for single-field corrections, draft roster changes, multi-period moves, lesson cancellation and older receipt lookup.
 

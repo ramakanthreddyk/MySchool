@@ -165,7 +165,19 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   if(s.allowed_actions.correct){
    const marked=s.roster.filter(row=>row.entry&&row.entry.code!=='unknown'),entry=choose('Student',marked.map(row=>({value:row.entry.id,label:row.display_name}))),code=choose('Corrected status',codes),reason=make('input',null,{required:true,maxlength:1000}),details=make('details',null,{class:'op-disclosure'}),form=make('form',null,{class:'inline','aria-label':'Correct submitted attendance'});
    form.append(field('Student',entry),field('Corrected status',code),field('Reason',reason),make('button','📝 Record correction',{type:'submit'}));details.append(make('summary','✏️ Correct submitted attendance'),form);list.append(details);
-   form.addEventListener('submit',event=>{event.preventDefault();if(!form.reportValidity())return;const row=marked.find(item=>item.entry.id===entry.value);write({resource:'attendance_sessions',action:'correct',id:s.id,etag,body:{entry_id:entry.value,expected_code:row.entry.code,new_code:code.value,reason:reason.value},done:'✅ Correction recorded.',reload:()=>session(id)},()=>session(id));});
+   /** Offer only statuses that can change the selected student's saved attendance. */
+   function updateCorrectionChoices(){
+    const currentCode=marked.find(item=>item.entry.id===entry.value)?.entry.code;
+    for(const option of code.options)option.disabled=option.value!==''&&option.value===currentCode;
+    code.value='';code.disabled=!currentCode;
+   }
+   entry.addEventListener('change',updateCorrectionChoices);updateCorrectionChoices();
+   form.addEventListener('submit',event=>{
+    event.preventDefault();if(!form.reportValidity())return;
+    const row=marked.find(item=>item.entry.id===entry.value);
+    if(!row||!code.value||code.value===row.entry.code)return;
+    write({resource:'attendance_sessions',action:'correct',id:s.id,etag,body:{entry_id:entry.value,expected_code:row.entry.code,new_code:code.value,reason:reason.value},done:'✅ Correction recorded.',reload:()=>session(id)},()=>session(id));
+   });
   }
   if(s.amendments.length)list.append(table('Correction history',['Changed','From','To','Reason'],s.amendments.map(row=>[new Date(row.created_at).toLocaleString(),row.previous_code.replaceAll('_',' '),row.new_code.replaceAll('_',' '),row.reason])));
  }
