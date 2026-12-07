@@ -614,9 +614,14 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     }
     if(domain==='guardians'){guardianPanel.removeAttribute('aria-busy');if(result.value)renderGuardians(result.value);continue;}
     if(domain==='academics'){academicPanel.removeAttribute('aria-busy');renderJourney(result.value);continue;}
-    const feesData=result.value.record||result.value,totals=feesData.totals;feePanel.replaceChildren(pageHeader({title:'Fee statement',level:5}));
-    feePanel.removeAttribute('aria-busy');if(!totals){feePanel.append(element('p','No fee statement has been published for this student yet.',{role:'status'}));continue;}
-    const summary=element('div',null,{class:'student-fee-summary'});summary.append(element('strong','Fees'),element('span','Total '+(totals.amount??'—')),element('span','Paid '+(totals.paid??'—')),element('span','Outstanding '+(totals.outstanding??'—')));feePanel.append(summary);
+    const feesData=result.value.record||result.value;feePanel.replaceChildren(pageHeader({title:'Fee statement',level:5}));
+    feePanel.removeAttribute('aria-busy');
+    for(const total of feesData.currency_totals){
+     const summary=element('div',null,{class:'student-fee-summary'});
+     summary.append(element('strong',total.currency),element('span','Total '+total.amount),element('span','Paid '+total.paid),element('span','Outstanding '+total.outstanding));
+     feePanel.append(summary);
+    }
+    if(feesData.charges_truncated)feePanel.append(element('p','Showing the first 500 charges. Balances include all charges.',{class:'note'}));
     feePanel.append(element('p','School-wide fee statement for this student. Academic report filters do not change financial records.'));
     if(feesData.charges?.length){
      feePanel.append(dataTable('Student charges',['Description','Period','Due date','Currency','Amount','Paid','Outstanding','Status'],feesData.charges.map(charge=>[charge.description,charge.period_label||'—',dateLabel(charge.due_on),charge.currency,charge.amount,charge.paid,charge.outstanding,charge.state]),{rowHeader:true}));

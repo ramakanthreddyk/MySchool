@@ -10,6 +10,18 @@ export function responseItems(value){
  return [];
 }
 
+/** Read every page of a date-scoped Phase 1 collection while retaining its summary metadata. */
+export async function readPagedSchoolRows(client,tenantId,resource,query,signal){
+ const rows=[];let first;
+ while(!signal?.aborted){
+  const page=await client.phase1List(tenantId,resource,{...query,limit:'200',...(rows.length?{offset:String(rows.length)}:{})},{signal});
+  first??=page;
+  rows.push(...page.data);
+  if(!page.data.length||rows.length>=page.total||page.data.length<200)return{...first,data:rows};
+ }
+ signal.throwIfAborted();
+}
+
 /** Read a complete bounded setup list and signal when its cap limits an aggregate. */
 async function readSetupCollection(client,tenantId,resource,schoolId,signal){
  const items=[];let cursor=null;
@@ -44,7 +56,7 @@ export async function loadSchoolDashboardData({client,tenantId,context,school,si
   read(permissions.enrolments,()=>readSetupCollection(client,tenantId,'enrolments',school.id,signal)),
   assignmentRead,
   assignmentRead.then(result=>read(result.state==='ready'&&result.value.assignment_scope==='school',()=>client.phase1List(tenantId,'teacher_candidates',{schoolId:school.id},{signal}))),
-  read(permissions.attendance,()=>client.phase1List(tenantId,'attendance_sessions',{schoolId:school.id,today:'true',limit:'200'},{signal})),
+  read(permissions.attendance,()=>readPagedSchoolRows(client,tenantId,'attendance_sessions',{schoolId:school.id,today:'true'},signal)),
   read(permissions.timetable,()=>client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,today:'true',limit:'200'},{signal})),
   read(permissions.assessments,()=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:'200'},{signal}))
  ]);
@@ -53,11 +65,12 @@ export async function loadSchoolDashboardData({client,tenantId,context,school,si
 
 /** Calculate today from expected active students, not only the classes that already have registers. */
 export function attendanceRate(value){
- const sessions=responseItems(value),classes=Array.isArray(value?.classes)?value.classes:[];
+ const sessions=responseItems(value).filter(session=>session.kind==='daily'&&session.status!=='cancelled'),classes=Array.isArray(value?.classes)?value.classes:[];
  const expected=classes.reduce((total,row)=>total+(row.student_count||0),0),registered=sessions.length;
- const roster=sessions.reduce((total,session)=>total+Math.max(0,session.roster_count||0),0),present=sessions.reduce((total,session)=>total+Math.max(0,session.present_count||0),0);
- const denominator=expected||roster;
+ const submittedSessions=sessions.filter(session=>['submitted','locked'].includes(session.status));
+ const roster=sessions.reduce((total,session)=>total+Math.max(0,session.roster_count||0),0),present=submittedSessions.reduce((total,session)=>total+Math.max(0,session.present_count||0),0);
+ const denominator=Math.max(expected,roster);
  if(!denominator)return null;
- const submitted=sessions.filter(session=>['submitted','locked'].includes(session.status)).length;
+ const submitted=submittedSessions.length;
  return{present,roster:denominator,expected,registered,submitted,classes:classes.length,percent:Math.round(present/denominator*100)};
 }

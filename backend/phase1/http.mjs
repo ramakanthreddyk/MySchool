@@ -28,7 +28,7 @@ const resources={
  'student-journeys':{view:studentJourney,label:'student journey'}
 };
 const pattern=/^\/api\/v1\/tenants\/([^/]+)\/(attendance-sessions|assessments|teaching-assignments|teacher-candidates|teacher-subjects|timetable-slots|timetable-generation|timetable-configuration|fee-items|fee-assignments|student-charges|fee-payments|fee-statements|student-journeys)(?:\/(?!commands(?:\/|$))([^/]+))?(?:\/commands\/([a-z-]+))?$/;
-const messages={VERSION_MISMATCH:'This record changed. Reload it before saving.',CAPACITY_EXCEEDED:'The configured capacity has been reached.',PREREQUISITES_NOT_MET:'This action is not available for the record in its current state.',INVALID_TRANSITION:'This action is not available for the record in its current state.'};
+const messages={VERSION_MISMATCH:'This record changed. Reload it before saving.',CAPACITY_EXCEEDED:'The configured capacity has been reached.',PREREQUISITES_NOT_MET:'This action is not available for the record in its current state.',INVALID_TRANSITION:'This action is not available for the record in its current state.',ASSESSMENT_RESULT_PLACEMENT_CHANGED:'The assessment date would change the enrolment attached to a saved result.'};
 
 /**
  * Read a bounded UTF-8 JSON body.

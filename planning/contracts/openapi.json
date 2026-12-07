@@ -26167,6 +26167,23 @@
               "minimum": 1,
               "maximum": 200
             }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "required": false,
+            "description": "Use start for the first ID-ordered page, then the last ID from each full page.",
+            "schema": {
+              "oneOf": [
+                {
+                  "const": "start"
+                },
+                {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -209370,6 +209387,24 @@
             }
           },
           {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
             "name": "q",
             "in": "query",
             "schema": { "type": "string", "maxLength": 100 }
@@ -213149,6 +213184,26 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999
+            }
+          },
+          {
+            "name": "receiptNumber",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
           }
         ],
         "responses": {
@@ -216224,6 +216279,23 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "required": false,
+            "description": "Use start for the first ID-ordered page, then the last ID from each full page.",
+            "schema": {
+              "oneOf": [
+                {
+                  "const": "start"
+                },
+                {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              ]
             }
           }
         ],
@@ -310049,7 +310121,8 @@
         "additionalProperties": false,
         "required": [
           "data",
-          "allowed_actions"
+          "allowed_actions",
+          "has_more"
         ],
         "properties": {
           "data": {
@@ -310058,6 +310131,9 @@
             "items": {
               "$ref": "#/components/schemas/Phase1Payment"
             }
+          },
+          "has_more": {
+            "type": "boolean"
           },
           "allowed_actions": {
             "type": "object",
@@ -310522,6 +310598,8 @@
           "charges",
           "categories",
           "totals",
+          "currency_totals",
+          "charges_truncated",
           "payments",
           "allowed_actions"
         ],
@@ -310563,17 +310641,21 @@
           },
           "categories": {
             "type": "array",
-            "maxItems": 20,
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "currency",
                 "category",
                 "amount",
                 "paid",
                 "outstanding"
               ],
               "properties": {
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
                 "category": {
                   "enum": [
                     "tuition",
@@ -310602,27 +310684,68 @@
             }
           },
           "totals": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "amount",
-              "paid",
-              "outstanding"
-            ],
-            "properties": {
-              "amount": {
-                "type": "string",
-                "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "paid",
+                  "outstanding"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  },
+                  "paid": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  },
+                  "outstanding": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  }
+                }
               },
-              "paid": {
-                "type": "string",
-                "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
-              },
-              "outstanding": {
-                "type": "string",
-                "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency_totals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "currency",
+                "amount",
+                "paid",
+                "outstanding"
+              ],
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                },
+                "paid": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                },
+                "outstanding": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                }
               }
             }
+          },
+          "charges_truncated": {
+            "type": "boolean"
           },
           "payments": {
             "oneOf": [

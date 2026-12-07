@@ -298,7 +298,18 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
  /** Keep pending form data and request a narrow password confirmation after recent-auth expiry. */
  function recentAuthRequired(statusElement,retry,message='Confirm your Platform Admin access to continue this change.'){
   statusElement.textContent=message;
-  onRecentAuthRequired(async()=>{if(current())await retry();});
+  const opened=onRecentAuthRequired(
+   async()=>{if(current())await retry();},
+   ()=>{if(current())statusElement.textContent='Confirmation cancelled. Retry the save when you’re ready.';}
+  );
+  if(opened===false)statusElement.textContent='This change requires a recent verified sign-in. Sign in again to continue.';
+ }
+ /** Keep the selected organisation and its form when a protected management save needs confirmation. */
+ function handleManagementAuth(error,tenantId,retry,confirmed){
+  if(error.status!==403)return handleAuthError(error);
+  if(confirmed)adminStatus.textContent='This account could not authorise the change. Check your Platform Admin access.';
+  else recentAuthRequired(adminStatus,()=>{if(adminSelected===tenantId)return retry();});
+  return true;
  }
  /** Disable the organisation detail controls while one request is unresolved. */
  function setAdminBusy(value){
@@ -388,7 +399,7 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
   tabs.nodes[0].addEventListener('click',()=>{adminView=tabs.nodes.slice(1).findIndex(panel=>!panel.hidden);});tabs.open(adminView);adminDetail.replaceChildren(identity,...tabs.nodes);
  }
  /** Save name, legal name and status against the current version; the server validates the transition. */
- async function saveAdminDetails(tenantId,version,body){
+ async function saveAdminDetails(tenantId,version,body,confirmed=false){
   if(adminBusy||!current())return;adminBusy=true;setAdminBusy(true);adminStatus.textContent='';
   try{
    await client.updatePlatformOrganisation(tenantId,body,{version,signal:controller.signal});
@@ -396,11 +407,11 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
    await loadAdminDirectory();await loadAdminDetail(tenantId);
    if(current())adminStatus.textContent='Organisation updated.';
   }catch(error){
-   if(!handleAuthError(error)){await loadAdminDirectory();await loadAdminDetail(tenantId);if(current())adminStatus.textContent=[409,412].includes(error.status)?'The organisation changed. Review the refreshed details before trying again.':'The change could not be confirmed. Review the refreshed details before trying again.';}
+   if(!handleManagementAuth(error,tenantId,()=>saveAdminDetails(tenantId,version,body,true),confirmed)){await loadAdminDirectory();await loadAdminDetail(tenantId);if(current())adminStatus.textContent=[409,412].includes(error.status)?'The organisation changed. Review the refreshed details before trying again.':'The change could not be confirmed. Review the refreshed details before trying again.';}
   }finally{if(current()){adminBusy=false;setAdminBusy(false);}}
  }
  /** Enable or disable one administrator login with its user version; sessions are revoked server-side on disable. */
- async function setAdminEnabled(tenantId,admin,enabled){
+ async function setAdminEnabled(tenantId,admin,enabled,confirmed=false){
   if(adminBusy||!current())return;adminBusy=true;setAdminBusy(true);adminStatus.textContent='';
   try{
    await client.setPlatformOrgAdminEnabled(tenantId,admin.user_id,{enabled},{version:admin.user_version,signal:controller.signal});
@@ -408,11 +419,11 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
    await loadAdminDetail(tenantId);
    if(current())adminStatus.textContent=enabled?'Login enabled.':'Login disabled. Its active sessions have been ended.';
   }catch(error){
-   if(!handleAuthError(error)){await loadAdminDetail(tenantId);if(current())adminStatus.textContent='The login change could not be confirmed. Review the refreshed account state before trying again.';}
+   if(!handleManagementAuth(error,tenantId,()=>setAdminEnabled(tenantId,admin,enabled,true),confirmed)){await loadAdminDetail(tenantId);if(current())adminStatus.textContent='The login change could not be confirmed. Review the refreshed account state before trying again.';}
   }finally{if(current()){adminBusy=false;setAdminBusy(false);}}
  }
  /** Set a temporary password through the audited reset endpoint; the field is cleared before any reload. */
- async function resetAdminPassword(tenantId,admins,userId,input){
+ async function resetAdminPassword(tenantId,admins,userId,input,confirmed=false){
   const admin=admins.find(item=>item.user_id===userId);
   if(adminBusy||!current()||!admin||!input.reportValidity())return;adminBusy=true;setAdminBusy(true);adminStatus.textContent='';
   try{
@@ -421,7 +432,7 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
    await loadAdminDetail(tenantId);
    if(current())adminStatus.textContent='Temporary password set. Give it privately; the administrator must change it at sign-in.';
   }catch(error){
-   if(!handleAuthError(error)){input.value='';await loadAdminDetail(tenantId);if(current())adminStatus.textContent='The password reset could not be confirmed. Check the refreshed account state before trying again.';}
+   if(!handleManagementAuth(error,tenantId,()=>resetAdminPassword(tenantId,admins,userId,input,true),confirmed)){input.value='';await loadAdminDetail(tenantId);if(current())adminStatus.textContent='The password reset could not be confirmed. Check the refreshed account state before trying again.';}
   }finally{if(current()){adminBusy=false;setAdminBusy(false);}}
  }
  /** Freeze uncertain requests so a lost response cannot become a changed retry. */
@@ -458,7 +469,7 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
   }catch(error){
    if(!current())return;
    if(error.status===401){dispose();onSessionEnded();return false;}
-   if(error.status===403){recentAuthRequired(accountStatus,async()=>{if(await runAccount()&&current())form.requestSubmit();},'Confirm your Platform Admin access to create this administrator and organisation.');return false;}
+   if(error.status===403){accountRetry.hidden=false;recentAuthRequired(accountStatus,async()=>{if(await runAccount()&&current())form.requestSubmit();},'Confirm your Platform Admin access to create this administrator and organisation.');return false;}
    if([400,409,422].includes(error.status)){if(accountAttempt)for(const key of Object.keys(accountAttempt.body))accountAttempt.body[key]='';accountAttempt=null;accountFields.temporary_password.value='';lockAccount(false);accountStatus.textContent=error.status===409?'This username is already in use, or another request is changing it. Choose a different username and try again.':'The administrator could not be created. Check the username and details before trying again.';return false;}
    accountRetry.hidden=false;accountStatus.textContent='Account creation could not be confirmed. Retry the same request to confirm its outcome.';
    return false;
@@ -476,7 +487,7 @@ export function mountOnboarding({root,client,isCurrent,onRecentAuthRequired=()=>
   }catch(error){
    if(!current())return;
    if(error.status===401){dispose();onSessionEnded();return;}
-   if(error.status===403){recentAuthRequired(status,run,'Confirm your Platform Admin access to save this organisation.');return;}
+   if(error.status===403){retry.hidden=false;recentAuthRequired(status,run,'Confirm your Platform Admin access to save this organisation.');return;}
    if(error.status===404){dispose();onAccessLost();return;}
    if([400,409,412,422].includes(error.status)){attempt=null;lock(false);status.textContent='The request was rejected. Check the organisation details before submitting again.';return;}
    retry.hidden=false;status.textContent='Creation could not be confirmed. Retry the same request to confirm its outcome.';

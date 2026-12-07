@@ -31,9 +31,11 @@ async function roster(c,tenant,a){
 /** List assessments for one school with optional section/status filters. */
 export async function assessmentList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);
- if([...query.keys()].some(k=>!['schoolId','sectionId','status','limit','q','offset','sort','order'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
+ if([...query.keys()].some(k=>!['schoolId','sectionId','status','limit','q','offset','sort','order','from','to'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
  const school=id(query.get('schoolId')),section=id(query.get('sectionId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['draft','reviewed','published']):null,limit=listLimit(query.get('limit')??undefined);
  const search=(query.get('q')||'').trim(),offsetValue=query.get('offset')||'0',sort=query.get('sort')||'date',order=query.get('order')||'desc';
+ const from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true});
+ if(from&&to&&from>to)throw new AuthError('VALIDATION_FAILED',422);
  const columns={date:'a.assessed_on',class:'g.name',subject:'a.subject_name',title:'a.title',status:'a.status',results:'result_count'};
  if(!search.isWellFormed()||[...search].length>100||/[\u0000-\u001f]/.test(search)||!/^\d{1,7}$/.test(offsetValue)||!Object.hasOwn(columns,sort)||!['asc','desc'].includes(order))throw new AuthError('VALIDATION_FAILED',422);
  const offset=Number(offsetValue);
@@ -44,12 +46,13 @@ export async function assessmentList(c,who,{token,tenant,query}){
    AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM app.teacher_assignments t WHERE t.tenant_id=a.tenant_id AND t.staff_binding_id=$6
     AND t.school_id=a.school_id AND t.academic_year_id=a.academic_year_id AND t.section_id=a.section_id AND t.subject_id=a.subject_id AND t.status='active'
     AND t.starts_on<=a.assessed_on AND (t.ends_on IS NULL OR t.ends_on>=a.assessed_on)))
-   AND ($7='' OR position(lower($7) in lower(concat_ws(' ',a.title,a.subject_name,g.name,x.name,y.label)))>0) AND $5::integer>0`;
- const values=[tenant,school,section,status,limit,teacherBinding,search,offset];
+   AND ($7='' OR position(lower($7) in lower(concat_ws(' ',a.title,a.subject_name,g.name,x.name,y.label)))>0) AND $5::integer>0
+   AND ($8::date IS NULL OR a.assessed_on>=$8) AND ($9::date IS NULL OR a.assessed_on<=$9)`;
+ const values=[tenant,school,section,status,limit,teacherBinding,search,from,to];
  const rows=(await q(c,`SELECT a.*,x.name AS section_name,g.name AS grade_name,y.label AS academic_year_label,
    (SELECT count(*) FROM app.assessment_results r WHERE r.tenant_id=a.tenant_id AND r.assessment_id=a.id)::int AS result_count
-  ${base} ORDER BY ${columns[sort]} ${order.toUpperCase()} NULLS LAST,a.id ASC LIMIT $5 OFFSET $8`,values)).rows;
- const total=(await q(c,`SELECT count(*)::int AS count ${base}`,[tenant,school,section,status,limit,teacherBinding,search])).rows[0].count;
+  ${base} ORDER BY ${columns[sort]} ${order.toUpperCase()} NULLS LAST,a.id ASC LIMIT $5 OFFSET $10`,[...values,offset])).rows;
+ const total=(await q(c,`SELECT count(*)::int AS count ${base}`,values)).rows[0].count;
  return{data:rows.map(r=>({...out(r),result_count:r.result_count})),total,allowed_actions:{create:may(state,tenant,TABLE,'create',school)}};
 }
 
@@ -71,7 +74,7 @@ export async function assessmentView(c,who,{token,tenant,id:assessmentId}){
   roster:students.map(st=>({student_id:st.student_id,display_name:st.display_name,local_reference:st.local_reference,result:resultOut(byStudent.get(st.student_id))})),
   corrections:corrections.rows.map(k=>({...k,previous_mark:k.previous_mark===null?null:String(k.previous_mark),new_mark:k.new_mark===null?null:String(k.new_mark)})),
   allowed_actions:{edit:a.status==='draft'&&may(state,tenant,TABLE,'edit',s),'enter-results':a.status!=='published'&&may(state,tenant,TABLE,'enter-results',s),
-   review:a.status==='draft'&&reviewReady&&!!enterer&&enterer!==who.user_id&&may(state,tenant,TABLE,'review',s),publish:a.status==='reviewed'&&may(state,tenant,TABLE,'publish',s),correct:a.status==='published'&&may(state,tenant,TABLE,'correct',s)}};
+   review:a.status==='draft'&&reviewReady&&!!enterer&&enterer!==who.user_id&&may(state,tenant,TABLE,'review',s),publish:a.status==='reviewed'&&reviewReady&&may(state,tenant,TABLE,'publish',s),correct:a.status==='published'&&may(state,tenant,TABLE,'correct',s)}};
 }
 
 /** Validate one result row: absent with no mark, or present with a mark and/or a standard letter grade (A, B, C, D, F). */
@@ -145,6 +148,17 @@ export async function assessmentCommand(c,who,settings,args){
   if(next.subject_id){const subject=(await q(c,"SELECT name FROM app.subjects WHERE tenant_id=$1 AND id=$2 AND school_id=$3 AND status='active' FOR SHARE",[tenant,next.subject_id,a.school_id])).rows[0];if(!subject||subject.name!==next.subject_name)throw new AuthError('PREREQUISITES_NOT_MET',409);}
    const over=(await q(c,'SELECT count(*)::int AS n FROM app.assessment_results WHERE tenant_id=$1 AND assessment_id=$2 AND mark>$3::numeric',[tenant,assessmentId,next.max_mark])).rows[0].n;
    if(over)throw new AuthError('PREREQUISITES_NOT_MET',409);
+   const originalDate=a.assessed_on instanceof Date?a.assessed_on.toISOString().slice(0,10):String(a.assessed_on);
+   if(input.assessed_on!==undefined&&originalDate!==next.assessed_on){
+    const saved=(await q(c,'SELECT student_id,enrolment_id FROM app.assessment_results WHERE tenant_id=$1 AND assessment_id=$2',[tenant,assessmentId])).rows;
+    if(saved.length){
+     const originalRoster=await roster(c,tenant,a);
+     const placements=new Map((await roster(c,tenant,{...a,assessed_on:next.assessed_on})).map(row=>[row.student_id,row.enrolment_id]));
+     if(originalRoster.length!==placements.size||
+      originalRoster.some(row=>placements.get(row.student_id)!==row.enrolment_id)||
+      saved.some(row=>placements.get(row.student_id)!==row.enrolment_id))throw new AuthError('ASSESSMENT_RESULT_PLACEMENT_CHANGED',409);
+    }
+   }
   await q(c,'UPDATE app.assessments SET subject_id=$3,subject_name=$4,title=$5,assessed_on=$6,max_mark=$7 WHERE tenant_id=$1 AND id=$2',[tenant,assessmentId,next.subject_id,next.subject_name,next.title,next.assessed_on,next.max_mark]);
    fields=Object.keys(input).filter(k=>input[k]!==undefined);
   }else if(action==='enter-results'){
@@ -157,17 +171,15 @@ export async function assessmentCommand(c,who,settings,args){
     ON CONFLICT(tenant_id,assessment_id,student_id) DO UPDATE SET mark=excluded.mark,absent=excluded.absent,grade_label=excluded.grade_label,remark=excluded.remark,entered_by_user_id=excluded.entered_by_user_id,entered_at=excluded.entered_at,version=app.assessment_results.version+1,updated_at=clock_timestamp()`,
     [tenant,assessmentId,r.student_id,placed.get(r.student_id),r.mark,r.absent,r.grade_label,r.remark,who.user_id]);
    fields=['results','status'];
-  }else if(action==='review'){
-   if(a.status!=='draft')throw new AuthError('INVALID_TRANSITION',409);
-   if(!a.last_entered_by_user_id||a.last_entered_by_user_id===who.user_id)throw new AuthError('FORBIDDEN',403);
+  }else if(action==='review'||action==='publish'){
+   const reviewing=action==='review';
+   if(a.status!==(reviewing?'draft':'reviewed'))throw new AuthError('INVALID_TRANSITION',409);
+   if(reviewing&&(!a.last_entered_by_user_id||a.last_entered_by_user_id===who.user_id))throw new AuthError('FORBIDDEN',403);
    const expected=await roster(c,tenant,a);
    const have=new Set((await q(c,'SELECT student_id FROM app.assessment_results WHERE tenant_id=$1 AND assessment_id=$2',[tenant,assessmentId])).rows.map(r=>r.student_id));
    if(!expected.length||expected.some(st=>!have.has(st.student_id)))throw new AuthError('PREREQUISITES_NOT_MET',409);
-   await q(c,"UPDATE app.assessments SET status='reviewed',reviewed_by_user_id=$3,reviewed_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2",[tenant,assessmentId,who.user_id]);
-   fields=['status'];
-  }else if(action==='publish'){
-   if(a.status!=='reviewed')throw new AuthError('INVALID_TRANSITION',409);
-   await q(c,"UPDATE app.assessments SET status='published',published_by_user_id=$3,published_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2",[tenant,assessmentId,who.user_id]);
+   if(reviewing)await q(c,"UPDATE app.assessments SET status='reviewed',reviewed_by_user_id=$3,reviewed_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2",[tenant,assessmentId,who.user_id]);
+   else await q(c,"UPDATE app.assessments SET status='published',published_by_user_id=$3,published_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2",[tenant,assessmentId,who.user_id]);
    fields=['status'];
   }else{
    if(a.status!=='published')throw new AuthError('INVALID_TRANSITION',409);

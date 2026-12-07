@@ -260,15 +260,34 @@ export async function feeStatement(c,who,{token,tenant,studentId,settings,correl
  const family=await parentFeeAuthority(c,who,{token,tenant,studentId,state,school:student.school_id});
  if(!family)staff(state,who,tenant,'student_charges','view',student.school_id);
  const today=await schoolToday(c,tenant,student.school_id);
- const charges=(await q(c,CHARGE_SQL+' WHERE ch.tenant_id=$1 AND ch.student_id=$2 ORDER BY ch.due_on,ch.id LIMIT 500',[tenant,studentId])).rows.map(r=>chargeOut(r,today));
- const totals={};let due=0n,paid=0n;
- for(const ch of charges.filter(x=>x.status==='open')){const t=totals[ch.category]??={category:ch.category,amount:0n,paid:0n};t.amount+=toCents(ch.amount);t.paid+=toCents(ch.paid);due+=toCents(ch.amount);paid+=toCents(ch.paid);}
+ const scope=[tenant,studentId,student.school_id];
+ const {rows}=await q(c,`WITH ledger AS MATERIALIZED (
+  ${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3
+ ), summaries AS (
+  SELECT currency,category,sum(amount)::text AS amount,sum(paid)::text AS paid
+  FROM ledger WHERE status='open' GROUP BY currency,category
+ )
+ SELECT (SELECT coalesce(jsonb_agg(to_jsonb(detail)||jsonb_build_object('amount',detail.amount::text,'paid',detail.paid::text)
+  ORDER BY detail.due_on,detail.id),'[]'::jsonb)
+  FROM (SELECT * FROM ledger ORDER BY due_on,id LIMIT 500) detail) AS details,
+  (SELECT coalesce(jsonb_agg(to_jsonb(summary) ORDER BY currency,category),'[]'::jsonb) FROM summaries summary) AS summaries,
+  (SELECT count(*)>500 FROM ledger) AS charges_truncated`,scope);
+ const charges=rows[0].details.map(row=>chargeOut(row,today));
+ const byCurrency=new Map();
+ const categories=rows[0].summaries.map(row=>{
+  const amount=toCents(row.amount),paid=toCents(row.paid);
+  const total=byCurrency.get(row.currency)??{amount:0n,paid:0n};
+  total.amount+=amount;total.paid+=paid;byCurrency.set(row.currency,total);
+  return{currency:row.currency,category:row.category,amount:fromCents(amount),paid:fromCents(paid),outstanding:fromCents(amount-paid)};
+ });
+ const currencyTotals=[...byCurrency].map(([currency,{amount,paid}])=>({currency,amount:fromCents(amount),paid:fromCents(paid),outstanding:fromCents(amount-paid)}));
+ const totals=currencyTotals.length>1?null:currencyTotals.length===0?{amount:'0.00',paid:'0.00',outstanding:'0.00'}:
+  {amount:currencyTotals[0].amount,paid:currencyTotals[0].paid,outstanding:currencyTotals[0].outstanding};
  const canPayments=family||may(state,tenant,'fee_payments','view',student.school_id);
  const payments=canPayments?(await q(c,'SELECT * FROM app.fee_payments WHERE tenant_id=$1 AND student_id=$2 ORDER BY received_on DESC,id LIMIT 200',[tenant,studentId])).rows.map(family?familyPayment:paymentOut):null;
  if(family){for(const charge of charges)charge.cancelled_reason=null;await familyFinancialAudit(c,settings,{tenant,user:who.user_id,table:'students',row:student,action:'family_fee_statement_view',correlationId,school:student.school_id});}
  return{student:{id:student.id,school_id:student.school_id,display_name:student.display_name},today,charges,
-  categories:Object.values(totals).map(t=>({category:t.category,amount:fromCents(t.amount),paid:fromCents(t.paid),outstanding:fromCents(t.amount-t.paid)})),
-  totals:{amount:fromCents(due),paid:fromCents(paid),outstanding:fromCents(due-paid)},payments,
+  categories,totals,currency_totals:currencyTotals,charges_truncated:rows[0].charges_truncated,payments,
   allowed_actions:{record_payment:!family&&may(state,tenant,'fee_payments','record',student.school_id),cancel_charge:!family&&may(state,tenant,'student_charges','cancel',student.school_id)}};
 }
 
@@ -279,14 +298,16 @@ async function loadPayment(c,tenant,paymentId,lock=false){
  if(lock)await q(c,'SELECT 1 FROM app.fee_payments WHERE tenant_id=$1 AND id=$2 FOR UPDATE',[tenant,paymentId]);
  const r=(await q(c,PAYMENT_SQL+' WHERE p.tenant_id=$1 AND p.id=$2',[tenant,paymentId])).rows[0];if(!r)fail('NOT_FOUND',404);return r;
 }
-/** List payments for a school, optionally for one student or a received date range. */
+/** Page school receipts by a stable order, with optional student, date and receipt filters. */
 export async function paymentList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','studentId','from','to','limit']);
+ const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','studentId','from','to','limit','offset','receiptNumber']);
  const school=id(query.get('schoolId')),student=id(query.get('studentId')??undefined,{optional:true}),from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true}),limit=listLimit(query.get('limit')??undefined);
- if(from&&to&&from>to)fail();
+ const offset=query.get('offset')??'0',receiptNumber=text(query.get('receiptNumber')??undefined,40,{optional:true});
+ if(from&&to&&from>to||!/^\d{1,7}$/.test(offset))fail();
  staff(state,who,tenant,'fee_payments','list',school);
- const rows=(await q(c,PAYMENT_SQL+' WHERE p.tenant_id=$1 AND p.school_id=$2 AND ($3::uuid IS NULL OR p.student_id=$3) AND ($4::date IS NULL OR p.received_on>=$4) AND ($5::date IS NULL OR p.received_on<=$5) ORDER BY p.received_on DESC,p.receipt_number DESC LIMIT $6',[tenant,school,student,from,to,limit])).rows;
- return{data:rows.map(paymentOut),allowed_actions:{record:may(state,tenant,'fee_payments','record',school)}};
+ const rows=(await q(c,PAYMENT_SQL+' WHERE p.tenant_id=$1 AND p.school_id=$2 AND ($3::uuid IS NULL OR p.student_id=$3) AND ($4::date IS NULL OR p.received_on>=$4) AND ($5::date IS NULL OR p.received_on<=$5) AND ($6::text IS NULL OR lower(p.receipt_number)=lower($6)) ORDER BY p.received_on DESC,p.receipt_number DESC,p.id DESC LIMIT $7 OFFSET $8',
+  [tenant,school,student,from,to,receiptNumber,limit+1,Number(offset)])).rows;
+ return{data:rows.slice(0,limit).map(paymentOut),has_more:rows.length>limit,allowed_actions:{record:may(state,tenant,'fee_payments','record',school)}};
 }
 /** Receipt view: the payment with its allocations to charges. */
 export async function paymentView(c,who,{token,tenant,id:paymentId,settings,correlationId}){

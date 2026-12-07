@@ -4,6 +4,22 @@ import {setupPath} from './setup-routing.js';
 /** Keep school calendar days readable without shifting them through the browser's time zone. */
 function readableDay(value){return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(String(value).slice(0,10)+'T12:00:00Z'));}
 
+/** Keep each roster command within the API's row and UTF-8 request limits. */
+export function rosterBatches(field,entries){
+ const batches=[],encoder=new TextEncoder();
+ const envelopeBytes=encoder.encode(JSON.stringify({[field]:[]})).length;
+ let rows=[],bytes=envelopeBytes;
+ for(const entry of entries){
+  const entryBytes=encoder.encode(JSON.stringify(entry)).length;
+  if(rows.length===200||bytes+entryBytes+(rows.length?1:0)>65536){
+   batches.push({[field]:rows});rows=[];bytes=envelopeBytes;
+  }
+  bytes+=entryBytes+(rows.length?1:0);rows.push(entry);
+ }
+ if(rows.length)batches.push({[field]:rows});
+ return batches;
+}
+
 /** Render the daily class overview and its register using the workspace's guarded request lifecycle. */
 export async function renderSchoolAttendance({root,client,tenantId,school,permissions,read,write,choose,isCurrent,today}){
  let revision=0,loadController,registers=[],classes=[],canGenerate=false;
@@ -130,7 +146,20 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    /** Prevent submitting stale saved values while there are unsaved selections on screen. */
    function changed(){summary.replaceChildren(totals(inputs.map(item=>item.code.value)));if(submit)submit.disabled=true;hint.textContent='Unsaved changes. Save attendance before submitting.';}
    /** Partial saves are allowed; only students with a chosen status are sent. Submit still requires every student. */
-   form.addEventListener('submit',event=>{event.preventDefault();const chosen=inputs.filter(item=>item.code.value);if(!chosen.length){hint.textContent='Choose a status for at least one student before saving.';return;}if(!form.reportValidity())return;write({resource:'attendance_sessions',action:'mark',id:s.id,etag,body:{entries:chosen.map(item=>({roster_item_id:item.row.roster_item_id,code:item.code.value,...(item.code.value==='late'&&item.late.value!==''?{minutes_late:Number(item.late.value)}:{})}))},done:'✅ Attendance saved successfully.',reload:()=>session(id)},()=>session(id,true));});
+   form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const invalid=inputs.find(({code,late})=>code.value==='late'&&!late.validity.valid);
+    if(invalid){hint.textContent='Enter 1 to 600 minutes late for '+invalid.row.display_name+', or leave minutes blank.';return;}
+    const entries=inputs.flatMap(({row,code,late})=>{
+     if(!code.value)return[];
+     const minutes=code.value==='late'&&late.value!==''?Number(late.value):null;
+     if(row.entry?.code===code.value&&(row.entry.minutes_late??null)===minutes)return[];
+     return[{roster_item_id:row.roster_item_id,code:code.value,minutes_late:minutes,note:row.entry?.note??null}];
+    });
+    if(!entries.length){hint.textContent='Choose or change a student status before saving.';return;}
+    const [body,...remaining]=rosterBatches('entries',entries);
+    write({resource:'attendance_sessions',action:'mark',id:s.id,etag,body,remaining,done:'Attendance saved successfully.',reload:()=>session(id)},()=>session(id,true));
+   });
   }else list.append(table('Attendance',['Student','Status'],s.roster.map(row=>[row.display_name,statusBadge(row.entry?.code||'unmarked')])));
   if(s.allowed_actions.submit){submit=actionButton({label:'Submit register',iconName:'Check',variant:'primary',onClick:()=>write({resource:'attendance_sessions',action:'submit',id:s.id,etag,body:{},done:'Register submitted and locked.',reload:()=>session(id)},()=>session(id))});submit.disabled=!saved;list.append(submit);if(focusSubmit&&saved)submit.focus();}
   if(s.allowed_actions.correct){

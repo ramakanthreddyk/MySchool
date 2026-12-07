@@ -19,16 +19,70 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
  /** Show actionable errors without leaking backend or database diagnostics. */
  function showError(error){status.textContent=error.status===412?'The roster or school setup changed. Preview again.':error.status===409?'Resolve the class mapping, capacity or overlap issues and preview again.':error.status===401||error.status===404?'Your current school access is unavailable. Reload the page.':'The rollover could not be completed. Try again.';}
  const source=dom('select',null,{'aria-label':'Source academic year'}),target=dom('select',null,{'aria-label':'Target academic year'}),load=actionButton({label:'Load classes',onClick:loadClasses}),previewButton=actionButton({label:'Preview placements',variant:'primary',onClick:runPreview}),confirm=dom('input',null,{type:'checkbox'}),apply=actionButton({label:'Confirm and apply rollover',variant:'primary',onClick:runApply});
+ /** Freeze inputs through a request and keep an uncertain apply available for an identical retry. */
+ function syncControls(){
+  const locked=working||Boolean(attempt),targetReady=years.some(year=>year.id===target.value&&year.status==='active');
+  for(const control of main.querySelectorAll('select,input'))control.disabled=locked||control.dataset.unavailable==='true';
+  load.disabled=previewButton.disabled=locked||!source.value||!targetReady;
+  apply.disabled=working||!preview?.ready;
+ }
+ /** Restore control availability after either outcome, including when a request rebuilt the view. */
+ function setWorking(value){
+  working=value;
+  if(!disposed)syncControls();
+ }
  /** Read a fresh roster, including students with no current class mapping. */
- async function loadClasses(){if(working||!source.value||!target.value)return;working=true;status.textContent='Loading class roster…';try{const data=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;loaded=data;sections=data.target_sections;page=0;const suggested=data.classes.filter(item=>item.suggested_target_section_id&&!mappings.has(item.source_section_id));for(const item of suggested)mappings.set(item.source_section_id,item.suggested_target_section_id);if(suggested.length){status.textContent=`${suggested.length} class mapping${suggested.length===1?'':'s'} suggested by matching section name and the next grade. Checking capacity…`;preview=await client.rolloverPreview(tenantId,schoolId,input());loaded=preview;}else preview=null;if(!disposed){status.textContent=preview?.ready?`${data.total} students checked. Suggested mappings are ready for review and confirmation.`:`${data.total} students found. Review the class mappings and any student exceptions.`;render();}}catch(error){if(!disposed)showError(error);}finally{working=false;}}
+ async function loadClasses(){
+  if(load.disabled)return;
+  setWorking(true);preview=null;confirm.checked=false;status.textContent='Loading class roster…';
+  try{
+   const data=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;
+   loaded=data;sections=data.target_sections;page=0;
+   const suggested=data.classes.filter(item=>item.suggested_target_section_id&&!mappings.has(item.source_section_id));
+   for(const item of suggested)mappings.set(item.source_section_id,item.suggested_target_section_id);
+   if(suggested.length){
+    status.textContent='Checking capacity for the suggested class mappings…';
+    const checked=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;
+    loaded=preview=checked;sections=checked.target_sections;
+   }
+   status.textContent=preview?.ready?`${data.total} students checked. Suggested mappings are ready for review and confirmation.`:`${data.total} students found. Review the class mappings and any student exceptions.`;
+   render();
+  }catch(error){if(!disposed){render();showError(error);}}
+  finally{setWorking(false);}
+ }
  /** Recompute validation and digest after the Admin finishes adjustments. */
- async function runPreview(){if(working||!source.value||!target.value)return;working=true;status.textContent='Checking placements and capacity…';try{preview=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;loaded=preview;attempt=null;status.textContent=preview.ready?`${preview.total} students checked. Ready to apply after confirmation.`:`${preview.rows.filter(row=>row.errors.length).length} students need attention.`;render();}catch(error){if(!disposed)showError(error);}finally{working=false;}}
+ async function runPreview(){
+  if(previewButton.disabled)return;
+  setWorking(true);preview=null;confirm.checked=false;status.textContent='Checking placements and capacity…';
+  try{
+   const checked=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;
+   loaded=preview=checked;sections=checked.target_sections;
+   status.textContent=checked.ready?`${checked.total} students checked. Ready to apply after confirmation.`:`${checked.rows.filter(row=>row.errors.length).length} students need attention.`;
+   render();
+  }catch(error){if(!disposed){render();showError(error);}}
+  finally{setWorking(false);}
+ }
  /** Use one idempotency key for uncertainty retries and reopen the saved receipt. */
- async function runApply(){if(working||!preview?.ready||!confirm.checked)return;working=true;apply.disabled=true;status.textContent='Applying rollover…';try{attempt??={body:{...input(),digest:preview.digest,confirm:true},key:crypto.randomUUID()};const result=await client.rolloverApply(tenantId,schoolId,attempt.body,{key:attempt.key});if(disposed)return;attempt=null;notify('Year rollover applied.');history.replaceState({},'',location.pathname+`?rolloverSchool=${encodeURIComponent(schoolId)}&rollover=${encodeURIComponent(result.id)}`);await showResult(result.id);}catch(error){if(!disposed){if([409,412,422].includes(error.status))attempt=null;showError(error);}}finally{working=false;apply.disabled=!preview?.ready;}}
+ async function runApply(){
+  if(working||!preview?.ready||!confirm.checked)return;
+  setWorking(true);status.textContent='Applying rollover…';
+  try{
+   attempt??={body:{...input(),digest:preview.digest,confirm:true},key:crypto.randomUUID()};
+   const result=await client.rolloverApply(tenantId,schoolId,attempt.body,{key:attempt.key});if(disposed)return;
+   attempt=null;notify('Year rollover applied.');
+   history.replaceState({},'',location.pathname+`?rolloverSchool=${encodeURIComponent(schoolId)}&rollover=${encodeURIComponent(result.id)}`);
+   await showResult(result.id);
+  }catch(error){
+   if(!disposed){
+    if([400,409,412,422].includes(error.status)){attempt=null;preview=null;render();}
+    showError(error);
+   }
+  }finally{setWorking(false);}
+ }
  /** Reload the persisted batch and its per-student decisions after commit or refresh. */
  async function showResult(id){try{const result=await client.rolloverView(tenantId,schoolId,id);if(disposed)return;main.replaceChildren(pageHeader({title:'Rollover results',description:'Saved placements and decisions for this school.',level:4}),dataTable('Rollover summary',['Result','Count'],[['Students reviewed',result.summary.total],['New placements',result.summary.placed],['Repeaters',result.summary.repeated],['Section transfers',result.summary.transferred],['Leaving',result.summary.left],['Graduating',result.summary.graduated],['Held for review',result.summary.held]]),dom('p',`Applied ${new Date(result.created_at).toLocaleString()}.`));status.textContent='Saved rollover reloaded.';}catch(error){if(!disposed)showError(error);}}
  /** Render class mappings and the current page of student exceptions. */
- function render(){if(disposed)return;const setup=dom('div',null,{class:'setup-form-actions'}),targetYear=years.find(year=>year.id===target.value),targetReady=targetYear?.status==='active';load.disabled=working||!source.value||!target.value||!targetReady;previewButton.disabled=working||!source.value||!target.value||!targetReady;setup.append(formField('Source academic year',source),formField('Target academic year',target),load,previewButton);main.replaceChildren(setup);
+ function render(){if(disposed)return;const setup=dom('div',null,{class:'setup-form-actions'}),targetYear=years.find(year=>year.id===target.value),targetReady=targetYear?.status==='active';setup.append(formField('Source academic year',source),formField('Target academic year',target),load,previewButton);main.replaceChildren(setup);syncControls();
   if(targetYear&&!targetReady){main.append(pageHeader({title:'Prepare the next academic year',description:targetYear.label+' is Draft. Activate it and create at least one active section in each target class before promoting Students.',level:4}),actionButton({label:'Open '+targetYear.label+' setup',onClick:onBack}));return;}
   const data=preview||loaded;if(!data)return;
   const targetOptions=[{value:'',label:'Choose target class'},...sections.filter(s=>s.status==='active').map(s=>({value:s.id,label:`${s.label} (${s.occupied+s.proposed}/${s.capacity})`}))];
@@ -52,17 +106,18 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
     const section=picker('Override class for '+studentLabel,targetOptions,choice.target_section_id||'',value=>{
      exceptions.set(r.student_id,{decision:choice.decision,target_section_id:value});changed();
     });
-    section.disabled=!['repeat','transfer'].includes(choice.decision);
+    section.dataset.unavailable=String(!['repeat','transfer'].includes(choice.decision));
     return[r.student_name,r.source_label,decision,section,preview?r.errors.join('; ')||'Ready':'Preview again'];
    });
    host.replaceChildren(dataTable('Student rollover decisions',['Student','Current class','Decision','Override class','Preview check'],rows));
    const nav=dom('div',null,{class:'setup-form-actions'}),previous=actionButton({label:'Previous students',onClick:()=>{page--;renderStudents(query,host);}}),next=actionButton({label:'Next students',onClick:()=>{page++;renderStudents(query,host);}});
    previous.disabled=page===0;next.disabled=(page+1)*50>=list.length;
    nav.append(dom('span',`${list.length? page*50+1:0}–${Math.min((page+1)*50,list.length)} of ${list.length}`),previous,next);host.append(nav);
+   syncControls();
   }
   renderStudents('',students);
   main.append(pageHeader({title:'Preview',description:preview?`${preview.total} students · ${preview.rows.filter(r=>r.errors.length).length} needing attention`:'Choices changed. Preview again.',level:4}),dataTable('Target class capacity',['Target class','Existing','Proposed','Capacity'],sections.map(s=>[s.label,s.occupied,s.proposed,s.capacity])));
-  const confirmation=formField('I have reviewed the proposed placements and exceptions',confirm);confirm.checked=false;apply.disabled=!preview?.ready;main.append(confirmation,apply);
+  const confirmation=formField('I have reviewed the proposed placements and exceptions',confirm);confirm.checked=false;main.append(confirmation,apply);syncControls();
  }
  /** Initialise year choices or restore an applied result from the URL. */
  async function start(){try{if(batchId){await showResult(batchId);return;}years=await all('academic_years');if(disposed)return;const today=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),currentYear=years.find(year=>year.status==='active'&&year.starts_on<=today&&year.ends_on>=today);source.append(dom('option','Choose source year',{value:''}));target.append(dom('option','Choose target year',{value:''}));for(const year of years.filter(y=>y.status==='active'))source.append(dom('option',year.label,{value:year.id}));for(const year of years.filter(y=>y.status==='active'||y.status==='draft'))target.append(dom('option',year.label+(year.status==='draft'?' · Activate first':''),{value:year.id}));source.value=sourceYearId||currentYear?.id||'';const sourceYear=years.find(year=>year.id===source.value);target.value=years.filter(year=>year.starts_on>sourceYear?.ends_on).sort((a,b)=>a.starts_on.localeCompare(b.starts_on))[0]?.id||'';source.addEventListener('change',()=>{preview=null;loaded=null;mappings.clear();exceptions.clear();const selected=years.find(year=>year.id===source.value);target.value=years.filter(year=>year.starts_on>selected?.ends_on).sort((a,b)=>a.starts_on.localeCompare(b.starts_on))[0]?.id||'';render();});target.addEventListener('change',()=>{preview=null;loaded=null;mappings.clear();exceptions.clear();render();});render();}catch(error){if(!disposed)showError(error);}}

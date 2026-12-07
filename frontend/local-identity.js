@@ -42,7 +42,7 @@ export function mountLocalIdentity({root,client,onSignedIn}){
     const api=client(),options={signal:controller.signal},result=await(['login','reauth'].includes(next)?api.localLogin(body,options):next==='temporary'?api.changeTemporaryPassword(body,options):api.changeOwnPassword(body,options));
     if(!alive||n!==generation)return;
     if(result.status==='password_change_required')render('temporary');
-    else{clear();await onSignedIn();if(next!=='login')notify('Password updated.');}
+    else{clear();await onSignedIn();if(next==='temporary'||next==='own')notify('Password updated.');}
    }catch(error){if(alive&&n===generation){status.textContent=error.message||'Your request could not be completed. Please try again.';for(const [name,input]of Object.entries(fields))if(name!=='username')input.value='';if(mode==='login')restorePasswordFocus=true;}}
    finally{
     for(const key of Object.keys(body))body[key]='';

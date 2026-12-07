@@ -4,8 +4,7 @@ import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,paginati
 /** Show only the children and published records shared with this authenticated family. */
 export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),initialAttendanceStudentId=null,initialResultsStudentId=null,isCurrent,onSessionEnded}){
  let alive=true,revision=0,controller;
- let pendingAttendance=initialAttendanceStudentId;
- let pendingResults=initialResultsStudentId;
+ let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
  const heading=pageHeader({title:'My children',level:3}),status=make('p',null,{role:'status','aria-live':'polite'}),list=make('div',null,{class:'ui-family-list'}),refresh=make('button','Refresh children');
  const noticeBox=make('section',null,{'aria-label':'School notices',class:'ui-family-notices'});
@@ -15,6 +14,10 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  function clearAccessViews(){++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
  async function load(){
+  const route=familyRoute(location.pathname),selected=route?.tenantId===tenantId?route:null;
+  let pendingAttendance=selected?.view==='attendance'?selected.studentId:initialHistory?.attendance;
+  let pendingResults=selected?.view==='results'?selected.studentId:initialHistory?.results;
+  initialHistory=null;
   const n=++revision;controller?.abort();controller=new AbortController();
   list.replaceChildren();noticeBox.replaceChildren();status.textContent='';refresh.disabled=true;root.setAttribute('aria-busy','true');
   try{
@@ -56,7 +59,6 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
     cursor=result.next_cursor;if(count>1000)throw Error('Collection bound');
    }while(cursor);
    status.textContent=pendingAttendance||pendingResults?'That child is not available for your current family access.':count?count===1?'1 child shared with you.':count+' children shared with you.':'';
-   pendingAttendance=null;pendingResults=null;
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    loadNotices(n);
   }catch(error){
@@ -137,9 +139,11 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal});
    if(!current(n))return;
    box.append(pageHeader({title:'Fees and payments',level:5}));
-   // The existing statement amounts are decimal strings; display each currency without changing totals.
-   const currency=statement.charges[0]?.currency||'INR';
-   box.append(make('p',currency+' '+statement.totals.amount+' assigned · '+currency+' '+statement.totals.paid+' paid · '+currency+' '+statement.totals.outstanding+' outstanding',{class:'total'}));
+   for(const total of statement.currency_totals){
+    box.append(make('p',total.currency+' '+total.amount+' assigned · '+total.currency+' '+total.paid+' paid · '+total.currency+' '+total.outstanding+' outstanding',{class:'total'}));
+   }
+   if(!statement.currency_totals.length)box.append(make('p','No charges on the current balance.'));
+   if(statement.charges_truncated)box.append(make('p','Showing the first 500 charges. Balances include all charges.',{class:'note'}));
    box.append(table('Fees for '+(child.display_name||'your child'),['Fee','Period','Due','Assigned','Paid','Outstanding'],statement.charges.map(row=>[row.description,row.period_label,row.due_on,row.currency+' '+row.amount,row.currency+' '+row.paid,row.currency+' '+row.outstanding])));
    const receiptBox=make('section',null,{'aria-label':'Family payment receipt'});
    box.append(table('Payments for '+(child.display_name||'your child'),['Receipt','Date','Amount','Status','View'],(statement.payments||[]).map(payment=>{
@@ -222,7 +226,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
   try{await page();}catch(error){resultsError(error);}finally{if(current(n))button.disabled=false;}
  }
  const onFocus=()=>{if(alive&&isCurrent())load();};
- const onRoute=()=>{if(alive&&isCurrent()){const route=familyRoute(location.pathname),currentRoute=route?.tenantId===tenantId?route:null;pendingAttendance=currentRoute?.view==='attendance'?currentRoute.studentId:null;pendingResults=currentRoute?.view==='results'?currentRoute.studentId:null;load();}};
+ const onRoute=()=>{if(alive&&isCurrent())load();};
  refresh.addEventListener('click',load);window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
  return()=>{alive=false;++revision;controller?.abort();window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }

@@ -45,7 +45,8 @@ export async function auditTeaching(c,settings,{tenant,user,table,action,row,bef
 /** List a school's teaching assignments for its administrator or only the current teacher's records. */
 export async function assignmentList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant),school=id(query.get('schoolId')),section=id(query.get('section_id')??undefined,{optional:true});
- if([...query.keys()].some(key=>!['schoolId','section_id','limit'].includes(key)))throw new AuthError('VALIDATION_FAILED',422);
+ if([...query.keys()].some(key=>!['schoolId','section_id','limit','afterId'].includes(key)))throw new AuthError('VALIDATION_FAILED',422);
+ const paged=query.has('afterId'),afterId=paged&&query.get('afterId')!=='start'?id(query.get('afterId')):null;
  const binding=await readScope(c,state,tenant,who.user_id,school);
  const limit=listLimit(query.get('limit')??undefined);
  const rows=(await q(c,`SELECT a.id,a.version,a.school_id,a.staff_binding_id,p.legal_name,a.academic_year_id,y.label AS academic_year_label,
@@ -57,7 +58,8 @@ export async function assignmentList(c,who,{token,tenant,query}){
   JOIN app.academic_years y ON y.tenant_id=a.tenant_id AND y.id=a.academic_year_id
   JOIN app.sections x ON x.tenant_id=a.tenant_id AND x.id=a.section_id JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id JOIN app.subjects s ON s.tenant_id=a.tenant_id AND s.id=a.subject_id
   WHERE a.tenant_id=$1 AND a.school_id=$2 AND ($3::uuid IS NULL OR a.staff_binding_id=$3) AND ($4::uuid IS NULL OR a.section_id=$4)
-  ORDER BY y.starts_on DESC,x.name,s.name,p.legal_name,a.id LIMIT $5`,[tenant,school,binding,section,limit])).rows;
+  AND ($6::uuid IS NULL OR a.id>$6)
+  ORDER BY ${paged?'a.id':'y.starts_on DESC,x.name,s.name,p.legal_name,a.id'} LIMIT $5`,[tenant,school,binding,section,limit,afterId])).rows;
  return{items:rows,next_cursor:null,assignment_scope:binding?'teacher':'school'};
 }
 
@@ -141,7 +143,8 @@ export async function assignmentCommand(c,who,settings,args){
 /** List timetable slots for a school's administrator or only the current teacher's assignments. */
 export async function timetableList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant),school=id(query.get('schoolId')),weekday=query.has('weekday')?Number(query.get('weekday')):null,today=query.get('today')==='true';
- if([...query.keys()].some(key=>!['schoolId','weekday','includeCancelled','limit','today'].includes(key))||weekday!==null&&(!Number.isInteger(weekday)||weekday<1||weekday>7)||query.has('today')&&!['true','false'].includes(query.get('today'))||today&&weekday!==null)throw new AuthError('VALIDATION_FAILED',422);
+ if([...query.keys()].some(key=>!['schoolId','weekday','includeCancelled','limit','today','afterId'].includes(key))||weekday!==null&&(!Number.isInteger(weekday)||weekday<1||weekday>7)||query.has('today')&&!['true','false'].includes(query.get('today'))||today&&weekday!==null)throw new AuthError('VALIDATION_FAILED',422);
+ const paged=query.has('afterId'),afterId=paged&&query.get('afterId')!=='start'?id(query.get('afterId')):null;
  const includeCancelled=query.get('includeCancelled')==='true';
  if(query.has('includeCancelled')&&!['true','false'].includes(query.get('includeCancelled')))throw new AuthError('VALIDATION_FAILED',422);
  const binding=await readScope(c,state,tenant,who.user_id,school);
@@ -159,7 +162,8 @@ export async function timetableList(c,who,{token,tenant,query}){
    AND ($5::boolean OR slot.status='active') AND (NOT $7::boolean OR (slot.weekday=extract(isodow FROM clock_timestamp() AT TIME ZONE school_record.calendar_timezone)::int
     AND a.status='active' AND ${TEACHER_ELIGIBLE} AND a.starts_on<=(clock_timestamp() AT TIME ZONE school_record.calendar_timezone)::date
     AND (a.ends_on IS NULL OR a.ends_on>=(clock_timestamp() AT TIME ZONE school_record.calendar_timezone)::date)))
-   ORDER BY slot.weekday,slot.start_minute,x.name,s.name LIMIT $6`,[tenant,school,binding,weekday,includeCancelled,limit,today])).rows;
+   AND ($8::uuid IS NULL OR slot.id>$8)
+   ORDER BY ${paged?'slot.id':'slot.weekday,slot.start_minute,x.name,s.name,slot.id'} LIMIT $6`,[tenant,school,binding,weekday,includeCancelled,limit,today,afterId])).rows;
  return{data:rows};
 }
 
@@ -235,8 +239,10 @@ export async function timetableCommand(c,who,settings,args){
   if(current.status!=='active'||current.assignment_status!=='active')throw new AuthError('INVALID_TRANSITION',409);
   const grid=(await q(c,'SELECT weekdays,day_start_minute,period_minutes,period_count,break_periods FROM app.timetable_section_settings WHERE tenant_id=$1 AND section_id=$2',[tenant,current.section_id])).rows[0];
   if(!grid||!grid.weekdays.includes(input.weekday))throw new AuthError('PREREQUISITES_NOT_MET',409);
-  const index=(input.start_minute-Number(grid.day_start_minute))/Number(grid.period_minutes);
-  if(!Number.isInteger(index)||index<0||index>=Number(grid.period_count)||grid.break_periods.includes(index)||input.end_minute!==input.start_minute+Number(grid.period_minutes))throw new AuthError('VALIDATION_FAILED',422);
+  const minutes=Number(grid.period_minutes),duration=Number(current.end_minute)-Number(current.start_minute);
+  const first=(input.start_minute-Number(grid.day_start_minute))/minutes,span=duration/minutes;
+  if(!Number.isInteger(first)||first<0||!Number.isInteger(span)||span<1||first+span>Number(grid.period_count)||
+   grid.break_periods.some(period=>period>=first&&period<first+span)||input.end_minute-input.start_minute!==duration)throw new AuthError('VALIDATION_FAILED',422);
   const windows=(await q(c,"SELECT weekday,start_minute,end_minute FROM app.timetable_teacher_availability WHERE tenant_id=$1 AND school_id=$2 AND staff_binding_id=$3 AND status='active'",[tenant,school,current.staff_binding_id])).rows;
   if(windows.length&&!windows.some(w=>Number(w.weekday)===input.weekday&&Number(w.start_minute)<=input.start_minute&&Number(w.end_minute)>=input.end_minute))throw new AuthError('PREREQUISITES_NOT_MET',409);
  }

@@ -58,11 +58,12 @@ module.exports=function({api,catalogue,ui}){
  S.Phase1ChargeList=obj({data:{type:'array',maxItems:200,items:{$ref:'#/components/schemas/Phase1Charge'}},next_cursor:{type:['string','null'],maxLength:1000}});
  S.Phase1Payment=obj({id:uuid,version,school_id:uuid,student_id:uuid,student_name:nstr(200),receipt_number:str(40),method:{enum:['cash','bank_transfer','cheque','card_terminal','other']},currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,received_on:date,reference:nstr(100),note:nstr(500),status:{enum:['recorded','reversed']},reversal_reason:nstr(1000),reversed_at:nts,created_at:ts,
   school_name:nstr(200),allocations:{type:'array',maxItems:50,items:obj({charge_id:uuid,amount:money,description:str(500),category:{enum:categories},period_label:str(60)})},allowed_actions:actions(['reverse'])},['id','version','school_id','student_id','receipt_number','method','currency','amount','received_on','status']);
- S.Phase1PaymentList=list('Phase1Payment',['record']);
+ S.Phase1PaymentList=obj({...list('Phase1Payment',['record']).properties,has_more:flag});
  S.Phase1PaymentInput=obj({student_id:uuid,method:{enum:['cash','bank_transfer','cheque','card_terminal','other']},amount:money,received_on:date,reference:{type:['string','null'],maxLength:100},note:{type:['string','null'],maxLength:500},allocations:{type:'array',minItems:1,maxItems:50,items:obj({charge_id:uuid,amount:money})}},['student_id','method','amount','received_on','allocations']);
- const totalsShape=obj({amount:dec,paid:dec,outstanding:dec});
+ const balanceFields={amount:dec,paid:dec,outstanding:dec},currencyCode={type:'string',pattern:'^[A-Z]{3}$'};
  S.Phase1FeeStatement=obj({student:obj({id:uuid,school_id:uuid,display_name:str(200)}),today:date,charges:{type:'array',maxItems:500,items:{$ref:'#/components/schemas/Phase1Charge'}},
-  categories:{type:'array',maxItems:20,items:obj({category:{enum:categories},amount:dec,paid:dec,outstanding:dec})},totals:totalsShape,
+  categories:{type:'array',items:obj({currency:currencyCode,category:{enum:categories},...balanceFields})},
+  totals:{oneOf:[obj(balanceFields),{type:'null'}]},currency_totals:{type:'array',items:obj({currency:currencyCode,...balanceFields})},charges_truncated:flag,
   payments:{oneOf:[{type:'null'},{type:'array',maxItems:200,items:{$ref:'#/components/schemas/Phase1Payment'}}]},allowed_actions:actions(['record_payment','cancel_charge'])});
  S.PortalChildOverview=obj({student:obj({id:uuid,display_name:str(200)}),
   placement:{oneOf:[{type:'null'},obj({academic_year:str(200),programme:str(200),grade:str(200),section:str(200),status:{enum:['active','ended']},effective_from:date,effective_to:ndate})]},
@@ -136,8 +137,8 @@ module.exports=function({api,catalogue,ui}){
   ['fee_payments_record','fee_payments','post','fee-payments','record','Phase1PaymentInput','Phase1Payment'],
   ['fee_payments_reverse','fee_payments','post','fee-payments/{id}/commands/reverse','reverse','Phase1ReasonInput','Phase1Payment']
  ];
- const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status'],fee_items:['schoolId','status','category'],fee_assignments:['schoolId','academicYearId','status'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to']};
- const querySchema={schoolId:uuid,sectionId:uuid,studentId:uuid,academicYearId:uuid,from:date,to:date,status:{type:'string',maxLength:20},category:{enum:categories},outstanding:{enum:['true','false']},cursor:{type:'string',minLength:1,maxLength:1000}};
+ const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status','from','to'],fee_items:['schoolId','status','category'],fee_assignments:['schoolId','academicYearId','status'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to','offset','receiptNumber']};
+ const querySchema={schoolId:uuid,sectionId:uuid,studentId:uuid,academicYearId:uuid,from:date,to:date,offset:{type:'integer',minimum:0,maximum:9999999},receiptNumber:str(40),status:{type:'string',maxLength:20},category:{enum:categories},outstanding:{enum:['true','false']},cursor:{type:'string',minLength:1,maxLength:1000}};
  // Generic attendance create/edit/lock/cancel stay catalogued but unreleased; Phase 1 replaces the released ones.
  const attendanceScreen=ui.screens.find(s=>s.id==='F06.attendance_sessions');
  for(const [id,table,method,suffix,action,request,response]of specs){

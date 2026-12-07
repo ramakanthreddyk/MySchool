@@ -47,6 +47,8 @@ test('Family overview and report use only current linked-child access',async()=>
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
    await page.goto(webOrigin+`/tenants/${tenantA}/family`);
    await page.getByRole('heading',{name:'Link fixture student',exact:true}).waitFor();
+   await page.reload();
+   await page.getByRole('heading',{name:'Link fixture student',exact:true}).waitFor();
    const statuses=await page.evaluate(async({base,tenant,student})=>{
     const [children,attendance,results,overview]=await Promise.all([
      fetch(base+`/api/v1/tenants/${tenant}/portal/children`,{credentials:'include'}),
