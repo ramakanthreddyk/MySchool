@@ -69,8 +69,9 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await author.getByLabel('Approve enrolment reason',{exact:true}).fill('Private draft must clear');
    await f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenantA,seed.binding]));
    await author.evaluate(()=>window.dispatchEvent(new Event('focus')));
-   await author.getByText('Current enrolment access or source changed. Private entries have been cleared.',{exact:true}).waitFor();
+   await author.getByLabel('Approve enrolment reason',{exact:true}).waitFor({state:'detached'});
    assert.equal(await author.getByLabel('Approve enrolment reason',{exact:true}).count(),0);
+   assert.equal((await author.locator('body').innerText()).includes('Private draft must clear'),false);
    for(const page of [author,reviewer])assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    assert.deepEqual(errors,[]);
   }finally{if(browser)await browser.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}

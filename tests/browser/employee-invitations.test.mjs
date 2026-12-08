@@ -27,7 +27,28 @@ test('Employee accepts reviewed staff association before a separate school role 
     await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();return page;
    }
    const manager=await signedPage(managerContext,'subject-one'),employee=await signedPage(employeeContext,'employee-subject');
-   await manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Fixture school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
+   if(label==='desktop'){
+    const claimPath=f.base+`/api/v1/tenants/${tenantA}/me/guardian-account-claims`,claims=[];
+    await employee.route(claimPath,route=>{
+     if(route.request().method()!=='POST')return route.continue();
+     claims.push(route.request().headers()['idempotency-key']);
+     return route.fulfill({status:404,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true'},json:{code:'NOT_FOUND'}});
+    });
+    await employee.getByText('Use an account invitation code',{exact:true}).click();
+    const claim=employee.getByRole('form',{name:'Claim an account invitation'}),code=claim.getByLabel('Invitation code',{exact:true});
+    await claim.getByRole('checkbox').check();
+    for(const stub of ['a','b']){
+     await code.fill(stub.repeat(43));await claim.getByRole('button',{name:'Submit ownership claim',exact:true}).click();
+     await claim.getByText('Check the invitation code or ask your school for a new one.',{exact:true}).waitFor();
+     assert.equal(await code.isEnabled(),true);
+    }
+    assert.equal(new Set(claims).size,2);
+    await employee.unroute(claimPath);
+   }
+   if(label==='phone')await manager.getByRole('button',{name:'Open navigation',exact:true}).click();
+   await manager.getByRole('button',{name:'School tools',exact:true}).click();
+   await manager.getByRole('button',{name:'Fixture school',exact:true}).click();
+   await manager.getByRole('button',{name:'Manage staff',exact:true}).click();
    const invites=manager.getByRole('region',{name:'School staff invitations'}).filter({has:manager.getByRole('button',{name:'Manage staff invitations — Fixture school',exact:true})});
    await invites.getByRole('button',{name:'Manage staff invitations — Fixture school',exact:true}).click();
    const form=invites.getByRole('form',{name:'Invite staff account',exact:true});
@@ -77,7 +98,7 @@ test('Employee accepts reviewed staff association before a separate school role 
    const after=await employee.evaluate(async base=>await(await fetch(base+'/api/v1/tenants/10000000-0000-0000-0000-000000000001/access-context',{credentials:'include'})).json(),f.base);
    assert.ok(after.permission_keys.includes('students.create'));assert.deepEqual(after.schools.map(s=>s.id),[seed.school]);
    await f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenantA,seed.manager.binding]));
-   await manager.evaluate(()=>window.dispatchEvent(new Event('focus')));await invites.getByText('Staff invitation access changed. Private details have been cleared.',{exact:true}).waitFor();
+   await manager.evaluate(()=>window.dispatchEvent(new Event('focus')));await invites.waitFor({state:'detached'});
    assert.equal(await invites.locator('input,select').count(),0);
    for(const page of [manager,employee])assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    if(!await employee.locator('#account-menu').evaluate(el=>el.open))await employee.locator('#account-link').click();await employee.getByRole('button',{name:'Sign out',exact:true}).click();assert.equal(await own.locator('input,select').count(),0);assert.deepEqual(errors,[]);

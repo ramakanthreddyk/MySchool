@@ -10,7 +10,7 @@ import {createApp} from '../../backend/app.mjs';
 import {authHttp} from '../../backend/auth/http.mjs';
 async function freePort(){const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
 test('Desktop/phone staff family access uses real owner commands, stable retry, version reload and access-loss clearing',async()=>{
- const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin});let browser,web,api;
+ const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin,mfaAcrValues:['fixture-mfa']});let browser,web,api;
  try{
   const s=await preparePurposeFixture(f),owner=purposeFixtureServices(f),evidence={purposeCommand:owner.command,purposeContext:owner.context,portal:owner.portal};
   api=createApp({pool:f.pool,webOrigin:origin,auth:authHttp({store:f.store,provider:f.provider,settings:f.settings,evidence})});await new Promise(r=>api.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+api.address().port;
@@ -18,10 +18,9 @@ test('Desktop/phone staff family access uses real owner commands, stable retry, 
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
    const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
+   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
    const path='/tenants/'+tenantA+'/schools/'+s.schools[tenantA][0]+'/guardian-links/'+s.link;
-   await page.goto(origin+path);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();
-   await f.admin(db=>db.query("UPDATE app.sessions SET auth_level='mfa' WHERE user_id=$1",[f.user]));await page.goto(origin+path);
+   await page.goto(origin+path);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
    const controls=page.getByRole('region',{name:'Guardian family access',exact:true});await controls.getByLabel('Verified family account',{exact:true}).waitFor();
    await controls.getByLabel('Verified family account',{exact:true}).selectOption(s.account);await controls.getByLabel('Academic information',{exact:true}).check();await controls.getByLabel('Family access reason',{exact:true}).fill('Synthetic '+label+' access review');
    if(label==='desktop'){

@@ -42,6 +42,20 @@ test('Family overview and report use only current linked-child access',async()=>
   await waitForWeb(web,webOrigin,apiOrigin);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const errors=[];
+  await setupBinding(f,{keys:['notices.create']});
+  const adminContext=await browser.newContext({viewport:{width:1280,height:900}});
+  const signedAdmin=await f.login();
+  await adminContext.addCookies([{name:'myschool_session',value:signedAdmin.session.split('=')[1],url:apiOrigin}]);
+  const admin=await adminContext.newPage(),noticeTitle='Fixture academic notice';
+  admin.on('pageerror',error=>errors.push(error.message));
+  await admin.goto(webOrigin+`/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/students/${seed.student_id}`);
+  const notice=admin.getByRole('form',{name:'Send notice to parents',exact:true});
+  await notice.getByLabel('Notice type',{exact:true}).selectOption('academic');
+  await notice.getByLabel('Title',{exact:true}).fill(noticeTitle);
+  await notice.getByLabel('Message',{exact:true}).fill('A school update for the linked family.');
+  await notice.getByRole('button',{name:'Send notice',exact:true}).click();
+  await notice.getByText('Notice sent to 1 linked guardian.',{exact:true}).waitFor();
+  await adminContext.close();
   for(const viewport of [{width:1280,height:900},{width:360,height:800}]){
    const context=await browser.newContext({viewport});await context.addCookies([{name:'myschool_session',value:token,url:apiOrigin}]);
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -49,6 +63,7 @@ test('Family overview and report use only current linked-child access',async()=>
    await page.getByRole('heading',{name:'Link fixture student',exact:true}).waitFor();
    await page.reload();
    await page.getByRole('heading',{name:'Link fixture student',exact:true}).waitFor();
+   await page.getByRole('region',{name:'School notices',exact:true}).getByText(noticeTitle,{exact:true}).waitFor();
    const statuses=await page.evaluate(async({base,tenant,student})=>{
     const [children,attendance,results,overview]=await Promise.all([
      fetch(base+`/api/v1/tenants/${tenant}/portal/children`,{credentials:'include'}),
@@ -88,6 +103,7 @@ test('Family overview and report use only current linked-child access',async()=>
    },{base:apiOrigin,tenant:tenantA,student:seed.student_id});
      assert.deepEqual(statuses,{children:200,attendance:404,results:404,overview:404});
    assert.equal(await page.getByText('Link fixture student',{exact:true}).count(),0);
+   assert.equal(await page.getByText(noticeTitle,{exact:true}).count(),0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await context.close();
   }

@@ -41,20 +41,21 @@ test('Desktop and phone browser: managed login, tenant display, revocation and l
    await page.locator('#login').click();
    await page.locator('#tenants button').waitFor({state:'visible'});assert.equal(await page.locator('#tenants button').textContent(),'Tenant A');assert.equal(await page.locator('body').textContent().then(t=>t.includes('Tenant B')),false);
    await page.locator('#tenants button').click();
-   await page.getByRole('heading',{name:'School workspace',exact:true}).waitFor();
-   await page.getByRole('heading',{name:/Scope school A/}).waitFor();
-   assert.equal(await page.getByRole('heading',{name:/Scope school B/}).count(),0);
+   const schoolBreadcrumb=page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Scope school A',{exact:true});
+   await schoolBreadcrumb.waitFor();
+   assert.equal(await page.getByText('Scope school B',{exact:true}).count(),0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    assert.equal(await page.evaluate(()=>document.cookie.includes('myschool_session')),false);assert.equal(await page.evaluate(()=>localStorage.length),0);
    await page.screenshot({path:'planning/brain/evidence/login-'+label+'.png',fullPage:true});
-   await page.goto(origin+'/tenants/10000000-0000-0000-0000-000000000001/select-school');await page.getByRole('heading',{name:/Scope school A/}).waitFor();
+   await page.goto(origin+'/tenants/10000000-0000-0000-0000-000000000001/select-school');await schoolBreadcrumb.waitFor();
    await page.goto(origin+'/tenants/10000000-0000-0000-0000-000000000002/select-school');
    await page.getByText('No current access to this organisation.',{exact:true}).waitFor();
-   assert.equal(await page.getByRole('heading',{name:'Scope school A',exact:true}).count(),0);
+   assert.equal(await schoolBreadcrumb.count(),0);
    await page.goto(origin+'/select-tenant');await page.locator('#account-link').click();await page.locator('#logout').waitFor({state:'visible'});
    if(label==='desktop'){
     await f.admin(db=>db.query("UPDATE app.tenant_memberships SET status='suspended' WHERE id=$1",[f.member]));
-    await page.reload();await page.waitForFunction(()=>document.querySelector('#account').textContent.includes('No current school membership'));
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(()=>document.querySelector('#account').textContent.includes('No current school membership'));
     assert.equal(await page.locator('#tenants button').count(),0);
     await f.admin(db=>db.query("UPDATE app.tenant_memberships SET status='active' WHERE id=$1",[f.member]));
    }

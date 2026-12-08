@@ -52,12 +52,13 @@ test('Local school owner issues staff login and separately assigns reviewed empl
    /** Enrol MFA for this local account using its current password. */
    async function enroll(page,password){
     await page.locator('#account-link').click();await page.getByRole('button',{name:'Set up authenticator'}).click();
-    const setup=page.getByRole('form',{name:'Set up authenticator'});await setup.getByLabel('Current password',{exact:true}).fill(password);await setup.getByRole('button',{name:'Start setup'}).click();
-    const verify=page.getByRole('form',{name:'Verify authenticator'});await verify.waitFor();const secret=await verify.locator('output.mfa-secret').innerText();
-    await verify.getByLabel('Six-digit code').fill(otp(secret));await verify.getByRole('button',{name:'Finish setup'}).click();await verify.waitFor({state:'hidden'});
+    const setup=page.getByRole('form',{name:'Set up authenticator'});await setup.getByLabel('Current password',{exact:true}).fill(password);await setup.getByRole('button',{name:'Set up authenticator',exact:true}).click();
+    const verify=page.getByRole('form',{name:'Finish authenticator setup'});await verify.waitFor();const secret=await verify.locator('.mfa-secret').innerText();
+    await verify.getByLabel('Six-digit authenticator code').fill(otp(secret));await verify.getByRole('button',{name:'Finish authenticator setup',exact:true}).click();await verify.waitFor({state:'hidden'});
    }
    const ownerPassword=await signIn(manager,f.login,f.temporary);await enroll(manager,ownerPassword);
-    await manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Local staff school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
+    if(label==='phone')await manager.getByRole('button',{name:'Open navigation',exact:true}).click();
+    await manager.getByRole('button',{name:'School tools',exact:true}).click();
     const staffTools=manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'School tools: Local staff school',exact:true})});
     await staffTools.waitFor();
     assert.equal(await staffTools.getByRole('button',{name:'Manage staff',exact:true}).count(),1);
@@ -71,7 +72,7 @@ test('Local school owner issues staff login and separately assigns reviewed empl
    await form.getByRole('button',{name:'Create staff login',exact:true}).click();
    const retry=manager.getByRole('button',{name:'Retry the same staff login',exact:true});await retry.waitFor();
    assert.equal(await form.getByLabel('Username',{exact:true}).isDisabled(),true);assert.equal(await form.getByRole('button',{name:'Create staff login',exact:true}).isDisabled(),true);
-    await retry.click();await form.getByRole('status').getByText('This login has no school role; assign school access separately after review.').waitFor();assert.deepEqual(issued[0],issued[1]);assert.equal(await form.getByLabel('Temporary password',{exact:true}).inputValue(),'');
+    await retry.click();await manager.getByRole('heading',{name:/Important.*No school access yet/}).waitFor();assert.deepEqual(issued[0],issued[1]);assert.equal(await form.getByLabel('Temporary password',{exact:true}).inputValue(),'');
    const member=await f.admin(async db=>(await db.query('SELECT i.membership_id FROM app.school_local_account_issues i JOIN app.local_credentials c ON c.user_id=i.user_id WHERE c.username=$1',[username])).rows[0].membership_id);
    const seed=await prepareEmployees(f,{setup,school,member});
    /** Inspect the private identity helper only as the trusted isolated fixture owner. */
@@ -97,7 +98,9 @@ test('Local school owner issues staff login and separately assigns reviewed empl
    assert.equal(await eligible(),false);
    await f.admin(db=>db.query("UPDATE app.users SET status='active' WHERE id=$1",[seed.user]));
    await manager.goto(origin);await manager.getByRole('button',{name:'Tenant A',exact:true}).click();
-   await manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'Local staff school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
+   if(label==='phone')await manager.getByRole('button',{name:'Open navigation',exact:true}).click();
+   await manager.getByRole('button',{name:'School tools',exact:true}).click();
+   await manager.getByRole('button',{name:'Local staff school',exact:true}).click();
     const returningStaffTools=manager.locator('.school-flow-card').filter({has:manager.getByRole('heading',{name:'School tools: Local staff school',exact:true})});
     await returningStaffTools.waitFor();
     await returningStaffTools.getByRole('button',{name:'Manage staff',exact:true}).click();

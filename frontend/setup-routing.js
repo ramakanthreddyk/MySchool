@@ -6,7 +6,10 @@ const routes=Object.entries(setupMeta).map(([table,meta])=>{
   if(segment.startsWith(':')){keys.push(segment.slice(1));return '('+uuid+')';}
   return segment.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  }).join('/');
- return{table,keys,pattern:new RegExp('^'+pattern+(['students','guardians','guardian_links','enrolments','programmes','grades','sections','subjects'].includes(table)?'(?:/('+uuid+'|new)(/edit)?)?$':'(?:/('+uuid+'))?$'))};
+ const forms=['students','guardians','guardian_links','enrolments','programmes','grades','sections','subjects'];
+ // The academic-year shortcut opens a new term at a school-scoped URL.
+ const suffix=forms.includes(table)?'(?:/('+uuid+'|new)(/edit)?)?':table==='terms'?'(?:/('+uuid+'|new))?':'(?:/('+uuid+'))?';
+ return{table,keys,pattern:new RegExp('^'+pattern+suffix+'$')};
 });
 export function setupRoute(pathname){
  for(const route of routes){const match=route.pattern.exec(pathname);if(!match)continue;

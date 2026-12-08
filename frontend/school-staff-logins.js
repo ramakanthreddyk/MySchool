@@ -7,10 +7,11 @@ function temporaryPassword(){
  return 'Aa1!'+Array.from(bytes,byte=>alphabet[byte%alphabet.length]).join('');
 }
 /** Staff login issuance stays separate from reviewed school-role assignment. */
-export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,onSessionEnded,onAccessLost}){
+export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPassword=false,isCurrent,onSessionEnded,onAccessLost}){
  let disposed=false,busy=false,attempt=null,resetBusy=false,resetAttempt=null,successUsername=null;const controller=new AbortController(),fields={},resetFields={};
  const form=make('form',null,{'aria-label':'Create staff login for '+school.name}),status=make('p','',{role:'status','aria-live':'polite'});
- root.append(pageHeader({title:'Staff logins · '+school.name,description:'Create a temporary username and password. The staff member changes the password on first sign-in. School access and roles are reviewed separately.',level:3}));
+ root.classList.add('staff-login-workspace');
+ root.append(pageHeader({title:'Staff logins · '+school.name,description:'Issue a temporary login or reset a password for a person already managed by this school. School roles remain explicit and are assigned separately.',level:3}));
  
  // Add collapsible workflow step indicator
  const details=make('details',null);
@@ -28,13 +29,19 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,on
  }
  fields.display_name.addEventListener('input',()=>{if(fields.username.dataset.edited==='true')return;const base=fields.display_name.value.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'.').replace(/^\\.|\\.$/g,'').slice(0,50);const suffix=crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0,4);fields.username.value=base?base+'.'+suffix:'';});
  fields.username.addEventListener('input',()=>{fields.username.dataset.edited='true';});
- const submit=make('button','Create staff login',{type:'submit'}),retry=make('button','Retry the same staff login',{type:'button'});retry.hidden=true;form.append(submit,status);root.append(form,retry);
+ const submit=make('button','Create staff login',{type:'submit'}),retry=make('button','Retry the same staff login',{type:'button'});retry.hidden=true;form.append(submit,status);
+ const cards=make('div',null,{class:'staff-login-cards'}),createCard=make('section',null,{class:'staff-login-card','aria-labelledby':'staff-login-create-title'}),resetCard=make('section',null,{class:'staff-login-card','aria-labelledby':'staff-login-reset-title'});
+ const createTitle=make('h4','Create a staff login',{id:'staff-login-create-title'});
+ createCard.append(createTitle,make('p','Generate a temporary account. Share the temporary password securely; the person will replace it on first sign-in.',{class:'note'}),form,retry);
+ cards.append(createCard,resetCard);root.append(cards);
  const resetForm=make('form',null,{'aria-label':'Reset staff password for '+school.name}),resetStatus=make('p','',{role:'status','aria-live':'polite'});
  for(const [name,label,type,max]of [['username','Staff username','text',64],['temporary_password','New temporary password','password',128]]){
   if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});resetFields[name]=control.input;resetFields[name].value=temporaryPassword();resetForm.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
  }
  configureUsernameField(fields.username);configureUsernameField(resetFields.username);
- const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);root.append(pageHeader({title:'Reset a staff password',level:4}),make('p','Only a login issued for this school and still limited to this school can be reset here. The staff member will sign out everywhere and change the new temporary password on first sign-in.'),resetForm,resetRetry);
+ const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);
+ if(canResetPassword)resetCard.append(make('h4','Reset a staff password',{id:'staff-login-reset-title'}),make('p','Only a school-issued login that is still limited to this school can be reset. The new temporary password is required on first sign-in.',{class:'note'}),resetForm,resetRetry);
+ else resetCard.append(make('h4','Password reset requires MFA',{id:'staff-login-reset-title'}),make('p','Staff password resets require a recently confirmed authenticator. Open Account settings, confirm your authenticator, then return here to reset a password.',{class:'note note--info'}));
  const current=()=>!disposed&&isCurrent();
  /** Keep displayed inputs consistent with any immutable unconfirmed request. */
  function lock(){for(const input of Object.values(fields))input.disabled=busy||!!attempt;submit.disabled=busy||!!attempt;for(const input of Object.values(resetFields))input.disabled=resetBusy||!!resetAttempt;resetSubmit.disabled=resetBusy||!!resetAttempt;}
@@ -54,17 +61,17 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,isCurrent,on
     make('p','The staff member must change the temporary password on first login.')
    );
    const steps=make('ol');
-   steps.append(make('li','Select this staff login'),make('li','Choose the "Teacher" role'),make('li','Confirm the assignment'));
+   steps.append(make('li','Wait for the staff member to replace the temporary password'),make('li','Open the Staff & roles tab'),make('li','Select the staff login and assign the intended role'));
    const nextStep=make('div',null,{class:'note-panel'});
-   nextStep.append(make('h4','📋 Next step: Assign Teacher Role'),make('p','Go to the "Direct school staff roles" section below to:'),steps);
+   nextStep.append(make('h4','Next step: assign school access'),make('p','A login alone does not grant access. After password replacement:'),steps);
    confirmPanel.append(
     make('h3','✓ Staff login created',{class:'confirmation-title'}),
     make('p','Username: '+displayName+' ('+successUsername+')',{class:'confirmation-detail'}),
     warning,
     nextStep
    );
-   root.insertBefore(confirmPanel,form.nextSibling);
-   notify('Staff login created – Now assign a role');status.textContent='Staff login created. Step 2: Go to "Direct school staff roles" to assign the Teacher role.';
+   createCard.insertBefore(confirmPanel,form.nextSibling);
+   notify('Staff login created — assign a role after password replacement');status.textContent='Staff login created. Assign school access from the Staff & roles tab after the temporary password is replaced.';
   }catch(error){if(!current())return;if(error.status===401){clear();onSessionEnded();return;}if(error.status===403){clear();onAccessLost();return;}
    if(error.status===404){if(attempt)for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;fields.temporary_password.value='';status.textContent='The staff login could not be created for this school. Check that the school is active and your school access is current.';return;}
    if([409,422].includes(error.status)){if(attempt)for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;fields.temporary_password.value='';status.textContent='The staff login could not be created. Check the username and details before trying again.';return;}

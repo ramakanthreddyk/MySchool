@@ -1,4 +1,5 @@
 import {workerRole} from '../jobs/config.mjs';
+import {canonicalAddress} from './request-address.mjs';
 function publicUrl(value,label,{localhost=false}={}){
  let u;try{u=new URL(value);}catch{throw Error(label+' is invalid');}
  if(u.username||u.password||u.search||u.hash)throw Error(label+' must have no credentials/query/fragment');
@@ -33,5 +34,8 @@ export function authConfig(env,webOrigin){
  if([encryptionKeyId,auditKeyId,auditRegion].some(x=>!/^[a-zA-Z0-9_-]{1,64}$/.test(x)))throw Error('Invalid key ID/region');
  const mfaAcrValues=oidcEnabled?acrValues(env.OIDC_MFA_ACR_VALUES,'OIDC_MFA_ACR_VALUES'):[],strongAcrValues=oidcEnabled?acrValues(env.OIDC_STRONG_ACR_VALUES,'OIDC_STRONG_ACR_VALUES'):[];
  if(mfaAcrValues.some(v=>strongAcrValues.includes(v)))throw Error('MFA and strong assurance identifiers must be distinct');
- return {localEnabled,oidcEnabled,issuer:env.OIDC_ISSUER,clientId:env.OIDC_CLIENT_ID,clientSecret:env.OIDC_CLIENT_SECRET,publicOrigin:backend.origin,redirectUri:backend.origin+'/auth/callback',webOrigin,secure:backend.protocol==='https:',encryptionKey,auditKey,encryptionKeyId,auditKeyId,auditRegion,sessionSeconds:3600,mfaAcrValues,strongAcrValues,workerRole:workerRole(env)};
+ const proxyAddresses=env.AUTH_TRUSTED_PROXY_ADDRESSES?.trim();
+ const trustedProxyAddresses=new Set(proxyAddresses?proxyAddresses.split(',').map(address=>canonicalAddress(address.trim())):[]);
+ if(trustedProxyAddresses.has(null))throw Error('AUTH_TRUSTED_PROXY_ADDRESSES must contain comma-separated IP addresses');
+ return {localEnabled,oidcEnabled,issuer:env.OIDC_ISSUER,clientId:env.OIDC_CLIENT_ID,clientSecret:env.OIDC_CLIENT_SECRET,publicOrigin:backend.origin,redirectUri:backend.origin+'/auth/callback',webOrigin,secure:backend.protocol==='https:',encryptionKey,auditKey,encryptionKeyId,auditKeyId,auditRegion,sessionSeconds:3600,mfaAcrValues,strongAcrValues,trustedProxyAddresses,workerRole:workerRole(env)};
 }

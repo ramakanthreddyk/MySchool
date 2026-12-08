@@ -37,9 +37,9 @@ async function signIn(page,origin,username,password){
 async function enroll(page,password){
  await page.locator('#account-link').click();await page.getByRole('button',{name:'Set up authenticator',exact:true}).click();
  const form=page.getByRole('form',{name:'Set up authenticator',exact:true});
- await form.getByLabel('Current password',{exact:true}).fill(password);await form.getByRole('button',{name:'Start setup',exact:true}).click();
- const verify=page.getByRole('form',{name:'Verify authenticator',exact:true}),secret=await verify.locator('output.mfa-secret').innerText();
- await verify.getByLabel('Six-digit code',{exact:true}).fill(otp(secret));await verify.getByRole('button',{name:'Finish setup',exact:true}).click();
+ await form.getByLabel('Current password',{exact:true}).fill(password);await form.getByRole('button',{name:'Set up authenticator',exact:true}).click();
+ const verify=page.getByRole('form',{name:'Finish authenticator setup',exact:true}),secret=await verify.locator('.mfa-secret').innerText();
+ await verify.getByLabel('Six-digit authenticator code',{exact:true}).fill(otp(secret));await verify.getByRole('button',{name:'Finish authenticator setup',exact:true}).click();
  await verify.waitFor({state:'hidden'});
 }
 
@@ -69,16 +69,18 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   const owner=await ownerContext.newPage(),staff=await staffContext.newPage(),errors=[];
   for(const page of [owner,staff]){page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));}
   const password=await signIn(owner,origin,'synthetic.local',temporary);temporary='';await enroll(owner,password);
-  await owner.getByRole('button',{name:'School setup',exact:true}).click();await owner.getByRole('button',{name:'Students — Registry school',exact:true}).click();
+  await owner.goto(origin+'/tenants/'+tenantA+'/schools/'+registry.schools[tenantA][0]+'/students');
   await owner.getByRole('button',{name:'Create student',exact:true}).click();
-  await owner.getByLabel('Student reference',{exact:true}).fill('E2E-001');await owner.getByLabel('Legal name',{exact:true}).fill('Journey Student');
+  await owner.getByLabel('Roll / student number',{exact:true}).fill('E2E-001');await owner.getByLabel('Full name',{exact:true}).fill('Journey Student');
   await owner.getByLabel('Birth date',{exact:true}).fill('2014-01-02');await owner.getByRole('button',{name:'Save',exact:true}).click();
   await owner.getByRole('button',{name:'View Journey Student',exact:true}).click();
-  await owner.getByRole('button',{name:'Edit record',exact:true}).waitFor();const studentPath=new URL(owner.url()).pathname;
+  await owner.getByRole('button',{name:'Edit student',exact:true}).waitFor();const studentPath=new URL(owner.url()).pathname;
   const evidence='planning/brain/evidence/end-to-end-review';await fs.mkdir(evidence,{recursive:true});
   await owner.screenshot({path:evidence+'/student.png',fullPage:true});
   await owner.goto(origin);await owner.getByRole('button',{name:'MySchool Demo',exact:true}).click();
-  await owner.locator('.school-flow-card').filter({has:owner.getByRole('heading',{name:'Registry school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
+  await owner.getByRole('button',{name:'School tools',exact:true}).click();
+  await owner.getByRole('button',{name:'Registry school',exact:true}).click();
+  await owner.getByRole('button',{name:'Manage staff',exact:true}).click();
   const issue=owner.getByRole('form',{name:'Create staff login for Registry school',exact:true}),staffPassword='Issued-'+crypto.randomBytes(20).toString('hex');
   await issue.getByLabel('Staff name',{exact:true}).fill('Journey Employee');await issue.getByLabel('Username',{exact:true}).fill('journey.employee');
   await issue.getByLabel('Temporary password',{exact:true}).fill(staffPassword);await issue.getByRole('button',{name:'Create staff login',exact:true}).click();
@@ -90,7 +92,7 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   await ownInvitations.getByText('No pending staff invitations',{exact:true}).waitFor();
   assert.equal(await staff.getByRole('button',{name:'School setup',exact:true}).count(),0);
   await staff.goto(origin+studentPath);
-  await staff.getByText('No current access to this school.',{exact:true}).waitFor();
+  await staff.getByText('This school is outside your current access.',{exact:true}).waitFor();
   assert.equal((await staff.locator('body').innerText()).includes('Journey Student'),false);
   assert.equal(await staff.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await staff.screenshot({path:evidence+'/staff-access-boundary.png',fullPage:true});
@@ -117,11 +119,13 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   const grant=access.getByRole('form',{name:'Assign school role',exact:true});await grant.getByLabel('Staff account',{exact:true}).selectOption({label:'Preview Staff'});
   await grant.getByLabel('School role',{exact:true}).selectOption({label:'School registrar'});await grant.getByLabel('Assignment reason',{exact:true}).fill('Separate exact reviewed assignment');
   await grant.getByRole('button',{name:'Assign school role',exact:true}).click();await access.getByText('School access updated.',{exact:true}).waitFor();
-  await reviewed.goto(origin+studentPath);await reviewed.getByRole('heading',{name:'Journey Student',exact:true}).waitFor();
+  await reviewed.goto(origin+studentPath);
+  try{await reviewed.getByRole('region',{name:'Student overview',exact:true}).getByText('Journey Student',{exact:true}).waitFor({timeout:5000});}
+  catch(error){throw Error('Assigned staff could not open the student: '+await reviewed.locator('#setup').innerText(),{cause:error});}
   assert.equal(await reviewed.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await reviewed.screenshot({path:evidence+'/reviewed-staff.png',fullPage:true});
   const revoke=access.getByRole('form',{name:'Revoke School registrar for Preview Staff',exact:true});await revoke.getByLabel('Revocation reason',{exact:true}).fill('Test the reviewed withdrawal boundary');
   await revoke.getByRole('button',{name:'Revoke school role',exact:true}).click();await access.getByText('No reviewed staff roles',{exact:true}).waitFor();
-  await reviewed.reload();await reviewed.getByText('No current access to this school.',{exact:true}).waitFor();assert.equal((await reviewed.locator('body').innerText()).includes('Journey Student'),false);
+  await reviewed.reload();await reviewed.getByText('This school is outside your current access.',{exact:true}).waitFor();assert.equal((await reviewed.locator('body').innerText()).includes('Journey Student'),false);
   const attempts=[];let lost=true;
   await owner.route(backend+'/api/v1/me/logout',async route=>{
    attempts.push(route.request().headers()['idempotency-key']);

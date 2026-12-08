@@ -377,6 +377,20 @@ table.data td .ui-control,table.ui-table td .ui-control{min-height:40px;font-siz
 .ops-form>button{grid-column:1/-1;justify-self:start}
 .op-dialog-status{grid-column:1/-1;margin:0;color:#8a2b2b;font-weight:600}
 .op-dialog-status:empty{display:none}
+.fee-flow-guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 20px}
+.fee-flow-step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 11px;padding:14px;border:1px solid #ded9ea;border-radius:10px;background:#f9f7fc}
+.fee-flow-number{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ui-accent);color:#fff;font-size:.8rem;font-weight:800}
+.fee-flow-copy{min-width:0}
+.fee-flow-copy strong{display:block;margin:1px 0 5px;color:#30284e;font-size:.86rem}
+.fee-flow-copy p{margin:0;color:#616477;font-size:.78rem;line-height:1.45}
+.fee-balance-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0 18px}
+.fee-balance-card{display:grid;gap:4px;padding:14px 16px;border:1px solid #d9e3ef;border-radius:10px;background:#f5f8fc}
+.fee-balance-currency{color:#5d6d7f;font-size:.76rem;font-weight:750;text-transform:uppercase;letter-spacing:.04em}
+.fee-balance-outstanding{color:#243a55;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.fee-balance-detail{color:#586578;font-size:.78rem}
+.fee-flow-guide+.ui-tabs{margin-top:0}
+section[aria-label="Student balances"]>.ui-action{margin:2px 0 14px}
+@media(max-width:900px){.fee-flow-guide{grid-template-columns:minmax(0,1fr)}}
 
 .workspace-nav-link{flex-wrap:wrap}
 .workspace-nav-label{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:normal}
@@ -900,6 +914,16 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .note--info{background:#eef7ff;border:1px solid #c5dff8;border-radius:8px;padding:11px 12px;color:#2c5aa0;font-weight:500}
 .note--warning{background:#fff7e6;border:1px solid #ffd699;border-radius:8px;padding:11px 12px;color:#9a681a;font-weight:500}
 .note--status{background:#f0f9f5;border:1px solid #c5e6d9;border-radius:8px;padding:11px 12px;color:#206b3f;font-weight:500;margin:12px 0}
+.staff-login-workspace>.ui-page-header{margin-bottom:14px}
+.staff-login-workspace>details{margin-bottom:16px}
+.staff-login-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.staff-login-card{min-width:0;padding:18px;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-surface);box-shadow:0 1px 2px rgba(48,61,80,.05)}
+.staff-login-card>h4{margin:0 0 4px;color:var(--ui-navy);font-size:1rem}
+.staff-login-card>.note{margin:0 0 16px;max-width:62ch}
+.staff-login-card form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0}
+.staff-login-card form>label,.staff-login-card form>.field{min-width:0}
+.staff-login-card form .ui-action{justify-self:start}
+.staff-login-card .success-confirmation{margin:16px 0 0}
 @media(max-width:680px){.attendance-toolbar{align-items:stretch;flex-direction:column;gap:12px}.attendance-toolbar .attendance-date,.attendance-toolbar .attendance-date .field{width:100%}.attendance-toolbar .attendance-date{max-width:none}.attendance-toolbar-actions,.attendance-toolbar-actions .ui-action{width:100%}.attendance-toolbar-actions .ui-action{justify-content:center}.attendance-help{flex-direction:column;align-items:flex-start}.attendance-help a{width:100%}}
 @media(max-width:680px){
  .attendance-register-head,.assessment-detail-head{flex-direction:column;gap:8px}
@@ -917,7 +941,7 @@ body.workspace-open .workspace-main .operations section section{border:0;backgro
 body.workspace-open .ui-filter-results{border:0;background:transparent;color:#596579;font-weight:500}
 body.workspace-open .ui-table-sort{background:transparent;box-shadow:none}
 body.workspace-open .ui-table-sort:hover{background:#eeedf6}
-@media(max-width:760px){body.workspace-open .workspace-main>.school-flow-card{padding:0}}
+@media(max-width:760px){body.workspace-open .workspace-main>.school-flow-card{padding:0}.staff-login-cards{grid-template-columns:minmax(0,1fr)}.staff-login-card{padding:14px}}
 @media(max-width:680px){.table-scroll:has(>table.ui-table--responsive){max-width:100%;overflow-x:auto}.table-tools{min-width:0;max-width:100%}.table-bar{min-width:0}.table-bar>input,.table-bar>select{min-width:0;max-width:100%}}
 form.table-server-controls{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1fr) minmax(120px,1fr) minmax(70px,.5fr) auto;align-items:center;gap:8px;max-width:none}
 form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:40px}

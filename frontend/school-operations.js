@@ -65,7 +65,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  const panel=make('div',null,{class:'operations'});
  panel.append(back,status,retry,hub,view);root.append(panel);
  hub.append(pageHeader({title:'Choose a work area',description:'Open a section of School tools. You can switch work areas from the back link at any time.',level:3}));
- const areaHints={schedule:'Timetable and teaching assignments',attendance:'Take today’s class attendance',assessments:'Enter marks and publish results',fees:'Set fees, map charges and review dues',payments:'Record payments and print statements',analysis:'Review attendance and academic activity'},areaIcons={schedule:'Timetable',attendance:'Attendance',assessments:'Exams',fees:'Fees',payments:'Payments',analysis:'Dashboard'};
+ const areaHints={schedule:'Teachers, classes and weekly workload',attendance:'Daily registers, corrections and history',assessments:'Enter, review and publish Student results',fees:'Structure, assignments and Student balances',payments:'Partial payments, statements and receipts',analysis:'Attendance and academic summaries'},areaIcons={schedule:'Timetable',attendance:'Attendance',assessments:'Exams',fees:'Fees',payments:'Payments',analysis:'Dashboard'};
  for(const [id,text]of areas){
   const card=make('button',null,{type:'button','data-area':id,class:'operations-card'});
   const glyph=icon(areaIcons[id]||'Classes');glyph.classList.add('operations-card-icon','operations-card-icon--'+id);
@@ -524,22 +524,30 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
  }
 
 /* ---------- fees: items, mappings and dues ---------- */
- const categories=['tuition','bus','books','sports','uniform','activity','exam','other'].map(c=>({value:c,label:label(c)}));
+ const categories=['tuition','bus','books','sports','uniform','activity','exam','other'].map(c=>({value:c,label:c==='other'?'Other (library, meals, etc.)':label(c)}));
  async function renderFees(){
   const loading=make('p','Loading fees…',{role:'status'});view.append(loading);
   const referenceStamp=generation,r=await references();loading.remove();
   if(!current(referenceStamp)||r===undefined)return;
-  const items=make('section',null,{'aria-label':'Fee items'}),maps=make('section',null,{'aria-label':'Fee mappings'}),dues=make('section',null,{'aria-label':'Dues'});
+  const items=make('section',null,{'aria-label':'Fee structure'}),maps=make('section',null,{'aria-label':'Assigned fees'}),dues=make('section',null,{'aria-label':'Student balances'});
   /** Read current fee items for either tab, including after an item changes. */
   function readFeeItems(){
    return read(signal=>client.phase1List(tenantId,'fee_items',{schoolId:school.id},{signal}));
   }
-  const fees=viewPanels([{label:'Fee items',nodes:[items],load:()=>loadItems()},{label:'Fee mappings',nodes:[maps],load:()=>loadMaps()},{label:'Dues',nodes:[dues],load:()=>loadDues()}],{label:'Fee views'});
-  view.append(pageHeader({title:'Fees and dues',level:4}),...fees.nodes);
+  const fees=viewPanels([{label:'Fee structure',iconName:'Fees',nodes:[items],load:()=>loadItems()},{label:'Assign fees',iconName:'Classes',nodes:[maps],load:()=>loadMaps()},{label:'Student balances',iconName:'Payments',nodes:[dues],load:()=>loadDues()}],{label:'Fee views'});
+  const guide=make('div',null,{class:'fee-flow-guide','aria-label':'How school fees work'});
+  for(const [number,title,copy]of [
+   ['1','Define the school structure','Create reusable charges such as Tuition, Books, Bus, Library or Activities. This is the catalogue, not a student bill.'],
+   ['2','Assign fees to students','Apply a structure item to a school year, grade, section or one student. The system creates one fixed charge on each eligible student.'],
+   ['3','Track each student separately','Payments can settle one charge or split across several charges. The student keeps an individual paid and outstanding balance at their own pace.']
+  ]){
+   const step=make('div',null,{class:'fee-flow-step'});step.append(make('span',number,{class:'fee-flow-number','aria-hidden':'true'}),make('div',null,{class:'fee-flow-copy'}));step.lastElementChild.append(make('strong',title),make('p',copy));guide.append(step);
+  }
+  view.append(pageHeader({title:'School fees',description:'Define the school fee structure, assign charges to students, and follow every student’s balance and payments.',level:4}),guide,...fees.nodes);
   async function loadItems(){
    if(!can('fee_items.list'))return;
    const data=await readFeeItems();if(!data||!current(referenceStamp))return;
-   items.replaceChildren(make('p','Tuition, bus, books, sports and more.'));
+   items.replaceChildren(make('p','The structure is the reusable list of school charges. Creating an item here does not charge any student.',{class:'note'}));
    if(data.allowed_actions.create){
     const name=make('input',null,{required:true,maxlength:120}),category=choose('Category',categories),cur=make('input',null,{required:true,pattern:'[A-Z]{3}',maxlength:3}),amount=make('input',null,{required:true,inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?'});
     const currencies=[...new Set(data.data.map(item=>item.currency).filter(Boolean))];if(currencies.length===1)cur.value=currencies[0];
@@ -559,7 +567,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const data=await read(signal=>client.phase1List(tenantId,'fee_assignments',{schoolId:school.id},{signal}));if(!data)return;
    const feeItems=data.allowed_actions.create&&can('fee_items.list')?await readFeeItems():null;
    if(!current(referenceStamp))return;
-   maps.replaceChildren(make('p','Fee items applied to students or grades for a school year.'));
+   maps.replaceChildren(make('p','An assignment creates an individual, fixed charge for every placed student in the selected year, grade, section or student target. Existing charges keep their original amount if the structure later changes.',{class:'note'}));
    if(data.allowed_actions.create){
     const active=feeItems?.data.filter(item=>item.status==='active')||[];
     if(!r?.years||!r?.grades||!r?.sections||!r?.students)maps.append(refHelp());
@@ -640,7 +648,9 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   async function loadDues(){
    if(!can('student_charges.list')){status.textContent='Outstanding dues are not available to your role.';return;}
    const charges=await readAllOutstandingCharges();if(!charges)return;
-   dues.replaceChildren(table('Outstanding dues',['Student','Fee','Period','Due','Amount','Paid','Outstanding','State'],charges.map(c=>[c.student_name,c.description,c.period_label,c.due_on,money(c.currency,c.amount),c.paid,c.outstanding,label(c.state)])));
+   const paymentsPath=`/tenants/${tenantId}/workspace/staff/${school.id}?panel=payments`;
+   const openPayments=actionButton({label:'Open Payments and receipts',iconName:'Payments',variant:'secondary',onClick:()=>{history.pushState({},'',paymentsPath);window.dispatchEvent(new PopStateEvent('popstate'));}});
+   dues.replaceChildren(make('p','This is the live, student-level balance. Open Payments to record any partial amount or split one receipt across the student’s open charges.',{class:'note'}),openPayments,table('Student balances',['Student','Fee','Period','Due','Charged','Paid','Outstanding','State'],charges.map(c=>[c.student_name,c.description,c.period_label,c.due_on,money(c.currency,c.amount),money(c.currency,c.paid),money(c.currency,c.outstanding),label(c.state)])));
    if(!charges.length)dues.append(emptyState({title:'No outstanding dues',description:'Outstanding charges will appear here after approved fee mappings are applied.',level:5}));
    status.textContent=feeStatusText(charges);
   }
@@ -1028,15 +1038,20 @@ function withIcon(heading,iconName){
    if(selection!==paymentSelection||!current(referenceStamp))return false;
    if(!s){statementBox.replaceChildren();return false;}
    statementBox.replaceChildren(withIcon(make('h5','Fee statement — '+s.student.display_name),'Fees'));
+   const balanceSummary=make('div',null,{class:'fee-balance-summary'});
    for(const total of s.currency_totals){
-    statementBox.append(make('p',total.currency+' · Total '+total.amount+' · paid '+total.paid+' · outstanding '+total.outstanding));
+    const card=make('div',null,{class:'fee-balance-card'});
+    card.append(make('span',total.currency+' balance',{class:'fee-balance-currency'}),make('strong',money(total.currency,total.outstanding),{class:'fee-balance-outstanding'}));
+    card.append(make('span','Charged '+money(total.currency,total.amount)+' · Paid '+money(total.currency,total.paid),{class:'fee-balance-detail'}));
+    balanceSummary.append(card);
    }
+   if(s.currency_totals.length)statementBox.append(balanceSummary);
    if(!s.currency_totals.length)statementBox.append(make('p','No charges on the current balance.'));
    if(s.charges_truncated)statementBox.append(make('p','Showing the first 500 charges. Balances include all charges.',{class:'note'}));
   const printStatement=iconButton('Print fee statement','Print');printStatement.addEventListener('click',()=>window.print());statementBox.append(printStatement);
    if(s.categories.length)statementBox.append(table('By category',['Category','Currency','Amount','Paid','Outstanding'],s.categories.map(c=>[label(c.category),c.currency,c.amount,c.paid,c.outstanding])));
    const open=s.charges.filter(c=>c.status==='open'&&c.outstanding!=='0.00'),allocations=[];
-   statementBox.append(table('Charges',['Fee','Period','Due','Amount','Paid','Outstanding','State',...(s.allowed_actions.record_payment?['Pay now']:[])],s.charges.map(c=>{
+   statementBox.append(table('Individual charges',['Fee','Period','Due','Amount','Paid','Outstanding','State',...(s.allowed_actions.record_payment?['Amount in next payment']:[])],s.charges.map(c=>{
     const row=[c.description,c.period_label,c.due_on,money(c.currency,c.amount),c.paid,c.outstanding,label(c.state)];
     if(s.allowed_actions.cancel_charge&&c.status==='open'&&c.paid==='0.00'){
      const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to cancel '+c.description});
@@ -1070,6 +1085,7 @@ function withIcon(heading,iconName){
      ref.required=['bank_transfer','cheque','card_terminal'].includes(method.value);
     }
     method.addEventListener('change',updateReference);updateReference();
+    statementBox.append(make('p','Each student can pay at their own pace. Enter a partial amount for one or more charges below; one receipt can be allocated across them. Leave an amount blank when it is not included in this receipt.',{class:'note'}));
     const currencies=[...new Set(open.map(charge=>charge.currency))].sort();
     const paymentCurrency=choose('Currency to fill',currencies.map(code=>({value:code,label:code})),{required:false,value:currencies.length===1?currencies[0]:''});
     const paymentMaximum=10_000_000_000n;

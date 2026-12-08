@@ -4,6 +4,7 @@ import {AuthError} from './store.mjs';
 import {onboard} from '../access/onboarding.mjs';
 import {issuePlatformLocalAccount} from './platform-local-account.mjs';
 import {domainHttp} from '../domain-http.mjs';
+import {requesterAddress} from './request-address.mjs';
 const allowedReturns=new Set(['/','/session','/select-tenant']);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function authHttp({store,provider=null,settings,evidence=null,local=null}){
@@ -22,7 +23,7 @@ export function authHttp({store,provider=null,settings,evidence=null,local=null}
     const returnPath=requestUrl.searchParams.get('returnTo')||'/select-tenant';if(!allowedReturns.has(returnPath))throw new AuthError('VALIDATION_FAILED',422);
     const browser=randomToken(),state=randomToken(),nonce=randomToken(),verifier=randomToken();
     const authorizationUrl=await provider.authorizationUrl({state,nonce,verifier});
-    await store.begin({state,browser,requester:req.socket.remoteAddress||'unknown',verifier,nonce,returnPath});
+    await store.begin({state,browser,requester:requesterAddress(req,settings),verifier,nonce,returnPath});
     res.writeHead(302,{...headers,Location:authorizationUrl,'Set-Cookie':cookie(settings,'login',browser,300)});res.end();return true;
    }
    if(path==='/auth/callback'){
@@ -52,9 +53,9 @@ export function authHttp({store,provider=null,settings,evidence=null,local=null}
     if(req.headers.origin!==settings.webOrigin||req.headers['x-requested-with']!=='MySchool')throw new AuthError('FORBIDDEN',403);
     const key=req.headers['idempotency-key'];if(typeof key!=='string'||!/^[\x21-\x7e]{16,100}$/.test(key))throw new AuthError('VALIDATION_FAILED',422);
     if(req.headers['content-length']&&req.headers['content-length']!=='0'||req.headers['transfer-encoding'])throw new AuthError('VALIDATION_FAILED',422);
-    await store.logout({token,key,correlationId:headers['X-Correlation-ID']});
+    const {oidcSession}=await store.logout({token,key,correlationId:headers['X-Correlation-ID']});
     headers['Set-Cookie']=cookie(settings,'session','',0);
-    const logoutUrl=provider?.logoutUrl();if(logoutUrl){headers['X-Provider-Logout-URL']=logoutUrl;headers['Access-Control-Expose-Headers']='X-Provider-Logout-URL, X-Correlation-ID';}
+    const logoutUrl=oidcSession?provider?.logoutUrl():null;if(logoutUrl){headers['X-Provider-Logout-URL']=logoutUrl;headers['Access-Control-Expose-Headers']='X-Provider-Logout-URL, X-Correlation-ID';}
     send(200,{status:'signed_out'});return true;
    }
    if(req.method!=='GET')throw new AuthError('METHOD_NOT_ALLOWED',405);

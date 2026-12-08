@@ -6,7 +6,7 @@ export class AuthError extends Error {constructor(code,status=401){super(code);t
 export async function transaction(pool,work){const c=await pool.connect();try{await c.query('BEGIN');const value=await work(c);await c.query('COMMIT');return value;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
 export function authStore(pool,settings){
  async function actor(c,token,{revoked=false}={}){
-  const row=(await c.query('SELECT s.id AS session_id,s.user_id,s.auth_level,s.revoked_at,s.logout_key_hash,s.expires_at,(s.expires_at>now()) AS unexpired,s.security_version,u.security_version AS current_security_version,u.status,u.locale FROM app.sessions s JOIN app.users u ON u.id=s.user_id WHERE s.token_hash=$1',[hash(token)])).rows[0];
+  const row=(await c.query('SELECT s.id AS session_id,s.user_id,s.auth_level,s.revoked_at,s.logout_key_hash,s.expires_at,(s.expires_at>now()) AS unexpired,s.security_version,u.security_version AS current_security_version,u.status,u.locale,s.local_password_version FROM app.sessions s JOIN app.users u ON u.id=s.user_id WHERE s.token_hash=$1',[hash(token)])).rows[0];
   if(!row||row.status!=='active'||row.security_version!==row.current_security_version||(!revoked&&(row.revoked_at||!row.unexpired)))throw new AuthError('UNAUTHENTICATED');
   return row;
  }
@@ -63,10 +63,13 @@ export function authStore(pool,settings){
   }),
   logout:({token,key,correlationId})=>transaction(pool,async c=>{
    const who=await actor(c,token,{revoked:true});const digest=hash(who.session_id+'\0'+key);
-   if(who.revoked_at){if(!Buffer.from(who.logout_key_hash||[]).equals(digest))throw new AuthError('UNAUTHENTICATED');return;}
+   // Local sign-in records password proof. OIDC sessions may lack the optional sid claim.
+   const result={oidcSession:who.local_password_version===null};
+   if(who.revoked_at){if(!Buffer.from(who.logout_key_hash||[]).equals(digest))throw new AuthError('UNAUTHENTICATED');return result;}
    const changed=(await c.query('UPDATE app.sessions SET revoked_at=now(),logout_key_hash=$2,updated_at=now(),version=version+1 WHERE id=$1 AND revoked_at IS NULL RETURNING id,version',[who.session_id,digest])).rows[0];
-   if(!changed){const current=await actor(c,token,{revoked:true});if(!Buffer.from(current.logout_key_hash||[]).equals(digest))throw new AuthError('CONFLICT',409);return;}
+   if(!changed){const current=await actor(c,token,{revoked:true});if(!Buffer.from(current.logout_key_hash||[]).equals(digest))throw new AuthError('CONFLICT',409);return result;}
    await appendAudit(c,settings,{userId:who.user_id,action:'identity.logout',resourceId:who.session_id,correlationId,authLevel:who.auth_level,beforeVersion:changed.version-1,afterVersion:changed.version});
+   return result;
   })
  };
 }

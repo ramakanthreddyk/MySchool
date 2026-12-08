@@ -1,4 +1,3 @@
-import {notify} from './ui-feedback.js';
 import {dom as make,formField,pageHeader,emptyState} from './ui.js';
 
 /** Mount the independently policy-pinned staff role workflow. */
@@ -87,7 +86,7 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
    if(action==='grant')await client.grantEmployeeRole(tenantId,school.id,attempt.body,{key:attempt.key,signal:controller.signal});
    else await client.revokeEmployeeRole(tenantId,school.id,attempt.id,attempt.body,{key:attempt.key,etag:attempt.etag,signal:controller.signal});
    if(!current(stamp))return;attempt=null;busy=false;
-   const refreshed=await load();if(current()&&refreshed)notify('School access updated.');
+   const refreshed=await load();if(current()&&refreshed)status.textContent='School access updated.';
   }catch(error){
    if(!current(stamp))return;
    if([401,403,404].includes(error.status)){denied(error);return;}

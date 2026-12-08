@@ -5,7 +5,7 @@ import {spawn} from 'node:child_process';
 import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
-import {seedSetup} from '../helpers/setup-fixture.mjs';
+import {seedSetup,seedSchoolCoreCatalogue} from '../helpers/setup-fixture.mjs';
 import {prepareOnboarding} from '../helpers/onboarding-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 
@@ -15,6 +15,7 @@ test('Platform operator assigns two-school plan limit and school setup blocks th
  const port=await freePort(),origin='http://127.0.0.1:'+port;
  const f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong'],mfaAcrValues:['fixture-mfa']});
  await seedSetup(f);
+ await seedSchoolCoreCatalogue(f);
  await browserSetupPrerequisites(f);
  await prepareOnboarding(f,{reference:'browser-plan-review',subject:'browser-owner-subject'});
  const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
@@ -29,20 +30,16 @@ test('Platform operator assigns two-school plan limit and school setup blocks th
   await page.goto(origin+'/platform/onboarding');
   await page.getByRole('button',{name:'Sign in with your organisation',exact:true}).click();
     await page.locator('#account-link').waitFor({state:'visible'});
-    await page.goto(origin+'/platform/onboarding');
-  await page.getByRole('form',{name:'Reviewed school onboarding'}).waitFor();
+  await page.getByRole('button',{name:'Plans & limits',exact:true}).click();
 
-  const planTable=page.getByRole('table',{name:'Organisation school plans and limits'});
+  const planTable=page.getByRole('table',{name:'Organisation plans and school limits'});
   const tenantRow=planTable.getByRole('row',{name:/Tenant A/i});
-  await tenantRow.getByRole('combobox',{name:/School plan for Tenant A/i}).selectOption({label:'School Core (school-core)'});
+  await tenantRow.getByRole('combobox',{name:'Organisation plan for Tenant A',exact:true}).selectOption({label:'School Core'});
   await tenantRow.getByRole('spinbutton',{name:/School limit for Tenant A/i}).fill('2');
-  await tenantRow.getByRole('button',{name:'Assign plan',exact:true}).click();
-  await page.getByText('School plan assignment saved.',{exact:true}).waitFor();
+  await tenantRow.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByText('Organisation plan saved. Review and activate the organisation.',{exact:true}).waitFor();
 
   await page.goto(origin+'/tenants/'+tenantA+'/admin/schools');
-  if(await page.locator('#tenants button').count())await page.locator('#tenants button').first().click();
-  await page.getByRole('button',{name:'School setup',exact:true}).click();
-  await page.getByRole('button',{name:'Schools',exact:true}).click();
   await page.getByRole('button',{name:'Create school',exact:true}).waitFor();
 
   async function createSchool(name,code){
@@ -55,9 +52,9 @@ test('Platform operator assigns two-school plan limit and school setup blocks th
   }
 
   await createSchool('Plan School A','PLA');
-  await page.getByRole('button',{name:'Edit Plan School A',exact:true}).waitFor();
+  await page.getByRole('button',{name:'View Plan School A',exact:true}).waitFor();
   await createSchool('Plan School B','PLB');
-  await page.getByRole('button',{name:'Edit Plan School B',exact:true}).waitFor();
+  await page.getByRole('button',{name:'View Plan School B',exact:true}).waitFor();
   await createSchool('Plan School C','PLC');
   await page.getByText('The school limit for this organisation has been reached. Ask a platform administrator to review the assigned plan.',{exact:true}).waitFor();
 

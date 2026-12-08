@@ -9,7 +9,30 @@ function view(root,isCurrent,onSessionEnded,onAccessLost){
 export function mountAccountClaim({root,client,tenantId,isCurrent,onSessionEnded}){
  const form=make('form',null,{'aria-label':'Claim an account invitation'}),code=make('input',null,{type:'text',required:'required',minLength:'43',maxLength:'43',autocomplete:'off',spellcheck:'false','aria-label':'Invitation code'}),confirm=make('input',null,{type:'checkbox',required:'required'}),label=make('label','I am submitting this invitation for my signed-in account.'),submit=make('button','Submit ownership claim',{type:'submit'}),status=make('p',null,{role:'status','aria-live':'polite'});label.prepend(confirm);form.append(formField('Invitation code',code),label,make('p','A claim awaits independent identity review. It does not link a guardian account or enable family access.',{class:'note'}),submit,status);root.append(pageHeader({title:'Account invitation',level:4}),form);
  let busy=false,attempt=null;const state=view(root,isCurrent,onSessionEnded,()=>{root.textContent='This invitation is unavailable or has expired. Reopen your organisation before trying again.';});state.setClear(()=>{code.value='';confirm.checked=false;attempt=null;});
- form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!state.current()||!form.reportValidity())return;if(!attempt){if(!/^[A-Za-z0-9_-]{43}$/.test(code.value)){status.textContent='Enter the complete invitation code.';return;}attempt={body:{code:code.value,confirm:true},key:crypto.randomUUID()};}busy=true;code.disabled=confirm.disabled=submit.disabled=true;status.textContent='';try{await client.accountInvitationClaim(tenantId,attempt.body,{key:attempt.key,signal:state.signal});if(!state.current())return;code.value='';confirm.checked=false;attempt=null;notify('Ownership claim submitted.');status.textContent='Ownership claim received for independent review. Account access has not changed.';submit.textContent='Claim submitted';}catch(error){state.failure(error,status);if(state.current()){submit.disabled=false;submit.textContent='Retry the same claim';}}finally{if(state.current())busy=false;}});return state.dispose;
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(busy||!state.current()||!form.reportValidity())return;
+  if(!attempt){
+   if(!/^[A-Za-z0-9_-]{43}$/.test(code.value)){status.textContent='Enter the complete invitation code.';return;}
+   attempt={body:{code:code.value,confirm:true},key:crypto.randomUUID()};
+  }
+  busy=true;code.disabled=confirm.disabled=submit.disabled=true;status.textContent='';
+  try{
+   await client.accountInvitationClaim(tenantId,attempt.body,{key:attempt.key,signal:state.signal});
+   if(!state.current())return;
+   code.value='';confirm.checked=false;attempt=null;notify('Ownership claim submitted.');
+   status.textContent='Ownership claim received for independent review. Account access has not changed.';submit.textContent='Claim submitted';
+  }catch(error){
+   if(!state.current())return;
+   if([400,404,422].includes(error.status)){
+    attempt=null;code.disabled=confirm.disabled=submit.disabled=false;
+    status.textContent='Check the invitation code or ask your school for a new one.';
+    submit.textContent='Submit ownership claim';code.focus();
+   }else{
+    state.failure(error,status);
+    if(state.current()){submit.disabled=false;submit.textContent='Retry the same claim';}
+   }
+  }finally{if(state.current())busy=false;}
+ });return state.dispose;
 }
 export function mountAccountInvitations({root,client,tenantId,guardian,contacts,isCurrent,onSessionEnded,onAccessLost}){
  const form=make('form',null,{'aria-label':'Guardian account invitations'}),select=make('select',null,{'aria-label':'Verified contact'}),reason=make('input',null,{required:'required',maxLength:'1000','aria-label':'Invitation reason'}),create=make('button','Create invitation',{type:'submit'}),refresh=make('button','Refresh invitations',{type:'button'}),list=make('div'),status=make('p',null,{role:'status','aria-live':'polite'}),output=make('textarea',null,{readonly:'readonly','aria-label':'Invitation code',autocomplete:'off',spellcheck:'false'}),retry=make('button','Retry the same request',{type:'button'});output.hidden=retry.hidden=true;

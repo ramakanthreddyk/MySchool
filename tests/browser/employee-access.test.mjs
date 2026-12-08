@@ -29,11 +29,12 @@ test('Reviewed school staff access works at desktop and phone widths over actual
    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
    await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
    await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
-   await page.locator('.school-flow-card').filter({has:page.getByRole('heading',{name:'Fixture school',exact:true})}).getByRole('button',{name:'School tools',exact:true}).click();
+    if(label==='phone')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+    await page.getByRole('button',{name:'School tools',exact:true}).click();
+    await page.getByRole('button',{name:'Fixture school',exact:true}).click();
     await page.getByRole('heading',{name:'School tools: Fixture school'}).waitFor();
     assert.equal(await page.getByRole('region',{name:'School staff access'}).count(),0);
     await page.getByRole('button',{name:'Manage staff',exact:true}).click();
-    await page.getByRole('heading',{name:'Staff management: Fixture school'}).waitFor();
    const root=page.getByRole('region',{name:'School staff access'}).filter({has:page.getByRole('button',{name:'Manage staff access — Fixture school',exact:true})});
    const loading=page.waitForResponse(r=>r.request().method()==='GET'&&r.url()===f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access`);
    await root.getByRole('button',{name:'Manage staff access — Fixture school',exact:true}).click();
@@ -78,7 +79,8 @@ test('Reviewed school staff access works at desktop and phone widths over actual
     await f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenantA,seed.manager.binding]));
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    }
-   await root.getByText('School access changed. Current staff details have been cleared.',{exact:true}).waitFor();
+   if(label==='desktop')await root.getByText(/School access changed\. Current staff details have been cleared/).waitFor();
+   else await root.waitFor({state:'detached'});
    assert.equal(await root.locator('input,select').count(),0);
    assert.equal(await root.getByText('Linked employee fixture',{exact:true}).count(),0);
    assert.deepEqual(errors,[]);await context.close();

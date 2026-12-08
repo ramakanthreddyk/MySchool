@@ -15,7 +15,7 @@ async function freePort(){
  const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
 }
 
-/** Verify no unavailable module navigation or school label survives a fresh context. */
+/** Verify module navigation follows current access while the authorised school remains identifiable. */
 test('Workspace responds to assigned and removed module profiles on desktop and phone',async()=>{
  for(const viewport of [{width:1280,height:900},{width:360,height:800}]){
   const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let browser,web;
@@ -28,17 +28,18 @@ test('Workspace responds to assigned and removed module profiles on desktop and 
    const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
    await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
-   await page.getByText('No schools available yet',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'School setup',exact:true}).count(),0);assert.equal(await page.getByText('Profile-only school',{exact:true}).count(),0);
+   const school=page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Profile-only school',{exact:true});
+   await school.waitFor();
+   if(viewport.width<600)await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   assert.equal(await page.getByRole('button',{name:'School setup',exact:true}).count(),0);
    await browserSetupPrerequisites(f);await page.reload();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
-   await page.getByRole('heading',{name:'Profile-only school',exact:true}).waitFor();
-   const setupButtons=await Promise.all([
-    page.getByRole('button',{name:'School setup',exact:true}).count(),
-    page.getByRole('button',{name:'Open school setup',exact:true}).count()
-   ]);
-   const unavailableSchoolActions=await page.getByText('School actions unavailable',{exact:true}).count();
-   assert.ok(setupButtons.some(count=>count>0)||unavailableSchoolActions>0);
+   await school.waitFor();
+   if(viewport.width<600)await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   await page.getByRole('button',{name:'School setup',exact:true}).waitFor();
    await f.admin(db=>db.query('DELETE FROM app.tenant_access_profiles WHERE tenant_id=$1',[tenantA]));await page.reload();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
-   await page.getByText('No schools available yet',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'School setup',exact:true}).count(),0);assert.equal(await page.getByText('Profile-only school',{exact:true}).count(),0);
+   await school.waitFor();
+   if(viewport.width<600)await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   assert.equal(await page.getByRole('button',{name:'School setup',exact:true}).count(),0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);
   }finally{await browser?.close();if(web){web.kill();if(web.exitCode===null)await new Promise(resolve=>web.once('exit',resolve));}await f.close();}
  }

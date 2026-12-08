@@ -21,7 +21,7 @@ for(const width of [1280,360])test(`Platform signup creates one administrator an
  try{
   const {body}=await prepareOnboarding(f,{reference:`browser-signup-${width}`});
   await seedSchoolCoreCatalogue(f);
-  const orgName=`Browser signup ${width}`,username=`signup.admin.${width}`,temporary=`Temporary-${randomUUID()}`,password=`Changed-${randomUUID()}`;
+  const orgName=`Browser signup ${width}`,username=`signup.admin.${width}`,temporary=`Temporary-${randomUUID()}`,password=`Changed-${randomUUID()}`,operatorPassword=`Operator-${randomUUID()}`;
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
   await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
@@ -31,16 +31,24 @@ for(const width of [1280,360])test(`Platform signup creates one administrator an
   let strong=false;
   await operator.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:strong?'urn:fixture:strong':'urn:fixture:basic',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
   await operator.goto(origin+'/platform/onboarding#create');
+  // An issued operator password is eligible for later confirmation only after first-use replacement.
+  const operatorLogin=operator.getByRole('form',{name:'Username and password sign-in',exact:true});
+  await operatorLogin.getByLabel('Username',{exact:true}).fill(f.login);await operatorLogin.getByLabel('Password',{exact:true}).fill(f.temporary);
+  await operatorLogin.getByRole('button',{name:'Sign in with password',exact:true}).click();
+  const operatorChange=operator.getByRole('form',{name:'Replace temporary password',exact:true});
+  await operatorChange.getByLabel('New password',{exact:true}).fill(operatorPassword);await operatorChange.getByLabel('Confirm new password',{exact:true}).fill(operatorPassword);
+  await operatorChange.getByRole('button',{name:'Save new password',exact:true}).click();
+  await operator.locator('#account-link').click();await operator.getByRole('button',{name:'Sign out',exact:true}).click();await operatorLogin.waitFor();
   await operator.getByRole('button',{name:'Sign in with your organisation',exact:true}).click();
   await operator.locator('#account-link').waitFor({state:'visible'});
-  await operator.goto(origin+'/platform/onboarding#create');
+  assert.equal(operator.url(),origin+'/platform/onboarding#create');
   await operator.getByRole('form',{name:'School onboarding',exact:true}).waitFor();
   await f.admin(db=>db.query('UPDATE app.sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL',[f.user]));
   strong=true;
   await operator.goto(origin+'/platform/onboarding#create');
   await operator.getByRole('button',{name:'Sign in with your organisation',exact:true}).click();
   await operator.locator('#account-link').waitFor({state:'visible'});
-  await operator.goto(origin+'/platform/onboarding#create');
+  assert.equal(operator.url(),origin+'/platform/onboarding#create');
 
   const form=operator.getByRole('form',{name:'School onboarding',exact:true});
   await form.getByLabel('Organisation name',{exact:true}).fill(orgName);
@@ -72,7 +80,7 @@ for(const width of [1280,360])test(`Platform signup creates one administrator an
   await form.getByRole('button',{name:'Create organisation and administrator',exact:true}).click();
   const confirm=operator.getByRole('form',{name:'Confirm Platform Admin access',exact:true});
   await confirm.waitFor();
-  await confirm.getByLabel('Password',{exact:true}).fill(f.temporary);
+  await confirm.getByLabel('Password',{exact:true}).fill(operatorPassword);
   await confirm.getByRole('button',{name:'Confirm and save',exact:true}).click();
   await confirm.waitFor({state:'detached'});
   if(width===1280){

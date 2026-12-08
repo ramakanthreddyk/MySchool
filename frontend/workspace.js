@@ -14,7 +14,7 @@ import {mountSchoolReadiness} from './school-readiness.js';
 import {setupAllowed} from './setup.js';
 import {setupPath,setupRoute} from './setup-routing.js';
 import {workspacePath,workspaceRoute} from './workspace-routing.js';
-import {actionButton,pageHeader,emptyState,icon,roleLabel} from './ui.js';
+import {actionButton,dom,pageHeader,emptyState,icon,roleLabel,viewPanels} from './ui.js';
 
 const schoolSetupTables=['campuses','academic_years','terms','campus_accounting_assignments','students','guardian_links','enrolments','programmes','grades','sections'];
 const schoolIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,12 +117,13 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
      return button;
     };
     /** Build one sidebar link; real buttons keep keyboard order, focus and existing accessible names. */
-    const navButton=({label,path,active=false,iconName})=>{
+    const navButton=({label,hint,path,active=false,iconName})=>{
      const button=document.createElement('button');button.type='button';button.className='workspace-nav-link';
-     button.setAttribute('aria-label',label);button.title=label;
+     button.setAttribute('aria-label',label);button.title=hint?label+': '+hint:label;
      if(active){button.classList.add('is-active');button.setAttribute('aria-current','page');}
      const labelText=document.createElement('span');labelText.className='workspace-nav-label';labelText.textContent=label;
      button.append(icon(iconName||navIcon(label)),labelText);
+     if(hint){const purpose=document.createElement('span');purpose.className='workspace-nav-hint';purpose.textContent=hint;button.append(purpose);}
      button.addEventListener('click',()=>{document.body.classList.remove('sidebar-drawer-open');openRoute(path);});
      return button;
     };
@@ -187,35 +188,35 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
    &&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===dashboardSchool.id)&&b.permission_keys.includes(key));
   /** Deep-link one daily work area; the area itself still enforces its own access. */
   const panelPath=panel=>dashboardSchool?workspacePath(member.tenant_id,{view:'staff',schoolId:dashboardSchool.id,panel}):null;
-  const panelItem=(label,panel,keys,iconName)=>({label,path:panelPath(panel),active:currentPanel===panel,available:!!dashboardSchool&&keys.some(schoolCan),iconName});
+  const panelItem=(label,panel,keys,iconName,hint)=>({label,hint,path:panelPath(panel),active:currentPanel===panel,available:!!dashboardSchool&&keys.some(schoolCan),iconName});
   /** A school-scoped setup list, shown only when the selected school allows listing it. */
-  const setupItem=(label,table,activeTables,iconName,personal=false)=>({label,path:dashboardSchool?setupPath(table,member.tenant_id,{schoolId:dashboardSchool.id}):null,active:currentView==='setup'&&activeTables.includes(setupTarget?.table),available:!!dashboardSchool&&setupAllowed(context,table,'list',{school_id:dashboardSchool.id},personal),iconName});
+  const setupItem=(label,table,activeTables,iconName,personal=false,hint)=>({label,hint,path:dashboardSchool?setupPath(table,member.tenant_id,{schoolId:dashboardSchool.id}):null,active:currentView==='setup'&&activeTables.includes(setupTarget?.table),available:!!dashboardSchool&&setupAllowed(context,table,'list',{school_id:dashboardSchool.id},personal),iconName});
   const groupedTables=['students','grades','sections','programmes','subjects','academic_years','terms','guardians','guardian_links'];
   // Groups follow how a school is run day to day; empty groups are dropped so nothing unavailable appears to work.
   const navGroups=[
-   {label:'Overview',items:[{label:'Dashboard',path:dashboardPath,active:currentView==='dashboard',available:!familyOnly,iconName:'Dashboard'}]},
+   {label:'Overview',items:[{label:'Dashboard',hint:'Today’s activity and quick actions',path:dashboardPath,active:currentView==='dashboard',available:!familyOnly,iconName:'Dashboard'}]},
    {label:'Academics',items:[
-    setupItem('Students','students',['students'],'Students',true),
-    setupItem('Classes & sections','grades',['grades','sections','programmes'],'Classes'),
-    setupItem('Subjects','subjects',['subjects'],'Subjects'),
-    panelItem('Timetable','schedule',['timetable_slots.list','teaching_assignments.list','attendance_sessions.list'],'Timetable'),
-    panelItem('Attendance','attendance',['attendance_sessions.list','attendance_sessions.generate'],'Attendance'),
-    panelItem('Exams & results','assessments',['assessments.list','assessments.enter-results'],'Exams')
+    setupItem('Students','students',['students'],'Students',true,'Roster, records and enrolment'),
+    setupItem('Classes & sections','grades',['grades','sections','programmes'],'Classes',false,'Classes, sections and programmes'),
+    setupItem('Subjects','subjects',['subjects'],'Subjects',false,'Subjects offered by the school'),
+    panelItem('Timetable','schedule',['timetable_slots.list','teaching_assignments.list','attendance_sessions.list'],'Timetable','Teacher lessons and weekly schedule'),
+    panelItem('Attendance','attendance',['attendance_sessions.list','attendance_sessions.generate'],'Attendance','Daily registers and history'),
+    panelItem('Exams & results','assessments',['assessments.list','assessments.enter-results'],'Exams','Assessments, marks and publication')
    ]},
    {label:'People',items:[
-    {label:'Teachers & staff',path:dashboardSchool?workspacePath(member.tenant_id,{view:'users',schoolId:dashboardSchool.id}):null,active:currentView==='users',available:!!dashboardSchool&&canManageStaff(dashboardSchool),iconName:'Staff'},
-    {label:'User access',path:workspacePath(member.tenant_id,{view:'user-access'}),active:currentView==='user-access',available:userAccessAvailable,iconName:'Settings'},
-    {label:'Parents & guardians',path:'/tenants/'+member.tenant_id+'/admin/guardians',active:['guardians','guardian_links'].includes(setupTarget?.table),available:guardiansAllowed,iconName:'Guardians'}
+   {label:'Staff directory',hint:'Logins, roles and school assignments',path:dashboardSchool?workspacePath(member.tenant_id,{view:'users',schoolId:dashboardSchool.id}):null,active:currentView==='users',available:!!dashboardSchool&&canManageStaff(dashboardSchool),iconName:'Staff'},
+    {label:'User access',hint:'Organisation and school account access',path:workspacePath(member.tenant_id,{view:'user-access'}),active:currentView==='user-access',available:userAccessAvailable,iconName:'Settings'},
+    {label:'Parents & guardians',hint:'Guardian records, links and accounts',path:'/tenants/'+member.tenant_id+'/admin/guardians'+(dashboardSchool?'?school='+encodeURIComponent(dashboardSchool.id):''),active:['guardians','guardian_links'].includes(setupTarget?.table),available:guardiansAllowed,iconName:'Guardians'}
    ]},
    {label:'Operations',items:[
-    panelItem('Fees','fees',['fee_items.list','fee_assignments.list','student_charges.list'],'Fees'),
-    panelItem('Payments','payments',['fee_payments.list','fee_payments.record'],'Payments'),
-    panelItem('Reports','analysis',['assessments.list','attendance_sessions.list'],'Analysis'),
-    {label:'School tools',path:dashboardSchool?workspacePath(member.tenant_id,{view:'staff',schoolId:dashboardSchool.id}):'/tenants/'+member.tenant_id+'/workspace/staff',active:currentView==='staff'&&!currentPanel,available:staffAvailable,iconName:'Tools'}
+    panelItem('Fees','fees',['fee_items.list','fee_assignments.list','student_charges.list'],'Fees','Structure, assignments and student balances'),
+    panelItem('Payments','payments',['fee_payments.list','fee_payments.record'],'Payments','Individual payments and receipts'),
+    panelItem('Reports','analysis',['assessments.list','attendance_sessions.list'],'Analysis','Attendance and academic summaries'),
+    {label:'School tools',hint:'Open every available school workflow',path:dashboardSchool?workspacePath(member.tenant_id,{view:'staff',schoolId:dashboardSchool.id}):'/tenants/'+member.tenant_id+'/workspace/staff',active:currentView==='staff'&&!currentPanel,available:staffAvailable,iconName:'Tools'}
    ]},
    {label:'Settings',items:[
-    setupItem('Academic years','academic_years',['academic_years','terms'],'Calendar'),
-    {label:'School setup',path:(dashboardSchool&&schoolSetupPath(context,member.tenant_id,dashboardSchool.id))||'/tenants/'+member.tenant_id+'/admin/schools',active:currentView==='setup'&&!groupedTables.includes(setupTarget?.table),available:setupAllowedHere,iconName:'Settings'}
+    setupItem('Academic years','academic_years',['academic_years','terms'],'Calendar',false,'Years, terms and promotion'),
+    {label:'School setup',hint:'School, campus and organisation settings',path:(dashboardSchool&&schoolSetupPath(context,member.tenant_id,dashboardSchool.id))||'/tenants/'+member.tenant_id+'/admin/schools',active:currentView==='setup'&&!groupedTables.includes(setupTarget?.table),available:setupAllowedHere,iconName:'Settings'}
    ]},
    {label:'Family',items:[{label:'Family',path:`/tenants/${member.tenant_id}/family`,active:currentView==='family',available:familyAvailable,iconName:'Family'}]}
   ].map(group=>({...group,items:group.items.filter(item=>item.available&&item.path)})).filter(group=>group.items.length);
@@ -232,8 +233,12 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
     const school=visibleSchools.find(item=>item.id===contextSelect.value);
     let target;
     if(currentView==='user-access')target=workspacePath(member.tenant_id,{view:'user-access'})+(school?'?school='+encodeURIComponent(school.id):'');
-    else if(['staff','users'].includes(currentView))target=school?workspacePath(member.tenant_id,{view:currentView,schoolId:school.id}):'/tenants/'+member.tenant_id+'/workspace/staff';
-    else if(currentView==='setup')target=school&&setupTarget?.schoolId&&schoolSetupTables.includes(setupTarget.table)?setupPath(setupTarget.table,member.tenant_id,{schoolId:school.id}):'/tenants/'+member.tenant_id+'/admin/schools'+(school?'?school='+encodeURIComponent(school.id):'');
+    else if(['staff','users'].includes(currentView))target=school?workspacePath(member.tenant_id,{view:currentView,schoolId:school.id,panel:currentView==='staff'?currentPanel:null}):'/tenants/'+member.tenant_id+'/workspace/staff';
+    else if(currentView==='setup'){
+     if(['guardians','guardian_links'].includes(setupTarget?.table)){
+      target=setupTarget.table==='guardian_links'&&school?setupPath('guardian_links',member.tenant_id,{schoolId:school.id}):'/tenants/'+member.tenant_id+'/admin/guardians'+(school?'?school='+encodeURIComponent(school.id):'');
+     }else target=school&&setupTarget?.schoolId&&schoolSetupTables.includes(setupTarget.table)?setupPath(setupTarget.table,member.tenant_id,{schoolId:school.id}):'/tenants/'+member.tenant_id+'/admin/schools'+(school?'?school='+encodeURIComponent(school.id):'');
+    }
     else target=workspacePath(member.tenant_id,{view:'dashboard',schoolId:school?.id||null});
     if(target)openRoute(target);
    });schoolContext=contextLabel;
@@ -284,8 +289,8 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   document.body.classList.remove('sidebar-drawer-open');
   main.append(mobileBar);
   // One header pattern for every workspace page: breadcrumb, title and an optional single-line subtitle.
-  const pageTitles={attendance:['Attendance','Take and review daily class registers.'],assessments:['Exams & results','Enter marks, review them and publish results to families.'],schedule:['Timetable','Lessons, teaching assignments and weekly workload.'],fees:['Fees','Fee items, fee mappings and student charges.'],payments:['Payments','Record payments and print statements and receipts.'],analysis:['Reports','Attendance and academic trends for this school.']};
-  const pageTitle=currentView==='user-access'?['User access','']:currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Teachers & staff','Staff logins, school roles and class assignments.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Attendance, published results and school notices for your children.']:['Your schools',''];
+  const pageTitles={attendance:['Attendance','Take and review daily class registers.'],assessments:['Exams & results','Enter marks, review them and publish results to families.'],schedule:['Timetable','Lessons, teaching assignments and weekly workload.'],fees:['Fees','Define the school fee structure, assign charges and follow each Student’s balance.'],payments:['Payments','Record partial payments, print statements and issue receipts.'],analysis:['Reports','Attendance, results and Student activity for this school.']};
+  const pageTitle=currentView==='user-access'?['User access','']:currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Staff directory','Create staff logins, assign roles and manage school access.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Attendance, published results and school notices for your children.']:['Your schools',''];
   if(currentView!=='family'){
    const breadcrumb=document.createElement('nav');breadcrumb.className='workspace-breadcrumbs';breadcrumb.setAttribute('aria-label','Breadcrumb');
    const crumbs=document.createElement('ol');
@@ -349,9 +354,9 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
     // A focused work area (Attendance, Assessments…) opens straight to its task; the readiness and shortcut panel stays on the School tools home.
     const panelTitles={attendance:'Attendance',assessments:'Assessments & results',schedule:'Timetable',fees:'Fees',payments:'Payments and receipts',analysis:'School analysis'};
     const focusedPanel=currentView==='staff'&&Object.hasOwn(panelTitles,currentPanel||'')?currentPanel:null;
-    const schoolTitle=pageHeader({title:currentView==='users'?'Staff management: '+school.name:'School tools: '+school.name,level:3});
+    const schoolTitle=pageHeader({title:currentView==='users'?'People at '+school.name:'School tools: '+school.name,level:3});
     if(!focusedPanel&&currentView!=='users')schoolShell.append(schoolTitle);
-    if(assignedRoles.includes('owner')&&!focusedPanel){
+    if(assignedRoles.includes('owner')&&!focusedPanel&&currentView!=='users'){
      const readinessRoot=document.createElement('section'),readinessStamp=getEpoch();
      readinessRoot.setAttribute('aria-label','School readiness for '+school.name);
      schoolShell.append(readinessRoot);
@@ -382,31 +387,37 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
     if(currentView==='users'?!mayManage:!staffAllowed(school)){
      schoolShell.append(emptyState({title:'School tools unavailable',description:'Your current access does not include staff or school operations tools for this school.',level:4}));
     }
-    if(currentView==='users'&&mayManage){
-      // Generated by GitHub Copilot - Nov-10-2026
-      const note=document.createElement('p');note.className='note';note.textContent='Create a login, assign the Teacher role, then assign a class and subject. Staff access is separate from the login.';schoolShell.append(note);
-    }
     const staffBindings=(context.bindings||[]).filter(b=>b.scope_kind==='organisation'&&b.permission_keys.includes('tenant_memberships.create')&&b.permission_keys.includes('tenant_memberships.view'));
     const staffDenied=(context.scope_denials||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===school.id)&&b.permission_keys.some(k=>['tenant_memberships.create','tenant_memberships.view'].includes(k)));
-    if(currentView==='users'&&management.issue&&staffBindings.length&&!staffDenied){
-     const section=document.createElement('section'),stamp=getEpoch();
-     section.setAttribute('aria-label','Staff logins for '+school.name);
-     schoolShell.append(section);
-     employeeDisposers.push(mountSchoolStaffLogins({root:section,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.'),onAccessLost:()=>accessLost(stamp)}));
-    }
-    if(currentView==='users'&&management.roles&&context.permission_keys.includes('role_bindings.view')){
-     const accessSection=document.createElement('section'),stamp=getEpoch();
-     accessSection.setAttribute('aria-label','School staff access');
-     schoolShell.append(accessSection);
-     employeeDisposers.push(mountEmployeeAccess({root:accessSection,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
-     const directRoleSection=document.createElement('section'),directStamp=getEpoch();
-     directRoleSection.setAttribute('aria-label','Direct school staff roles');
-     schoolShell.append(directRoleSection);
-     employeeDisposers.push(mountEmployeeDirectRole({root:directRoleSection,client,tenantId:member.tenant_id,school,isCurrent:()=>directStamp===getEpoch(),onSessionEnded:()=>sessionEnded(directStamp,'Your session ended.')}));
-     const inviteSection=document.createElement('section');
-     inviteSection.setAttribute('aria-label','School staff invitations');
-     schoolShell.append(inviteSection);
-     employeeDisposers.push(mountEmployeeInvitations({root:inviteSection,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+    if(currentView==='users'&&mayManage){
+     const loginAvailable=management.issue&&staffBindings.length&&!staffDenied,roleAvailable=management.roles&&context.permission_keys.includes('role_bindings.view');
+     const directoryRoot=document.createElement('section'),loginRoot=document.createElement('section'),advancedRoot=document.createElement('section');
+     directoryRoot.setAttribute('aria-label','Staff directory for '+school.name);
+     loginRoot.setAttribute('aria-label','Create or reset staff logins for '+school.name);
+     advancedRoot.setAttribute('aria-label','Advanced staff access for '+school.name);
+     const groups=[];
+     if(roleAvailable)groups.push({label:'Staff & roles',iconName:'Staff',nodes:[directoryRoot],load:()=>{
+      if(directoryRoot.childElementCount||!roleAvailable)return;
+      const stamp=getEpoch();employeeDisposers.push(mountEmployeeDirectRole({root:directoryRoot,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+      const open=directoryRoot.querySelector('button');if(open){open.hidden=true;open.click();}
+     }});
+     if(loginAvailable)groups.push({label:'Add or reset login',iconName:'Add',nodes:[loginRoot],load:()=>{
+      if(loginRoot.childElementCount)return;
+      const stamp=getEpoch();employeeDisposers.push(mountSchoolStaffLogins({root:loginRoot,client,tenantId:member.tenant_id,school,canResetPassword:['mfa','strong'].includes(context.auth_level),isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.'),onAccessLost:()=>accessLost(stamp)}));
+     }});
+     if(roleAvailable)groups.push({label:'Reviewed access & invitations',iconName:'Settings',nodes:[advancedRoot],load:()=>{
+      if(advancedRoot.childElementCount)return;
+      const stamp=getEpoch(),accessRoot=document.createElement('section'),inviteRoot=document.createElement('section');
+      accessRoot.setAttribute('aria-label','Reviewed school staff access');
+      inviteRoot.setAttribute('aria-label','School staff invitations');
+      advancedRoot.append(accessRoot,inviteRoot);
+      employeeDisposers.push(mountEmployeeAccess({root:accessRoot,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+      employeeDisposers.push(mountEmployeeInvitations({root:inviteRoot,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+      for(const open of advancedRoot.querySelectorAll(':scope section > button:first-child')){open.hidden=true;open.click();}
+     }});
+     const tabs=viewPanels(groups,{label:'Staff management views'});
+     schoolShell.append(...tabs.nodes);
+     tabs.open(0);
     }
     const schoolKeys=new Set((context.bindings||[])
      .filter(b=>b.scope_kind==='school'&&b.school_id===school.id||b.scope_kind==='organisation')
@@ -448,17 +459,20 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
     main.append(schoolShell);
    }
    if(!visibleSchools.length)main.append(emptyState({title:familyAvailable?'Your family view is ready':'No schools available yet',level:3,description:familyAvailable?'Open Family to see the information shared with you.':setupAllowedHere?'Start by creating your first school in School setup.':'Ask your school administrator to review your access.',action:familyAvailable?{label:'Open Family',onClick:()=>openRoute(`/tenants/${member.tenant_id}/family`)}:setupAllowedHere?{label:'Open school setup',onClick:()=>openRoute(`/tenants/${member.tenant_id}/admin/schools`)}:undefined}));
-   if(['mfa','strong'].includes(context.auth_level)){
-    const invitationSection=document.createElement('section'),stamp=getEpoch();
+  }
+  if(currentView==='dashboard'||currentView==='family'){
+   const verified=['mfa','strong'].includes(context.auth_level),stamp=getEpoch();
+   if(currentView==='dashboard'&&(verified||!context.bindings?.length)){
+    const invitationSection=document.createElement('section');
     invitationSection.setAttribute('aria-label','Your staff invitations');
     main.append(invitationSection);
-    employeeDisposers.push(mountEmployeeInvitations({root:invitationSection,client,tenantId:member.tenant_id,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
-    const claimSection=document.createElement('section');
-    main.append(claimSection);
+    if(verified)employeeDisposers.push(mountEmployeeInvitations({root:invitationSection,client,tenantId:member.tenant_id,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+    else invitationSection.append(emptyState({title:'Staff invitations',description:'Verify your sign-in to check whether your school has sent you a staff invitation.',level:4,action:{label:'Open account settings',onClick:onOpenAccount}}));
+   }
+   if(verified){
+    const claimDisclosure=dom('details',null,{class:'school-flow-card'}),claimSection=document.createElement('section');
+    claimDisclosure.append(dom('summary','Use an account invitation code'),claimSection);main.append(claimDisclosure);
     disposeClaim=mountAccountClaim({root:claimSection,client,tenantId:member.tenant_id,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')});
-   }else{
-    const invitationSection=document.createElement('section');invitationSection.setAttribute('aria-label','Your staff invitations');
-    invitationSection.append(emptyState({title:'Staff invitations',description:'Verify your sign-in to check whether your school has sent you a staff invitation.',level:4,action:{label:'Open account settings',onClick:onOpenAccount}}));main.append(invitationSection);
    }
   }
 
@@ -473,7 +487,11 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
    try{
     const context=initialContext||await client.accessContext(member.tenant_id);if(current!==getEpoch())return;renderContext(member,context);
     syncSetup(member,context,current);
-   }catch(e){console.error('showContext error:',e);if(current===getEpoch()){clear();document.querySelector('#account').textContent='Organisation access changed or is unavailable. Check your current access.';}}
+   }catch(error){
+    if(current!==getEpoch())return;
+    if(![403,404].includes(error.status))throw error;
+    clear();document.querySelector('#account').textContent='Organisation access changed. Choose an organisation to continue.';
+   }
  }
 
  /** Rerender the current route immediately using the active context snapshot. */
@@ -487,18 +505,19 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
 
  /** Recheck after a background tab returns without discarding unchanged drafts. */
  async function revalidate(){
-  if(!activeContext)return;
+   if(!activeContext)return false;
   const current=activeContext,revision=contextRevision,stamp=getEpoch(),check=++checkRevision;
   root.hidden=true;
   try{
    const fresh=await getClient().accessContext(current.memberId);
-   if(stamp!==getEpoch()||revision!==contextRevision||check!==checkRevision)return;
+    if(stamp!==getEpoch()||revision!==contextRevision||check!==checkRevision)return true;
    if(JSON.stringify(fresh)!==current.snapshot)accessLost(stamp);else releaseCheck();
   }catch(error){
-   if(stamp!==getEpoch()||revision!==contextRevision||check!==checkRevision)return;
+    if(stamp!==getEpoch()||revision!==contextRevision||check!==checkRevision)return true;
    if(error.status===401)sessionEnded(stamp,'Your session ended. Sign in again.');
    else accessLost(stamp);
   }
+   return true;
  }
  return{clear,showContext,revalidate,routeChanged};
 }

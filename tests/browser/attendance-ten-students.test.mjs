@@ -71,7 +71,7 @@ test('Ten synthetic students can be marked, saved and submitted in a class atten
    if(codes[index]==='late')await register.getByLabel('Minutes late for '+name,{exact:true}).fill(index===7?'5':'12');
   }
   await register.getByRole('button',{name:'Save attendance',exact:true}).click();
-  await page.getByRole('region',{name:'Notifications'}).getByText('✅ Attendance saved successfully.',{exact:true}).waitFor();
+  await page.getByRole('region',{name:'Notifications'}).getByText('Attendance saved successfully.',{exact:true}).waitFor();
   await root.getByRole('button',{name:'Submit register',exact:true}).click();
   await page.getByRole('region',{name:'Notifications'}).getByText('Register submitted and locked.',{exact:true}).waitFor();
   const session=(await f.admin(db=>db.query("SELECT id,status FROM app.attendance_sessions WHERE tenant_id=$1 AND section_id=$2 ORDER BY created_at DESC LIMIT 1",[tenantA,demoSection]))).rows[0];
@@ -83,14 +83,14 @@ test('Ten synthetic students can be marked, saved and submitted in a class atten
   await page.getByRole('region',{name:'Notifications'}).evaluate(element=>{element.hidden=true;});
   await root.getByRole('table',{name:'Attendance',exact:true}).screenshot({path:'planning/brain/evidence/attendance-ten-students.png'});
   await root.getByRole('button',{name:'Back to classes',exact:true}).click();
-  const classTable=root.getByRole('table',{name:'Daily attendance by class',exact:true}),classRow=classTable.getByRole('row').filter({hasText:'Demo attendance class'});
+  const classTable=root.getByRole('table',{name:/^Daily attendance by class/}),classRow=classTable.getByRole('row').filter({hasText:'Demo attendance class'});
   await classRow.getByText('Submitted',{exact:true}).waitFor();
-  assert.deepEqual((await classRow.getByRole('cell').allTextContents()).slice(2,7),['5','2','2','1','10']);
+  assert.deepEqual((await classRow.getByRole('cell').allTextContents()).slice(1,6),['5','2','2','1','10']);
   await page.locator('.operations-view').screenshot({path:'planning/brain/evidence/attendance-class-summary-desktop.png'});
   const attendanceDay=root.locator('form.attendance-date input[type="date"]');
   await attendanceDay.fill(new Date(Date.parse(seed.today)-86400000).toISOString().slice(0,10));await attendanceDay.press('Tab');
   await classRow.getByText('Not taken',{exact:true}).waitFor();
-  assert.equal((await classRow.getByRole('cell').allTextContents())[2],'—');
+  assert.equal((await classRow.getByRole('cell').allTextContents())[1],'—');
   await attendanceDay.fill(seed.today);await attendanceDay.press('Tab');await classRow.getByText('Submitted',{exact:true}).waitFor();
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,JSON.stringify(await page.evaluate(()=>({documentWidth:document.documentElement.scrollWidth,width:innerWidth,scrolls:[...document.querySelectorAll('.table-scroll')].map(element=>({width:element.clientWidth,scroll:element.scrollWidth,overflow:getComputedStyle(element).overflow,style:element.getAttribute('style')}))}))));

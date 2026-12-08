@@ -216,6 +216,7 @@ body.workspace-open #account-link .header-account-avatar{flex:0 0 36px;width:36p
 .workspace-school-context select{width:100%;max-width:none;min-width:0;min-height:42px;padding:9px 30px 9px 10px;border:1px solid #ffffff1f;border-radius:7px;background:#ffffff0b;color:#edf3f8;font-size:.82rem;font-weight:650;text-overflow:ellipsis;color-scheme:dark}
 .workspace-shell{display:grid;grid-template-columns:272px minmax(0,1fr);min-height:calc(100vh - var(--workspace-header-height));margin:0;border:0;background:#fff}
 .workspace-sidebar{position:sticky;top:var(--workspace-header-height);align-self:start;display:flex;flex-direction:column;gap:20px;min-width:0;min-height:calc(100vh - var(--workspace-header-height));padding:24px 18px;border-right:0;background:linear-gradient(180deg,#26384d 0%,#1f3043 100%);color:#dfe7f0}
+.workspace-sidebar{height:calc(100vh - var(--workspace-header-height));max-height:calc(100vh - var(--workspace-header-height));overflow-y:auto;scrollbar-width:thin;scrollbar-color:#73869a transparent}
 .workspace-sidebar-head{display:flex;align-items:center;gap:12px;min-width:0;padding:2px 4px 20px;border-bottom:1px solid #ffffff16}
 .workspace-sidebar-mark{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #8da4be40;border-radius:12px;background:#ffffff0d;color:#cbd9e8}
 .workspace-sidebar-mark .ui-icon{width:22px;height:22px;stroke-width:1.8}
