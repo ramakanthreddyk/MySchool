@@ -136,8 +136,12 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   }
   const classesPath=setupPath('grades',tenantId,{schoolId});
   if(classesPath&&setupAllowed(context,'grades','list',{school_id:schoolId}))addAction('Manage classes',classesPath,'Classes');
+  if(hasScopedPermission(context,'fee_items.list',schoolId)||hasScopedPermission(context,'student_charges.list',schoolId))addAction('Review fees',workspacePath(tenantId,{view:'staff',schoolId,panel:'fees'}),'Fees');
+  if(hasScopedPermission(context,'fee_payments.list',schoolId)||hasScopedPermission(context,'fee_payments.record',schoolId))addAction('Record payment',workspacePath(tenantId,{view:'staff',schoolId,panel:'payments'}),'Payments');
   const staffPath=workspacePath(tenantId,{view:'users',schoolId});
-  if(staffPath&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===schoolId)&&b.permission_keys.includes('role_bindings.view')))addAction('Manage teachers',staffPath,'Staff');
+  if(staffPath&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===schoolId)&&['role_bindings.view','tenant_memberships.create'].some(key=>b.permission_keys.includes(key)))){
+    addAction('Manage staff',staffPath,'Staff');
+  }
   if(!links.childElementCount){quickActions.hidden=true;return;}
   quickActions.append(links);
  }

@@ -77,6 +77,7 @@ const setupDescriptions={
  programmes:'A programme groups the classes in one course of study, for example Primary or CBSE.',
  grades:'Create a class once, then add its sections here. A section is the group students join, such as Class 6 A.',
  sections:'A section is one class group for one academic year, such as Class 6 A. Add it from Classes & sections so the grade and programme are already selected.',
+ subjects:'Create the subjects taught by this school. Teaching assignments connect a subject to a Teacher and class after the subject is active.',
  students:'Student records belong to this school. Use Enrolments to place a student in a section and active academic year.',
  guardians:'Guardians are organisation records. Use Guardian links to connect one to a student.',
  guardian_links:'A link records a student’s guardian relationship. New links remain pending until independent verification.',
@@ -918,7 +919,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     const row=element('div',null,{class:'setup-module-row'});
     if(section.label!=='Organisation')row.append(element('h3',section.label,{class:'setup-module-group-label'}));
     const links=element('div',null,{class:'setup-section-links',role:'group','aria-label':section.label+' — '+group.label});
-    const glyphs={schools:'Schools',accounting_entities:'Fees',campuses:'Schools',academic_years:'Timetable',terms:'Timetable',grades:'Classes',programmes:'Classes',sections:'Classes',students:'Students',enrolments:'Enrolments',guardian_links:'Guardians',campus_accounting_assignments:'Fees'};
+    const glyphs={schools:'Schools',accounting_entities:'Fees',campuses:'Schools',academic_years:'Timetable',terms:'Timetable',grades:'Classes',programmes:'Classes',sections:'Classes',subjects:'Subjects',students:'Students',enrolments:'Enrolments',guardian_links:'Guardians',campus_accounting_assignments:'Fees'};
     for(const [table,label]of section.items){
      const link=actionButton({label,iconName:glyphs[table],variant:'quiet',current:schoolId===group.school&&activeTable===table,ariaLabel:group.school?label+' — '+group.label:label,onClick:()=>open(table,group.school)});
      link.classList.add('setup-section-link');link.querySelector('.ui-icon')?.classList.add('setup-section-icon--'+table);links.append(link);

@@ -178,7 +178,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   * Refresh stale data when the window regains focus. Skipped while the user is inside the panel or a
   * write is pending, so a re-render never detaches a control mid-click or wipes a half-filled form.
   */
- function onFocus(){if(!tab||busy||attempt||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement))return;show();}
+ function onFocus(){if(!tab||busy||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement))return;show();}
  back.addEventListener('click',showHub);
  window.addEventListener('focus',onFocus);
 
@@ -710,7 +710,7 @@ function withIcon(heading,iconName){
   const thirtyDaysAgo=new Date(Date.now()-86400000*30).toISOString().slice(0,10);
   from.value=thirtyDaysAgo;
   const filter=make('form',null,{class:'inline','aria-label':'Filter students by class'});
-  filter.append(field('Class / section',section),field('Search',search),field('From',from),field('To',to),submitAction('Show students','Search'));
+  filter.append(field('Class / section',section),field('Search',search),field('Report from',from),field('Report to',to),submitAction('Show students','Search'));
   const paymentViews=viewPanels([{label:'Students',iconName:'Students',nodes:[filter,rosterBox,queueBox,packetBox]},{label:'Statement and reports',iconName:'Fees',nodes:[pick,statementBox,reportBox,receiptBox]},{label:'Recent payments',iconName:'Payments',nodes:[listBox]}],{label:'Payment views'});
   view.append(pageHeader({title:'Payments and receipts',description:'Filter by class first, then open statement, attendance report, progress report, and printable receipts.',level:4}),...(r?.students?[]:[refHelp()]),...paymentViews.nodes);
 

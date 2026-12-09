@@ -40,4 +40,21 @@ const server=http.createServer(async(req,res)=>{
  if(!file){res.writeHead(404);res.end();return;}
  try{const body=await fs.readFile(new URL(file,import.meta.url));res.setHeader('Content-Type',route.endsWith('.js')?'text/javascript':route.endsWith('.css')?'text/css':'text/html');res.end(body);}catch{res.writeHead(500);res.end();}
 });
-server.listen(port(process.env.WEB_PORT,5173),process.env.WEB_HOST||'127.0.0.1',()=>console.log('Web foundation listening; backend URL is runtime configuration.'));
+const listenHost=process.env.WEB_HOST||'127.0.0.1',listenPort=port(process.env.WEB_PORT,5173);
+/**
+ * Treat an already-running copy of this configured frontend as a no-op instead of
+ * crashing with an unhandled EADDRINUSE stack trace. An unrelated port owner still fails.
+ */
+async function handleListenError(error){
+ if(error?.code!=='EADDRINUSE'){console.error('Frontend listener error:',error?.code||'UNKNOWN',error?.message||'Unknown error');process.exitCode=1;return;}
+ const probeHost=['0.0.0.0','::'].includes(listenHost)?'127.0.0.1':listenHost;
+ try{
+  const response=await fetch(`http://${probeHost}:${listenPort}/config.json`,{signal:AbortSignal.timeout(2000)});
+  const current=await response.json();
+  if(response.ok&&current?.backendUrl===backendUrl.replace(/\/$/,'')){console.log(`MySchool frontend is already running at http://${probeHost}:${listenPort}. No second frontend was started.`);return;}
+ }catch{}
+ console.error(`Frontend port ${listenPort} is already used by another process. Stop the MySchool combined runner before starting it again.`);
+ process.exitCode=1;
+}
+server.on('error',handleListenError);
+server.listen(listenPort,listenHost,()=>console.log('Web foundation listening; backend URL is runtime configuration.'));

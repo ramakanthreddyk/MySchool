@@ -21,7 +21,7 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
  function denied(error){
   busy=false;open.disabled=false;data=null;attempt=null;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
-  status.textContent=error.status===409&&error.code==='POLICY_NOT_APPROVED'?'Independent staff-role review has not been configured for this school. Use Direct school staff roles for school-issued logins, or ask a setup owner to approve a reviewed role policy.':[403,404].includes(error.status)?'School access changed. Current staff details have been cleared. Ask an authorised administrator to review your access.':'School access is unavailable. Reload to check your current permissions.';
+  status.textContent=error.status===409&&error.code==='POLICY_NOT_APPROVED'?'Independent staff-role review has not been configured for this school. Use Staff & roles for school-issued logins, or ask a setup owner to approve a reviewed role policy.':[403,404].includes(error.status)?'School access changed. Current staff details have been cleared. Ask an authorised administrator to review your access.':'School access is unavailable. Reload to check your current permissions.';
   reload.hidden=[403,404].includes(error.status)||error.status===409&&error.code==='POLICY_NOT_APPROVED';
  }
  /** Render only members and roles supplied by the active reviewed policy. */

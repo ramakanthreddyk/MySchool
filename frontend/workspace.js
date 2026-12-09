@@ -104,7 +104,10 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   onRoleContext(member,context);
   releaseCheck();activeContext={memberId:member.tenant_id,snapshot:JSON.stringify(context)};activeMember=member;activeContextData=context;++contextRevision;
   const client=getClient();
-  const openRoute=path=>{history.pushState({},'',path);window.dispatchEvent(new PopStateEvent('popstate'));};
+  const openRoute=path=>{
+   history.pushState({activeSchoolId:dashboardSchool?.id||history.state?.activeSchoolId||null},'',path);
+   window.dispatchEvent(new PopStateEvent('popstate'));
+  };
     const quickButton=(label,path,{variant='secondary'}={})=>{
      const button=actionButton({label,onClick:()=>openRoute(path),className:['quick-link','workspace-action',variant==='quiet'?'workspace-action--secondary':''].filter(Boolean).join(' '),variant});
      return button;
@@ -179,7 +182,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
    currentView='family';
    history.replaceState(history.state,'',`/tenants/${member.tenant_id}/family`);
   }
-  const requestedSchool=new URLSearchParams(location.search).get('school')||route?.schoolId||setupTarget?.schoolId;
+  const requestedSchool=new URLSearchParams(location.search).get('school')||route?.schoolId||setupTarget?.schoolId||history.state?.activeSchoolId;
   const dashboardSchool=visibleSchools.find(school=>school.id===requestedSchool)||(visibleSchools.length===1?visibleSchools[0]:null);
   const dashboardPath=workspacePath(member.tenant_id,{view:'dashboard',schoolId:dashboardSchool?.id||null});
   const currentPanel=currentView==='staff'?new URLSearchParams(location.search).get('panel'):null;

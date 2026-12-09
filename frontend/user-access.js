@@ -13,7 +13,7 @@ export function mountUserAccess({root,client,tenantId,schools,allSchools=false,p
  const apply=dom('button','Search',{type:'submit'}),refresh=actionButton({label:'Refresh users',onClick:()=>load()});
  filter.append(formField('Scope',school),formField('Name or role',search),apply,refresh);
  const status=dom('p',null,{role:'status','aria-live':'polite'}),content=dom('div');
- const guidance=platform?'Manage organisation membership here. Organisation Admin sign-in controls are on the Administrators tab.':allSchools?'Manage organisation access for school administrators, staff and parents. Staff role assignments are under Teachers & staff.':'Manage access for staff and parents assigned only to this school. An Organisation Admin handles users with access across schools.';
+ const guidance=platform?'Manage organisation membership here. Organisation Admin sign-in controls are on the Administrators tab.':allSchools?'Manage organisation access for school administrators, staff and parents. Assign school roles from Staff directory and connect guardian accounts from Parents & guardians.':'Manage access for staff and parents assigned only to this school. An Organisation Admin handles users with access across schools; school roles remain in Staff directory.';
  root.replaceChildren(dom('p',guidance,{class:'note'}),filter,status,content);
  let revision=0,offset=0,q='',busy=false;
 
