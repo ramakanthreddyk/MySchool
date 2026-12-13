@@ -33,11 +33,11 @@ test('Reviewed school staff access works at desktop and phone widths over actual
     await page.getByRole('button',{name:'School tools',exact:true}).click();
     await page.getByRole('button',{name:'Fixture school',exact:true}).click();
     await page.getByRole('heading',{name:'School tools: Fixture school'}).waitFor();
-    assert.equal(await page.getByRole('region',{name:'School staff access'}).count(),0);
+    assert.equal(await page.getByRole('region',{name:'Reviewed school staff access'}).count(),0);
     await page.getByRole('button',{name:'Manage staff',exact:true}).click();
-   const root=page.getByRole('region',{name:'School staff access'}).filter({has:page.getByRole('button',{name:'Manage staff access — Fixture school',exact:true})});
+   const root=page.getByRole('region',{name:'Reviewed school staff access',exact:true});
    const loading=page.waitForResponse(r=>r.request().method()==='GET'&&r.url()===f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access`);
-   await root.getByRole('button',{name:'Manage staff access — Fixture school',exact:true}).click();
+   await page.getByRole('tab',{name:'Reviewed access & invitations',exact:true}).click();
    const response=await loading;assert.equal(response.status(),200,await response.text());
    const form=root.getByRole('form',{name:'Assign school role',exact:true});
    await form.getByLabel('Staff account',{exact:true}).selectOption(seed.member);

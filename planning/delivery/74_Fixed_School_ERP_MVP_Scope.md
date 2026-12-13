@@ -18,12 +18,12 @@ Status: **fixed product definition**, adopted 2026-11-06. This document is the s
 | Teacher | Classes, timetable, attendance, exams and marks for assigned classes only |
 | Parent | One login. Sees only linked children: attendance, published marks, reports, fee dues, payments, receipts and notifications |
 
-There is no separate School Admin role. Students are school records and have no login.
+The fixed MVP assigns school administration to Organisation Admin. Students are school records and have no login.
 
 ## Goal 1 — Platform Admin
 
 - Create and manage organisations.
-- Onboard schools under organisations.
+- Prepare organisations for school setup by assigning features, a plan and school capacity.
 - Create Organisation Admin login accounts.
 - Assign plans and enabled modules to organisations.
 - Manage organisation-level permissions and access.
@@ -89,33 +89,9 @@ Each goal is complete only when its steps pass in the test database through the 
 6. **Parent experience:** parent signs in → sees children, attendance and results.
 7. **Fees and communication:** Admin records fees and payments → parent sees dues and notifications.
 
-**Current milestone:** Goal 1 → Goal 2 → school setup (the first part of workflow 1 and 2). Complete and verify it before moving to the next milestone.
+## Implementation evidence
 
-## Current status against this scope
-
-Recorded from existing evidence only. Nothing below is marked complete until the test-database UI verification passes.
-
-| Area | Evidence | Status |
-|---|---|---|
-| Admin sign-in and workspace | Browser evidence on the test account | Partly verified |
-| Organisation Admin school setup | Setup/calendar journeys have passing evidence at recorded revisions | To re-verify under this scope |
-| Staff login creation | Current issuance owner accepts basic assurance; configured Teacher password login succeeded at basic on 2026-11-15 | Login is not MFA-blocked; issuance journey remains separately unverified |
-| Parent login and children | `e2e.parent` signs in; Ananya is hidden by a proof gate after password change | Blocked (proof refresh needed) |
-| Parent results | Published results exist in the test data; the family portal is enabled only by a dev flag | Blocked until the parent check passes |
-| Teacher flows | Attendance and assessment screens exist; teacher end-to-end not verified | Not verified |
-| Fees and notifications for parents | Parent fee view needs a new permission; not built | Not built |
-| Platform Admin onboarding | Plans and activation designs exist; end-to-end not verified | Not verified |
-
-## Known conflicts with this scope (change deliberately, then test)
-
-1. Historical MFA conflict resolved for staff issuance: [school-local-account.mjs](../../backend/access/school-local-account.mjs) accepts basic assurance and migration 0084 permits it. Password reset retains a separate MFA/strong requirement; the configured Teacher's current login succeeded at basic on 2026-11-15.
-2. Admin account issuance requires the owner-template binding in `school_issue_local_account` ([0056](../../database/migrations/0056_school_local_account.sql)). Must allow the Organisation Admin.
-3. Parent-to-student binding requires invitation, claim, and independent reviewer chains (see [account-invitations](../../backend/registry/account-invitations.mjs), [account-owner](../../backend/objects/account-owner.mjs), [guardian-review](../../backend/registry/guardian-review.mjs)). Conflicts with "invitations and independent approval not required".
-4. Password changes bump `security_version`, which silently removes children from the parent portal until proofs are refreshed ([0037](../../database/migrations/0037_guardian_purpose_owner.sql)). Needs an Admin-driven refresh path that keeps audit.
-5. Teacher results and staff roster rendering had static findings, not yet reproduced at runtime.
-6. Development-only switches (`MYSCHOOL_DEV_RELAX_ACCESS`, `MYSCHOOL_DEV_FAMILY_PORTAL`) are test aids only. They must stay off in production and are not acceptance evidence.
-
-Schema changes go in new forward migrations only. Migrations 0001–0066 are preserved.
+[STATUS.md](../../STATUS.md#current) records the latest evidence and [remaining release checks](../../STATUS.md#next). The numbered workflow goals above define what to verify. The deployed application exposes additional controls, including school-scoped administration and assurance requirements for sensitive actions. Use the current role and assurance rules for those actions. Password-only sign-in by itself does not establish that a password reset is available.
 
 ## Acceptance rules
 
@@ -133,4 +109,4 @@ The following are obsolete as sources of scope or status. They remain as histori
 - Product and technical plans: [product/](../product/) and [technical/](../technical/) documents, where they describe scope, phases, or acceptance beyond this list
 - Guides and journeys: [guides/71](../guides/71_Manual_Testing_and_User_Journeys.md), [guides/73](../guides/73_School_Admin_User_Journey_Manual.md)
 - Dated audits and goal reports, including the G01, G01-V, G01-P, G01-T, G01-F, G02, G02-A and G02-B analyses recorded in the session history
-- The earlier "school admin" framing. The role is now Organisation Admin.
+- The earlier "school admin" framing as the primary role for this MVP. The primary role is Organisation Admin.

@@ -42,7 +42,7 @@ module.exports=function({api,catalogue,ui}){
 
  S.Phase1FeeItem=obj({id:uuid,version,school_id:uuid,code:str(32),name:str(120),category:{enum:categories},currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,description:nstr(500),status:{enum:['active','retired']},retired_reason:nstr(500),updated_at:ts,
   allowed_actions:actions(['edit','retire'])},['id','version','school_id','code','name','category','currency','amount','status']);
- S.Phase1FeeItemList=list('Phase1FeeItem',['create']);
+ S.Phase1FeeItemList=obj({...list('Phase1FeeItem',['create']).properties,has_more:flag});
  S.Phase1FeeItemCreateInput=obj({school_id:uuid,code:{type:'string',pattern:'^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$'},name:str(120),category:{enum:categories},currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,description:{type:['string','null'],maxLength:500}},['school_id','code','name','category','currency','amount']);
  S.Phase1FeeItemEditInput=obj({name:str(120),amount:money,description:{type:['string','null'],maxLength:500}},[]);
  S.Phase1ReasonInput=obj({reason:str(1000)});
@@ -50,7 +50,7 @@ module.exports=function({api,catalogue,ui}){
  S.Phase1FeeAssignment=obj({id:uuid,version,school_id:uuid,fee_item_id:uuid,fee_item_name:str(120),category:{enum:categories},academic_year_id:uuid,academic_year_label:str(200),target_kind:{enum:['academic_year','grade','section','student']},
   grade_id:nuuid,grade_name:nstr(200),section_id:nuuid,section_name:nstr(200),student_id:nuuid,student_name:nstr(200),period_label:str(60),due_on:date,currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,status:{enum:['active','cancelled']},cancelled_reason:nstr(500),charge_count:count,charged_total:money,updated_at:ts,
   has_recorded_payments:{type:'boolean'},allowed_actions:actions(['generate','cancel'])},['id','version','school_id','fee_item_id','academic_year_id','target_kind','period_label','due_on','currency','amount','status','has_recorded_payments']);
- S.Phase1FeeAssignmentList=list('Phase1FeeAssignment',['create']);
+ S.Phase1FeeAssignmentList=obj({...list('Phase1FeeAssignment',['create']).properties,has_more:flag});
  S.Phase1FeeAssignmentInput=obj({fee_item_id:uuid,academic_year_id:uuid,target_kind:{enum:['academic_year','grade','section','student']},grade_id:uuid,section_id:uuid,student_id:uuid,period_label:str(60),due_on:date},['fee_item_id','academic_year_id','target_kind','period_label','due_on']);
  S.Phase1FeeAssignmentPreview=obj({fee_item_id:uuid,currency:{type:'string',pattern:'^[A-Z]{3}$'},amount:money,student_count:count,total:dec,students:{type:'array',maxItems:200,items:obj({student_id:uuid,display_name:str(200)})}});
 
@@ -137,7 +137,7 @@ module.exports=function({api,catalogue,ui}){
   ['fee_payments_record','fee_payments','post','fee-payments','record','Phase1PaymentInput','Phase1Payment'],
   ['fee_payments_reverse','fee_payments','post','fee-payments/{id}/commands/reverse','reverse','Phase1ReasonInput','Phase1Payment']
  ];
- const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status','from','to'],fee_items:['schoolId','status','category'],fee_assignments:['schoolId','academicYearId','status'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to','offset','receiptNumber']};
+ const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status','from','to'],fee_items:['schoolId','status','category','offset'],fee_assignments:['schoolId','academicYearId','status','offset'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to','offset','receiptNumber']};
  const querySchema={schoolId:uuid,sectionId:uuid,studentId:uuid,academicYearId:uuid,from:date,to:date,offset:{type:'integer',minimum:0,maximum:9999999},receiptNumber:str(40),status:{type:'string',maxLength:20},category:{enum:categories},outstanding:{enum:['true','false']},cursor:{type:'string',minLength:1,maxLength:1000}};
  // Generic attendance create/edit/lock/cancel stay catalogued but unreleased; Phase 1 replaces the released ones.
  const attendanceScreen=ui.screens.find(s=>s.id==='F06.attendance_sessions');

@@ -26,13 +26,15 @@ test('Feature audit partitions every planned operation and module without claimi
  assert.equal(report.totals.missing_tables,report.totals.target_tables-report.totals.installed_tables);
  assert.equal(report.totals.missing_operations,report.totals.target_operations-report.totals.implemented_operations);
  assert.equal(report.shared_operations.implemented.includes('portal_children'),true);
- assert.equal(report.shared_operations.implemented.includes('portal_attendance'),false);
+ for(const id of ['portal_attendance','portal_results','portal_child_overview'])assert.ok(report.shared_operations.implemented.includes(id));
  for(const table of ['students','guardians','guardian_links','family_students'])assert.ok(report.modules.find(m=>m.id==='F03').installed_tables.includes(table));
  assert.ok(report.modules.find(m=>m.id==='F01').implemented_operations.includes('schools_activate'));
  assert.ok(report.modules.find(m=>m.id==='F04').implemented_operations.includes('academic_years_activate'));
  assert.ok(report.outstanding_tasks.some(t=>t.id==='API.schools_activate'));
  const events=JSON.parse(fs.readFileSync('planning/contracts/events.json')).events;
- for(const m of report.modules)for(const id of m.implemented_operations.filter(id=>/_(create|edit)$/.test(id))){const op=operations.find(o=>o.id===id),action=id.endsWith('_create')?'create':'edit';assert.ok(events.some(e=>e.type===op.module+'.'+op.table+'.'+action+'.v1'),'Missing owner event '+id);}
+ // Subject writes use the audit-only owner in academic setup.
+ const auditOnly=new Set(['subjects_create','subjects_edit']);
+ for(const m of report.modules)for(const id of m.implemented_operations.filter(id=>/_(create|edit)$/.test(id)&&!auditOnly.has(id))){const op=operations.find(o=>o.id===id),action=id.endsWith('_create')?'create':'edit';assert.ok(events.some(e=>e.type===op.module+'.'+op.table+'.'+action+'.v1'),'Missing owner event '+id);}
 });
 test('Activation backlog pins real owner prerequisites and scheduled execution acceptance',()=>{
  const tasks=JSON.parse(fs.readFileSync('planning/contracts/implementation-tasks.json')).tasks;

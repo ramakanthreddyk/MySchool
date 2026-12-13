@@ -31,13 +31,14 @@ test('Calendar APIs implement typed create/edit/list/view, exact retries, versio
   await f.admin(async db=>{assert.equal((await db.query('SELECT count(*)::int AS n FROM app.audit_records')).rows[0].n,6);assert.equal((await db.query('SELECT count(*)::int AS n FROM app.outbox_events')).rows[0].n,6);assert.equal((await db.query('SELECT count(*)::int AS n FROM app.command_requests')).rows[0].n,6);assert.equal((await db.query("SELECT count(*)::int AS n FROM app.audit_records WHERE owner_module='academic-structure'")).rows[0].n,4);});
  }finally{await f.close();}
 });
-test('Calendar policies are independent; scope/role/dual-parent and active/history edits remain guarded',async()=>{
+test('Calendar setup keeps ordinary writes and restricted accounting actions separately guarded',async()=>{
  const f=await fixture();try{
   const seeded=await seedCalendar(f),request=transport(f,(await f.login()).session),body=yearBody(seeded.schools[tenantA]);
-  await f.admin(db=>db.query("UPDATE app.policy_versions SET status='retired' WHERE id=$1",[seeded.policies.academic_years]));assert.equal((await request('academic_years',{method:'POST',body})).status,403);
+  await f.admin(db=>db.query("UPDATE app.policy_versions SET status='retired' WHERE id=$1",[seeded.policies.academic_years]));
+  const ordinary=await request('academic_years',{method:'POST',body});assert.equal(ordinary.status,201);
   await f.admin(db=>db.query("UPDATE app.policy_versions SET status='effective' WHERE id=$1",[seeded.policies.academic_years]));
   assert.equal((await request('academic_years',{method:'POST',body:{...body,school_id:seeded.schools[tenantB]}})).status,404);
-  const year=(await request('academic_years',{method:'POST',body})).data;
+  const year=ordinary.data;
   await f.admin(db=>db.query("UPDATE app.academic_years SET status='active' WHERE id=$1",[year.id]));
   assert.equal((await request('academic_years',{method:'PATCH',id:year.id,version:1,body:{label:'Active change'}})).status,409);
   assert.equal((await request('schools',{method:'PATCH',id:body.school_id,version:1,body:{calendar_timezone:'Europe/Berlin'}})).status,409);
@@ -49,8 +50,8 @@ test('Calendar policies are independent; scope/role/dual-parent and active/histo
   await setupBinding(f,{kind:'entity',entity:seeded.entity,keys:['campus_accounting_assignments.create','campus_accounting_assignments.view']});
   assert.equal((await request('campus_accounting_assignments',{method:'POST',body:{...assignmentBody,effective_from:'2090-01-01'}})).status,403);
   await f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=now() WHERE id=$1',[seeded.academic.binding]));
-  await setupBinding(f,{keys:['academic_years.create','academic_years.view']});
-  assert.equal((await request('academic_years',{method:'POST',body:{...body,label:'Wrong role'}})).status,403);
+   await setupBinding(f,{keys:['academic_years.view']});
+   assert.equal((await request('academic_years',{method:'POST',body:{...body,label:'View-only access'}})).status,403);
   await setupBinding(f,{template:'academic_head',kind:'school',school:body.school_id,keys:['academic_years.list','academic_years.create','academic_years.view']});
   const otherSchool=await f.admin(async db=>(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Hidden school','HIDDEN','draft','en','UTC') RETURNING id",[tenantA])).rows[0].id);
   for(const parent of [otherSchool,crypto.randomUUID()])assert.equal((await request('academic_years',{method:'POST',body:{...body,school_id:parent}})).status,404);

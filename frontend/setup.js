@@ -638,7 +638,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      summary.append(element('strong',total.currency),element('span','Total '+total.amount),element('span','Paid '+total.paid),element('span','Outstanding '+total.outstanding));
      feePanel.append(summary);
     }
-    if(feesData.charges_truncated)feePanel.append(element('p','Showing the first 500 charges. Balances include all charges.',{class:'note'}));
+    if(feesData.charges_truncated)feePanel.append(element('p','Showing up to 500 charges, with outstanding charges prioritised. Balances include all charges.',{class:'note'}));
     feePanel.append(element('p','School-wide fee statement for this student. Academic report filters do not change financial records.'));
     if(feesData.charges?.length){
      feePanel.append(dataTable('Student charges',['Description','Period','Due date','Currency','Amount','Paid','Outstanding','Status'],feesData.charges.map(charge=>[charge.description,charge.period_label||'—',dateLabel(charge.due_on),charge.currency,charge.amount,charge.paid,charge.outstanding,charge.state]),{rowHeader:true}));

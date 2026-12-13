@@ -210758,6 +210758,16 @@
                 "other"
               ]
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999
+            }
           }
         ],
         "responses": {
@@ -211550,6 +211560,16 @@
             "schema": {
               "type": "string",
               "maxLength": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999
             }
           }
         ],
@@ -309405,7 +309425,8 @@
         "additionalProperties": false,
         "required": [
           "data",
-          "allowed_actions"
+          "allowed_actions",
+          "has_more"
         ],
         "properties": {
           "data": {
@@ -309426,6 +309447,9 @@
                 "type": "boolean"
               }
             }
+          },
+          "has_more": {
+            "type": "boolean"
           }
         }
       },
@@ -309699,7 +309723,8 @@
         "additionalProperties": false,
         "required": [
           "data",
-          "allowed_actions"
+          "allowed_actions",
+          "has_more"
         ],
         "properties": {
           "data": {
@@ -309720,6 +309745,9 @@
                 "type": "boolean"
               }
             }
+          },
+          "has_more": {
+            "type": "boolean"
           }
         }
       },

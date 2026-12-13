@@ -427,7 +427,6 @@ body.workspace-open #setup .setup-record-content .ui-record-actions{grid-column:
  .workspace-shell{grid-template-columns:minmax(0,1fr);min-height:0}
  .workspace-sidebar{position:static;grid-column:1;grid-row:1;display:block;min-height:0;padding:12px 16px;border-right:0;border-bottom:1px solid var(--ui-border);background:#f8f7fb;color:#343b47}
  .workspace-sidebar-head,.workspace-sidebar .workspace-nav-title,.workspace-sidebar nav[aria-label='Workspace sections'],.workspace-sidebar .workspace-role-summary{display:none}
- .workspace-sidebar:not(:has(.workspace-school-context)){display:none}
  .workspace-school-context{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:0;border:0;background:transparent;color:#5f6875;font-size:.73rem}
  .workspace-school-context .ui-icon{color:#526b87}
  .workspace-school-context select{min-height:44px;border-color:#d8d5e4;background:#fff;color:#26384d;color-scheme:light;font-size:.82rem}

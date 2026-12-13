@@ -61,7 +61,7 @@ function handleInternalNavigation(event){
  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  const anchor=event.target.closest?.('a[href]');if(!anchor||anchor.target&&anchor.target!=='_self'||anchor.hasAttribute('download'))return;
  const target=new URL(anchor.href,location.href);if(target.origin!==location.origin||target.pathname==='/platform/onboarding'||!supportedReturn(target.pathname))return;
- event.preventDefault();history.pushState({},'',target.pathname+target.search+target.hash);window.dispatchEvent(new PopStateEvent('popstate'));
+ event.preventDefault();if(!workspace.canNavigate())return;history.pushState({},'',target.pathname+target.search+target.hash);window.dispatchEvent(new PopStateEvent('popstate'));
 }
 function clearPendingRoute(){try{sessionStorage.removeItem(returnKey);}catch{}}
 function savePendingRoute(){try{sessionStorage.setItem(returnKey,supportedReturn(location.pathname)?location.pathname+location.search+location.hash:'/select-tenant');}catch{}}
@@ -105,7 +105,7 @@ function renderOrganisationSwitcher(memberships,member){
   const select=dom('select',null,{'aria-label':'Organisation',title:member.tenant_name});
   for(const membership of memberships)select.append(dom('option',membership.tenant_name,{value:membership.tenant_id}));
   select.value=member.tenant_id;
-  select.addEventListener('change',async()=>{const target=memberships.find(membership=>membership.tenant_id===select.value);if(!target)return;selectedTenantId=target.tenant_id;history.pushState({},'',workspacePath(target.tenant_id));const next=++epoch;clearPrivate();await session(next);});
+  select.addEventListener('change',async()=>{const target=memberships.find(membership=>membership.tenant_id===select.value);if(!target)return;if(!workspace.canNavigate()){select.value=member.tenant_id;return;}selectedTenantId=target.tenant_id;history.pushState({},'',workspacePath(target.tenant_id));const next=++epoch;clearPrivate();await session(next);});
   copy.append(select);
  }else copy.append(dom('strong',member.tenant_name,{title:member.tenant_name}));
  field.append(glyph,copy);
@@ -154,7 +154,7 @@ async function session(current=++epoch){
     catch(error){if(error.status===401)throw error;if(error.status!==403)platformUnavailable=true;}
     if(current!==epoch)return null;
    }
-   if(platformReady)disposeOnboarding=mountOnboarding({root:onboardingRoot,client,isCurrent:()=>current===epoch,onRecentAuthRequired:(onConfirmed,onCancelled)=>confirmRecentPlatformAccess(me.password_available?me.username:null,onConfirmed,onCancelled),onSessionEnded:()=>{if(current!==epoch)return;++epoch;clearPrivate();showSignIn();account.textContent='Your session ended. Sign in again.';},onAccessLost:()=>{if(current!==epoch)return;session();}});
+   if(platformReady)disposeOnboarding=mountOnboarding({root:onboardingRoot,client,operatorId:me.user_id,isCurrent:()=>current===epoch,onIdentity:renderAccountIdentity,onRecentAuthRequired:(onConfirmed,onCancelled)=>confirmRecentPlatformAccess(me.password_available?me.username:null,onConfirmed,onCancelled),onSessionEnded:()=>{if(current!==epoch)return;++epoch;clearPrivate();showSignIn();account.textContent='Your session ended. Sign in again.';},onAccessLost:()=>{if(current!==epoch)return;session();}});
    else{
     const heading=pageHeader({title:'Platform administration unavailable',kicker:'PLATFORM ADMIN'}),message=dom('p'),recovery=dom('div',null,{class:'platform-access-message'}),actions=dom('div',null,{class:'platform-actions'});
     message.textContent=platformUnavailable?'The platform service is temporarily unavailable. Your session and organisation data are unchanged.':'This account no longer has Platform Admin access.';
@@ -201,7 +201,7 @@ async function check(forceProbe=true){
 }
 /** Revalidate entry pages that do not have a school workspace to recheck on focus. */
 async function revalidateSession(){
- if(signingOut||logoutKey||!sessionSnapshot||revalidatingEpoch===epoch)return;
+ if(signingOut||logoutKey||disposeOnboarding||!sessionSnapshot||revalidatingEpoch===epoch)return;
  const current=epoch;revalidatingEpoch=current;
  try{
   if(await workspace.revalidate()||current!==epoch)return;

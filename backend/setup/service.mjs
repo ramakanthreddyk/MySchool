@@ -224,6 +224,19 @@ export async function setupRead(c,who,{token,tenant,table,id,query}){
  let state=await authority(c,token,tenant);if(state.who.user_id!==who.user_id)throw new AuthError('UNAUTHENTICATED',401);
  if(id){const row=await get(c,table,tenant,id);if(!row||!can(state,table,'view',resourceFor(tenant,table,row)))throw new AuthError('NOT_FOUND',404);return project(row);}
  const filter=query||setupQuery(table,tenant,new URLSearchParams());
+ if(table==='enrolments'&&filter.schoolId){
+  // Enrolment list authority is school-wide. Check that scope before applying the cursor limit in SQL.
+  const scope={tenant_id:tenant,school_id:filter.schoolId};
+  if(!can(state,table,'list',scope))throw new AuthError('FORBIDDEN',403);
+  const rows=(await c.query(`SELECT to_jsonb(e) AS record FROM app.enrolments e
+   WHERE e.tenant_id=$1 AND e.school_id=$2 AND ($3::uuid IS NULL OR e.id>$3)
+    AND ($4='' OR e.status=$4) AND ($5='' OR position(lower($5) in lower(e.${setupDescriptors.enrolments.searchField}))>0)
+   ORDER BY e.id LIMIT $6`,[tenant,filter.schoolId,filter.after,filter.status,filter.q,filter.limit+1])).rows;
+  state=await authority(c,token,tenant);
+  if(!can(state,table,'list',scope))throw new AuthError('FORBIDDEN',403);
+  const items=rows.slice(0,filter.limit).map(({record})=>record);
+  return{items,next_cursor:rows.length>filter.limit?Buffer.from(JSON.stringify({f:filter.fingerprint,id:items.at(-1).id})).toString('base64url'):null};
+ }
  // Do not fetch forbidden rows into a page and let them consume its limit.
  // Bound the supported foundation to 1000 records; reject rather than truncate.
  const sql=records(table),values=[tenant,filter.after,filter.status,filter.q,filter.schoolId];if(table==='terms')values.push(filter.yearId);

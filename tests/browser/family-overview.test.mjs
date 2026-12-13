@@ -63,6 +63,17 @@ test('Family overview and report use only current linked-child access',async()=>
    await page.getByRole('heading',{name:'Link fixture student',exact:true}).waitFor();
    await page.reload();
    await page.getByRole('heading',{name:'Link fixture student',exact:true}).waitFor();
+   if(viewport.width<600){
+    const opener=page.getByRole('button',{name:'Open navigation',exact:true});
+    await opener.press('Enter');
+    const navigation=page.getByRole('dialog',{name:'Workspace navigation',exact:true});
+    const familyLink=navigation.getByRole('button',{name:'Family',exact:true});
+    await familyLink.waitFor();
+    assert.equal(await familyLink.evaluate(button=>button===document.activeElement),true);
+    await familyLink.press('Escape');
+    await navigation.waitFor({state:'hidden'});
+    assert.equal(await opener.evaluate(button=>button===document.activeElement),true);
+   }
    await page.getByRole('region',{name:'School notices',exact:true}).getByText(noticeTitle,{exact:true}).waitFor();
    const statuses=await page.evaluate(async({base,tenant,student})=>{
     const [children,attendance,results,overview]=await Promise.all([

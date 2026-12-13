@@ -1,14 +1,6 @@
 # School Admin Manual Journey (Story Format)
 
-Last updated: 2026-10-31
-
-This document is a practical end-to-end manual journey for one school admin,
-written as a real user story flow. Use it when you want a smooth walkthrough,
-not a low-level test checklist.
-
-This journey is limited to currently implemented capabilities. It also records
-the timetable/substitute expectations requested by product users and marks what
-still needs implementation.
+Historical walkthrough from 31 October 2026. Use the [manual runbook](71_Manual_Testing_and_User_Journeys.md#myschool-manual-testing-and-user-journeys) and [current status](../../STATUS.md#current) for current controls and verification.
 
 Evaluation basis:
 
@@ -21,27 +13,14 @@ Evaluation basis:
 
 ## 1. Test credentials and first-login behavior
 
-Use only approved synthetic test users on the approved test database.
+Use the matching configured TEST account described in [STATUS.md](../../STATUS.md#test-credentials). A temporary password requires replacement at first sign-in. Diagnose a failed sign-in before changing credentials and use the role-based reset command only when explicitly requested.
 
-- Admin username: `e2e.admin`
-- Staff username example: `e2e.staff` (for delegated role checks)
-- Parent username example: `e2e.parent` (for family projection checks)
-
-Password handling for manual testing:
-
-- If the admin login is expired/unknown, reset it first using the approved
-  setup flow:
-  - `npm run auth:setup -- --user-id ed28f070-2244-4b45-a44a-5f814396b987 --preserve-existing-login`
-- The app intentionally asks for password replacement at first sign-in after a
-  temporary password reset. This is expected behavior.
-- Do not record raw passwords in shared notes, screenshots, or tickets.
-
-## 2. School admin journey (current implemented flow)
+## 2. School admin journey recorded in October 2026
 
 ### Step A: Sign in and land on workspace
 
 1. Open preview URL.
-2. Sign in as `e2e.admin`.
+2. Sign in as the configured Organisation Admin.
 3. If prompted, replace temporary password.
 4. Select organization: `E2E School Org`.
 
@@ -155,7 +134,7 @@ What is not yet implemented as a complete workflow:
 
 Use this when running one concise UAT pass:
 
-1. Login as `e2e.admin` and complete password replacement if prompted.
+1. Sign in as the configured Organisation Admin and complete password replacement if prompted.
 2. Open `E2E School Org` and confirm landing navigation.
 3. Go to `School setup` -> `Students` -> create one student.
 4. Open student record, edit one field, save, reload, verify persistence.

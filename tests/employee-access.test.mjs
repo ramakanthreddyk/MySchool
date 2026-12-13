@@ -24,7 +24,7 @@ test('School role grants and revocation are current, scoped, atomic and replay s
   assert.deepEqual(context.data.members.map(m=>m.label),['Linked employee fixture']);
   assert.equal((await request(base.replace(seed.school,seed.other))).status,404);
   assert.equal((await request(base.replace(tenantA,tenantB))).status,404);
-  const basic=await f.login();assert.equal((await request(base,{cookie:basic.session})).status,404);
+  const basic=await f.login();const ownerContext=await request(base,{cookie:basic.session});assert.equal(ownerContext.status,200);assert.deepEqual(ownerContext.data,context.data);
   assert.equal((await request(base+'/grants',{body:seed.body,headers:{Origin:'https://wrong.example.test'}})).status,403);
   const key=crypto.randomUUID(),created=await request(base+'/grants',{body:seed.body,key});assert.equal(created.status,200,JSON.stringify(created.data));
   assert.deepEqual(Object.keys(created.data).sort(),['id','version']);

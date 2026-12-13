@@ -43,11 +43,17 @@ async function loadItem(c,tenant,itemId,lock=false){const r=(await q(c,'SELECT *
 
 /** List the fee catalogue for one school (tuition, bus, books, sports and other items). */
 export async function feeItemList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','status','category','limit']);
- const school=id(query.get('schoolId')),status=query.has('status')?oneOf(query.get('status'),['active','retired']):null,category=query.has('category')?oneOf(query.get('category'),feeCategories):null,limit=listLimit(query.get('limit')??undefined);
+ const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','status','category','limit','offset']);
+ const school=id(query.get('schoolId')),status=query.has('status')?oneOf(query.get('status'),['active','retired']):null,category=query.has('category')?oneOf(query.get('category'),feeCategories):null,limit=listLimit(query.get('limit')??undefined),offset=feeListOffset(query);
  staff(state,who,tenant,'fee_items','list',school);
- const rows=(await q(c,'SELECT * FROM app.fee_items WHERE tenant_id=$1 AND school_id=$2 AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR category=$4) ORDER BY category,code LIMIT $5',[tenant,school,status,category,limit])).rows;
- return{data:rows.map(itemOut),allowed_actions:{create:may(state,tenant,'fee_items','create',school)}};
+ const rows=(await q(c,'SELECT * FROM app.fee_items WHERE tenant_id=$1 AND school_id=$2 AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR category=$4) ORDER BY category,code LIMIT $5 OFFSET $6',[tenant,school,status,category,limit+1,offset])).rows;
+ return{data:rows.slice(0,limit).map(itemOut),has_more:rows.length>limit,allowed_actions:{create:may(state,tenant,'fee_items','create',school)}};
+}
+/** Use the same bounded offset accepted by the payment history list. */
+function feeListOffset(query){
+ const offset=query.get('offset')??'0';
+ if(!/^\d{1,7}$/.test(offset))fail();
+ return Number(offset);
 }
 /** Read one fee item with its allowed actions. */
 export async function feeItemView(c,who,{token,tenant,id:itemId}){
@@ -144,11 +150,11 @@ async function ensureAssignmentTarget(c,tenant,input,item){
 }
 /** List fee mappings for a school with live charge totals. */
 export async function feeAssignmentList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','academicYearId','status','limit']);
- const school=id(query.get('schoolId')),year=id(query.get('academicYearId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['active','cancelled']):null,limit=listLimit(query.get('limit')??undefined);
+ const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','academicYearId','status','limit','offset']);
+ const school=id(query.get('schoolId')),year=id(query.get('academicYearId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['active','cancelled']):null,limit=listLimit(query.get('limit')??undefined),offset=feeListOffset(query);
  staff(state,who,tenant,'fee_assignments','list',school);
- const rows=(await q(c,ASSIGNMENT_SQL+' WHERE a.tenant_id=$1 AND a.school_id=$2 AND ($3::uuid IS NULL OR a.academic_year_id=$3) AND ($4::text IS NULL OR a.status=$4) ORDER BY a.due_on,a.period_label,a.id LIMIT $5',[tenant,school,year,status,limit])).rows;
- return{data:rows.map(assignmentOut),allowed_actions:{create:may(state,tenant,'fee_assignments','create',school)}};
+ const rows=(await q(c,ASSIGNMENT_SQL+' WHERE a.tenant_id=$1 AND a.school_id=$2 AND ($3::uuid IS NULL OR a.academic_year_id=$3) AND ($4::text IS NULL OR a.status=$4) ORDER BY a.due_on,a.period_label,a.id LIMIT $5 OFFSET $6',[tenant,school,year,status,limit+1,offset])).rows;
+ return{data:rows.slice(0,limit).map(assignmentOut),has_more:rows.length>limit,allowed_actions:{create:may(state,tenant,'fee_assignments','create',school)}};
 }
 /** Read one fee mapping with allowed actions. */
 export async function feeAssignmentView(c,who,{token,tenant,id:assignmentId}){
@@ -278,6 +284,7 @@ export async function feeStatement(c,who,{token,tenant,studentId,settings,correl
  if(!family)staff(state,who,tenant,'student_charges','view',student.school_id);
  const today=await schoolToday(c,tenant,student.school_id);
  const scope=[tenant,studentId,student.school_id];
+ // Reserve the bounded detail rows for payable charges before including settled history.
  const {rows}=await q(c,`WITH ledger AS MATERIALIZED (
   ${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3
  ), summaries AS (
@@ -286,7 +293,7 @@ export async function feeStatement(c,who,{token,tenant,studentId,settings,correl
  )
  SELECT (SELECT coalesce(jsonb_agg(to_jsonb(detail)||jsonb_build_object('amount',detail.amount::text,'paid',detail.paid::text)
   ORDER BY detail.due_on,detail.id),'[]'::jsonb)
-  FROM (SELECT * FROM ledger ORDER BY due_on,id LIMIT 500) detail) AS details,
+  FROM (SELECT * FROM ledger ORDER BY (status='open' AND paid<amount) DESC,due_on,id LIMIT 500) detail) AS details,
   (SELECT coalesce(jsonb_agg(to_jsonb(summary) ORDER BY currency,category),'[]'::jsonb) FROM summaries summary) AS summaries,
   (SELECT count(*)>500 FROM ledger) AS charges_truncated`,scope);
  const charges=rows[0].details.map(row=>chargeOut(row,today));
@@ -319,11 +326,11 @@ async function loadPayment(c,tenant,paymentId,lock=false){
 export async function paymentList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','studentId','from','to','limit','offset','receiptNumber']);
  const school=id(query.get('schoolId')),student=id(query.get('studentId')??undefined,{optional:true}),from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true}),limit=listLimit(query.get('limit')??undefined);
- const offset=query.get('offset')??'0',receiptNumber=text(query.get('receiptNumber')??undefined,40,{optional:true});
- if(from&&to&&from>to||!/^\d{1,7}$/.test(offset))fail();
+ const offset=feeListOffset(query),receiptNumber=text(query.get('receiptNumber')??undefined,40,{optional:true});
+ if(from&&to&&from>to)fail();
  staff(state,who,tenant,'fee_payments','list',school);
  const rows=(await q(c,PAYMENT_SQL+' WHERE p.tenant_id=$1 AND p.school_id=$2 AND ($3::uuid IS NULL OR p.student_id=$3) AND ($4::date IS NULL OR p.received_on>=$4) AND ($5::date IS NULL OR p.received_on<=$5) AND ($6::text IS NULL OR lower(p.receipt_number)=lower($6)) ORDER BY p.received_on DESC,p.receipt_number DESC,p.id DESC LIMIT $7 OFFSET $8',
-  [tenant,school,student,from,to,receiptNumber,limit+1,Number(offset)])).rows;
+  [tenant,school,student,from,to,receiptNumber,limit+1,offset])).rows;
  return{data:rows.slice(0,limit).map(paymentOut),has_more:rows.length>limit,allowed_actions:{record:may(state,tenant,'fee_payments','record',school)}};
 }
 /** Receipt view: the payment with its allocations to charges. */

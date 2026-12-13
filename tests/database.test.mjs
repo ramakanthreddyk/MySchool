@@ -7,7 +7,8 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 const A='10000000-0000-0000-0000-000000000001',B='10000000-0000-0000-0000-000000000002';
 const migrationCount=fs.readdirSync('database/migrations').filter(n=>/^\d{4}_.*\.sql$/.test(n)).length;
-const runtimeTableCount=JSON.parse(fs.readFileSync('planning/contracts/access-runtime.json','utf8')).installed_tables.length;
+const runtime=JSON.parse(fs.readFileSync('planning/contracts/access-runtime.json','utf8'));
+const runtimeTableCount=runtime.installed_tables.length+runtime.additional_runtime_tables.length;
 
 test('Later migrations upgrade the seven-migration database without changing existing records',async()=>{
  const db=new PGlite();try{

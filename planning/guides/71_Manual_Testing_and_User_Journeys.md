@@ -1,60 +1,6 @@
-# Student enrolment to published results MVP (2026-11-30)
-
-Railway runtime `DATABASE_URL` was confirmed as the disposable TEST target before any write. The walkthrough used E2E School One, the configured Organisation Admin and the existing assigned Mathematics Teacher only.
-
-| Step | Result | Browser evidence |
-| --- | --- | --- |
-| School Admin context | PASS | E2E School Org and E2E School One were selected; active `2026-2027` and `Class 6 / Section A` were used. |
-| Student enrolment | PASS | Created `MVP TEST Student 20261130` / `MVP-TEST-20261130-001`; created, approved and applied the non-billable placement. The enrolment remained Active after reload, and the filtered Student roster showed the same Student in `Class 6 / Section A`. |
-| Teacher attendance | PASS | The Teacher saw the same Student in the 30 November 2026 register, marked the class complete with the new Student Present, saved and submitted. After reload, Class 6A showed Submitted, read-only, 25 Present and the same Student Present. |
-| Teacher marks | PASS | Created `MVP TEST Mathematics 20261130`, Class 6A Mathematics, maximum 20. Entered 17 for the new Student and saved. The assessment reloaded with 17.00. The other labelled TEST roster members were marked absent to satisfy the all-roster result prerequisite. |
-| School Admin review and publication | PASS | An initial review correctly returned 409 because the roster was incomplete. After the Teacher completed the remaining TEST results, the Admin marked the exact assessment Reviewed, then Published. A full reload showed Published and the same Student at 17.00 / 20. |
-| Preservation | PASS | Read-only owner confirmation on the same Railway TEST database found 180 active E2E School One timetable slots. No timetable write occurred. |
-
-Fixes applied:
-
-- Enrolment and Student class filters now use explicit `Grade / Section / Academic year` labels instead of ambiguous repeated `A` and `B` values.
-- Assessment review is exposed only when every roster Student has a result, and the UI now states that prerequisite.
-
-Verification: focused Phase 1 assessment regression 2/2 PASS; JavaScript syntax, editor diagnostics and `git diff --check` passed. The separate focused Student browser test was attempted and failed at its existing strict `.record-details` selector (`students.test.mjs:127`); the complete connected browser journey above passed independently.
-
-# School Admin core operations follow-up (2026-11-29)
-
-Configured runtime and owner connections matched and the database marker was TEST. One configured Organisation Admin browser sign-in returned 200.
-
-| Operation | Result | Browser evidence and diagnosis |
-| --- | --- | --- |
-| Parent management | FAIL | Main School button disabled with current-permissions message, without an API request. Main owner lacks guardians.view.personal and guardian_links.view.personal; School Two's organisation owner has both. Main guardian list/view capabilities are active. No approval attempted. |
-| Assessment review/publish | FAIL | Draft assessment detail has no review action. The result was entered by a different user and owner review/publish role permissions exist; assessment review/publish capabilities are absent. No publication attempted. |
-| Fees and payments | FAIL | Main fee items screen has no create action. Owner fee_items.create permission and its capability are absent. No fee or payment created. |
-| Other core operations | NOT TESTED | Staff creation, Student edit/roster, attendance correction, communication and full reports were not retried. |
-| Fixture reliability | PASS | Isolated enrolment fixture reuses existing capability definition; the focused school-operations browser test passed twice, including its conflict assertion. |
-| Preservation | PASS | Read-only counts show 180 active School One slots and 9 E2E School Org payments. No database writes in this follow-up. |
-
-No role or entitlement correction has been implemented. Parent management, results publishing and finance workflows remain incomplete; School Admin is not operational.
-
-# School Admin priority browser check (2026-11-29)
-
-Railway `DATABASE_URL` environment marker: TEST. Existing Organisation Admin session; E2E Main School, with a read of the E2E School Two guardian list.
-
-| Operation | Result | Browser evidence |
-| --- | --- | --- |
-| School setup | PARTIAL | Active year and section; created `ADMINTEST-SCI` (201), edited (200) and reloaded the saved name. Grade and section writes not repeated. |
-| Staff | PARTIAL | Existing Teacher and Mathematics assignment visible; new login/access not attempted. |
-| Student | PARTIAL | Labelled `ADMIN-TEST-20261129` created (201); non-billable enrolment created, approved and applied (201/200/200), Active; class dashboard count 2. Edit and named roster not checked. |
-| Parents | BLOCKED | Main School Parents and guardians button disabled with current-permissions message; no request. School Two guardian list opened; account creation/link not performed. |
-| Timetable | PARTIAL | Existing Monday lesson displayed; Tuesday 09:00 Mathematics lesson persisted. Duplicate Monday POST returned 409; after fix the same attempt displayed conflict guidance and remained one Monday slot. Generation not checked. |
-| Attendance | PARTIAL | Existing Student attendance report showed Present on 27 November; correction not performed. |
-| Exams | BLOCKED | Draft assessment and 17/20 progress report displayed; review action unavailable. Corrected inaccurate prerequisite guidance. No publish performed. |
-| Fees | BLOCKED | Empty fee-items list has no create action; existing Student statement showed 0.00 due. Fee assignment and synthetic payment not performed. |
-| Communication | NOT TESTED | No notice sent. |
-| Reports | PARTIAL | Attendance report and draft assessment progress report opened; zero-balance fee statement opened. Complete totals/financial report not verified. |
-
-The requested everyday Admin acceptance is not complete. The isolated focused browser regression failed in fixture setup with duplicate capability-definition key before reaching its assertion. Syntax and whitespace checks passed. Test writes were the labelled subject and Student/enrolment and the Main School Tuesday slot; no payment or attendance writes. Existing School One simulation and payment counts were not rechecked in this run.
-
 # MySchool manual testing and user journeys
 
-Updated: 2026-11-14. **Manual Tests 1, 2, 4 and 5: PASS. Test 3 (Student Enrolment): FAIL / BLOCKED by test-data prerequisites.** Focused live browser evidence is below. No application code or permission changes were needed.
+Use the role steps below. Each checklist result applies to its recorded date and scope. See [STATUS.md](../../STATUS.md#current) for the latest evidence.
 
 Use [STATUS.md](../../STATUS.md) for current operating instructions and recorded results, and [74 Fixed MVP Scope](../delivery/74_Fixed_School_ERP_MVP_Scope.md) for requirements. This existing guide is the reusable four-role checklist. Code and routes establish where to look, never that a feature works.
 
@@ -69,11 +15,11 @@ Use [STATUS.md](../../STATUS.md) for current operating instructions and recorded
 
 Every row is a checklist item. For a future requested pass, record date, row ID, role, result and short blocker in STATUS.md. Keep the actual testing date separate from this review date. Do not copy old PASS results as a new run.
 
-**Checklist instructions require a testing request. Attendance Test 1 and Exam Publication Test 2 passed; Student Enrolment Test 3 was attempted and blocked before any placement write.** Create, save, submit, publish, reset, suspend and payment actions change persistent data. Use designated synthetic test records when a testing pass is requested. Reuse existing records for read checks. Never repeat an existing payment, notice or timetable creation merely to check that it remains visible.
+**Run this checklist when testing is requested.** The original Student Enrolment Test 3 lacked a suitable fixture. The separate 30 November configured-account walkthrough verified new enrolment through published results. Create, save, submit, publish, reset, suspend and payment actions change persistent data. Use designated synthetic test records when a testing pass is requested. Reuse existing records for read checks. Never repeat an existing payment, notice or timetable creation merely to check that it remains visible.
 
 ## Starting and switching roles
 
-1. Use **http://localhost:5173**. For a requested testing session, the environment owner starts the app with `npm run dev` from the repository root if needed. Backend port is 3000. Reuse an already running app; do not pick spare ports or a separate preview. Startup can apply pending migrations; it was not run for this review.
+1. Use **http://localhost:5173**. For a requested testing session, the environment owner starts the app with `npm run dev` from the repository root if needed. Backend port is 3000. Reuse an already running app; do not pick spare ports or a separate preview. Startup can apply pending migrations to TEST.
 2. Obtain the matching credentials privately from `.env.runtime`. Never copy values into this guide, screenshots or notes.
 3. Sign in, select the assigned organisation if asked, and check the school name before each action. Most existing school examples use **E2E School One**.
 4. Sign out before changing roles. If login fails, record the blocker; do not reset a shared password to continue.
@@ -86,7 +32,7 @@ Every row is a checklist item. For a future requested pass, record date, row ID,
 | Teacher | `TEST_USERNAME_STAFF` / `TEST_PASSWORD_STAFF` | Current assigned classes and subjects, not general administration or finance. The staff account is now a Teacher. |
 | Parent | `TEST_USERNAME_PARENT` / `TEST_PASSWORD_PARENT` | Linked children and permitted published information; no school or financial writes. |
 
-The fixed MVP has no separate School Admin role and no student login. Parent linking and fees have TEST-only limits described below; do not generalise them to all parents or production.
+The fixed MVP uses Organisation Admin for school administration and keeps students as school records. The application also supports a distinct school-scoped Admin role. Earlier TEST-only Parent workarounds appear in the dated evidence. Use ordinary role and relationship checks for new walkthroughs.
 
 ## Finding features in the UI
 
@@ -94,10 +40,10 @@ Use app links and buttons. Do not type or guess record identifiers. Visibility d
 
 | Area | Navigation | Route reference checked in source |
 |---|---|---|
-| Platform | Platform administration → Overview / New organisation / Organisations / Module access / School plans | `/platform/onboarding`; sections use `#overview`, `#create`, `#organisations`, `#modules`, `#plans` |
+| Platform | Platform administration → Overview / Add organisation / Organisations / Features & access / Plans & limits | `/platform/onboarding`; sections use `#overview`, `#create`, `#organisations`, `#modules`, `#plans` |
 | School home | Organisation → school card | `/tenants/{organisation}/workspace?school={school}` |
 | School operations | School tools → select school / Open school operations → work area | `/tenants/{organisation}/workspace/staff/{school}`; panels: `schedule`, `attendance`, `assessments`, `fees`, `payments` |
-| Staff | School tools → Manage staff; Employee credentials for login actions | School operations path followed by `/users` for staff management |
+| Staff | Staff directory → Staff & roles or login actions | School operations path followed by `/users` for staff management |
 | Setup | School setup / Open school setup → permitted record type | Existing setup routes for schools, academic years, programmes, grades, sections, students, guardians, guardian links and enrolments |
 | Family | Family → child → Attendance / Results; fees and notices where permitted | `/tenants/{organisation}/family`; child views under `/children/{child}/attendance` or `/results` |
 
@@ -107,29 +53,29 @@ Fees, receipts and notices also use embedded views, not necessarily separate URL
 
 | ID / what the user can do | Where | Manual steps | Expected result | Current status |
 |---|---|---|---|---|
-| S1 Sign in | Sign-in screen | Sign in as each role; choose organisation if asked; check identity and destination. | Correct permitted workspace opens; Parent can open Family. | **Verified** — recorded role checks on 11–12 November, not a fresh run. |
+| S1 Sign in | Sign-in screen | Sign in as each role; choose organisation if asked; check identity and destination. | Correct permitted workspace opens; Parent can open Family. | **Verified** — configured Platform Admin, Teacher and Parent on 7 December and Organisation Admin on 8 December. |
 | S2 Sign out and clear private views | Account menu → Sign out | Open a private record; sign out; use Back and reload. | Sign-in required; private rows and drafts stay hidden. | **Partial** — normal sign-out recorded; full Back/draft checks across all roles need a pass. |
 | S3 Replace temporary password | Designated temporary account's sign-in | Follow required replacement; sign out; sign in with new password. | Replacement precedes workspace access; new password works. | **Verified** — Teacher and new browser-verification Org Admin. Do not reset a shared account to repeat. |
 | S4 Stay within scope | Navigation and owner-provided restricted test links | Compare menus with role boundary; open supplied out-of-scope link. | No unrelated records or administrative controls disclosed. | **Verified** — specific Teacher, Parent and Org Admin boundaries recorded, not every permission combination. |
 | S5 Use phone, keyboard and validation | Each permitted area | Repeat at phone width; tab through controls; omit required field in designated form. | Clear labels/errors; controls reachable; no private diagnostics. | **Not tested** — current four-role manual coverage missing; historical fixtures are separate. |
-| S6 Change organisation/school | Context selector / school cards | If authorised for multiple contexts, open one, switch and return. | Records match selected context; private drafts do not leak. | **Not tested** — complete current manual switching coverage not recorded. |
+| S6 Change organisation/school | Context selector / school cards | If authorised for multiple contexts, open one, switch and return. | Records match selected context; private drafts do not leak. | **Partial** — 8 December Organisation Admin pass verified school switching from Fees and Payments. Complete cross-role coverage is open. |
 
 ## Platform Admin
 
-Evidence: STATUS **Platform Admin Browser Verification**, 2026-11-12. One new organisation and administrator were exercised; pre-existing organisations were preserved. Future mutation checks need a designated test organisation.
+The 9 December configured-account pass covered all five Platform sections, reload and sign-out. Isolated desktop and phone journeys covered onboarding, activation and rejection recovery. Use a designated TEST organisation for writes.
 
 | ID / what the user can do | Where | Manual steps | Expected result | Current status |
 |---|---|---|---|---|
 | P1 Browse organisations/status | Platform → Organisations | Find designated organisation; open details; refresh. | Correct organisation and status persist. | **Verified**. |
-| P2 Create organisation and Org Admin | Platform → New organisation | Create administrator login; create uniquely named organisation using it; use initial activation action. | Exactly one organisation attached to intended admin. | **Verified** — 12 November browser journey. |
-| P3 Assign enabled modules | Module access | Select approved profile for designated organisation; save; refresh. | Profile persists; corresponding application areas available. | **Verified** for assigning Complete; removal/downgrade not tested. |
-| P4 Assign school plan/limit | School plans | Assign approved plan and limit; save; Org Admin creates up to limit and attempts one extra school. | Assignment persists; excess creation rejected without extra record. | **Verified** for new organisation at limit 1. Original organisation's 3-schools/limit-1 discrepancy remains unresolved. |
+| P2 Create organisation and Org Admin | Platform → Add organisation | Create or select the administrator login and create a uniquely named organisation. Assign features and a plan, then use the overview review action to activate it. | Exactly one organisation attached to intended admin. | **Verified** — 12 November browser journey. |
+| P3 Assign enabled modules | Features & access | Select approved profile for designated organisation; save; refresh. | Profile persists; corresponding application areas available. | **Verified** for assigning Complete; removal/downgrade not tested. |
+| P4 Assign school plan/limit | Plans & limits | Assign approved plan and limit; save; Org Admin creates up to limit and attempts one extra school. | Assignment persists; excess creation rejected without extra record. | **Verified** for new organisation at limit 1. Original organisation's 3-schools/limit-1 discrepancy remains unresolved. |
 | P5 Edit organisation | Organisations → details → Save details | Change designated legal name; save; Refresh details. | Saved legal name persists. | **Verified** for legal name; other fields not tested. |
 | P6 Suspend/reactivate organisation | Organisations → details | Suspend designated organisation; check its Admin session; reactivate and check again. | School access stops during suspension and returns after reactivation. | **Verified**. Permanent disable/closure not tested; ordinary UI path unconfirmed. |
 | P7 Disable/enable Org Admin login | Organisations → administrator controls | Disable designated admin; try sign-in; enable and sign in again. | Existing session ends; disabled login fails; enabled account regains its existing scope. | **Verified**. |
 | P8 Reset Org Admin password | Organisations → Reset password | Reset designated admin; try old password; use new temporary password and replace it privately. | Old password/session invalid; temporary password requires replacement. | **Verified**. |
 | P9 View platform summaries | Platform → Overview | Compare organisation/status/school totals with directory and plan rows. | Totals agree with permitted records. | **Not tested** — summary code exists; current manual reconciliation absent. |
-| P10 Manage organisation permissions | Module access; separate permission editor unconfirmed | Inspect profile controls; look for separately supported permission editing without changing grants. | Only supported controls offered; missing editor recorded. | **Partial** — profiles verified; arbitrary permission editing not established. |
+| P10 Manage organisation permissions | Features & access | Inspect profile controls; look for separately supported permission editing without changing grants. | Only supported controls offered; missing editor recorded. | **Partial** — profiles verified; arbitrary permission editing not established. |
 
 ## Organisation Admin
 
@@ -142,12 +88,12 @@ Evidence: STATUS **Platform Admin Browser Verification**, 2026-11-12. One new or
 | O5 Add Teacher login/role | Employee credentials / Manage staff | Create designated employee login; separately assign eligible school role; Teacher signs in. | First-password replacement; assigned school scope only. | **Partial** — existing Teacher login/role/access recorded; current repeatable Org Admin issuance-to-role manual sequence needs confirmation. |
 | O6 Reset staff passwords; add other employees | Employee credentials → Reset a staff password; Manage staff | Reset designated school-issued account and follow replacement; check nonteacher creation if offered. | Old credentials/session invalid; intended employee scope retained. | **Not tested** — reset form exists; current manual reset and driver/other employee journeys lack evidence. |
 | O7 Register/edit student | School setup → Students → Create student / student detail | Create synthetic student; edit permitted fields; save; search and reload. | Exactly one correct school-scoped student persists. | **Partial** — existing directory verified; current create/edit journey not established in retained STATUS. |
-| O8 Admit/enrol student | Students / Enrolments | Register designated student; choose valid year/section; follow offered lifecycle actions; reload. | Active placement in intended class; student appears in roster. | **Partial** — Test 3 on 12 November FAIL / BLOCKED: both existing students already have active placements, with no draft/approved enrolment. Existing roster reads pass; new approval/activation remain untested. See Test 3 evidence. |
-| O9 Create Parent login | Parents and guardians / Guardians; exact account-create control unconfirmed | Locate supported account creation; in requested pass create designated parent and sign in normally. | Parent login works with no staff access; linking separate. | **Not tested** — existing Parent login does not prove Admin-driven account creation. |
-| O10 Link Parent/children | Parents and guardians → Guardian links | Inspect existing link; in designated pass select parent/child and follow supported confirmation; Parent reopens Family. | Only intended linked children appear; no school-wide access. | **Partial** — two-child visibility recorded 11 November using specifically configured TEST-only confirmation, not a general production flow. |
+| O8 Admit/enrol student | Students / Enrolments | Register designated student; choose valid year/section; follow offered lifecycle actions; reload. | Active placement in intended class; student appears in roster. | **Verified** — the configured-account journey on 30 November created, approved and applied a non-billable enrolment and verified the roster after reload. |
+| O9 Create Parent login | Parents & guardians → Guardian directory → guardian details → Parent login | Create a login for the guardian and selected school. Have the Parent replace the temporary password at first sign-in. | Parent login works with no staff access; linking separate. | **Verified** — see the 24 November connected Student → Parent walkthrough. |
+| O10 Link Parent/children | Parents & guardians → Student links → relationship details | Select the issued Parent login for the same guardian and school, enter a reason, and confirm the relationship. Check Family under the Parent login. | Only intended linked children appear; no school-wide access. | **Verified** — the 24 November connected walkthrough used ordinary Organisation Admin confirmation with legacy TEST switches off. Family access requires confirmation beyond a Pending registry link. |
 | O11 Manage attendance | School tools → Attendance | Select class/date; inspect register; on designated session mark/submit; reload. | Correct roster/status persists; Parent sees linked child's entry. | **Partial** — 12 November Admin read of the same Teacher-submitted register PASS; Admin writes/corrections remain untested. |
 | O12 Create exams/manage marks/publish | School tools → Assessments and results | Create designated exam; enter marks as permitted; follow offered review/publish; reload; Parent checks result. | Valid marks persist; Parent sees published results only. | **Partial** — 12 November Admin review/publish of Teacher-entered marks and Parent visibility PASS. Admin creation, corrections and grade-only variants remain untested. |
-| O13 Set fees/assign charges | School tools → Fees and dues → Fee items / Fee mappings | Inspect existing mapping; in designated pass create/select allowed item, preview mapping, save once. | Intended enrolled students charged correct currency/amount/due date. | **Partial** — Test 4 Section A preview and one distinct-period assignment/charge PASS; wider fee-item create/edit authority not established. |
+| O13 Set fees/assign charges | Fees → Fee structure / Assign fees | Inspect existing mapping; in designated pass create/select allowed item, preview mapping, save once. | Intended enrolled students charged correct currency/amount/due date. | **Partial** — Test 4 Section A preview and one distinct-period assignment/charge PASS; wider fee-item create/edit authority not established. |
 | O14 Record payment/read receipt/dues | Payments and receipts → student → statement | Inspect statement; in designated pass record approved synthetic payment once; open receipt; reload. | One payment reduces dues once; correct receipt. | **Verified** — INR 12,000 assigned / 1,000 paid / 11,000 outstanding, receipt R-00000001. Do not repeat payment. Reversal/refund not included. |
 | O15 Send notice to parents | Student detail → Send notice to parents | Inspect existing notice; in designated pass send unique academic notice; Parent opens School notices. | Intended linked Parent sees exact message once after reload. | **Verified** — existing “E2E School One — Parent portal update”. Bulk announcements, automatic fee reminders and email/SMS not tested. |
 | O16 Read/print/export reports | Payments and receipts → student reports; student profile / Analysis | Select class/dates; open attendance/progress/fee output; try offered print/CSV; compare sources. | Correct scope, dates and totals; no unrelated children. | **Partial** — Test 5 attendance/progress values, print previews and filtered class CSV PASS; other report types remain unverified. |
@@ -161,7 +107,7 @@ Login: `e2e.orgadmin`, organisation E2E School Org, active school E2E School One
 | Feature | UI path | Manual steps | Expected result | Actual result | Status |
 |---|---|---|---|---|---|
 | Workspace overview and school selector | Workspace → Overview; Active school | Sign in; read dashboard; switch All schools and E2E School One. | Dashboard totals for the selected school; school sections appear for a single school. | Dashboard shows 2 students, 1 teacher, 2 classes. With All schools selected, School setup now shows "Select a school to manage its setup." (previously "No setup sections are available with your current access"). Selecting E2E School One shows the sections. Root cause: the Org Admin's organisation-scope bindings grant only `campuses.view` and `schools.activate`, with no `schools.list` or `accounting_entities.list`, so the Organisation group is correctly hidden; school-scoped Terms and Campuses also lack list keys. No permissions changed. | **PASS** (All-schools message fixed; the missing Organisation-level list permission is a product/permission decision, not a defect) |
-| Academic years list, search, view | School setup → Academic years | Open list; search "2027"; View 2027-2028. | Three years listed; search filters; detail shows the year's data. | List shows 2026-2027 (Active), 2027-2028 (Draft), 2025-2026 (Active). Search works. View shows correct dates. Detail "School" field shows "Restricted or unavailable"; console 404 on the detail page. **Fixed 2026-11-14:** the failing request was `GET /api/v1/tenants/{tenant}/schools/{school}` (404), issued from the reference loop in [setup.js](frontend/setup.js) because `academic_years` was not in the context-name branch. The school name is in the Org Admin's access context (E2E School One is listed there), so the detail now reads the name from context. Browser re-check on E2E School One: School shows "E2E School One", no failing requests. No records, permissions or APIs changed. | **PASS** (detail fix verified 2026-11-14) |
+| Academic years list, search, view | School setup → Academic years | Open list; search "2027"; View 2027-2028. | Three years listed; search filters; detail shows the year's data. | List shows 2026-2027 (Active), 2027-2028 (Draft), 2025-2026 (Active). Search works. View shows correct dates. Detail "School" field shows "Restricted or unavailable"; console 404 on the detail page. **Fixed 2026-11-14:** the failing request was `GET /api/v1/tenants/{tenant}/schools/{school}` (404), issued from the reference loop in [setup.js](../../frontend/setup.js) because `academic_years` was not in the context-name branch. The school name is in the Org Admin's access context (E2E School One is listed there), so the detail now reads the name from context. Browser re-check on E2E School One: School shows "E2E School One", no failing requests. No records, permissions or APIs changed. | **PASS** (detail fix verified 2026-11-14) |
 | Academic years status filter | School setup → Academic years → Status | Choose Draft; Search; Clear filters. | Draft shows only 2027-2028; Clear restores all three. | Draft returned 2027-2028 only. Clear filters restored all three rows (verified by screenshot). | **PASS** |
 | Grades, Programmes, Sections lists | School setup → Grades / Programmes / Sections | Open each; search; status filter; View. | Records for E2E School One; filters and View work. | Grade 6, Standard/STD programme, Sections A (Active), B (Draft, B Active) load; search, status filter and View work. | **PASS** (read only) |
 | Students list and create validation | Students → Students; Create student | Open list; open create form; submit with required fields empty; cancel. | Two students listed. Empty required fields blocked; no record saved. | List shows E2E Test Student Two (Prospect) and Ananya (Active). Native "Please fill out this field." shown; cancelled, nothing saved. | **PASS** (create save not tested, by design) |
@@ -188,8 +134,8 @@ Login: `e2e.orgadmin`, organisation E2E School Org, active school E2E School One
 
 #### Fee items Actions investigation (2026-11-14)
 
-- **Finding:** the empty Actions cell was permission-driven, not a UI defect. Edit and retire controls render only when `can('fee_items.edit')` or `can('fee_items.retire')` is true. Migration [0079](database/migrations/0079_e2e_org_admin_phase1_school_tools.sql) grants the Organisation Admin only `fee_items.list` and `fee_items.view`. The backend `feeItemCommand` would also deny edit/retire to this role.
-- **Result:** no supported, authorised action is missing, so the misleading Actions column was removed in [school-operations.js](frontend/school-operations.js). The column is now added only when the role can edit or retire items.
+- **Finding:** the empty Actions cell was permission-driven, not a UI defect. Edit and retire controls render only when `can('fee_items.edit')` or `can('fee_items.retire')` is true. Migration [0079](../../database/migrations/0079_e2e_org_admin_phase1_school_tools.sql) grants the Organisation Admin only `fee_items.list` and `fee_items.view`. The backend `feeItemCommand` would also deny edit/retire to this role.
+- **Result:** no supported, authorised action is missing, so the misleading Actions column was removed in [school-operations.js](../../frontend/school-operations.js). The column is now added only when the role can edit or retire items.
 - **Browser check (E2E School One):** Fees and dues → Fee items shows Code, Name, Category, Amount and Status only, with TUITION-Q1 listed. No Actions column and no Manage control. No data was written.
 - **Not inspected:** the Fee mappings table has a similar Actions column. Left unchanged, as it was out of scope.
 
@@ -358,7 +304,7 @@ Sign-in: `e2e.teacher.mvp01`, role Teacher, E2E School One. No records were crea
 
 ### Smart timetable scheduling engine — Stage 1 (2026-11-14, fixture tests)
 
-Scope: backend rule checks only. No migration, API route, permission, UI or data change. The engine is in [timetable-rules.mjs](backend/academics/timetable-rules.mjs) and is covered by [timetable-rules.test.mjs](tests/timetable-rules.test.mjs) (10 of 10 PASS, `node --test`). No browser run, because nothing user-facing changed.
+Scope: backend rule checks only. No migration, API route, permission, UI or data change. The engine is in [timetable-rules.mjs](../../backend/academics/timetable-rules.mjs) and is covered by [timetable-rules.test.mjs](../../tests/timetable-rules.test.mjs) (10 of 10 PASS, `node --test`). No browser run, because nothing user-facing changed.
 
 **Already enforced by the database** (migration 0067 triggers, unchanged): a teacher or section cannot overlap active slots on the same weekday, including across sections within a school; a slot must reference an active assignment; slots are immutable apart from cancellation; school writes are serialised by a row lock.
 
@@ -393,7 +339,7 @@ Scope: backend rule checks only. No migration, API route, permission, UI or data
 
 ### Scheduling Stage 2 — reliable preview and conflict safety (2026-11-14)
 
-Scope: migration [0102](database/migrations/0102_teacher_timetable_cross_school_lock.sql), a read-only preview route, a create pre-check, and focused tests in [timetable-stage2.test.mjs](tests/timetable-stage2.test.mjs). Existing routes, permissions and existing timetable rows are unchanged.
+Scope: migration [0102](../../database/migrations/0102_teacher_timetable_cross_school_lock.sql), a read-only preview route, a create pre-check, and focused tests in [timetable-stage2.test.mjs](../../tests/timetable-stage2.test.mjs). Existing routes, permissions and existing timetable rows are unchanged.
 
 **Guarantees now in place**
 
@@ -534,7 +480,7 @@ Focused run: `node --test tests/portal-http.test.mjs tests/browser/family-overvi
 
 ### Teacher assessment scope — English-only teacher (2026-11-14)
 
-Reported symptom: teacher `sim.english.a` (English only) saw Mathematics and Science draft assessments. Root cause, confirmed by read-only TEST queries: those drafts are class-level records with `subject_id` NULL. The list filter allowed any NULL-subject record in an assigned section, and `requireTeacherAssignment` treated a NULL subject as a wildcard. Fixed in [assessments.mjs](backend/academics/assessments.mjs) (list filter now matches the subject strictly) and [teacher-access.mjs](backend/academics/teacher-access.mjs) (class-level records are denied to teacher-scoped callers). Organisation Admin is unchanged because the admin bypass returns before the teacher check.
+Reported symptom: teacher `sim.english.a` (English only) saw Mathematics and Science draft assessments. Root cause, confirmed by read-only TEST queries: those drafts are class-level records with `subject_id` NULL. The list filter allowed any NULL-subject record in an assigned section, and `requireTeacherAssignment` treated a NULL subject as a wildcard. Fixed in [assessments.mjs](../../backend/academics/assessments.mjs) (list filter now matches the subject strictly) and [teacher-access.mjs](../../backend/academics/teacher-access.mjs) (class-level records are denied to teacher-scoped callers). Organisation Admin is unchanged because the admin bypass returns before the teacher check.
 
 | Check | Result and evidence |
 |---|---|
@@ -592,7 +538,7 @@ Evidence: STATUS **Complete Parent Linking**, **Finish Fees MVP**, **Complete No
 
 | ID / what the user can do | Where | Manual steps | Expected result | Current status |
 |---|---|---|---|---|
-| F1 See linked children with one login | Family | Sign in once; inspect children; switch between them. | Linked children only; child details remain separate. | **Partial** — Ananya and E2E Test Student Two shown after linking; fresh switching not evidenced. TEST-only linking qualification applies. |
+| F1 See linked children with one login | Family | Sign in once; inspect children; switch between them. | Linked children only; child details remain separate. | **Partial** — normal Admin confirmation and linked-child visibility passed on 24 November. Full two-child switching under that path remains open. |
 | F2 Read attendance | Family → child → Attendance | Open Ananya's history; check known date/status; reload. | Correct child's submitted attendance visible. | **Verified** for Ananya, including new 12 November Present entry and reload; second-child/empty-history manual cases not tested. |
 | F3 Read published marks | Family → child → Results | Open known Teacher MVP Mathematics result; check values; in designated draft scenario compare before/after publication. | Published values correct; drafts and unrelated children hidden. | **Verified** — 12 November Parent draft exclusion and published 90/100, grade A for Ananya verified, including reload; see Test 2 evidence. Grade-only/correction variants remain untested. |
 | F4 Read fees/payments/receipts | Family → child → View fees and payments → View receipt | Open Ananya's statement and receipt R-00000001; reload; compare amounts. | INR 12,000 assigned / 1,000 paid / 11,000 outstanding; INR 1,000 receipt; no financial writes. | **PASS (normal-access isolated API/browser, 15 Nov)** for linked-child statement/receipt, scope, writes and revocation; configured Ananya browser recheck awaits standard local service reload. Earlier Ananya browser PASS was under the retired one-child TEST exception. |
@@ -753,9 +699,9 @@ The [documentation map](../README.md) lists individual references. This review f
 | [Archive](../archive/README.md), dated brain UI/evidence folders | Historical overlap: smoke reports, staff/Teacher quick references, student-profile and attendance checklists. Retain for traceability; don't copy their startup instructions or PASS as current four-role coverage. |
 | [Frontend components](../../frontend/COMPONENTS.md) and frontend route/menu source | Contributor references used to find controls; static presence supports locations only. |
 
-## Documentation gaps and remaining coverage
+## Documentation gaps recorded in the November review
 
-- **Parent onboarding:** missing simple, currently verified Admin-create-account → link → Parent sign-in instructions. Clearly document TEST-only linking and financial access limits.
+- **Parent onboarding:** This original gap was addressed by the 24 November connected walkthrough and checklist rows O9–O10. Configured-account finance acceptance is separate.
 - **Admissions:** Test 3 approval/activation is blocked by current data: both E2E School One students already have active placements, with no draft/approved enrolment. An eligible existing student/test placement is needed before rerun. Registration/enrolment versus public enquiry/application/offer handling still needs a verified beginner sequence.
 - **Academics and staff:** current subject/year/class creation, staff issuance/reset, nonteacher employees and full connected new-school-to-Teacher workflow need manual evidence.
 - **Attendance and exams:** Teacher attendance and Teacher-created exam marks → Admin review/publication → Parent reads passed on 12 November, including draft exclusion. Attendance corrections/absence/empty variants, Admin exam creation, grade-only results and result corrections remain outstanding.
@@ -920,3 +866,59 @@ Admin created one Student `FRESH-STUDENT-01` and created, approved and applied i
 | Reliability and isolation | PARTIAL | Saved timetable, submitted register and published assessment reloaded. At 390px the Parent page had no horizontal overflow. Duplicate-retry behavior and broader current-run isolation were not exercised. School One retained 180 active slots and E2E School Org nine payments. |
 
 The only existing business-record write was publication of the labelled Fresh TEST assessment. The acceptance organisation, membership and plan are isolated TEST records. No automated tests were run in this acceptance turn; `git diff --check` passed. Earlier completed fresh-school Teacher/Student browser evidence remains in the preceding section.
+
+## Dated School Admin browser evidence
+
+### Student enrolment to published results MVP (2026-11-30)
+
+Railway runtime `DATABASE_URL` was confirmed as the disposable TEST target before any write. The walkthrough used E2E School One, the configured Organisation Admin and the existing assigned Mathematics Teacher only.
+
+| Step | Result | Browser evidence |
+| --- | --- | --- |
+| School Admin context | PASS | E2E School Org and E2E School One were selected; active `2026-2027` and `Class 6 / Section A` were used. |
+| Student enrolment | PASS | Created `MVP TEST Student 20261130` / `MVP-TEST-20261130-001`; created, approved and applied the non-billable placement. The enrolment remained Active after reload, and the filtered Student roster showed the same Student in `Class 6 / Section A`. |
+| Teacher attendance | PASS | The Teacher saw the same Student in the 30 November 2026 register, marked the class complete with the new Student Present, saved and submitted. After reload, Class 6A showed Submitted, read-only, 25 Present and the same Student Present. |
+| Teacher marks | PASS | Created `MVP TEST Mathematics 20261130`, Class 6A Mathematics, maximum 20. Entered 17 for the new Student and saved. The assessment reloaded with 17.00. The other labelled TEST roster members were marked absent to satisfy the all-roster result prerequisite. |
+| School Admin review and publication | PASS | An initial review correctly returned 409 because the roster was incomplete. After the Teacher completed the remaining TEST results, the Admin marked the exact assessment Reviewed, then Published. A full reload showed Published and the same Student at 17.00 / 20. |
+| Preservation | PASS | Read-only owner confirmation on the same Railway TEST database found 180 active E2E School One timetable slots. No timetable write occurred. |
+
+Fixes applied:
+
+- Enrolment and Student class filters now use explicit `Grade / Section / Academic year` labels instead of ambiguous repeated `A` and `B` values.
+- Assessment review is exposed only when every roster Student has a result, and the UI now states that prerequisite.
+
+Verification: focused Phase 1 assessment regression 2/2 PASS; JavaScript syntax, editor diagnostics and `git diff --check` passed. The separate focused Student browser test was attempted and failed at its existing strict `.record-details` selector (`students.test.mjs:127`); the complete connected browser journey above passed independently.
+
+### School Admin core operations follow-up (2026-11-29)
+
+Configured runtime and owner connections matched and the database marker was TEST. One configured Organisation Admin browser sign-in returned 200.
+
+| Operation | Result | Browser evidence and diagnosis |
+| --- | --- | --- |
+| Parent management | FAIL | Main School button disabled with current-permissions message, without an API request. Main owner lacks guardians.view.personal and guardian_links.view.personal; School Two's organisation owner has both. Main guardian list/view capabilities are active. No approval attempted. |
+| Assessment review/publish | FAIL | Draft assessment detail has no review action. The result was entered by a different user and owner review/publish role permissions exist; assessment review/publish capabilities are absent. No publication attempted. |
+| Fees and payments | FAIL | Main fee items screen has no create action. Owner fee_items.create permission and its capability are absent. No fee or payment created. |
+| Other core operations | NOT TESTED | Staff creation, Student edit/roster, attendance correction, communication and full reports were not retried. |
+| Fixture reliability | PASS | Isolated enrolment fixture reuses existing capability definition; the focused school-operations browser test passed twice, including its conflict assertion. |
+| Preservation | PASS | Read-only counts show 180 active School One slots and 9 E2E School Org payments. No database writes in this follow-up. |
+
+No role or entitlement correction has been implemented. Parent management, results publishing and finance workflows remain incomplete; School Admin is not operational.
+
+### School Admin priority browser check (2026-11-29)
+
+Railway `DATABASE_URL` environment marker: TEST. Existing Organisation Admin session; E2E Main School, with a read of the E2E School Two guardian list.
+
+| Operation | Result | Browser evidence |
+| --- | --- | --- |
+| School setup | PARTIAL | Active year and section; created `ADMINTEST-SCI` (201), edited (200) and reloaded the saved name. Grade and section writes not repeated. |
+| Staff | PARTIAL | Existing Teacher and Mathematics assignment visible; new login/access not attempted. |
+| Student | PARTIAL | Labelled `ADMIN-TEST-20261129` created (201); non-billable enrolment created, approved and applied (201/200/200), Active; class dashboard count 2. Edit and named roster not checked. |
+| Parents | BLOCKED | Main School Parents and guardians button disabled with current-permissions message; no request. School Two guardian list opened; account creation/link not performed. |
+| Timetable | PARTIAL | Existing Monday lesson displayed; Tuesday 09:00 Mathematics lesson persisted. Duplicate Monday POST returned 409; after fix the same attempt displayed conflict guidance and remained one Monday slot. Generation not checked. |
+| Attendance | PARTIAL | Existing Student attendance report showed Present on 27 November; correction not performed. |
+| Exams | BLOCKED | Draft assessment and 17/20 progress report displayed; review action unavailable. Corrected inaccurate prerequisite guidance. No publish performed. |
+| Fees | BLOCKED | Empty fee-items list has no create action; existing Student statement showed 0.00 due. Fee assignment and synthetic payment not performed. |
+| Communication | NOT TESTED | No notice sent. |
+| Reports | PARTIAL | Attendance report and draft assessment progress report opened; zero-balance fee statement opened. Complete totals/financial report not verified. |
+
+The requested everyday Admin acceptance is not complete. The isolated focused browser regression failed in fixture setup with duplicate capability-definition key before reaching its assertion. Syntax and whitespace checks passed. Test writes were the labelled subject and Student/enrolment and the Main School Tuesday slot; no payment or attendance writes. Existing School One simulation and payment counts were not rechecked in this run.

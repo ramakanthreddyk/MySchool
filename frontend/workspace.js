@@ -65,13 +65,14 @@ export function workspaceSetupAvailable(context,schools,schoolId=null){
 /** Own workspace rendering and dispose mounted private views when access changes. */
 export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnded,onAccessLost,onOpenAccount,isFamilyPortalEnabled=()=>false,onRoleContext=()=>{}}){
  let disposeSetup=null,disposeClaim=null,disposePortal=null,employeeDisposers=[],activeContext=null,activeMember=null,activeContextData=null,contextRevision=0,checkRevision=0;
+ let canLeaveOperations=null,activeLocation=null;
  const phase1Keys=['attendance_sessions.list','assessments.list','teaching_assignments.list','timetable_slots.list','fee_items.list','fee_assignments.list','student_charges.list','fee_payments.list','fee_payments.record'];
  /** One icon per workspace menu label so the desktop and mobile menus stay identical. */
  const navIcon=label=>({Overview:'Dashboard','School setup':'Settings','School tools':'Staff','Assessments & results':'Exams','Parents & guardians':'Guardians'})[label]||label;
 
  /** Release every mounted workspace view and remove its private DOM. */
  function clear(){clearNotifications();onRoleContext(null,null);
-  activeContext=null;activeMember=null;activeContextData=null;++contextRevision;releaseCheck();
+  activeContext=null;activeMember=null;activeContextData=null;canLeaveOperations=null;activeLocation=null;++contextRevision;releaseCheck();
   for(const dispose of employeeDisposers)dispose();employeeDisposers=[];
   disposePortal?.();disposePortal=null;disposeSetup?.();disposeSetup=null;disposeClaim?.();disposeClaim=null;
   setupRoot.hidden=true;setupRoot.replaceChildren();
@@ -79,6 +80,9 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
  }
 
  function releaseCheck(){++checkRevision;root.hidden=false;}
+
+ /** Keep an unresolved school write reachable until its original request can be confirmed. */
+ function canNavigate(){return canLeaveOperations?.()??true;}
 
  /** Ignore stale view callbacks after the active session epoch changes. */
  function sessionEnded(stamp,message){if(stamp===getEpoch())onSessionEnded(message);}
@@ -102,11 +106,13 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
  /** Render views allowed by the member's current access context. */
  function renderContext(member,context){clearNotifications();
   onRoleContext(member,context);
-  releaseCheck();activeContext={memberId:member.tenant_id,snapshot:JSON.stringify(context)};activeMember=member;activeContextData=context;++contextRevision;
+  releaseCheck();activeContext={memberId:member.tenant_id,snapshot:accessSignature(context)};activeMember=member;activeContextData=context;++contextRevision;
   const client=getClient();
-  const openRoute=path=>{
-   history.pushState({activeSchoolId:dashboardSchool?.id||history.state?.activeSchoolId||null},'',path);
+  const openRoute=(path,activeSchoolId=dashboardSchool?.id||history.state?.activeSchoolId||null)=>{
+   if(!canNavigate())return false;
+   history.pushState({activeSchoolId},'',path);
    window.dispatchEvent(new PopStateEvent('popstate'));
+   return true;
   };
     const quickButton=(label,path,{variant='secondary'}={})=>{
      const button=actionButton({label,onClick:()=>openRoute(path),className:['quick-link','workspace-action',variant==='quiet'?'workspace-action--secondary':''].filter(Boolean).join(' '),variant});
@@ -144,7 +150,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   }
   let currentView=family?'family':(route?.view||(setupTarget&&setupTarget.tenantId===member.tenant_id?'setup':'dashboard'));
   document.body.classList.add('workspace-open');
-  for(const dispose of employeeDisposers)dispose();employeeDisposers=[];
+  for(const dispose of employeeDisposers)dispose();employeeDisposers=[];canLeaveOperations=null;
   disposePortal?.();disposePortal=null;disposeClaim?.();disposeClaim=null;root.replaceChildren();
   const shell=document.createElement('div');shell.className='workspace-shell';
   const sidebar=document.createElement('aside');sidebar.className='workspace-sidebar';
@@ -243,7 +249,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
      }else target=school&&setupTarget?.schoolId&&schoolSetupTables.includes(setupTarget.table)?setupPath(setupTarget.table,member.tenant_id,{schoolId:school.id}):'/tenants/'+member.tenant_id+'/admin/schools'+(school?'?school='+encodeURIComponent(school.id):'');
     }
     else target=workspacePath(member.tenant_id,{view:'dashboard',schoolId:school?.id||null});
-    if(target)openRoute(target);
+    if(target&&!openRoute(target,school?.id??null))contextSelect.value=dashboardSchool?.id||'';
    });schoolContext=contextLabel;
   }
   const assignedRoles=[...new Set((context.bindings||[]).map(binding=>binding.role_key).filter(Boolean))];
@@ -430,7 +436,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
      const operationsSection=document.createElement('section'),stamp=getEpoch();
      operationsSection.setAttribute('aria-label','School operations for '+school.name);
      schoolShell.append(operationsSection);
-     employeeDisposers.push(mountSchoolOperations({root:operationsSection,client,tenantId:member.tenant_id,school,permissions:schoolKeys,initialArea:new URLSearchParams(location.search).get('panel'),isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')}));
+     employeeDisposers.push(mountSchoolOperations({root:operationsSection,client,tenantId:member.tenant_id,school,permissions:schoolKeys,initialArea:new URLSearchParams(location.search).get('panel'),openRoute,registerNavigationGuard:guard=>{canLeaveOperations=guard;},isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')}));
     }
     main.append(schoolShell);
     }
@@ -482,6 +488,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   sidebar.id='workspace-sidebar';sidebar.setAttribute('aria-label','Workspace navigation');
   main.querySelector('.workspace-menu-button')?.setAttribute('aria-controls',sidebar.id);
   shell.append(sidebar,scrim,main);root.append(shell);
+  activeLocation={url:location.href,state:history.state};
  }
 
  /** Load access context and mount its corresponding workspace. */
@@ -500,6 +507,10 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
  /** Rerender the current route immediately using the active context snapshot. */
  function routeChanged(){
   if(!activeMember||!activeContextData)return false;
+  if(!canNavigate()){
+   if(activeLocation&&location.href!==activeLocation.url)history.pushState(activeLocation.state,'',activeLocation.url);
+   return true;
+  }
   const current=getEpoch();
   renderContext(activeMember,activeContextData);
   syncSetup(activeMember,activeContextData,current);
@@ -514,13 +525,14 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   try{
    const fresh=await getClient().accessContext(current.memberId);
     if(stamp!==getEpoch()||revision!==contextRevision||check!==checkRevision)return true;
-   if(JSON.stringify(fresh)!==current.snapshot)accessLost(stamp);else releaseCheck();
+   if(accessSignature(fresh)!==current.snapshot)accessLost(stamp);else releaseCheck();
   }catch(error){
     if(stamp!==getEpoch()||revision!==contextRevision||check!==checkRevision)return true;
    if(error.status===401)sessionEnded(stamp,'Your session ended. Sign in again.');
-   else accessLost(stamp);
+   else if([403,404].includes(error.status))accessLost(stamp);
+   else releaseCheck();
   }
    return true;
  }
- return{clear,showContext,revalidate,routeChanged};
+ return{clear,showContext,revalidate,routeChanged,canNavigate};
 }

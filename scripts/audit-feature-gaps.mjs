@@ -8,9 +8,8 @@ const read=name=>JSON.parse(fs.readFileSync(path.join(root,'planning/contracts',
 const delivery={id:'all_24_groups',scope:'Deliver all 24 target groups in dependency order. Phase 1 Essential School ERP (document 60) is the first milestone. Responsive web precedes optional mobile, and provider selection remains deferred. Railway database and local runtime foundations exist; authenticated release and production deployment require separate evidence.'};
 // Explicit runtime inventory, not an inference that planned contracts are executable.
 const identity=['guardian_purpose_context','guardian_access_grants_grant','guardian_access_grants_revoke','portal_children','me','memberships','session_logout','access_context','platform_onboard','schools_activate','academic_years_activate','job_status','job_retry','guardians_guardian_contacts_list','object_upload','object_complete','object_download','object_content_put','object_content_get','guardian_links_verify','guardian_links_evidence_list','guardians_verify-contact','guardian_contacts_evidence_list','guardian_links_activate','guardian_links_restrict','guardian_links_revoke','guardian_account_invitation_create','guardian_account_invitation_list','guardian_account_invitation_revoke','guardian_account_invitation_claim','guardian_account_cases','guardian_account_evidence','guardian_account_bind','guardian_account_bindings','guardian_account_revoke','guardian_account_renew'];
-// Family permissions are currently blocked by profile mapping; do not count
-// these code paths as executable until their independent owner gates are reviewed.
-identity.splice(identity.indexOf('portal_children'),1);
+// These Family reads are available through the current relationship and purpose gates.
+identity.push('portal_attendance','portal_results');
 identity.push('employee_access_context','employee_role_grant','employee_role_revoke');
 identity.push('employee_invitation_list','employee_invitation_issue','employee_invitation_revoke','employee_invitation_accept','employee_invitation_own');
 identity.push('enrolments_approve','enrolments_apply','enrolments_end');
@@ -24,7 +23,6 @@ identity.push('attendance_sessions_list','attendance_sessions_view','attendance_
 function buildFeatureAudit(){
  const schema=read('implementation-schema'),catalogue=read('operations'),ui=read('modules-ui'),runtime=read('access-runtime'),plan=read('implementation-tasks');
  const installed=new Set(runtime.installed_tables),implemented=new Set([...identity,...setupResources.flatMap(t=>['list','view','create','edit'].map(a=>t+'_'+a))]);
- implemented.delete('portal_child_overview'); // Explicitly closed pending projection review.
  const ids=new Set(catalogue.operations.map(o=>o.id));
  for(const id of implemented)if(!ids.has(id))throw Error('Unknown implemented operation '+id);
  for(const name of installed)if(!schema.tables.some(t=>t.name===name))throw Error('Unknown installed table '+name);

@@ -1,6 +1,6 @@
 # Application documentation map
 
-**Authoritative scope:** [74 Fixed School ERP MVP Scope](delivery/74_Fixed_School_ERP_MVP_Scope.md). It supersedes earlier goals, guides and plans, which are obsolete as scope sources.
+Use [74 Fixed School ERP MVP Scope](delivery/74_Fixed_School_ERP_MVP_Scope.md) for product requirements and [STATUS](../STATUS.md#current) for current verification and release limits.
 
 Start at [STATUS](../STATUS.md) for current state, database truth, credentials location and next work. [README](../README.md) is the short setup guide; [AGENTS](../AGENTS.md) holds contributor rules. This map separates useful application references from dated reviews and obsolete UI notes.
 
@@ -11,7 +11,8 @@ Start at [STATUS](../STATUS.md) for current state, database truth, credentials l
 | Current work, known risks and verification limits | [STATUS](../STATUS.md) |
 | Install and start the application | [README](../README.md) |
 | Contributor and database rules | [AGENTS](../AGENTS.md) |
-| Walk through the application | [Manual runbook](guides/71_Manual_Testing_and_User_Journeys.md), [school-admin journey](guides/73_School_Admin_User_Journey_Manual.md) |
+| Walk through the application | [Manual runbook](guides/71_Manual_Testing_and_User_Journeys.md#myschool-manual-testing-and-user-journeys) |
+| Prepare release and recovery evidence | [Verification and release](../README.md#verification-and-release), [production operating model](product/13_Production_Operating_Model.md) |
 | Reuse UI components and theme | [UI conventions](../frontend/COMPONENTS.md) |
 | Catalogue inventory and missing operations | [Feature inventory](brain/FEATURE_GAPS.md), [machine-readable inventory](brain/feature-gaps.json) |
 | Find a domain rule or owner contract | Application-area groups below |
@@ -19,25 +20,7 @@ Start at [STATUS](../STATUS.md) for current state, database truth, credentials l
 
 ## Folder layout
 
-| Folder | Documents | Purpose |
-|---|---:|---|
-| [product/](product/) | 15 | Product scope, workflows, ownership, access and acceptance |
-| [technical/](technical/) | 7 | Database, API, UI and implementation contracts |
-| [foundation/](foundation/) | 10 | Identity, setup, calendar, registry and shared execution |
-| [family-access/](family-access/) | 15 | Guardian authority, evidence, accounts and family access |
-| [academics/](academics/) | 3 | Academic setup, enrolment and attendance owners |
-| [delivery/](delivery/) | 3 | MVP and phased delivery scope |
-| [admissions/](admissions/) | 3 | Admissions and privacy contracts |
-| [administration/](administration/) | 5 | Local authentication and platform/school administration |
-| [guides/](guides/) | 2 | Practical manual journeys |
-| [archive/reviews/](archive/reviews/) | 9 | Dated reviews and execution checkpoints |
-| [archive/decisions/](archive/decisions/) | 1 | Superseded scope decision 52 |
-
-All 73 numbered documents are retained. There are no numbered documents directly in the planning root. Generated contracts and historical evidence keep their existing locations.
-
-## Useful application references
-
-Documents 01–73 are now physically grouped by application area, retaining their numbers and filenames for traceability. The nine dated reviews and superseded decision 52 remain in archive categories. These are reference specifications, not competing status reports. Retained dated implementation notes do not prove current behavior, approval, deployment or feature completion. Every retained numbered document appears in one group below.
+The groups below index product requirements, technical contracts and implementation references. Browse the [archive](archive/README.md) for dated reviews, decisions and evidence.
 
 ### Product requirements and acceptance
 
@@ -121,6 +104,7 @@ Scope decisions and phased requirements. Read together with STATUS; old phase na
 - [51 MVP Delivery Reset](delivery/51_MVP_Delivery_Reset.md)
 - [55 Phase2 Family and Expansion](delivery/55_Phase2_Family_and_Expansion.md)
 - [60 Phase1 School ERP Plan](delivery/60_Phase1_School_ERP_Plan.md)
+- [74 Fixed School ERP MVP Scope](delivery/74_Fixed_School_ERP_MVP_Scope.md)
 
 ### Admissions and privacy
 
@@ -142,12 +126,14 @@ Authentication and handoff references. Consult STATUS for environment truth, ass
 
 ### Manual application journeys
 
-Practical walkthroughs. Verify controls against the current UI and permissions; keep credentials only in environment files.
+Use the manual runbook for current entry points and consult the dated story for background.
 
-- [71 Manual Testing and User Journeys](guides/71_Manual_Testing_and_User_Journeys.md)
-- [73 School Admin User Journey Manual](guides/73_School_Admin_User_Journey_Manual.md)
+- [71 Manual Testing and User Journeys](guides/71_Manual_Testing_and_User_Journeys.md#myschool-manual-testing-and-user-journeys)
+- [73 School Admin User Journey Manual, October 2026](guides/73_School_Admin_User_Journey_Manual.md)
 
 ## Generated contracts and supporting records
+
+The application enters through [backend/start.mjs](../backend/start.mjs) and [frontend/app.js](../frontend/app.js). Follow [frontend/api-routes.js](../frontend/api-routes.js) and the [OpenAPI contract](contracts/openapi.json) when changing routes or client calls. Use forward [database migrations](../database/migrations/) for schema changes.
 
 | Location | Treatment |
 |---|---|

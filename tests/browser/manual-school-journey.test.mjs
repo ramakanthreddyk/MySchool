@@ -81,6 +81,7 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   await owner.getByRole('button',{name:'School tools',exact:true}).click();
   await owner.getByRole('button',{name:'Registry school',exact:true}).click();
   await owner.getByRole('button',{name:'Manage staff',exact:true}).click();
+  await owner.getByRole('tab',{name:'Add or reset login',exact:true}).click();
   const issue=owner.getByRole('form',{name:'Create staff login for Registry school',exact:true}),staffPassword='Issued-'+crypto.randomBytes(20).toString('hex');
   await issue.getByLabel('Staff name',{exact:true}).fill('Journey Employee');await issue.getByLabel('Username',{exact:true}).fill('journey.employee');
   await issue.getByLabel('Temporary password',{exact:true}).fill(staffPassword);await issue.getByRole('button',{name:'Create staff login',exact:true}).click();
@@ -102,7 +103,7 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   reviewed.setDefaultTimeout(15000);reviewed.on('pageerror',error=>errors.push(error.message));
   const reviewedPassword=await signIn(reviewed,origin,'synthetic.staff',reviewedTemporary);reviewedTemporary='';await enroll(reviewed,reviewedPassword);
   const invites=owner.getByRole('region',{name:'School staff invitations'});
-  await invites.getByRole('button',{name:'Manage staff invitations — Registry school',exact:true}).click();
+  await owner.getByRole('tab',{name:'Reviewed access & invitations',exact:true}).click();
   const invite=invites.getByRole('form',{name:'Invite staff account',exact:true});
   await invite.getByLabel('Invited staff account',{exact:true}).selectOption({label:'Preview Staff'});
   await invite.getByLabel('Suggested school role',{exact:true}).selectOption({label:'School registrar'});
@@ -115,7 +116,8 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   await accept.getByLabel('I confirm this staff record belongs to my signed-in account',{exact:true}).check();await accept.getByRole('button',{name:'Accept staff invitation',exact:true}).click();
   await reviewedOwn.getByText('Staff association accepted. School permissions require a separate administrator role assignment.',{exact:true}).waitFor();
   assert.equal(await reviewed.getByRole('button',{name:'School setup',exact:true}).count(),0);
-  const access=owner.getByRole('region',{name:'School staff access'});await access.getByRole('button',{name:'Manage staff access — Registry school',exact:true}).click();
+  const access=owner.getByRole('region',{name:'Reviewed school staff access'});
+  await access.getByRole('button',{name:'Reload reviewed school access',exact:true}).click();
   const grant=access.getByRole('form',{name:'Assign school role',exact:true});await grant.getByLabel('Staff account',{exact:true}).selectOption({label:'Preview Staff'});
   await grant.getByLabel('School role',{exact:true}).selectOption({label:'School registrar'});await grant.getByLabel('Assignment reason',{exact:true}).fill('Separate exact reviewed assignment');
   await grant.getByRole('button',{name:'Assign school role',exact:true}).click();await access.getByText('School access updated.',{exact:true}).waitFor();

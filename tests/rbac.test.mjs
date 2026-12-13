@@ -66,7 +66,7 @@ test('Capability projection cannot widen a school-specific item or revive an ina
    const contract=(await db.query("INSERT INTO app.subscription_contracts(billing_account_id,tenant_id,starts_on,timezone,terms_version,status,renewal_rule,accepted_by_user_id,accepted_at) VALUES ($1,$2,current_date-1,'UTC','fixture-v1','active','manual',$3,now()) RETURNING id",[account,tenantA,f.user])).rows[0].id;
    const plan=(await db.query("INSERT INTO app.plan_versions(key,sequence,name,status,effective_from,terms_version) VALUES ('fixture-plan',1,'Fixture','offered',current_date-1,'fixture-v1') RETURNING id")).rows[0].id;
    const item=(await db.query("INSERT INTO app.subscription_items(contract_id,plan_version_id,tenant_id,school_id,effective_from,quantity) VALUES ($1,$2,$3,$4,now()-interval '1 day',1) RETURNING id",[contract,plan,tenantA,school])).rows[0].id;
-   const cap=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ('tenancy.schools.view','F01','view',false,$1) RETURNING id",[{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+   const cap=(await db.query("SELECT id FROM app.capability_definitions WHERE key='tenancy.schools.view'")).rows[0].id;
    const grant=(await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1) RETURNING id",[tenantA,item,cap,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
    return{school,grant,contract};
   });

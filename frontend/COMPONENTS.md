@@ -28,11 +28,10 @@ page-local button dimensions.
 | `tableShell(caption, headers, options)` | Captioned native table with a shared header and empty body for permission-scoped lists that render incrementally. |
 | `dataTable(caption, headers, rows)` | Native captioned table with column headers and keyboard scrolling. Cells accept text or existing DOM controls. |
 | `rowActions(actions, options)` | Main row action with secondary actions under a native More disclosure; use `inlineAll:true` for compact records such as Students so View/Edit use direct icon buttons. |
-| `statusBadge(status)` | Colored status tag with a state icon and readable text. |
+| `statusBadge(status)` | Coloured status tag with a state icon, readable text and a neutral fallback. |
 | `tabBar({label, items, selected, onChange})` | Shared view selector with selected state and Arrow/Home/End keyboard focus. Call `select(value)` after external route changes. |
 | `viewPanels(groups, options)` | A labeled “View” button selector and matching content regions with optional lazy loaders. The owner loads the first view and disposes its requests. |
 | `recordCard({title, metadata, status})` | List card returning element/body/footer and `addAction`. It returns the added button for disclosure handlers. |
-| `statusBadge(status)` | Text state label with a neutral fallback. |
 | `infoCard({title, value, description})` | Summary metric or next-step card. |
 | `recordFilterToolbar(options)` | Search/status form with owner-provided callbacks; it leaves short-list counts to the table caption and shows a page indicator only when pagination is active. |
 | `pagination(options)` | Shared accessible Previous/Next pager for server-backed tables and cursor-based lists. |

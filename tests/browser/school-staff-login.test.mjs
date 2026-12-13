@@ -105,7 +105,7 @@ test('Local school owner issues staff login and separately assigns reviewed empl
     await returningStaffTools.waitFor();
     await returningStaffTools.getByRole('button',{name:'Manage staff',exact:true}).click();
    const invites=manager.getByRole('region',{name:'School staff invitations'});
-   await invites.getByRole('button',{name:'Manage staff invitations — Local staff school',exact:true}).click();
+   await manager.getByRole('tab',{name:'Reviewed access & invitations',exact:true}).click();
    const invitation=invites.getByRole('form',{name:'Invite staff account',exact:true});
    await invitation.getByLabel('Invited staff account',{exact:true}).selectOption(member);await invitation.getByLabel('Suggested school role',{exact:true}).selectOption(seed.role);
    await invitation.getByLabel('Staff legal name',{exact:true}).fill('Local employee fixture');await invitation.getByLabel('Staff reference',{exact:true}).fill('LOCAL-EMP');
@@ -117,7 +117,8 @@ test('Local school owner issues staff login and separately assigns reviewed empl
    await own.getByText('Staff association accepted. School permissions require a separate administrator role assignment.',{exact:true}).waitFor();
    const before=await employee.evaluate(async base=>(await(await fetch(base+'/api/v1/tenants/10000000-0000-0000-0000-000000000001/access-context',{credentials:'include'})).json()),f.base);
    assert.equal(before.permission_keys.includes('students.create'),false);
-   const roles=manager.getByRole('region',{name:'School staff access'});await roles.getByRole('button',{name:'Manage staff access — Local staff school',exact:true}).click();
+   const roles=manager.getByRole('region',{name:'Reviewed school staff access'});
+   await roles.getByRole('button',{name:'Reload reviewed school access',exact:true}).click();
    const grant=roles.getByRole('form',{name:'Assign school role',exact:true});await grant.getByLabel('Staff account',{exact:true}).selectOption(member);await grant.getByLabel('School role',{exact:true}).selectOption(seed.role);
    await grant.getByLabel('Assignment reason',{exact:true}).fill('Separate reviewed assignment');await grant.getByRole('button',{name:'Assign school role',exact:true}).click();await roles.getByText('School access updated.',{exact:true}).waitFor();
    const after=await employee.evaluate(async base=>(await(await fetch(base+'/api/v1/tenants/10000000-0000-0000-0000-000000000001/access-context',{credentials:'include'})).json()),f.base);

@@ -112,4 +112,4 @@ was a test-only fixture. The onboarding form remained unavailable, and profile
 listing, administrator account issue and reviewed onboarding returned 403.
 All fixture data and the temporarily applied migrations were rolled back.
 Consequently this is a confirmed blocker, not a successful end-to-end platform
-administrator journey. See [HANDOFF](../archive/HANDOFF.md).
+administrator journey. See [STATUS.md](../../STATUS.md#current) for subsequent Platform Admin verification.

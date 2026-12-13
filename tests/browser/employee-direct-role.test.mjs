@@ -48,12 +48,13 @@ test('Organisation admin directly manages school roles from the staff settings p
    if(label==='phone')await page.getByRole('button',{name:'Open navigation'}).click();
    await page.getByRole('button',{name:'School tools'}).click();
    await page.getByRole('button',{name:'Manage staff',exact:true}).click();
-   try{await page.getByRole('heading',{name:'Teachers & staff',exact:true}).waitFor({timeout:8000});}
+   try{await page.getByRole('heading',{name:'Staff directory',exact:true}).waitFor({timeout:8000});}
    catch(error){throw new Error(`${error.message}\nURL: ${page.url()}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
-   await page.getByText(/\d of 8 checks complete/).waitFor();assert.deepEqual(teachingReads,[]);
+   assert.deepEqual(teachingReads,[]);
 
-   const access=page.getByRole('region',{name:'Direct school staff roles'}),open=access.getByRole('button',{name:'Manage direct school roles — Fixture school',exact:true});
-   await open.focus();assert.equal(await open.evaluate(element=>element===document.activeElement),true);await open.click();
+   const access=page.getByRole('region',{name:'Staff directory for Fixture school',exact:true});
+   const staffTab=page.getByRole('tab',{name:'Staff & roles',exact:true});await staffTab.focus();
+   assert.equal(await staffTab.evaluate(element=>element===document.activeElement),true);
    await access.getByText('Advanced: choose roles available in this school',{exact:true}).click();
    const selection=access.getByRole('form',{name:'Choose roles available to this school',exact:true});
    const select=selection.getByLabel('Roles available for this school',{exact:true});await select.selectOption(seed.role);
@@ -141,8 +142,8 @@ test('Staff table searches beyond the first page within the permitted school',as
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();
   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
-  await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();await page.getByLabel('Active school').selectOption({label:'Fixture school'});await page.getByRole('button',{name:'Teachers & staff',exact:true}).click();
-  const access=page.getByRole('region',{name:'Direct school staff roles'});await access.getByRole('button',{name:'Manage direct school roles — Fixture school'}).click();
+  await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();await page.getByLabel('Active school').selectOption({label:'Fixture school'});await page.locator('#workspace-sidebar').getByRole('button',{name:'Staff directory',exact:true}).click();
+  const access=page.getByRole('region',{name:'Staff directory for Fixture school',exact:true});
   const nav=access.getByRole('navigation',{name:'Active staff roles pages'});assert.equal(await nav.getByRole('button',{name:'Previous'}).isDisabled(),true);await nav.getByRole('button',{name:'Next'}).click();await access.getByText('Paged staff fixture 12',{exact:true}).waitFor();assert.equal(await nav.getByRole('button',{name:'Next'}).isDisabled(),true);await nav.getByRole('button',{name:'Previous'}).click();await access.getByText('Paged staff fixture 01',{exact:true}).waitFor();
   await access.getByLabel('Search active staff roles').fill('Paged staff fixture 12');await access.getByRole('form',{name:'Filter Active staff roles'}).getByRole('button',{name:'Search'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
   await access.getByLabel('Rows per page for Active staff roles').selectOption('25');await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();assert.equal(await access.getByLabel('Search active staff roles').inputValue(),'Paged staff fixture 12');

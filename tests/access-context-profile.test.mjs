@@ -6,7 +6,7 @@ import {fixture,tenantA} from './helpers/auth-fixture.mjs';
 import {seedSetup,setupBinding} from './helpers/setup-fixture.mjs';
 
 /** Verify module profiles narrow projected access without creating roles. */
-test('Access context removes permissions and labels outside the assigned module profile',async()=>{
+test('Access context preserves assigned scope and hides permissions outside the module profile',async()=>{
  const f=await fixture();
  try{
   await seedSetup(f);
@@ -15,12 +15,12 @@ test('Access context removes permissions and labels outside the assigned module 
   const {session}=await f.login(),url=f.base+`/api/v1/tenants/${tenantA}/access-context`;
   /** Fetch the current projection through the authenticated HTTP endpoint. */
   async function context(){const response=await fetch(url,{headers:{Cookie:session}});assert.equal(response.status,200);return response.json();}
-  const none=await context();assert.equal(none.module_profile,null);assert.deepEqual(none.permission_keys,[]);assert.deepEqual(none.bindings,[]);assert.deepEqual(none.schools,[]);assert.deepEqual(none.capability_keys,[]);
+  const none=await context();assert.equal(none.module_profile,null);assert.deepEqual(none.permission_keys,[]);assert.ok(none.bindings.length>0);assert.ok(none.bindings.every(binding=>binding.permission_keys.length===0));assert.deepEqual(none.schools.map(s=>s.id),[school]);
   await f.admin(db=>db.query("INSERT INTO app.tenant_access_profiles(tenant_id,profile_key,assigned_by_user_id,command_hash,request_hash) VALUES ($1,'core',$2,$3,$4)",[tenantA,f.user,crypto.randomBytes(32),crypto.randomBytes(32)]));
-  const core=await context();assert.ok(core.permission_keys.includes('schools.view'));assert.equal(core.permission_keys.includes('fee_items.view'),false);assert.equal(core.bindings.some(b=>b.binding_id===finance.binding),false);assert.deepEqual(core.schools.map(s=>s.id),[school]);
+  const core=await context();assert.ok(core.permission_keys.includes('schools.view'));assert.equal(core.permission_keys.includes('fee_items.view'),false);assert.deepEqual(core.bindings.find(b=>b.binding_id===finance.binding).permission_keys,[]);assert.deepEqual(core.schools.map(s=>s.id),[school]);
   await f.admin(db=>db.query("UPDATE app.tenant_access_profiles SET profile_key='complete' WHERE tenant_id=$1",[tenantA]));
   const complete=await context();assert.ok(complete.permission_keys.includes('schools.view'));assert.ok(complete.permission_keys.includes('fee_items.view'));assert.ok(complete.bindings.some(b=>b.binding_id===finance.binding));
   await f.admin(db=>db.query("UPDATE app.tenant_access_profiles SET profile_key='core' WHERE tenant_id=$1",[tenantA]));
-  const narrowed=await context();assert.equal(narrowed.permission_keys.includes('fee_items.view'),false);assert.equal(narrowed.bindings.some(b=>b.binding_id===finance.binding),false);assert.deepEqual(narrowed.schools.map(s=>s.id),[school]);
+  const narrowed=await context();assert.equal(narrowed.permission_keys.includes('fee_items.view'),false);assert.deepEqual(narrowed.bindings.find(b=>b.binding_id===finance.binding).permission_keys,[]);assert.deepEqual(narrowed.schools.map(s=>s.id),[school]);
  }finally{await f.close();}
 });

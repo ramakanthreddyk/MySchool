@@ -8,12 +8,12 @@ MySchool is a school operations application. This README is the short setup guid
 - [AGENTS.md](AGENTS.md) — repository workflow, database and security rules.
 - [Documentation map](planning/README.md) — useful references grouped by application area, runbooks, generated contracts and archived history.
 - [Feature gaps](planning/brain/FEATURE_GAPS.md) — implementation inventory and known gaps; verify current claims against STATUS.
-- [Manual test journeys](planning/guides/71_Manual_Testing_and_User_Journeys.md) — browser walkthroughs and prerequisites.
+- [Manual test journeys](planning/guides/71_Manual_Testing_and_User_Journeys.md#myschool-manual-testing-and-user-journeys) — browser walkthroughs and prerequisites.
 - [Shared UI components](frontend/COMPONENTS.md) — current component and styling conventions.
 
 ## Local development
 
-Requires Node.js 22.20.x and PostgreSQL. Configure the existing `.env.runtime`; if it is missing, copy `.env.example` to `.env.runtime` and fill in the values. All local application commands use this one file. Never overwrite an existing runtime file or place credentials in source.
+Requires Node.js 22.20.0 or later in the 22.x line and an existing PostgreSQL 16+ database. Configure `.env.runtime` using [.env.example](.env.example) as the template. Copy the template only if `.env.runtime` is missing. Set `DATABASE_URL` to the restricted runtime role and `MIGRATION_DATABASE_URL` to the migration owner for the same TEST database. Keep credentials in `.env.runtime`.
 
 From the repository root:
 
@@ -39,10 +39,18 @@ Useful existing commands:
 | Run the backend alone when needed | `npm start` |
 | Run the frontend alone when needed | `npm run web` |
 | Explicitly reset an existing configured test account | `npm run auth:setup -- --test-user <platform\|orgadmin\|staff\|parent>` |
-| Run unit tests | `npm test` |
+| Run the automated API, database-fixture and unit suite | `npm test` |
 | Run browser tests | `npm run test:browser` |
+| Run the school operations and Family browser smoke tests | `npm run test:browser:smoke` |
 | Parse the API contract | `npm run contracts:parse` |
+| Regenerate the API client after an OpenAPI change | `npm run client:generate` |
 
 Provisioning and deployment checks can write privileged or persistent data. Read the safety rules in [STATUS.md](STATUS.md) before using those commands. A successful startup or test run is not production acceptance.
 
 `preview:manual` remains a compatibility alias for `dev`; it uses the same ports and environment. Keep new local workflows on these existing scripts rather than adding another launcher.
+
+## Verification and release
+
+Run tests when requested. The regular browser tests start their own isolated fixtures and use installed Chrome. Set `BROWSER_EXECUTABLE` to the full executable path if Chrome is outside the default Windows install location. Real PostgreSQL cases are opt-in and use the configured TEST connections. Record fixture, configured-account and deployed-environment results separately in [STATUS.md](STATUS.md#current).
+
+For a release decision, use the evidence and open checks in [STATUS.md](STATUS.md#next) and the operating requirements in the [Production operating model](planning/product/13_Production_Operating_Model.md). `npm run deploy:check` can apply migrations to its configured target. Its output covers infrastructure and an anonymous API response. Release sign-off requires authenticated journeys and deployment/recovery evidence.

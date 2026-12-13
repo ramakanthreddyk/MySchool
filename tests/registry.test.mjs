@@ -124,7 +124,8 @@ test('Later registry migrations upgrade nine-migration activation database witho
   const receipt=(await db.query("INSERT INTO app.command_requests(tenant_id,actor_key,operation,key,request_hash,status,request_payload,claimed_at,completed_at,safe_result) VALUES ($1,$2,'schools.activate','retained-fixture-key',$3,'completed',$4,clock_timestamp(),clock_timestamp(),$5) RETURNING to_jsonb(command_requests) AS record",[A,member,Buffer.alloc(32,1),snapshot,{schema_version:1,kind:'result',entries:[]}])).rows[0].record;
   assert.equal(await migrate(db),migrationCount);assert.equal(await migrate(db),migrationCount);
   assert.deepEqual((await db.query('SELECT to_jsonb(r) AS record FROM app.command_requests r WHERE id=$1',[receipt.id])).rows[0].record,receipt);
-  assert.equal((await db.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='app'")).rows[0].n,JSON.parse(fs.readFileSync('planning/contracts/access-runtime.json','utf8')).installed_tables.length);
+  const runtime=JSON.parse(fs.readFileSync('planning/contracts/access-runtime.json','utf8'));
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema='app'")).rows[0].n,runtime.installed_tables.length+runtime.additional_runtime_tables.length);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM app.students')).rows[0].n,0);
  }finally{await db.close();}
 });

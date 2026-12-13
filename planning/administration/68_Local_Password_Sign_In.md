@@ -2,7 +2,7 @@
 
 ## Current status — 2026-10-28
 
-This document records the first local-password slice and its original test evidence. The current source also has local authenticator MFA, reviewed school staff-login issue and limited same-school password reset, plus an unrun trusted platform-operator bootstrap command. These later features and their live prerequisites are tracked in [the platform-to-school handoff](69_Platform_to_School_Administrator_Handoff.md) and the newest [HANDOFF](../archive/HANDOFF.md). Railway's last verified state is 51 migrations; source migrations 0052–0057 are not applied there. The original results below predate those later features.
+This document records the first local-password slice and its original test evidence. Use [STATUS.md](../../STATUS.md#current) for current rollout and verification. The [platform-to-school handoff](69_Platform_to_School_Administrator_Handoff.md) documents the later design.
 
 Local username/password authentication uses the existing user/session/membership system. OIDC remains independently configurable. Signing in never assigns school roles or grants membership.
 
@@ -56,6 +56,6 @@ Forward migration 0052 adds four private global tables. Four operations includin
 
 At this checkpoint, local passwords established basic assurance. School-admin credential management in the web UI, local MFA, recovery, independent identity/membership bootstrap, verified phone/SMS login and Google provider configuration were separate owners. The initial account could sign in but needed a reviewed membership/role workflow to obtain school access. Family-history SQL and deep-link defects from review 67 were open at this checkpoint; see the current status above for later work.
 
-Observed test results: 153/153 serial automated checks, 16/16 clean sequential desktop/phone browser scenarios, independent OpenAPI parse, structural validators and 34 delivery-plan cases pass on the unchanged source seal recorded in the latest [HANDOFF](../archive/HANDOFF.md). All prior 51 migration hashes remain unchanged. Preserve published SQL and use forward migrations for later corrections.
+Observed test results: 153/153 serial automated checks, 16/16 clean sequential desktop/phone browser scenarios, independent OpenAPI parse, structural validators and 34 delivery-plan cases pass for that historical checkpoint. All prior 51 migration hashes remain unchanged. Preserve published SQL and use forward migrations for later corrections.
 
 At this checkpoint an isolated disposable preview used ephemeral PGlite and created no real school data. Automatic approval review blocked applying 0052 to the configured Railway database and restarting the existing backend without explicit authorization for that remote mutation. The later source now includes migrations through 0057; consult the newest HANDOFF before any database or service action. No real initial account was created by this checkpoint.

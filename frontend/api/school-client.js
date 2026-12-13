@@ -19,7 +19,16 @@ export function schoolClient({routes,request,deadline}){
   // Drops undefined/null/empty values: URLSearchParams would otherwise send the literal "undefined", which the API rejects with 422.
   phase1List:async(tenantId,resource,query={},{signal}={})=>{const route=phase1Route(resource,'list');const params=Object.entries(query).filter(([,v])=>v!==undefined&&v!==null&&v!=='');return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams(params),{signal:deadline(signal,30000)})).data;},
   phase1View:async(tenantId,resource,id,{signal}={})=>{const route=phase1Route(resource,'view'),{data,response}=await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id)),{signal:deadline(signal,8000)});return{record:data,etag:response.headers.get('ETag')};},
-  phase1Command:async(tenantId,resource,action,body,{id,etag,key,signal})=>{const route=phase1Route(resource,action);if(route.path.includes('{id}')!==!!id||(!!id&&!etag))throw Error('Invalid Phase 1 command target');const headers={'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key};if(id)headers['If-Match']=etag;const {data,response}=await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id||'')),{method:route.method,signal:deadline(signal,10000),headers,body:JSON.stringify(body)});return{record:data,etag:response.headers.get('ETag')||(data?.version?'"'+data.version+'"':null)};},
+  phase1Command:async(tenantId,resource,action,body,{id,etag,key,signal})=>{
+   const route=phase1Route(resource,action);
+   if(route.path.includes('{id}')!==!!id||(!!id&&!etag))throw Error('Invalid Phase 1 command target');
+   const headers={'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key};
+   if(id)headers['If-Match']=etag;
+   const {data,response}=await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id||'')),{method:route.method,signal:deadline(signal,10000),headers,body:JSON.stringify(body)});
+   // A response can lose its body after commit. Keep the original write retryable in that case.
+   if(resource==='fee_payments'&&action==='record'&&(!data?.id||!data?.receipt_number))throw Error('Payment receipt could not be confirmed');
+   return{record:data,etag:response.headers.get('ETag')||(data?.version?'"'+data.version+'"':null)};
+  },
   feeAssignmentPreview:async(tenantId,body,{key,signal})=>{const route=routes.fee_assignments_preview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)),{method:route.method,signal:deadline(signal,8000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)})).data;},
   feeStatement:async(tenantId,studentId,{signal}={})=>{const route=routes.fee_statements_view;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(studentId)),{signal:deadline(signal,8000)})).data;},
   portalChildOverview:async(tenantId,studentId,{signal}={})=>{const route=routes.portal_child_overview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams({studentId}),{signal:deadline(signal,8000)})).data;},

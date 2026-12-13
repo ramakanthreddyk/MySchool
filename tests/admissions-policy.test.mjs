@@ -154,6 +154,8 @@ test('runtime migration manifest, private India consent storage and upload linka
  assert.ok(runtime.installed_tables.includes('admissions_consent_evidence'));
  const db=new PGlite();try{
   assert.equal(await migrate(db,{lock:false}),files.length);
+  const tables=(await db.query("SELECT table_name FROM information_schema.tables WHERE table_schema='app' AND table_type='BASE TABLE' ORDER BY table_name")).rows;
+  assert.deepEqual(tables.map(row=>row.table_name),[...runtime.installed_tables,...runtime.additional_runtime_tables].sort());
   const relation=(await db.query("SELECT relrowsecurity,relforcerowsecurity FROM pg_class WHERE oid='app.admissions_consent_evidence'::regclass")).rows[0];
   assert.deepEqual(relation,{relrowsecurity:true,relforcerowsecurity:true});
   const source=(await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='object_uploads' AND column_name='admissions_consent_evidence_id'")).rows;
