@@ -1,4 +1,15 @@
+import {once} from 'node:events';
+import {createServer} from 'node:net';
 import {setTimeout as pause} from 'node:timers/promises';
+
+/** Let isolated HTTP fixtures use the same loopback interface without sharing a port. */
+export async function freePort(){
+ const server=createServer();
+ await once(server.listen(0,'127.0.0.1'),'listening');
+ const {port}=server.address();
+ await once(server.close(),'close');
+ return port;
+}
 
 // Wait for the actual HTTP configuration, rather than a stdout chunk. Cold
 // Windows starts can exceed five seconds; a dead/misbound process must still fail.

@@ -1,13 +1,11 @@
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture} from '../helpers/auth-fixture.mjs';
 import {assignModuleProfile} from '../helpers/setup-fixture.mjs';
-async function freePort(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const port=s.address().port;await new Promise(r=>s.close(r));return port;}
 test('Desktop and phone browser: managed login, tenant display, revocation and logout',async()=>{
  const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin});
  const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});let browser;

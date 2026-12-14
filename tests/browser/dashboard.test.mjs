@@ -2,12 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {seedStudents} from '../helpers/student-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {sectionLabel,schoolClassLabel,tidyClassLabel} from '../../frontend/ui.js';
 
 test('Class labels handle both short and prefixed section names',()=>{
@@ -17,11 +16,6 @@ test('Class labels handle both short and prefixed section names',()=>{
  assert.equal(tidyClassLabel('Class 6 / Section Section A · 2026–2027'),'Class 6 / Section A · 2026–2027');
 });
 
-/** Reserve an ephemeral local port for an isolated browser fixture. */
-async function freePort(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
-}
 
 /** Exercise real school counts, multi-school scope, links, empty data and the mobile shell. */
 test('Operational dashboard uses scoped school data on desktop and mobile',async()=>{

@@ -1,14 +1,12 @@
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
 import {seedCalendar} from '../helpers/calendar-api-fixture.mjs';
-async function freePort(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 test('Calendar desktop/phone: parent selectors, typed forms, validation/conflict drafts, refresh and logout',async()=>{
  const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedCalendar(f);let browser;
  await browserSetupPrerequisites(f);const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});

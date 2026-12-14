@@ -3,20 +3,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {localFixture} from '../helpers/local-auth-fixture.mjs';
 import {tenantA} from '../helpers/auth-fixture.mjs';
 import {seedSetup,setupBinding} from '../helpers/setup-fixture.mjs';
 import {prepareEmployees} from '../helpers/employee-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
-/** Reserve a loopback port for an isolated browser fixture. */
-async function freePort(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
-}
 
 /** Generate a fixture authenticator code without storing its secret. */
 function otp(base32){

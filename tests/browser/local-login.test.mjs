@@ -1,12 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import crypto from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {localFixture} from '../helpers/local-auth-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
-async function freePort(){const s=net.createServer();await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));const p=s.address().port;await new Promise(resolve=>s.close(resolve));return p;}
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 test('Desktop/phone password login forces replacement, rotates sessions and clears secrets on logout',async()=>{
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
   const desktop=label==='desktop',port=await freePort(),origin='http://127.0.0.1:'+port,f=await localFixture({webOrigin:origin,oidc:desktop});let browser;

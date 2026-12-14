@@ -1,17 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import net from 'node:net';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
 import {preparePurposeFixture,purposeFixtureServices} from '../helpers/purpose-fixture.mjs';
 import {setupBinding,assignModuleProfile} from '../helpers/setup-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {devAccessRelaxed} from '../../backend/access/policy.mjs';
 
-/** Reserve a loopback port for the authenticated browser fixture. */
-async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 
 /** Seed a charge and an allocated receipt in the isolated database without changing school records. */
 async function financeRecords(db,{student,school,amount,paid,code,recordedBy}){

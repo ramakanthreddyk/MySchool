@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
 import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
@@ -10,10 +9,8 @@ import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.
 import {setupBinding} from '../helpers/setup-fixture.mjs';
 import {phase1Actions,capabilityKey} from '../../backend/setup/catalogue.mjs';
 import {devAccessRelaxed} from '../../backend/access/policy.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
-/** Reserve a loopback port for the isolated browser fixture. */
-async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 
 /** Set up a Teacher with one English assignment and three unrelated assessments. */
 async function teacherSchool(f){

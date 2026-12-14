@@ -2,12 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
-import net from 'node:net';
 import crypto from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {localFixture} from './helpers/local-auth-fixture.mjs';
 import {seedSetup} from './helpers/setup-fixture.mjs';
-import {waitForWeb} from './helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 
 function otp(secret){
  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,value=0;const bytes=[];
@@ -20,8 +19,7 @@ function otp(secret){
 test('isolated local owner journey to school setup',async()=>{
  await mkdir('planning/brain/ui-owner-journey-2026-10-28',{recursive:true});
  for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
-  const listener=net.createServer();await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));
-  const port=listener.address().port;await new Promise(resolve=>listener.close(resolve));
+  const port=await freePort();
   const origin='http://127.0.0.1:'+port,f=await localFixture({webOrigin:origin});let browser;
   const seed=await seedSetup(f);
   // Isolated, synthetic prerequisites only: an assigned profile and the

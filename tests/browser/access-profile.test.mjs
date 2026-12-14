@@ -2,18 +2,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {seedSetup} from '../helpers/setup-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
-/** Reserve a loopback port for the isolated frontend. */
-async function freePort(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
-}
 
 /** Verify module navigation follows current access while the authorised school remains identifiable. */
 test('Workspace responds to assigned and removed module profiles on desktop and phone',async()=>{

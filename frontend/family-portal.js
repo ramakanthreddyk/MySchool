@@ -173,57 +173,63 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
   else box.append(make('p','Financial details could not be loaded. Close and reopen this view to try again.'));
  }
- /** Current published daily history; every page is reauthorized by the server. */
- async function attendanceHistory(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
-  button.setAttribute('aria-expanded','true');button.disabled=true;box.replaceChildren();
-  let cursor=null;const rows=[];
+ /** Page an authorized history and clear private views if its access expires. */
+ async function openHistory(child,button,box,n,{fetchPage,title,tableName,columns,formatRow,emptyTitle,emptyDescription,label}){
+  /** Ignore responses after the user closes this history. */
+  const expanded=()=>button.getAttribute('aria-expanded')==='true';
+  if(expanded()){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
+  button.setAttribute('aria-expanded','true');
+  button.disabled=true;
+  box.replaceChildren();
+  const pageSize=50,rows=[];
+  let cursor=null;
+  /** Recheck the current view before applying an error from an older request. */
+  function failed(error){
+   if(!current(n)||!expanded())return;
+   box.replaceChildren();
+   button.setAttribute('aria-expanded','false');
+   if(error.status===401){status.textContent='Your session ended. Sign in again.';onSessionEnded();}
+   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
+   else box.append(make('p',label+' could not be loaded. Close and reopen this view to try again.'));
+  }
+  /** Request each page through the signed client so access is checked for every read. */
   async function page(){
    box.setAttribute('aria-busy','true');
    try{
-   const result=await client.portalAttendance(tenantId,child.id,{limit:50,...(cursor?{cursor}:{})},{signal:controller.signal});
-   if(!current(n)||button.getAttribute('aria-expanded')!=='true')return;
-   rows.push(...result.items);cursor=result.next_cursor;
-   box.replaceChildren(pageHeader({title:'Daily attendance',level:5}));
-   if(rows.length)box.append(table('Attendance for '+(child.display_name||'your child'),['Date','Status'],rows.map(row=>[row.local_date,words(row.code)])));
-   else box.append(emptyState({title:'No published daily attendance',description:'Published attendance will appear here when the school releases it.',level:5}));
-   if(cursor){const more=pagination({page:Math.ceil(rows.length/50),hasNext:true,onNext:async()=>{more.querySelector('button:last-child').disabled=true;try{await page();}catch(error){attendanceError(error);}},label:'Attendance'});box.append(more);}
+    const result=await fetchPage(tenantId,child.id,{limit:pageSize,...(cursor?{cursor}:{})},{signal:controller.signal});
+    if(!current(n)||!expanded())return;
+    rows.push(...result.items);
+    cursor=result.next_cursor;
+    const name=child.display_name||'your child';
+    box.replaceChildren(pageHeader({title,level:5}),rows.length?
+     table(tableName+name,columns,rows.map(formatRow)):
+     emptyState({title:emptyTitle,description:emptyDescription,level:5}));
+    if(cursor){
+     const more=pagination({page:Math.ceil(rows.length/pageSize),hasNext:true,onNext:async event=>{
+      event.currentTarget.disabled=true;
+      try{await page();}catch(error){failed(error);}
+     },label});
+     box.append(more);
+    }
    }finally{if(current(n))box.removeAttribute('aria-busy');}
   }
-  function attendanceError(error){
-   if(!current(n)||button.getAttribute('aria-expanded')!=='true')return;
-   box.replaceChildren();button.setAttribute('aria-expanded','false');
-   if(error.status===401){status.textContent='Your session ended. Sign in again.';onSessionEnded();}
-   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
-   else box.append(make('p','Attendance could not be loaded. Close and reopen this view to try again.'));
-  }
-  try{await page();}catch(error){attendanceError(error);}finally{if(current(n))button.disabled=false;}
+  try{await page();}catch(error){failed(error);}finally{if(current(n))button.disabled=false;}
  }
- /** Current published assessment marks; each page is authorized again by the server. */
- async function resultsHistory(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
-  button.setAttribute('aria-expanded','true');button.disabled=true;box.replaceChildren();
-  let cursor=null;const rows=[];
-  async function page(){
-   box.setAttribute('aria-busy','true');
-   try{
-   const result=await client.portalResults(tenantId,child.id,{limit:50,...(cursor?{cursor}:{})},{signal:controller.signal});
-   if(!current(n)||button.getAttribute('aria-expanded')!=='true')return;
-   rows.push(...result.items);cursor=result.next_cursor;
-   box.replaceChildren(pageHeader({title:'Published results',level:5}));
-   if(rows.length)box.append(table('Published results for '+(child.display_name||'your child'),['Date','Subject','Assessment','Mark','Grade / GPA','Remark'],rows.map(row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':(row.mark===null||row.mark===undefined?'—':row.mark+' / '+row.max_mark),row.grade_label??'—',row.remark??'—'])));
-   else box.append(emptyState({title:'No published results',description:'Results will appear here after the school publishes them.',level:5}));
-   if(cursor){const more=pagination({page:Math.ceil(rows.length/50),hasNext:true,onNext:async()=>{more.querySelector('button:last-child').disabled=true;try{await page();}catch(error){resultsError(error);}},label:'Results'});box.append(more);}
-   }finally{if(current(n))box.removeAttribute('aria-busy');}
-  }
-  function resultsError(error){
-   if(!current(n)||button.getAttribute('aria-expanded')!=='true')return;
-   box.replaceChildren();button.setAttribute('aria-expanded','false');
-   if(error.status===401){status.textContent='Your session ended. Sign in again.';onSessionEnded();}
-   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
-   else box.append(make('p','Results could not be loaded. Close and reopen this view to try again.'));
-  }
-  try{await page();}catch(error){resultsError(error);}finally{if(current(n))button.disabled=false;}
+ /** Use the daily attendance projection and its domain-specific table. */
+ function attendanceHistory(child,button,box,n){
+  return openHistory(child,button,box,n,{
+   fetchPage:client.portalAttendance,title:'Daily attendance',tableName:'Attendance for ',columns:['Date','Status'],
+   formatRow:row=>[row.local_date,words(row.code)],emptyTitle:'No published daily attendance',
+   emptyDescription:'Published attendance will appear here when the school releases it.',label:'Attendance'
+  });
+ }
+ /** Use the published results projection and its domain-specific table. */
+ function resultsHistory(child,button,box,n){
+  return openHistory(child,button,box,n,{
+   fetchPage:client.portalResults,title:'Published results',tableName:'Published results for ',columns:['Date','Subject','Assessment','Mark','Grade / GPA','Remark'],
+   formatRow:row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':(row.mark==null?'—':row.mark+' / '+row.max_mark),row.grade_label??'—',row.remark??'—'],
+   emptyTitle:'No published results',emptyDescription:'Results will appear here after the school publishes them.',label:'Results'
+  });
  }
  const onFocus=()=>{if(alive&&isCurrent())load();};
  const onRoute=()=>{if(alive&&isCurrent())load();};

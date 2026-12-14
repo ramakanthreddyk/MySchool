@@ -1,9 +1,7 @@
-import {waitForWeb} from './helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
-async function freePort(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const port=s.address().port;await new Promise(r=>s.close(r));return port;}
 test('Web serves runtime backend URL and shell without disclosing database credentials',async()=>{
  const port=await freePort();const child=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:'https://backend.example.test',DATABASE_URL:'postgres://private:secret@db.test/app'},stdio:['ignore','pipe','pipe']});
  try{

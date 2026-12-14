@@ -2,19 +2,16 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import net from 'node:net';
 import {spawn} from 'node:child_process';
 import {chromium} from 'playwright-core';
 import {fixture} from './helpers/auth-fixture.mjs';
-import {waitForWeb} from './helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 import {prepareOnboarding} from './helpers/onboarding-fixture.mjs';
 import {grantLocalIdentity} from '../database/access.mjs';
 import {localAuthStore} from '../backend/auth/local-store.mjs';
 import {schoolLocalAccountSql} from '../database/generate-school-local-account.mjs';
 import {schoolLocalResetSql} from '../database/generate-school-local-reset.mjs';
 
-/** Reserve an ephemeral port for the isolated fixture browser. */
-async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 
 test('reviewed first school administrator issues a staff login without school role',async()=>{
  assert.equal(fs.readFileSync(new URL('../database/migrations/0056_school_local_account.sql',import.meta.url),'utf8'),schoolLocalAccountSql());

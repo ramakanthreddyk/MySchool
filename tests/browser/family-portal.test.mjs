@@ -1,12 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {fixture} from '../helpers/auth-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
-async function freePort(){const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 test('Family panel handles desktop/phone, access loss, session expiry and private-state disposal',async()=>{
  const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin});let browser;
  const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});

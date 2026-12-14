@@ -2,13 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from './helpers/auth-fixture.mjs';
 import {prepareEnrolment} from './helpers/enrolment-fixture.mjs';
 import {setupBinding} from './helpers/setup-fixture.mjs';
 import {browserSetupPrerequisites} from './helpers/browser-setup-prerequisites.mjs';
-import {waitForWeb} from './helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 import {capabilityKey} from '../backend/setup/catalogue.mjs';
 
 /** Send a rollover request through the signed HTTP route. */
@@ -45,9 +44,6 @@ test('Academic rollover previews multiple classes and applies each exception onc
   const after=await f.admin(async db=>(await db.query("SELECT (SELECT count(*) FROM app.attendance_sessions) AS attendance,(SELECT count(*) FROM app.assessments) AS assessments,(SELECT count(*) FROM app.student_charges) AS charges,(SELECT count(*) FROM app.fee_payments) AS payments,(SELECT to_jsonb(l) FROM app.guardian_links l WHERE id=$1) AS link",[seed.link])).rows[0]);assert.deepEqual(after,before);
   const placements=await f.admin(async db=>(await db.query("SELECT student_id,section_id,status FROM app.enrolments WHERE tenant_id=$1 AND academic_year_id=$2 ORDER BY student_id",[tenantA,seed.targetYear])).rows);assert.equal(placements.length,4);assert.equal(placements.find(p=>p.student_id===seed.students.repeat).section_id,seed.targetSections.repeat);assert.equal(placements.find(p=>p.student_id===seed.students.transfer).section_id,seed.targetSections.transfer);
  }finally{await f.close();}});
-
-/** Reserve an isolated browser port for the focused Organisation Admin journey. */
-async function freePort(){const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;}
 
 /** Prove the Admin can map, override, preview, confirm and reload through the actual setup UI. */
 test('Organisation Admin browser completes year rollover and reloads the saved result',async()=>{const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let web,browser;try{const seed=await seedRollover(f);await browserSetupPrerequisites(f);

@@ -7,13 +7,13 @@ import {prepareEnrolment} from './enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from './browser-setup-prerequisites.mjs';
 import {setupBinding} from './setup-fixture.mjs';
 import {phase1Actions,capabilityKey} from '../../backend/setup/catalogue.mjs';
-import {waitForWeb} from './web-fixture.mjs';
+import {freePort,waitForWeb} from './web-fixture.mjs';
 import {localFixture} from './local-auth-fixture.mjs';
 import {seedStudents} from './student-fixture.mjs';
 import {seedGuardians} from './guardian-fixture.mjs';
 import {seedGuardianLinks} from './guardian-link-fixture.mjs';
 import {academicBrowserJourney,academicCommand,browserWrite,connectAcademicParent,registerAcademicStudent} from './academic-browser-journey.mjs';
-import {freePort,openFixtureSchool} from './school-operations-browser.mjs';
+import {openFixtureSchool} from './school-operations-browser.mjs';
 
 /** Drive the same labelled Student through registration, Teacher work and approved Family reads. */
 export async function runAcademicReleaseGate(){
@@ -324,8 +324,13 @@ export async function runAcademicReleaseGate(){
   const drawer=parent.page.getByRole('dialog',{name:'Workspace navigation',exact:true});
   await drawer.getByRole('button',{name:'Family',exact:true}).press('Escape');
   await drawer.waitFor({state:'hidden'});
-  await teacher.page.setViewportSize(phone);
-  for(const session of [admin,teacher,reviewer,parent])assert.equal(await session.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,session.name);
+  journey.stage('All roles','verify the active workspaces fit both desktop and phone');
+  for(const viewport of [desktop,phone]){
+   for(const session of [platform,admin,teacher,reviewer,parent]){
+    await session.page.setViewportSize(viewport);
+    assert.equal(await session.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${session.name} at ${viewport.width}px`);
+   }
+  }
   journey.stage('School Admin and Parent','revoke the relationship and verify the previous Family link is denied');
   await admin.page.goto(relationship.url);
   const revoke=admin.page.getByRole('form',{name:'Revoke Parent–Student relationship',exact:true});

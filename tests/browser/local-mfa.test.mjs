@@ -1,16 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import crypto from 'node:crypto';
 import {chromium} from 'playwright-core';
 import {localFixture} from '../helpers/local-auth-fixture.mjs';
 import {seedSetup} from '../helpers/setup-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {tenantA} from '../helpers/auth-fixture.mjs';
 import {setupPath} from '../../frontend/setup-routing.js';
-async function freePort(){const s=net.createServer();await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));const p=s.address().port;await new Promise(resolve=>s.close(resolve));return p;}
 function otp(base32){const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,value=0,bytes=[];for(const c of base32){value=(value<<5)|alphabet.indexOf(c);bits+=5;if(bits>=8)bytes.push((value>>>(bits-=8))&255);}const input=Buffer.alloc(8);input.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));const digest=crypto.createHmac('sha1',Buffer.from(bytes)).update(input).digest(),offset=digest.at(-1)&15;return String((digest.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');}
 test('Local school owner enrolls MFA before protected school setup on desktop and phone',async()=>{
  for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){

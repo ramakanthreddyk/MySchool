@@ -1,14 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {preparePurposeFixture,purposeFixtureServices} from '../helpers/purpose-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {createApp} from '../../backend/app.mjs';
 import {authHttp} from '../../backend/auth/http.mjs';
-async function freePort(){const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
 test('Desktop/phone staff family access uses real owner commands, stable retry, version reload and access-loss clearing',async()=>{
  const port=await freePort(),origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin,mfaAcrValues:['fixture-mfa']});let browser,web,api;
  try{

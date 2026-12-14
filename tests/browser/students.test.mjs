@@ -1,19 +1,17 @@
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {seedStudents} from '../helpers/student-fixture.mjs';
 import {assignModuleProfile,setupBinding} from '../helpers/setup-fixture.mjs';
 import {setupDescriptors,capabilityKey} from '../../backend/setup/catalogue.mjs';
-async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const value=s.address().port;await new Promise(r=>s.close(r));return value;}
 
 test('Student creation explains the next enrolment step',async()=>{
- const webPort=await port(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedStudents(f);let web,browser;
+ const webPort=await freePort(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedStudents(f);let web,browser;
  try{
   await browserSetupPrerequisites(f);
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(webPort),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
@@ -101,7 +99,7 @@ async function seedStudentJourney(f,seed,studentId,label){
 }
 test('Desktop/phone student registry: safe lost-response retry, conflict, routes, personal revocation and logout',async()=>{
  for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
-  const webPort=await port(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedStudents(f);
+  const webPort=await freePort(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedStudents(f);
   await browserSetupPrerequisites(f);const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(webPort),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});let browser;
   try{
    await waitForWeb(web,origin,f.base);

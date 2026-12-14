@@ -9,9 +9,9 @@ import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {setupBinding} from '../helpers/setup-fixture.mjs';
 import {phase1Actions,capabilityKey} from '../../backend/setup/catalogue.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
-import {freePort,openFixtureSchool} from '../helpers/school-operations-browser.mjs';
+import {openFixtureSchool} from '../helpers/school-operations-browser.mjs';
 import {runAcademicReleaseGate} from '../helpers/academic-release-gate.mjs';
 
 test('Connected academic release gate shares one Student across Platform, School Admin, Teacher and Parent',{timeout:240000},runAcademicReleaseGate);

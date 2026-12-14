@@ -1,24 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from './helpers/auth-fixture.mjs';
 import {seedGuardianLinks,linkParents} from './helpers/guardian-link-fixture.mjs';
 import {browserSetupPrerequisites} from './helpers/browser-setup-prerequisites.mjs';
 import {assignModuleProfile} from './helpers/setup-fixture.mjs';
-import {waitForWeb} from './helpers/web-fixture.mjs';
-
-/** Give the browser fixture a loopback origin that matches its API CORS configuration. */
-async function fixtureOrigin(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const {port}=server.address();await new Promise(resolve=>server.close(resolve));
- return 'http://127.0.0.1:'+port;
-}
+import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 
 /** Exercise Admin confirmation, scoped Parent reads and immediate revocation in an isolated tenant. */
 test('Organisation Admin confirms one issued Parent relationship and revocation closes child access',async()=>{
- const origin=await fixtureOrigin(),f=await fixture({webOrigin:origin});let web,browser;
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let web,browser;
  try{
   const seed=await seedGuardianLinks(f),parents=await linkParents(f,seed,{name:'MVP relationship'}),unlinked=await linkParents(f,seed,{name:'Unlinked same school'}),otherSchool=await linkParents(f,seed,{name:'Unlinked other school',school:seed.schools[tenantA][1]});
   await browserSetupPrerequisites(f);

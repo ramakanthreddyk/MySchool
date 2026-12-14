@@ -2,7 +2,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import net from 'node:net';
 import {spawn} from 'node:child_process';
 import pg from 'pg';
 import {chromium} from 'playwright-core';
@@ -12,14 +11,9 @@ import {authStore} from '../../backend/auth/store.mjs';
 import {localAuthStore} from '../../backend/auth/local-store.mjs';
 import {authHttp} from '../../backend/auth/http.mjs';
 import {createApp} from '../../backend/app.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {stagePostgresMigrations,storedFunctionDefinition} from '../helpers/postgres-migration-stage.mjs';
 
-/** Allocate a loopback port for the disposable web process. */
-async function freePort(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const port=server.address().port;await new Promise(resolve=>server.close(resolve));return port;
-}
 
 /** Compute a test-only authenticator code without logging its secret. */
 function otp(base32){

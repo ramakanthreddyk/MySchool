@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {setTimeout as pause} from 'node:timers/promises';
-import net from 'node:net';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import {chromium} from 'playwright-core';
@@ -11,7 +10,7 @@ import {seedSetup,setupBinding} from '../helpers/setup-fixture.mjs';
 import {seedStudents} from '../helpers/student-fixture.mjs';
 import {seedManualStaff} from '../helpers/manual-school-staff.mjs';
 import {tenantA} from '../helpers/auth-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
 function otp(secret){
  let bits=0,value=0;const bytes=[];
@@ -44,8 +43,7 @@ async function enroll(page,password){
 }
 
 test('Connected manual school: owner MFA, student, reviewed staff handoff, revocation and logout recovery',{timeout:180000},async()=>{
- const listener=net.createServer();await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));
- const port=listener.address().port;await new Promise(resolve=>listener.close(resolve));
+ const port=await freePort();
  const origin='http://127.0.0.1:'+port;
  let fixture,web,browser;
  try{

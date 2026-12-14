@@ -1,17 +1,15 @@
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {seedGuardianLinks,linkParents} from '../helpers/guardian-link-fixture.mjs';
-async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const value=s.address().port;await new Promise(r=>s.close(r));return value;}
 test('Desktop/phone pending guardian links: typed parents, safe retry/conflict, guarded URLs and parent clearance loss',async()=>{
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
-  const webPort=await port(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedGuardianLinks(f),parents=await linkParents(f,seed,{name:'Browser link '+label});
+  const webPort=await freePort(),origin='http://127.0.0.1:'+webPort,f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']}),seed=await seedGuardianLinks(f),parents=await linkParents(f,seed,{name:'Browser link '+label});
   await browserSetupPrerequisites(f);const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(webPort),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});let browser;
   try{
    await waitForWeb(web,origin,f.base);

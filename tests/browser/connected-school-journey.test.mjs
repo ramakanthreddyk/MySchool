@@ -2,12 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {localFixture} from '../helpers/local-auth-fixture.mjs';
 import {prepareOnboarding} from '../helpers/onboarding-fixture.mjs';
 import {enableTenantSetupPrerequisites} from '../helpers/connected-journey-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {seedSchoolCoreCatalogue} from '../helpers/setup-fixture.mjs';
 import {setupPath} from '../../frontend/setup-routing.js';
 
@@ -19,13 +18,6 @@ function otp(secret){
  return String((digest.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');
 }
 
-async function freePort(){
- const server=net.createServer();
- await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const port=server.address().port;
- await new Promise(resolve=>server.close(resolve));
- return port;
-}
 
 async function localSignInAndEnrollMfa(page,origin,username,temporaryPassword){
  await page.goto(origin+'/platform/onboarding');

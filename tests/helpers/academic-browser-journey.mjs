@@ -21,10 +21,15 @@ export function academicBrowserJourney({browser,fixture,origin}){
    const page=await context.newPage(),responses=[];
    page.setDefaultTimeout(15000);
    page.on('pageerror',error=>errors.push({role:name,error:error.message}));
+   page.on('console',message=>{
+    if(message.type()==='error'&&!message.text().startsWith('Failed to load resource:'))errors.push({role:name,error:message.text()});
+   });
    page.on('response',response=>{
     const pathname=new URL(response.url()).pathname;
     if(!pathname.startsWith('/api/v1/'))return;
-    responses.push({method:response.request().method(),status:response.status(),path:pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi,':id')});
+    const entry={method:response.request().method(),status:response.status(),path:pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi,':id')};
+    responses.push(entry);
+    if(entry.status>=500)errors.push({role:name,error:entry});
     if(responses.length>15)responses.shift();
    });
    const session={context,page,responses,name};sessions.push(session);return session;

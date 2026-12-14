@@ -816,7 +816,6 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .student-profile-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .student-profile-toolbar .ui-tabs{flex:1 1 auto;margin:0}
 .student-profile-summary>section[hidden]{display:none}
-.student-profile-summary>section:focus-visible{outline:2px solid var(--ui-focus);outline-offset:3px}
 .student-placement-summary{padding:12px 16px;border-left:3px solid var(--ui-accent);background:var(--ui-lavender);color:var(--ui-navy);line-height:1.6}
 .student-next-steps{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
 .student-record-information{margin-top:16px}

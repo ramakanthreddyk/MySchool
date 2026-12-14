@@ -2,14 +2,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
-/** Reserve a loopback frontend port without configuring a persistent server. */
-async function freePort(){const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 /** Prove independent approval, lost-response placement retry and private-state clearing on desktop and phone. */
 test('Enrolment lifecycle uses accessible signed-account controls with stable retry on desktop and phone',async()=>{
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){

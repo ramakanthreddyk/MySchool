@@ -2,14 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {preparePurposeFixture,purposeFixtureServices} from '../helpers/purpose-fixture.mjs';
 import {setupBinding} from '../helpers/setup-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
-async function freePort(){const server=net.createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;await new Promise(r=>server.close(r));return port;}
 
 test('Family overview and report use only current linked-child access',async()=>{
  const portalSwitch=process.env.MYSCHOOL_DEV_FAMILY_PORTAL;

@@ -1,16 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from './helpers/auth-fixture.mjs';
 import {seedSetup} from './helpers/setup-fixture.mjs';
-import {waitForWeb} from './helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 
 test('inspect isolated setup workspace after provider login',async()=>{
- const listener=net.createServer();await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));
- const port=listener.address().port;await new Promise(resolve=>listener.close(resolve));
+ const port=await freePort();
  const origin='http://127.0.0.1:'+port,f=await fixture({webOrigin:origin});
  await seedSetup(f);
  const web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});

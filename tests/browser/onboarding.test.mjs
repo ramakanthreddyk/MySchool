@@ -2,18 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {chromium} from 'playwright-core';
 import {localFixture} from '../helpers/local-auth-fixture.mjs';
 import {prepareOnboarding} from '../helpers/onboarding-fixture.mjs';
 import {seedSchoolCoreCatalogue} from '../helpers/setup-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
-/** Match the isolated browser fixture origin to the API origin policy. */
-async function freePort(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const {port}=server.address();await new Promise(resolve=>server.close(resolve));return port;
-}
 
 for(const width of [1280,360])test(`Platform signup creates one administrator and organisation at ${width}px`,async()=>{
  const port=await freePort(),origin=`http://127.0.0.1:${port}`,f=await localFixture({webOrigin:origin,oidc:true,strongAcrValues:['urn:fixture:strong']});

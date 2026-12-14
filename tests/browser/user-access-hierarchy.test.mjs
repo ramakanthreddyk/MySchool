@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import net from 'node:net';
 import {test} from 'node:test';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from '../helpers/auth-fixture.mjs';
 import {assignModuleProfile,setupBinding} from '../helpers/setup-fixture.mjs';
-import {waitForWeb} from '../helpers/web-fixture.mjs';
-
-/** Reserve a loopback origin for an isolated browser and its same-session API calls. */
-async function fixtureOrigin(){
- const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const {port}=server.address();await new Promise(resolve=>server.close(resolve));return 'http://127.0.0.1:'+port;
-}
+import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
 /** Seed separate identities, sibling schools and a teacher with access to two organisations. */
 async function seedHierarchy(f){
@@ -58,7 +51,7 @@ async function seedHierarchy(f){
 }
 
 test('Admin hierarchy enforces school boundaries, versioned changes and higher-tier suspensions',async()=>{
- const origin=await fixtureOrigin(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
  let browser,web;
  try{
   const {schools:[localSchool,siblingSchool],actors}=await seedHierarchy(f);
