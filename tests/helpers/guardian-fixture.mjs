@@ -2,8 +2,8 @@ import {tenantA} from './auth-fixture.mjs';
 import {seedStudents} from './student-fixture.mjs';
 import {setupBinding} from './setup-fixture.mjs';
 export const guardianKeys=['guardians.list','guardians.view','guardians.create','guardians.edit','guardians.view.personal','guardian_contacts.view.personal'];
-export async function seedGuardians(f,{personal=true,contacts=true,kind='organisation',template='registrar'}={}){
- const base=await seedStudents(f);
+export async function seedGuardians(f,{personal=true,contacts=true,kind='organisation',template='registrar',students=null}={}){
+ const base=students||await seedStudents(f);
  const keys=guardianKeys.filter(k=>(personal||k!=='guardians.view.personal')&&(contacts||k!=='guardian_contacts.view.personal'));
  const binding=await setupBinding(f,{keys,kind,school:kind==='school'?base.schools[tenantA][0]:null,template});
  return f.admin(async db=>{

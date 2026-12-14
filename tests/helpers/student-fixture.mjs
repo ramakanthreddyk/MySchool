@@ -1,11 +1,12 @@
 import {tenantA,tenantB} from './auth-fixture.mjs';
 import {seedSetup,setupBinding,assignModuleProfile} from './setup-fixture.mjs';
 export const studentKeys=['students.list','students.view','students.create','students.edit','students.view.personal'];
-export async function seedStudents(f,{personal=true,setup=null}={}){
- const base=setup||await seedSetup(f),schools={};
+export async function seedStudents(f,{personal=true,setup=null,schools={}}={}){
+ const base=setup||await seedSetup(f);
  await assignModuleProfile(f,'core');
  await f.admin(async db=>{
   for(const [tenant,code,name] of [[tenantA,'S1','Registry school'],[tenantA,'S2','Other school'],[tenantB,'S1','Foreign school']]){
+   if((schools[tenant]?.length??0)>=(code==='S1'?1:2))continue;
    const id=(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,$2,$3,'active','en','UTC') RETURNING id",[tenant,name,code])).rows[0].id;(schools[tenant]||=[]).push(id);
   }
  });

@@ -2,8 +2,8 @@ import {tenantA} from './auth-fixture.mjs';
 import {seedGuardians} from './guardian-fixture.mjs';
 import {setupBinding} from './setup-fixture.mjs';
 export const linkKeys=['guardian_links.list','guardian_links.view','guardian_links.create','guardian_links.edit','guardian_links.view.personal','students.list','students.view','students.view.personal','guardians.list','guardians.view','guardians.view.personal'];
-export async function seedGuardianLinks(f,{kind='organisation',keys=linkKeys}={}){
- const base=await seedGuardians(f,{kind}),binding=await setupBinding(f,{keys,kind,school:kind==='school'?base.schools[tenantA][0]:null,template:'registrar'});
+export async function seedGuardianLinks(f,{kind='organisation',keys=linkKeys,template='registrar',guardians=null}={}){
+ const base=guardians||await seedGuardians(f,{kind}),binding=await setupBinding(f,{keys,kind,school:kind==='school'?base.schools[tenantA][0]:null,template});
  return f.admin(async db=>{
   const profile={schema_version:1,profile:'guardian_link_collection_v1',school_states:['active'],relationships:['parent','guardian','carer'],max_links_per_student:20};
   const rules={schema_version:1,kind:'policy',entries:[{key:'decision_id',value_type:'text',text:'D05'},{key:'selected_option',value_type:'text',text:JSON.stringify(profile)},{key:'approver_user_id',value_type:'uuid',uuid:base.reviewer},{key:'effective_on',value_type:'date',date:'2020-01-01'},{key:'review_on',value_type:'date',date:'2099-01-01'}]};
