@@ -74,10 +74,14 @@ export function staff(state,who,tenant,table,action,school,{write=false}={}){
 export function may(state,tenant,table,action,school){
  return setupCan(state,table,action,{tenant_id:tenant,school_id:school})&&setupCan(state,table,'view',{tenant_id:tenant,school_id:school});
 }
+/** Share the same lock between execution and recovery of an actor's command. */
+export async function lockCommand(c,{tenant,user,operation,key}){
+ await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,187442))',[canonical([tenant,user,operation,key])]);
+ return (await c.query('SELECT * FROM app.command_requests WHERE tenant_id=$1 AND actor_key=$2 AND operation=$3 AND key=$4 FOR UPDATE',[tenant,user,operation,key])).rows[0];
+}
 /** Serialise one actor/operation/key and return a prior completed command, rejecting a different payload. */
 export async function prior(c,{tenant,user,operation,key,body}){
- await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,187442))',[canonical([tenant,user,operation,key])]);
- const digest=hash(canonical(body)),previous=(await c.query('SELECT * FROM app.command_requests WHERE tenant_id=$1 AND actor_key=$2 AND operation=$3 AND key=$4 FOR UPDATE',[tenant,user,operation,key])).rows[0];
+ const previous=await lockCommand(c,{tenant,user,operation,key}),digest=hash(canonical(body));
  if(previous&&(!Buffer.from(previous.request_hash).equals(digest)||previous.status!=='completed'))throw new AuthError('CONFLICT',409);
  return{previous,digest};
 }

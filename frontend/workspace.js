@@ -429,7 +429,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
      const operationsSection=document.createElement('section'),stamp=getEpoch();
      operationsSection.setAttribute('aria-label','School operations for '+school.name);
      schoolShell.append(operationsSection);
-     employeeDisposers.push(mountSchoolOperations({root:operationsSection,client,tenantId:member.tenant_id,school,permissions:schoolKeys,initialArea:new URLSearchParams(location.search).get('panel'),openRoute,registerNavigationGuard:guard=>{canLeaveOperations=guard;},isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')}));
+     employeeDisposers.push(mountSchoolOperations({root:operationsSection,client,tenantId:member.tenant_id,membershipId:context.membership_id,school,permissions:schoolKeys,initialArea:new URLSearchParams(location.search).get('panel'),openRoute,registerNavigationGuard:guard=>{canLeaveOperations=guard;},isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')}));
     }
     main.append(schoolShell);
     }

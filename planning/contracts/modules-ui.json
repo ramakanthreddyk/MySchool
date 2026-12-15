@@ -13781,6 +13781,7 @@
         "fee_payments_list",
         "fee_payments_view",
         "fee_payments_record",
+        "fee_payments_recover",
         "fee_payments_reverse"
       ],
       "guards": [

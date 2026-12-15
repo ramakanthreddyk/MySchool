@@ -28,7 +28,16 @@ for(const width of [1280,360])test(`Platform signup creates one administrator an
    else await operator.getByRole('navigation',{name:'Platform sections'}).getByRole('button',{name:label,exact:true}).click();
   }
   let strong=false;
-  await operator.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:strong?'urn:fixture:strong':'urn:fixture:basic',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+  // Keep the mock provider on loopback while exercising the real login redirect, cookie and callback.
+  await operator.route(url=>url.origin===f.base&&url.pathname==='/auth/login',async route=>{
+   const response=await route.fetch({maxRedirects:0});
+   assert.equal(response.status(),302);
+   const headers=response.headers(),authorization=new URL(headers.location);
+   assert.equal(authorization.origin,'https://fixture.example.test');
+   assert.equal(authorization.pathname,'/issuer/authorize');
+   const location=f.callbackUrl({authorization},{overrides:{acr:strong?'urn:fixture:strong':'urn:fixture:basic',auth_time:Math.floor(Date.now()/1000)}});
+   await route.fulfill({response,headers:{...headers,location}});
+  });
   await operator.goto(origin+'/platform/onboarding#create');
   // An issued operator password is eligible for later confirmation only after first-use replacement.
   const operatorLogin=operator.getByRole('form',{name:'Username and password sign-in',exact:true});

@@ -100,7 +100,7 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
   const describe=subjects=>subjects.map(subject=>subject.subject_name+' ('+percentage(subject.average_percent)+')').join(', ');
   root.replaceChildren(
    element('h5','Student journey — '+(journey.display_name||studentName)),
-   element('p',`Overall attendance ${percentage(journey.attendance.rate_percent)} · Strengths (${thresholds.strength_percent}% or more): ${describe(strengths)||'None yet'} · Needs support (below ${thresholds.support_percent}%): ${describe(needsSupport)||'None'}`),
+   element('p',`Overall attendance ${percentage(journey.attendance?.rate_percent)} · Strengths (${thresholds.strength_percent}% or more): ${describe(strengths)||'None yet'} · Needs support (below ${thresholds.support_percent}%): ${describe(needsSupport)||'None'}`),
    years.length?classHistory(years,{summary:true}):emptyState({title:'No enrolments for this student',description:'The journey lists the classes this student has been enrolled in.',level:5})
   );
   return;

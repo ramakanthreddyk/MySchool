@@ -50,6 +50,7 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const errors=[];
+  const operationsRegion={name:'School operations for Placement school',exact:true};
   async function signedPage(subject,viewport){
    const mobile=viewport.width<=680,context=await browser.newContext({viewport:mobile?desktop:viewport}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
    const responses=[];page.on('response',response=>{if(new URL(response.url()).pathname.includes('/assessments'))responses.push({status:response.status(),path:new URL(response.url()).pathname});});
@@ -57,7 +58,7 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
    await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
    await openFixtureSchool(page,origin,seed.school);
    if(mobile)await page.setViewportSize(viewport);
-   return{context,page,responses,root:page.getByRole('region',{name:'School operations for Placement school',exact:true})};
+   return{context,page,responses,root:page.getByRole('region',operationsRegion)};
   }
   const desktop={width:1280,height:900},phone={width:360,height:800},staff=await signedPage('subject-one',desktop),reviewer=await signedPage('placement-reviewer',desktop);
   const attendanceArea=staff.root.getByRole('button',{name:/^Attendance/});
@@ -184,12 +185,15 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   await paymentForm.getByRole('alert').getByText(/Enter a valid amount for Bus term 1/).waitFor();
   assert.equal((await f.admin(db=>db.query('SELECT count(*)::int AS total FROM app.fee_payments WHERE tenant_id=$1',[tenantA]))).rows[0].total,0);
   const paymentAttempts=[];
-  await staff.page.route(f.base+'/api/v1/tenants/'+tenantA+'/fee-payments',async route=>{
+  const paymentUrl=f.base+'/api/v1/tenants/'+tenantA+'/fee-payments';
+  let issuedReceipt;
+  await staff.page.route(paymentUrl,async route=>{
    if(route.request().method()!=='POST')return route.continue();
    paymentAttempts.push({key:route.request().headers()['idempotency-key'],body:route.request().postDataJSON()});
-   if(paymentAttempts.length!==1)return route.continue();
+   if(paymentAttempts.length!==1)return route.abort('failed');
    const committed=await route.fetch();
    assert.equal(committed.status(),201);
+   issuedReceipt=(await committed.json()).receipt_number;
    return route.fulfill({response:committed,body:''});
   });
   await staff.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('25.00');
@@ -200,11 +204,43 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   await staff.page.locator('.workspace-sidebar').getByRole('button',{name:'Dashboard',exact:true}).click();
   await staff.root.getByText('Confirm the unconfirmed change before leaving this work area.',{exact:true}).waitFor();
   assert.equal(staff.page.url(),unresolvedPaymentUrl);
+  const recoveryButton={name:'Check unconfirmed payment',exact:true};
+  /** Accept the real departure warning and resolve the outcome in the new document. */
+  async function checkAfterLeaving(attempt,{closeTab=false}={}){
+   const stored=await staff.page.evaluate(()=>Object.entries(localStorage).filter(([key])=>key.startsWith('myschool.payment-recovery.')));
+   assert.equal(stored.length,1);
+   assert.match(stored[0][0],/^myschool\.payment-recovery\.[0-9a-f]{64}\./);
+   assert.ok(stored[0][0].endsWith('.'+attempt.key));
+   assert.equal(stored[0][1],'1');
+   const page=staff.page,warning=page.waitForEvent('dialog').then(async dialog=>{assert.equal(dialog.type(),'beforeunload');await dialog.accept();});
+   if(closeTab){
+    const url=page.url(),closed=page.waitForEvent('close');
+    await Promise.all([warning,closed,page.close({runBeforeUnload:true})]);
+    staff.page=await staff.context.newPage();
+    staff.page.on('pageerror',error=>errors.push(error.message));
+    staff.root=staff.page.getByRole('region',operationsRegion);
+    await staff.page.goto(url);
+   }else await Promise.all([warning,page.reload()]);
+   await staff.root.getByRole('button',recoveryButton).click();
+  }
+  await checkAfterLeaving(paymentAttempts[0]);
+  const receipt=staff.root.getByRole('region',{name:'Receipt',exact:true});
+  await receipt.getByRole('heading',{name:'Receipt '+issuedReceipt,exact:true}).waitFor();
+  assert.equal(paymentAttempts.length,1);
+  await paymentStudent.selectOption(seed.student);
+  await payment.getByRole('button',{name:'Show fee statement',exact:true}).click();
+  await staff.root.getByText('Record a payment',{exact:true}).click();
+  await staff.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('10.00');
+  await paymentForm.getByRole('button',{name:'Record payment and issue receipt',exact:true}).click();
+  await retryPayment.waitFor();
   await retryPayment.click();
-  const receipt=staff.root.getByRole('region',{name:'Receipt',exact:true});await receipt.getByRole('heading',{name:/Receipt /}).waitFor();
-  assert.equal(paymentAttempts.length,2);
-  assert.ok(paymentAttempts[0].key);
-  assert.deepEqual(paymentAttempts[1],paymentAttempts[0]);
+  await retryPayment.waitFor();
+  assert.equal(paymentAttempts.length,3);
+  assert.deepEqual(paymentAttempts[2],paymentAttempts[1]);
+  await checkAfterLeaving(paymentAttempts[1],{closeTab:true});
+  await staff.root.getByText('The payment was not recorded. You can enter it again.',{exact:true}).waitFor();
+  await staff.root.getByRole('button',recoveryButton).waitFor({state:'hidden'});
+  assert.equal(paymentAttempts.length,3);
   const recordedPayments=(await f.admin(db=>db.query('SELECT amount::text FROM app.fee_payments WHERE tenant_id=$1',[tenantA]))).rows;
   assert.deepEqual(recordedPayments,[{amount:'25.00'}]);
   await reviewer.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await reviewer.root.getByRole('button',{name:/^Payments and receipts/}).click();await reviewer.root.getByRole('tab',{name:'Statement and reports',exact:true}).click();
@@ -243,7 +279,6 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
    await db.query("INSERT INTO app.students(id,tenant_id,school_id,local_reference,legal_name,status) VALUES($1,$2,$3,'OTHER-1','Other school sentinel','active')",[otherStudent,tenantA,otherSchool]);
    return{secondSection,previousDate:previousRegister.date};
   });
-  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
   await staff.root.getByRole('button',{name:/^Payments and receipts/}).click();
   const reportRoster=staff.root.getByRole('region',{name:'Students by class for payments and reports',exact:true});
   try{await reportRoster.getByRole('table',{name:'Students',exact:true}).waitFor({timeout:5000});}
@@ -275,6 +310,18 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   try{await progressTable.getByText('Unit test 1',{exact:true}).waitFor({timeout:7000});}catch(error){throw new Error('Progress report did not include published assessment: '+await reportBox.innerText()+'; status: '+await staff.root.getByRole('status').innerText(),{cause:error});}
   await progressTable.getByText('B',{exact:true}).waitFor();
   await progressTable.getByText('Assessment before transfer',{exact:true}).waitFor();
+  const journeyUrl=f.base+'/api/v1/tenants/'+tenantA+'/student-journeys/'+seed.student;
+  await staff.page.route(journeyUrl,async route=>{
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   const journey=await response.json();
+   const years=journey.years.map(year=>({...year,attendance:null,attendance_available:false}));
+   await route.fulfill({response,json:{...journey,years,attendance:null,attendance_available:false}});
+  },{times:1});
+  await staff.root.getByRole('tab',{name:'Students',exact:true}).click();
+  await seedRow.getByRole('button',{name:'Student journey',exact:true}).click();
+  await reportBox.getByText(/^Overall attendance —/).waitFor();
+  await reportBox.getByRole('table',{name:'Years',exact:true}).getByText('Section B',{exact:true}).waitFor();
   await staff.root.getByRole('tab',{name:'Students',exact:true}).click();
   await seedRow.getByRole('button',{name:'Open statement',exact:true}).click();
   const statementBox=staff.root.getByRole('region',{name:'Student fee statement',exact:true});

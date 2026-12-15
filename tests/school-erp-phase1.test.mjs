@@ -104,6 +104,15 @@ test('Phase 1 staff journey: attendance, reviewed results, fee mapping, payment 
   // Payments: partial payment issues a receipt, exact retry replays, recorder cannot reverse, a reviewer can.
   const payment={student_id:seed.student,method:'cash',amount:'60.00',received_on:seed.today,reference:null,note:null,allocations:[{charge_id:statement.charges[0].id,amount:'60.00'}]};
   const key=crypto.randomUUID(),paid=ok(await staff('fee-payments',{body:payment,key}),201);assert.match(paid.receipt_number,/\S/);
+  const recoveryPath='fee-payments/commands/recover',recoveryBody={school_id:seed.school};
+  assert.deepEqual(ok(await staff(recoveryPath,{body:recoveryBody,key})),{status:'recorded',receipt_id:paid.id});
+  assert.deepEqual(ok(await reviewer(recoveryPath,{body:recoveryBody,key})),{status:'not_recorded',receipt_id:null});
+  assert.equal((await staff(recoveryPath,{body:{school_id:crypto.randomUUID()},key})).status,404);
+  const unusedKey=crypto.randomUUID();
+  const ignoredPayment={...payment,amount:'10.00',allocations:[{charge_id:statement.charges[0].id,amount:'10.00'}]};
+  assert.deepEqual(ok(await staff(recoveryPath,{body:recoveryBody,key:unusedKey})),{status:'not_recorded',receipt_id:null});
+  assert.equal((await staff('fee-payments',{body:ignoredPayment,key:unusedKey})).status,409);
+  assert.deepEqual(ok(await staff(recoveryPath,{body:recoveryBody,key:unusedKey})),{status:'not_recorded',receipt_id:null});
   const mappingPath='fee-assignments/'+mapped.id;
   const paidMapping=ok(await staff(mappingPath));
   assert.equal(paidMapping.has_recorded_payments,true);

@@ -18,11 +18,16 @@ function isCompletedDaily(register){
  * UI visibility follows current permission keys only as a hint; every read and write is reauthorized by the API.
  * Private records are discarded on dispose, session end, access loss (403/404) and school/context changes.
  */
-export function mountSchoolOperations({root,client,tenantId,school,permissions,initialArea=null,openRoute,registerNavigationGuard,isCurrent,onSessionEnded}){
+export function mountSchoolOperations({root,client,tenantId,membershipId,school,permissions,initialArea=null,openRoute,registerNavigationGuard,isCurrent,onSessionEnded}){
  let disposed=false,generation=0,busy=false,renderPending=false,readsPending=0,attempt=null,tab=null,refs=null,loadedAt=0;
+ let recoveredReceipt=null,recovering=false;
  /** Focus-driven refresh threshold; shorter would rebuild the panel on every window switch. */
  const STALE_MS=30000;
  const controller=new AbortController(),can=key=>permissions.has(key);
+ const canRecover=can('fee_payments.record')&&can('fee_payments.view')&&!!membershipId;
+ const recoveryScope=canRecover&&crypto.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([tenantId,membershipId,school.id])))
+  .then(value=>'myschool.payment-recovery.'+Array.from(new Uint8Array(value),byte=>byte.toString(16).padStart(2,'0')).join('')+'.',()=>null):Promise.resolve(null);
+ const recoveryNotice='A payment needs confirmation before you record another one.';
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:school.calendar_timezone||'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 
  /** Create a select with a placeholder and value/label options. */
@@ -59,10 +64,12 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   ['analysis','Analysis',can('assessments.list')||can('attendance_sessions.list'),renderAnalysis]
  ].filter(a=>a[2]);
  const status=make('p',null,{role:'status','aria-live':'polite'}),retry=make('button','Retry the same request',{type:'button',hidden:true});
+ const recoveryStatus=make('p',null,{role:'status','aria-live':'polite',hidden:true});
+ const recover=actionButton({label:'Check unconfirmed payment',onClick:recoverPayment});recover.hidden=true;
  const hub=make('div',null,{class:'operations-hub','aria-label':'School tools work areas'}),back=make('button','Back to all work areas',{type:'button',class:'operations-back',hidden:true,'aria-label':'Back to all work areas'});
  const view=make('div',null,{class:'operations-view'});
  const panel=make('div',null,{class:'operations'});
- panel.append(back,status,retry,hub,view);root.append(panel);
+ panel.append(back,status,retry,recoveryStatus,recover,hub,view);root.append(panel);
  hub.append(pageHeader({title:'Choose a work area',description:'Open a section of School tools. You can switch work areas from the back link at any time.',level:3}));
  const areaHints={schedule:'Teachers, classes and weekly workload',attendance:'Daily registers, corrections and history',assessments:'Enter, review and publish Student results',fees:'Structure, assignments and Student balances',payments:'Partial payments, statements and receipts',analysis:'Attendance and academic summaries'},areaIcons={schedule:'Timetable',attendance:'Attendance',assessments:'Exams',fees:'Fees',payments:'Payments',analysis:'Dashboard'};
  for(const [id,text]of areas){
@@ -76,7 +83,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  if(!areas.length){root.replaceChildren();return()=>{};}
 
  /** Drop every private record and stop in-flight requests; idempotent. */
- function dispose(){if(disposed)return;disposed=true;++generation;controller.abort();window.removeEventListener('focus',onFocus);setAttempt(null);refs=null;root.replaceChildren();}
+ function dispose(){if(disposed)return;disposed=true;++generation;controller.abort();window.removeEventListener('focus',onFocus);window.removeEventListener('storage',refreshRecovery);setAttempt(null);refs=null;recoveredReceipt=null;root.replaceChildren();}
  const current=stamp=>!disposed&&isCurrent()&&stamp===generation;
  /** Give the operator a chance to keep the tab open when a write has no confirmed outcome. */
  function beforeUnload(event){if(attempt&&!attempt.preview){event.preventDefault();event.returnValue=true;}}
@@ -88,12 +95,54 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  }
  /** Keep the original write and its retry controls in the current school until it is resolved. */
  function canLeave(){
+  if(recovering)return false;
   if(!attempt||attempt.preview)return true;
   status.textContent=busy?'Wait for this change to finish before leaving.':'Confirm the unconfirmed change before leaving this work area.';
   if(!busy){retry.hidden=false;retry.focus();}
   return false;
  }
  registerNavigationGuard(canLeave);
+ /** Keep only random request keys, scoped without writing account or school IDs to storage. */
+ async function pendingPayments(){
+  const prefix=await recoveryScope;
+  if(!prefix)return[];
+  return Object.keys(localStorage).filter(name=>name.startsWith(prefix)&&localStorage.getItem(name)==='1')
+   .map(name=>name.slice(prefix.length)).filter(key=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(key));
+ }
+ /** Keep a confirmed result usable even if the browser later blocks storage. */
+ function forgetPayment(name){try{localStorage.removeItem(name);}catch{}}
+ /** Keep the recovery control reachable after reload, separately from ordinary form retries. */
+ async function refreshRecovery({preserveMessage=false}={}){
+  let pending=[];
+  try{pending=await pendingPayments();}catch{}
+  if(disposed||!isCurrent())return;
+  recover.hidden=!pending.length||!!attempt;
+  recover.disabled=recovering||busy;
+  if(!recover.hidden&&!preserveMessage){recoveryStatus.hidden=false;recoveryStatus.textContent=recoveryNotice;}
+  else if(!pending.length&&recoveryStatus.textContent===recoveryNotice)recoveryStatus.hidden=true;
+ }
+ /** Resolve the original key without restoring payment details from the browser. */
+ async function recoverPayment(){
+  if(disposed||!isCurrent()||busy||recovering||attempt)return;
+  recovering=true;recover.disabled=true;
+  try{
+   const [key]=await pendingPayments();
+   if(!key||disposed||!isCurrent())return;
+   const result=await client.recoverFeePayment(tenantId,{school_id:school.id},{key,signal:controller.signal});
+   if(disposed||!isCurrent())return;
+   forgetPayment((await recoveryScope)+key);
+   recoveryStatus.hidden=false;
+   recoveryStatus.textContent=result.status==='recorded'?'The payment was already recorded. Its original receipt is shown below.':'The payment was not recorded. You can enter it again.';
+   if(result.status==='recorded'){recoveredReceipt=result.receipt_id;open('payments');}
+   else if(tab==='payments')show();
+  }catch(error){
+   if(disposed||!isCurrent())return;
+   if([401,403,404].includes(error.status)){recoveryStatus.hidden=true;failed(error,generation);return;}
+   recoveryStatus.hidden=false;
+   recoveryStatus.textContent='The payment outcome is still unconfirmed. Check it again before recording another payment.';
+  }finally{recovering=false;await refreshRecovery({preserveMessage:true});}
+ }
+ if(canRecover){window.addEventListener('storage',refreshRecovery);refreshRecovery();}
  /** Handle authorization loss without retaining stale private data. */
  function failed(error,stamp,{writeFailure=false}={}){
   if(!current(stamp))return;
@@ -114,12 +163,27 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   * so a retry confirms the original effect instead of creating a duplicate.
   */
  async function write(next,after){
-  if(busy||disposed||!isCurrent())return;
+  if(busy||recovering||disposed||!isCurrent())return;
   // A new request must not replace an unconfirmed attempt, because that would issue a new key for the same effect.
   if(next&&attempt){status.textContent='Confirm the unconfirmed change before submitting another one.';retry.hidden=false;return;}
   if(next)setAttempt({...next,key:crypto.randomUUID(),after});if(!attempt)return;
   const stamp=generation;let a=attempt;busy=true;back.disabled=true;retry.hidden=true;status.textContent='';view.setAttribute('aria-busy','true');
+  const recording=a.resource==='fee_payments'&&a.action==='record';
+  let storedPaymentKey=null;
   try{
+   if(recording&&canRecover){
+    try{
+     const prefix=await recoveryScope;
+     if(!prefix)throw Error('Recovery storage unavailable');
+     storedPaymentKey=prefix+a.key;
+     if(next&&(await pendingPayments()).length){setAttempt(null);return;}
+     if(!current(stamp))return;
+     localStorage.setItem(storedPaymentKey,'1');
+    }catch{
+     if(!current(stamp))return;
+     setAttempt(null);status.textContent='Payment was not sent. Enable browser storage for safe payment recovery.';return;
+    }
+   }
    while(current(stamp)){
     const result=a.preview?await client.feeAssignmentPreview(tenantId,a.body,{key:a.key,signal:controller.signal}):await client.phase1Command(tenantId,a.resource,a.action,a.body,{id:a.id,etag:a.etag,key:a.key,signal:controller.signal});
     if(!current(stamp))return;
@@ -128,6 +192,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
      // Advance only after confirmation so a retry always uses the pending batch's original key.
      a={...a,body,remaining,etag:result.etag,key:crypto.randomUUID(),earlierBatchSaved:true};setAttempt(a);continue;
     }
+    if(storedPaymentKey)forgetPayment(storedPaymentKey);
     setAttempt(null);status.textContent='';if(!a.preview)notify(a.done||'Saved.');
     // A failed refresh after a confirmed command cannot be resolved by sending that command again.
     try{await after?.(a.preview?result:result.record);}catch(error){if(current(stamp))failed(error,stamp);}
@@ -140,7 +205,10 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
     return;
    }
    if(current(stamp)&&error.code==='PREREQUISITES_NOT_MET'&&a.prerequisiteMessage){setAttempt(null);retry.hidden=true;status.textContent=a.prerequisiteMessage;a.onError?.(a.prerequisiteMessage);return;}
-   if(!current(stamp))return;const code=failed(error,stamp,{writeFailure:true});
+   if(!current(stamp))return;
+   if(storedPaymentKey&&[400,409,412,422].includes(error.status)&&error.code!=='RETRY_REQUIRED')forgetPayment(storedPaymentKey);
+   if(storedPaymentKey&&error.code==='RETRY_REQUIRED'){retry.hidden=false;status.textContent='The payment could not be confirmed. Retry the same request.';return;}
+   const code=failed(error,stamp,{writeFailure:true});
    a.onError?.(status.textContent);
    if(code===409||code===412||a.earlierBatchSaved&&[400,422].includes(code)){
     const message=a.earlierBatchSaved?'Earlier batches were saved. The latest batch was rejected. Review the reloaded roster before continuing.':code===409&&a.conflictMessage?a.conflictMessage:status.textContent;
@@ -148,7 +216,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
     if(current(stamp))status.textContent=message;
    }
    else if(!code&&![401,403,404].includes(error.status)){retry.hidden=false;status.textContent='The change could not be confirmed. Retry the same request to confirm its outcome.';}
-  }finally{busy=false;back.disabled=false;if(!disposed&&!renderPending&&!readsPending)view.removeAttribute('aria-busy');}
+  }finally{busy=false;back.disabled=false;if(!disposed&&!renderPending&&!readsPending)view.removeAttribute('aria-busy');if(storedPaymentKey)refreshRecovery();}
  }
  retry.addEventListener('click',()=>write(null,attempt?.after));
 
@@ -1275,6 +1343,7 @@ function withIcon(heading,iconName){
   section.addEventListener('change',()=>renderRoster());
   from.addEventListener('change',()=>renderRoster());
   to.addEventListener('change',()=>renderRoster());
+  if(recoveredReceipt&&current(referenceStamp)){const id=recoveredReceipt;recoveredReceipt=null;await receipt(id);}
   const rosterLoaded=await renderRoster();
   await loadList();
   if(!disposed&&rosterLoaded)status.textContent='Filter by class and search students to manage statements, reports, and receipts.';

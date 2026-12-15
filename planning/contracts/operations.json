@@ -54470,6 +54470,74 @@
       ]
     },
     {
+      "id": "fee_payments_recover",
+      "module": "F08",
+      "table": "fee_payments",
+      "method": "post",
+      "path": "/api/v1/tenants/{tenantId}/fee-payments/commands/recover",
+      "permission": "fee_payments.record",
+      "capability": "payments.fee_payments.record",
+      "request": "Phase1PaymentRecoveryInput",
+      "response": "Phase1PaymentRecoveryResult",
+      "async": false,
+      "approval": false,
+      "creates_resource": false,
+      "transaction": "Serialize receipt recovery with the original payment command; no ledger write",
+      "consumers": [
+        {
+          "id": "shared.school_operations",
+          "kind": "shared_component",
+          "route": "component://school-operations"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY",
+        "G-RETRY"
+      ],
+      "rbac_relations": "Current payment recording and viewing authority in the same school; Return only the signed actor’s original receipt or reserve the original command key against delayed submission",
+      "implementation_prerequisites": {
+        "tables": [
+          "fee_payments",
+          "fee_payment_allocations",
+          "fee_receipt_sequences",
+          "student_charges",
+          "students",
+          "schools",
+          "tenant_memberships",
+          "sessions",
+          "roles",
+          "role_permissions",
+          "role_bindings",
+          "scope_bindings",
+          "entitlement_grants",
+          "command_requests",
+          "audit_records",
+          "outbox_events"
+        ],
+        "requirements": [
+          "Current payment recording and viewing authority in the same school",
+          "Return only the signed actor’s original receipt or reserve the original command key against delayed submission"
+        ]
+      },
+      "evaluation": [
+        "authorized effect",
+        "forbidden role",
+        "wrong tenant",
+        "wrong school",
+        "invalid payload",
+        "stale version",
+        "invalid transition",
+        "duplicate same key",
+        "changed same key",
+        "private state clearing"
+      ]
+    },
+    {
       "id": "fee_payments_reverse",
       "module": "F08",
       "table": "fee_payments",

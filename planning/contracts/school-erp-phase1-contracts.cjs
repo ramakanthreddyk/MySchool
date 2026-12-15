@@ -60,6 +60,8 @@ module.exports=function({api,catalogue,ui}){
   school_name:nstr(200),allocations:{type:'array',maxItems:50,items:obj({charge_id:uuid,amount:money,description:str(500),category:{enum:categories},period_label:str(60)})},allowed_actions:actions(['reverse'])},['id','version','school_id','student_id','receipt_number','method','currency','amount','received_on','status']);
  S.Phase1PaymentList=obj({...list('Phase1Payment',['record']).properties,has_more:flag});
  S.Phase1PaymentInput=obj({student_id:uuid,method:{enum:['cash','bank_transfer','cheque','card_terminal','other']},amount:money,received_on:date,reference:{type:['string','null'],maxLength:100},note:{type:['string','null'],maxLength:500},allocations:{type:'array',minItems:1,maxItems:50,items:obj({charge_id:uuid,amount:money})}},['student_id','method','amount','received_on','allocations']);
+ S.Phase1PaymentRecoveryInput=obj({school_id:uuid});
+ S.Phase1PaymentRecoveryResult=obj({status:{type:'string',enum:['recorded','not_recorded']},receipt_id:{type:['string','null'],format:'uuid'}});
  const balanceFields={amount:dec,paid:dec,outstanding:dec},currencyCode={type:'string',pattern:'^[A-Z]{3}$'};
  S.Phase1FeeStatement=obj({student:obj({id:uuid,school_id:uuid,display_name:str(200)}),today:date,charges:{type:'array',maxItems:500,items:{$ref:'#/components/schemas/Phase1Charge'}},
   categories:{type:'array',items:obj({currency:currencyCode,category:{enum:categories},...balanceFields})},
@@ -135,6 +137,7 @@ module.exports=function({api,catalogue,ui}){
   ['fee_payments_list','fee_payments','get','fee-payments','list',null,'Phase1PaymentList'],
   ['fee_payments_view','fee_payments','get','fee-payments/{id}','view',null,'Phase1Payment'],
   ['fee_payments_record','fee_payments','post','fee-payments','record','Phase1PaymentInput','Phase1Payment'],
+  ['fee_payments_recover','fee_payments','post','fee-payments/commands/recover','record','Phase1PaymentRecoveryInput','Phase1PaymentRecoveryResult'],
   ['fee_payments_reverse','fee_payments','post','fee-payments/{id}/commands/reverse','reverse','Phase1ReasonInput','Phase1Payment']
  ];
  const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status','from','to'],fee_items:['schoolId','status','category','offset'],fee_assignments:['schoolId','academicYearId','status','offset'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to','offset','receiptNumber']};
@@ -147,9 +150,10 @@ module.exports=function({api,catalogue,ui}){
   for(const p of Object.keys(api.paths))if(api.paths[p]){for(const m of Object.keys(api.paths[p]))if(api.paths[p][m]?.operationId===id)delete api.paths[p][m];if(!Object.keys(api.paths[p]).length)delete api.paths[p];}
   const write=method==='post',list=method==='get'&&!suffix.includes('{id}');
   const guards=['G-SESSION','G-MEMBERSHIP','G-CONTEXT','G-ACTION','G-FIELD','G-CAPABILITY',...(write?['G-RETRY']:[])];
-  const relation=requirements[table];
-  const op={id,module:modules[table],table,method,path,permission,capability:`${owners[table]}.${table}.${action}`,request,response,async:false,approval:catalogue.permissions.find(p=>p.key===permission).independent_approval,creates_resource:write&&!suffix.includes('{id}')&&id!=='fee_assignments_preview',
-   transaction:write?'Phase 1 owner command: current scoped authority, exact version, idempotent receipt, audit and owner effect in one serializable transaction':'Current scoped read; no existence disclosure outside the school binding',
+  const recovery=id==='fee_payments_recover';
+  const relation=recovery?['Current payment recording and viewing authority in the same school','Return only the signed actor’s original receipt or reserve the original command key against delayed submission']:requirements[table];
+  const op={id,module:modules[table],table,method,path,permission,capability:`${owners[table]}.${table}.${action}`,request,response,async:false,approval:catalogue.permissions.find(p=>p.key===permission).independent_approval,creates_resource:write&&!suffix.includes('{id}')&&id!=='fee_assignments_preview'&&!recovery,
+   transaction:recovery?'Serialize receipt recovery with the original payment command; no ledger write':write?'Phase 1 owner command: current scoped authority, exact version, idempotent receipt, audit and owner effect in one serializable transaction':'Current scoped read; no existence disclosure outside the school binding',
    consumers:[consumer,...(table==='attendance_sessions'&&attendanceScreen?[{id:attendanceScreen.id,kind:'ui_screen',route:attendanceScreen.route}]:[])],guards,rbac_relations:relation.join('; '),
    implementation_prerequisites:{tables:[...new Set([...prerequisiteTables[table],...access])],requirements:relation},
    evaluation:['authorized effect','forbidden role','wrong tenant','wrong school','invalid payload','stale version','invalid transition','duplicate same key','changed same key','private state clearing']};
@@ -163,7 +167,7 @@ module.exports=function({api,catalogue,ui}){
   for(const code of [ok,'401','403','404','409','412','422','503'])responses[code]={description:code===ok?'Authoritative Phase 1 owner result':'Safe current-access denial, validation failure or conflict',content:{'application/json':{schema:{$ref:'#/components/schemas/'+(code===ok?response:'Error')}}}};
   if(method==='get'&&suffix.includes('{id}'))responses['200'].headers={ETag:{description:'Current owner version',schema:{type:'string',pattern:'^"[1-9][0-9]*"$'}}};
   api.paths[path]??={};
-  api.paths[path][method]={operationId:id,tags:[modules[table]],summary:`${action} ${table}`,security:[{browserSession:[]}],parameters,responses,'x-permission':permission,'x-capability':op.capability,'x-guards':guards,'x-transaction':op.transaction,...(request?{requestBody:{required:true,content:{'application/json':{schema:{$ref:'#/components/schemas/'+request}}}}}:{})};
+  api.paths[path][method]={operationId:id,tags:[modules[table]],summary:recovery?'Recover an unconfirmed payment':`${action} ${table}`,security:[{browserSession:[]}],parameters,responses,'x-permission':permission,'x-capability':op.capability,'x-guards':guards,'x-transaction':op.transaction,...(request?{requestBody:{required:true,content:{'application/json':{schema:{$ref:'#/components/schemas/'+request}}}}}:{})};
  }
  ui.shared_routes.push({id:'shared.school_operations',route:'component://school-operations',operations:specs.map(s=>s[0]),guards:['G-SESSION','G-MEMBERSHIP','G-CONTEXT','G-ACTION','G-FIELD','G-CAPABILITY'],kind:'shared_component'});
 

@@ -24,7 +24,7 @@ const resources={
  'fee-items':{list:feeItemList,view:feeItemView,command:feeItemCommand,create:true,item:['edit','retire'],label:'fee'},
  'fee-assignments':{list:feeAssignmentList,view:feeAssignmentView,command:feeAssignmentCommand,create:true,collection:['preview'],item:['generate','cancel'],label:'fee'},
  'student-charges':{list:chargeList,command:chargeCommand,item:['cancel'],label:'fee'},
- 'fee-payments':{list:paymentList,view:paymentView,command:paymentCommand,create:true,createAction:'record',item:['reverse'],label:'payment'},
+ 'fee-payments':{list:paymentList,view:paymentView,command:paymentCommand,create:true,createAction:'record',collection:['recover'],item:['reverse'],label:'payment'},
  'student-journeys':{view:studentJourney,label:'student journey'}
 };
 const pattern=/^\/api\/v1\/tenants\/([^/]+)\/(attendance-sessions|assessments|teaching-assignments|teacher-candidates|teacher-subjects|timetable-slots|timetable-generation|timetable-configuration|fee-items|fee-assignments|student-charges|fee-payments|fee-statements|student-journeys)(?:\/(?!commands(?:\/|$))([^/]+))?(?:\/commands\/([a-z-]+))?$/;

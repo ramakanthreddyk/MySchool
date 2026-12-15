@@ -213623,6 +213623,162 @@
         "x-transaction": "Current scoped read; no existence disclosure outside the school binding"
       }
     },
+    "/api/v1/tenants/{tenantId}/fee-payments/commands/recover": {
+      "post": {
+        "operationId": "fee_payments_recover",
+        "tags": [
+          "F08"
+        ],
+        "summary": "Recover an unconfirmed payment",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "MySchool"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoritative Phase 1 owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Phase1PaymentRecoveryResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "fee_payments.record",
+        "x-capability": "payments.fee_payments.record",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY",
+          "G-RETRY"
+        ],
+        "x-transaction": "Serialize receipt recovery with the original payment command; no ledger write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Phase1PaymentRecoveryInput"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenants/{tenantId}/fee-payments/{id}/commands/reverse": {
       "post": {
         "operationId": "fee_payments_reverse",
@@ -310190,6 +310346,43 @@
                 "type": "boolean"
               }
             }
+          }
+        }
+      },
+      "Phase1PaymentRecoveryInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "school_id"
+        ],
+        "properties": {
+          "school_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Phase1PaymentRecoveryResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "receipt_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not_recorded"
+            ]
+          },
+          "receipt_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         }
       },

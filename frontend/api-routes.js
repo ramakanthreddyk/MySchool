@@ -636,6 +636,10 @@ export const identityRoutes = {
     "path": "/api/v1/tenants/{tenantId}/fee-payments/{id}",
     "method": "GET"
   },
+  "fee_payments_recover": {
+    "path": "/api/v1/tenants/{tenantId}/fee-payments/commands/recover",
+    "method": "POST"
+  },
   "fee_payments_reverse": {
     "path": "/api/v1/tenants/{tenantId}/fee-payments/{id}/commands/reverse",
     "method": "POST"

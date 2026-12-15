@@ -29,6 +29,12 @@ export function schoolClient({routes,request,deadline}){
    if(resource==='fee_payments'&&action==='record'&&(!data?.id||!data?.receipt_number))throw Error('Payment receipt could not be confirmed');
    return{record:data,etag:response.headers.get('ETag')||(data?.version?'"'+data.version+'"':null)};
   },
+  recoverFeePayment:async(tenantId,body,{key,signal})=>{
+   const route=phase1Route('fee_payments','recover');
+   const {data}=await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)),{method:route.method,signal:deadline(signal,10000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)});
+   if(!data||(data.status==='recorded'?!data.receipt_id:data.status!=='not_recorded'||data.receipt_id!==null))throw Error('Payment outcome could not be confirmed');
+   return data;
+  },
   feeAssignmentPreview:async(tenantId,body,{key,signal})=>{const route=routes.fee_assignments_preview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)),{method:route.method,signal:deadline(signal,8000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)})).data;},
   feeStatement:async(tenantId,studentId,{signal}={})=>{const route=routes.fee_statements_view;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(studentId)),{signal:deadline(signal,8000)})).data;},
   portalChildOverview:async(tenantId,studentId,{signal}={})=>{const route=routes.portal_child_overview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams({studentId}),{signal:deadline(signal,8000)})).data;},
