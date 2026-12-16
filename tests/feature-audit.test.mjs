@@ -9,7 +9,7 @@ test('Feature audit partitions every planned operation and module without claimi
  assert.equal(new Set(found).size,found.length);
  assert.deepEqual(found.sort(),operations.map(o=>o.id).sort());
  assert.equal(report.totals.implemented_operations+report.totals.missing_operations,report.totals.target_operations);
- assert.equal(report.modules.find(m=>m.id==='F03').implemented_operations.length,27);
+ assert.equal(report.modules.find(m=>m.id==='F03').implemented_operations.length,28);
  for(const id of ['enrolments_approve','enrolments_apply','enrolments_end'])assert.ok(report.modules.find(m=>m.id==='F03').implemented_operations.includes(id));
  assert.equal(report.enrolment_lifecycle_evidence.status,'partial_phase_1_workflow');
  assert.ok(report.shared_operations.implemented.includes('guardian_account_renew'));

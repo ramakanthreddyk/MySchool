@@ -7,7 +7,7 @@ import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
-import {setupBinding} from '../helpers/setup-fixture.mjs';
+import {schoolRoleIdentity,setupBinding} from '../helpers/setup-fixture.mjs';
 import {phase1Actions,capabilityKey} from '../../backend/setup/catalogue.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 
@@ -42,11 +42,13 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   if(!capability)capability=(await db.query('INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,$2,$3,false,$4) RETURNING id',[key,resource==='students'?'F03':'F04',action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,seed.item,capability,{schema_version:1,kind:'manifest',entries:[]}]);
   }
-  const financeUser=(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES ('Finance-only reviewer','active','en',1) RETURNING id")).rows[0].id;
-  await db.query('INSERT INTO app.external_identities(user_id,issuer,subject,verified_at) VALUES ($1,$2,$3,now())',[financeUser,f.settings.issuer,'finance-only']);
-  const financeMember=(await db.query("INSERT INTO app.tenant_memberships(tenant_id,user_id,status,effective_from,access_version) VALUES ($1,$2,'active',now()-interval '1 day',1) RETURNING id",[tenantA,financeUser])).rows[0].id;
-  await db.query("INSERT INTO app.role_bindings(tenant_id,membership_id,role_id,scope_id,effective_from,granted_by_user_id) VALUES ($1,$2,$3,$4,now()-interval '1 day',$5)",[tenantA,financeMember,roles.finance_admin.role,roles.finance_admin.scope,f.user]);
   });
+  const cashierKeys=['fee_items.list','fee_items.view','student_charges.list','student_charges.view','fee_payments.list','fee_payments.view','fee_payments.record'];
+  const reconcilerKeys=['fee_payments.list','fee_payments.view','fee_payments.reverse'];
+  for(const [subject,template,keys] of [
+   ['finance-only','finance_admin',roleKeys.finance_admin],['cashier-only','cashier',cashierKeys],
+   ['reconciler-only','reconciler',reconcilerKeys],['attendance-only','attendance_admin',roleKeys.attendance_admin]
+  ])await schoolRoleIdentity(f,subject,{template,keys,school:seed.school});
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const errors=[];
@@ -61,24 +63,44 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
    return{context,page,responses,root:page.getByRole('region',operationsRegion)};
   }
   const desktop={width:1280,height:900},phone={width:360,height:800},staff=await signedPage('subject-one',desktop),reviewer=await signedPage('placement-reviewer',desktop);
-  const attendanceArea=staff.root.getByRole('button',{name:/^Attendance/});
+  const attendance=await signedPage('attendance-only',desktop);
+  const admission=await attendance.context.request.get(f.base+'/api/v1/tenants/'+tenantA+'/access-context');
+  assert.equal(admission.status(),200);
+  assert.deepEqual((await admission.json()).permission_keys,[...roleKeys.attendance_admin].sort());
+  assert.equal(await attendance.root.getByRole('button',{name:/^(Assessments and results|Payments and receipts)/}).count(),0);
+  const attendanceArea=attendance.root.getByRole('button',{name:/^Attendance/});
   const registerRoute=f.base+'/api/v1/tenants/'+tenantA+'/attendance-sessions**';
-  await staff.page.route(registerRoute,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'UNAVAILABLE',message:'Unavailable'})}));
+  await attendance.page.route(registerRoute,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'UNAVAILABLE',message:'Unavailable'})}));
   await attendanceArea.click();
-  await staff.root.getByRole('status').getByText('The service could not be reached. Please try again shortly.',{exact:true}).waitFor();
-  assert.equal(await staff.root.getByRole('button',{name:/Open daily register$/}).count(),0);
-  await staff.page.unroute(registerRoute);await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
-  await staff.page.route(registerRoute,route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'FORBIDDEN',message:'Unavailable'})}));
-  await staff.root.getByRole('button',{name:/^Attendance/}).click();
-  await staff.root.getByText('Your access for this area changed. Private details have been cleared.',{exact:true}).waitFor();
-  assert.equal(await staff.root.getByLabel('Class / section',{exact:true}).count(),0);
-  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await staff.page.unroute(registerRoute);
-  await staff.root.getByRole('button',{name:/^Attendance/}).click();
-  await staff.root.getByRole('button',{name:'Take attendance for Grade / Section Section',exact:true}).click();
-  await staff.root.getByLabel('Attendance for Placement fixture',{exact:true}).selectOption('present');await staff.root.getByRole('button',{name:/Save attendance$/}).click();
-  await staff.root.getByRole('button',{name:/Submit register$/}).click();await staff.root.getByText('Submitted. This register is read-only.',{exact:true}).waitFor();
+  await attendance.root.getByRole('status').getByText('The service could not be reached. Please try again shortly.',{exact:true}).waitFor();
+  assert.equal(await attendance.root.getByRole('button',{name:/Open daily register$/}).count(),0);
+  await attendance.page.unroute(registerRoute);await attendance.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
+  await attendance.page.route(registerRoute,route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({code:'FORBIDDEN',message:'Unavailable'})}));
+  await attendance.root.getByRole('button',{name:/^Attendance/}).click();
+  await attendance.root.getByText('Your access for this area changed. Private details have been cleared.',{exact:true}).waitFor();
+  assert.equal(await attendance.root.getByLabel('Class / section',{exact:true}).count(),0);
+  await attendance.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await attendance.page.unroute(registerRoute);
+  await attendance.root.getByRole('button',{name:/^Attendance/}).click();
+  await attendance.root.getByRole('button',{name:'Take attendance for Grade / Section Section',exact:true}).click();
+  await attendance.root.getByLabel('Attendance for Placement fixture',{exact:true}).selectOption('present');await attendance.root.getByRole('button',{name:/Save attendance$/}).click();
+  await attendance.root.getByRole('button',{name:/Submit register$/}).click();await attendance.root.getByText('Submitted. This register is read-only.',{exact:true}).waitFor();
 
-  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
+  const openCorrection=attendance.root.locator('summary').filter({hasText:'Correct submitted attendance'});
+  await openCorrection.click();
+  const correctionForm=attendance.root.getByRole('form',{name:'Correct submitted attendance',exact:true});
+  await correctionForm.getByLabel('Student',{exact:true}).selectOption({label:'Placement fixture'});
+  await correctionForm.getByLabel('Corrected status',{exact:true}).selectOption('absent');
+  await correctionForm.getByLabel('Reason',{exact:true}).fill('Absence reported');
+  await correctionForm.getByRole('button',{name:/Record correction/}).click();
+  const amendmentHistory=attendance.root.getByRole('table',{name:'Correction history',exact:true});
+  await amendmentHistory.getByText('Absence reported',{exact:true}).waitFor();
+  await openCorrection.click();
+  await correctionForm.getByLabel('Student',{exact:true}).selectOption({label:'Placement fixture'});
+  await correctionForm.getByLabel('Corrected status',{exact:true}).selectOption('present');
+  await correctionForm.getByLabel('Reason',{exact:true}).fill('Class teacher confirmed original mark');
+  await correctionForm.getByRole('button',{name:/Record correction/}).click();
+  await amendmentHistory.getByText('Class teacher confirmed original mark',{exact:true}).waitFor();
+
   await staff.root.getByRole('button',{name:/^Assessments and results/}).click();
   await staff.root.getByRole('button',{name:'Create assessment',exact:true}).click();
   const assessment=staff.root.getByRole('form',{name:'Create an assessment',exact:true});
@@ -175,19 +197,24 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   await feeOptions.selectOption({label:'Paged item 51 — USD 1.00'});
   assert.equal(await feeOptions.locator('option').filter({hasText:/^Retired item /}).count(),0);
 
-  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await staff.root.getByRole('button',{name:/^Payments and receipts/}).click();await staff.root.getByRole('tab',{name:'Statement and reports',exact:true}).click();const payment=staff.root.getByRole('form',{name:'Find a student statement',exact:true});
-  const paymentStudent=payment.getByLabel('Student',{exact:true});if(await paymentStudent.evaluate(element=>element.tagName==='SELECT'))await paymentStudent.selectOption(seed.student);else await paymentStudent.fill(seed.student);
-  await payment.getByRole('button',{name:'Show fee statement',exact:true}).click();
-  await staff.root.getByText('Record a payment',{exact:true}).click();
-  const paymentForm=staff.root.getByRole('form',{name:'Record a payment',exact:true});
-  await staff.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('1e2');
+  const cashier=await signedPage('cashier-only',desktop);
+  assert.equal(await cashier.root.getByRole('button',{name:/^Attendance/}).count(),0);
+  await cashier.root.getByRole('button',{name:/^Payments and receipts/}).click();
+  const cashierRoster=cashier.root.getByRole('table',{name:'Students',exact:true});
+  const cashierRow=cashierRoster.getByRole('row').filter({hasText:'Placement fixture'});
+  await cashier.root.getByRole('searchbox',{name:'Search',exact:true}).fill('LIFECYCLE');
+  await cashierRow.getByText('LIFECYCLE',{exact:true}).waitFor();
+  await cashierRow.getByRole('button',{name:'Open statement',exact:true}).click();
+  await cashier.root.getByText('Record a payment',{exact:true}).click();
+  const paymentForm=cashier.root.getByRole('form',{name:'Record a payment',exact:true});
+  await cashier.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('1e2');
   await paymentForm.getByRole('button',{name:'Record payment and issue receipt',exact:true}).click();
   await paymentForm.getByRole('alert').getByText(/Enter a valid amount for Bus term 1/).waitFor();
   assert.equal((await f.admin(db=>db.query('SELECT count(*)::int AS total FROM app.fee_payments WHERE tenant_id=$1',[tenantA]))).rows[0].total,0);
   const paymentAttempts=[];
   const paymentUrl=f.base+'/api/v1/tenants/'+tenantA+'/fee-payments';
   let issuedReceipt;
-  await staff.page.route(paymentUrl,async route=>{
+  await cashier.page.route(paymentUrl,async route=>{
    if(route.request().method()!=='POST')return route.continue();
    paymentAttempts.push({key:route.request().headers()['idempotency-key'],body:route.request().postDataJSON()});
    if(paymentAttempts.length!==1)return route.abort('failed');
@@ -196,41 +223,42 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
    issuedReceipt=(await committed.json()).receipt_number;
    return route.fulfill({response:committed,body:''});
   });
-  await staff.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('25.00');
+  await cashier.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('25.00');
   await paymentForm.getByRole('button',{name:'Record payment and issue receipt',exact:true}).click();
-  const retryPayment=staff.root.getByRole('button',{name:'Retry the same request',exact:true});
+  const retryPayment=cashier.root.getByRole('button',{name:'Retry the same request',exact:true});
   await retryPayment.waitFor();
-  const unresolvedPaymentUrl=staff.page.url();
-  await staff.page.locator('.workspace-sidebar').getByRole('button',{name:'Dashboard',exact:true}).click();
-  await staff.root.getByText('Confirm the unconfirmed change before leaving this work area.',{exact:true}).waitFor();
-  assert.equal(staff.page.url(),unresolvedPaymentUrl);
+  const unresolvedPaymentUrl=cashier.page.url();
+  await cashier.page.locator('.workspace-sidebar').getByRole('button',{name:'Dashboard',exact:true}).click();
+  await cashier.root.getByText('Confirm the unconfirmed change before leaving this work area.',{exact:true}).waitFor();
+  assert.equal(cashier.page.url(),unresolvedPaymentUrl);
   const recoveryButton={name:'Check unconfirmed payment',exact:true};
   /** Accept the real departure warning and resolve the outcome in the new document. */
   async function checkAfterLeaving(attempt,{closeTab=false}={}){
-   const stored=await staff.page.evaluate(()=>Object.entries(localStorage).filter(([key])=>key.startsWith('myschool.payment-recovery.')));
+   const stored=await cashier.page.evaluate(()=>Object.entries(localStorage).filter(([key])=>key.startsWith('myschool.payment-recovery.')));
    assert.equal(stored.length,1);
    assert.match(stored[0][0],/^myschool\.payment-recovery\.[0-9a-f]{64}\./);
    assert.ok(stored[0][0].endsWith('.'+attempt.key));
    assert.equal(stored[0][1],'1');
-   const page=staff.page,warning=page.waitForEvent('dialog').then(async dialog=>{assert.equal(dialog.type(),'beforeunload');await dialog.accept();});
+   const page=cashier.page,warning=page.waitForEvent('dialog').then(async dialog=>{assert.equal(dialog.type(),'beforeunload');await dialog.accept();});
    if(closeTab){
     const url=page.url(),closed=page.waitForEvent('close');
     await Promise.all([warning,closed,page.close({runBeforeUnload:true})]);
-    staff.page=await staff.context.newPage();
-    staff.page.on('pageerror',error=>errors.push(error.message));
-    staff.root=staff.page.getByRole('region',operationsRegion);
-    await staff.page.goto(url);
+    cashier.page=await cashier.context.newPage();
+    cashier.page.on('pageerror',error=>errors.push(error.message));
+    cashier.root=cashier.page.getByRole('region',operationsRegion);
+    await cashier.page.goto(url);
    }else await Promise.all([warning,page.reload()]);
-   await staff.root.getByRole('button',recoveryButton).click();
+   await cashier.root.getByRole('button',recoveryButton).click();
   }
   await checkAfterLeaving(paymentAttempts[0]);
-  const receipt=staff.root.getByRole('region',{name:'Receipt',exact:true});
+  const receipt=cashier.root.getByRole('region',{name:'Receipt',exact:true});
   await receipt.getByRole('heading',{name:'Receipt '+issuedReceipt,exact:true}).waitFor();
+  assert.equal(await receipt.getByRole('button',{name:'Reverse payment',exact:true}).count(),0);
   assert.equal(paymentAttempts.length,1);
-  await paymentStudent.selectOption(seed.student);
-  await payment.getByRole('button',{name:'Show fee statement',exact:true}).click();
-  await staff.root.getByText('Record a payment',{exact:true}).click();
-  await staff.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('10.00');
+  await cashier.root.getByRole('tab',{name:'Students',exact:true}).click();
+  await cashierRoster.getByRole('row').filter({hasText:'Placement fixture'}).getByRole('button',{name:'Open statement',exact:true}).click();
+  await cashier.root.getByText('Record a payment',{exact:true}).click();
+  await cashier.root.getByRole('textbox',{name:'Amount to pay for Bus term 1',exact:true}).fill('10.00');
   await paymentForm.getByRole('button',{name:'Record payment and issue receipt',exact:true}).click();
   await retryPayment.waitFor();
   await retryPayment.click();
@@ -238,17 +266,29 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   assert.equal(paymentAttempts.length,3);
   assert.deepEqual(paymentAttempts[2],paymentAttempts[1]);
   await checkAfterLeaving(paymentAttempts[1],{closeTab:true});
-  await staff.root.getByText('The payment was not recorded. You can enter it again.',{exact:true}).waitFor();
-  await staff.root.getByRole('button',recoveryButton).waitFor({state:'hidden'});
+  await cashier.root.getByText('The payment was not recorded. You can enter it again.',{exact:true}).waitFor();
+  await cashier.root.getByRole('button',recoveryButton).waitFor({state:'hidden'});
   assert.equal(paymentAttempts.length,3);
   const recordedPayments=(await f.admin(db=>db.query('SELECT amount::text FROM app.fee_payments WHERE tenant_id=$1',[tenantA]))).rows;
   assert.deepEqual(recordedPayments,[{amount:'25.00'}]);
-  await reviewer.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await reviewer.root.getByRole('button',{name:/^Payments and receipts/}).click();await reviewer.root.getByRole('tab',{name:'Statement and reports',exact:true}).click();
-  const reviewerPick=reviewer.root.getByRole('form',{name:'Find a student statement',exact:true}),reviewerStudent=reviewerPick.getByLabel('Student',{exact:true});if(await reviewerStudent.evaluate(element=>element.tagName==='SELECT'))await reviewerStudent.selectOption(seed.student);else await reviewerStudent.fill(seed.student);
-  await reviewerPick.getByRole('button',{name:'Show fee statement',exact:true}).click();
-  await reviewer.root.getByRole('button',{name:/View receipt /}).first().click();const reverse=reviewer.root.getByRole('form',{name:/Reverse payment /});
-  await reverse.getByLabel('Reversal reason',{exact:true}).fill('Independent review approved');await reverse.getByRole('button',{name:'Reverse payment',exact:true}).click();
-  await reviewer.root.getByRole('heading',{name:/reversed/}).waitFor();
+  const reconciler=await signedPage('reconciler-only',desktop);
+  const unexpectedReads=[];
+  reconciler.page.on('request',request=>{if(new URL(request.url()).pathname.includes('/student-charges'))unexpectedReads.push(request.url());});
+  await reconciler.root.getByRole('button',{name:/^Payments and receipts/}).click();
+  const paymentHistory=reconciler.root.getByRole('table',{name:'Payment history',exact:true});
+  await paymentHistory.getByRole('button',{name:'View receipt '+issuedReceipt,exact:true}).click();
+  const reconcilerReceipt=reconciler.root.getByRole('region',{name:'Receipt',exact:true});
+  await reconcilerReceipt.getByText('Total received: USD 25.00',{exact:true}).waitFor();
+  assert.equal(await reconciler.root.getByRole('form',{name:'Find a student statement',exact:true}).count(),0);
+  assert.equal(await reconciler.root.getByText('Record a payment',{exact:true}).count(),0);
+  const reverse=reconcilerReceipt.getByRole('form',{name:'Reverse payment '+issuedReceipt,exact:true});
+  await reverse.getByLabel('Reversal reason',{exact:true}).fill('Independent review approved');
+  await reverse.getByRole('button',{name:'Reverse payment',exact:true}).click();
+  await reconcilerReceipt.getByRole('heading',{name:'Receipt '+issuedReceipt+' (reversed)',exact:true}).waitFor();
+  assert.deepEqual(unexpectedReads,[]);
+  await cashier.context.close();
+  await reconciler.context.close();
+  await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
 
   const reporting=await f.admin(async db=>{
    const secondSection=(await db.query(`INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status)
@@ -277,9 +317,12 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
    const otherSchool='40000000-0000-0000-0000-000000000001',otherStudent='40000000-0000-0000-0000-000000000002';
    await db.query("INSERT INTO app.schools(id,tenant_id,name,code,status,primary_language,calendar_timezone) VALUES($1,$2,'Reporting isolation school','REPORT-OTHER','active','en','UTC')",[otherSchool,tenantA]);
    await db.query("INSERT INTO app.students(id,tenant_id,school_id,local_reference,legal_name,status) VALUES($1,$2,$3,'OTHER-1','Other school sentinel','active')",[otherStudent,tenantA,otherSchool]);
-   return{secondSection,previousDate:previousRegister.date};
+   return{secondSection,previousDate:previousRegister.date,otherSchool};
   });
   await staff.root.getByRole('button',{name:/^Payments and receipts/}).click();
+  const otherRegisters=await attendance.context.request.get(f.base+'/api/v1/tenants/'+tenantA+'/attendance-sessions',{params:{schoolId:reporting.otherSchool}});
+  assert.equal(otherRegisters.status(),404);
+  await attendance.context.close();
   const reportRoster=staff.root.getByRole('region',{name:'Students by class for payments and reports',exact:true});
   try{await reportRoster.getByRole('table',{name:'Students',exact:true}).waitFor({timeout:5000});}
   catch(error){throw new Error('Class report roster failed to render: '+await staff.root.getByRole('status').innerText(),{cause:error});}

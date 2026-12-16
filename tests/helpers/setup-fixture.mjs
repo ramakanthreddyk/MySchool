@@ -35,6 +35,15 @@ export async function setupBinding(f,{keys=setupKeys,kind='organisation',school=
   return{binding,role,scope};
  });
 }
+/** Give a synthetic sign-in exactly one school role, independent of the fixture owner's privileges. */
+export async function schoolRoleIdentity(f,subject,{template,keys,school}){
+ const member=await f.admin(async db=>{
+  const user=(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES ($1,'active','en',1) RETURNING id",[subject])).rows[0].id;
+  await db.query('INSERT INTO app.external_identities(user_id,issuer,subject,verified_at) VALUES ($1,$2,$3,now())',[user,f.settings.issuer,subject]);
+  return (await db.query("INSERT INTO app.tenant_memberships(tenant_id,user_id,status,effective_from,access_version) VALUES ($1,$2,'active',now()-interval '1 day',1) RETURNING id",[tenantA,user])).rows[0].id;
+ });
+ return setupBinding({...f,member},{template,keys,kind:'school',school});
+}
 export async function seedSetup(f){
  const binding=await setupBinding(f);
  return f.admin(async db=>{

@@ -4,29 +4,38 @@
 .workspace-breadcrumbs a:hover{color:var(--ui-accent-hover);text-decoration:underline}
 .workspace-breadcrumbs a:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
 :root{
- --ui-navy:#303d50;
- --ui-accent:#53647b;
- --ui-accent-hover:#3e5068;
- --ui-lavender:#eef1f4;
- --ui-canvas:#f5f6f7;
+ /* MySchool palette: ink navy for structure, indigo for the one primary action, cool neutrals for surfaces. */
+ --ui-navy:#14203a;
+ --ui-nav-bg:#131d34;
+ --ui-nav-text:#c3cde0;
+ --ui-nav-muted:#7f8da6;
+ --ui-nav-hover:#ffffff12;
+ --ui-nav-active:#ffffff1f;
+ --ui-accent:#4f46e5;
+ --ui-accent-hover:#4338ca;
+ --ui-lavender:#f0f1ff;
+ --ui-canvas:#f7f8fa;
  --ui-surface:#fff;
- --ui-text:#252d38;
- --ui-muted:#68717d;
- --ui-border:#dfe3e8;
- --ui-focus:#536b91;
- --ui-radius-sm:5px;
- --ui-radius:7px;
- --ui-radius-lg:9px;
+ --ui-text:#1d2939;
+ --ui-muted:#667085;
+ --ui-border:#e4e7ec;
+ --ui-focus:#818cf8;
+ --ui-success:#17643a;
+ --ui-warning:#7a5610;
+ --ui-danger:#b42318;
+ --ui-radius-sm:6px;
+ --ui-radius:8px;
+ --ui-radius-lg:10px;
  --ui-space-1:4px;
  --ui-space-2:8px;
  --ui-space-3:12px;
  --ui-space-4:16px;
  --ui-space-5:24px;
  --ui-space-6:32px;
- --ui-shadow:none;
- --ui-control-height:44px;
- --ui-action-padding:10px 15px;
- --ui-action-font-size:.85rem;
+ --ui-shadow:0 1px 2px #10182808;
+ --ui-control-height:40px;
+ --ui-action-padding:8px 12px;
+ --ui-action-font-size:.8rem;
  --accent:var(--ui-accent);
  --ink:var(--ui-text);
  --muted:var(--ui-muted);
@@ -171,25 +180,6 @@ input.ui-control[type=file]::file-selector-button{margin-right:10px;padding:7px 
 .assessment-list-table td:first-child{white-space:nowrap}
 
 /* Atlas controls and data surfaces. */
-:root{
- --ui-navy:#172033;
- --ui-accent:#4f46e5;
- --ui-accent-hover:#3730a3;
- --ui-lavender:#f0f1ff;
- --ui-canvas:#f7f8fa;
- --ui-surface:#fff;
- --ui-text:#1d2939;
- --ui-muted:#667085;
- --ui-border:#e4e7ec;
- --ui-focus:#818cf8;
- --ui-radius-sm:6px;
- --ui-radius:8px;
- --ui-radius-lg:10px;
- --ui-shadow:0 1px 2px #10182808;
- --ui-control-height:40px;
- --ui-action-padding:8px 12px;
- --ui-action-font-size:.8rem;
-}
 .app-shell :where(button,.ui-action){letter-spacing:-.005em}
 .ui-action{min-height:40px;border-radius:6px;font-weight:620}
 .ui-action.ui-action--primary{background:#4f46e5;border-color:#4f46e5;color:#fff}
@@ -239,13 +229,7 @@ table.data tbody tr:hover,table.ui-table tbody tr:hover{background:#f7f8ff}
  .ui-filter-toolbar>.ui-field{flex:1 1 150px}
  .ui-filter-toolbar>.ui-action{align-self:end}
  .table-scroll{max-height:none;overflow:auto}
- .table-tools .table-scroll table{display:table;min-width:680px}
- .ui-table--responsive{display:table!important;min-width:680px}
- .ui-table--responsive thead{display:table-header-group!important}
- .ui-table--responsive tbody{display:table-row-group!important}
- .ui-table--responsive tbody tr{display:table-row!important;padding:0;border:0}
- .ui-table--responsive tbody :is(th,td){display:table-cell!important;width:auto!important;padding:9px 12px!important;border-bottom:1px solid #eaecf0!important;text-align:left!important}
- .ui-table--responsive tbody :is(th,td)::before{display:none!important}
+ .table-tools .table-scroll>table:not(.ui-table--responsive){min-width:540px}
 }
 .ui-pagination-status{color:var(--ui-muted);font-size:.82rem;font-weight:700;white-space:nowrap}
 .ui-pagination .ui-action{min-height:var(--ui-control-height);padding:7px 11px}
@@ -298,19 +282,26 @@ body.workspace-open #setup .ui-filter-results{flex:0 0 auto;align-self:center}
 .setup-message.setup-form-errors:not(:empty){margin:0 0 14px;color:#9e252c;font-size:.9rem;font-weight:600}
 .ui-record-body .ui-feedback{margin-top:12px}
 .ui-family-list{display:grid;gap:var(--ui-space-4);margin-top:var(--ui-space-4)}
-.ui-family-list>.record{padding:20px;border-radius:var(--ui-radius);background:#fff;min-width:0}
-.ui-family-list>.record>h4{margin-bottom:10px}
-.ui-family-list>.record>button{margin:6px 8px 6px 0}
-.ui-family-list>.record>.ui-record-body:has(>div:not(:empty)){margin-top:12px;padding-top:14px;border-top:1px solid var(--ui-border)}
-.ui-family-list .ui-record-body>div:not(:empty){padding-top:12px}
+.ui-family-list>.record{padding:16px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);box-shadow:none}
+.ui-family-placement{display:flex;flex-wrap:wrap;gap:10px 28px;margin:12px 0 0}
+.ui-family-placement>div{min-width:0}
+.ui-family-placement dt{color:var(--ui-muted);font-size:.78rem}
+.ui-family-placement dd{margin:2px 0 0;color:var(--ui-text);font-weight:600;overflow-wrap:anywhere}
+.ui-family-list .ui-record-body:not(:has(>:not(:empty))),.ui-family-list .ui-record-body>:empty{display:none}
+.ui-family-list .ui-record-body>section{margin:0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.ui-family-list .ui-record-body>:not(:empty){margin-top:14px;padding-top:14px;border-top:1px solid var(--ui-border)}
 .workspace-main>.family-portal{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .ui-family-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--ui-space-3)}
 .ui-family-toolbar>.ui-page-header{margin:0}
 .family-portal>p[role=status]{margin:8px 0;color:var(--ui-muted);font-size:.85rem}
+.family-portal>p[role=status].ui-family-count{padding:0;border:0;background:transparent}
 .family-portal>p[role=status]:empty{display:none}
 .ui-family-list .ui-record-header h4{margin:0;font-size:1.1rem}
 .ui-family-list .ui-record-actions{margin-top:0}
+.ui-family-list .ui-record-actions>.ui-action{margin:0}
+.ui-family-list .ui-record-actions>[aria-expanded=true]{border-color:var(--ui-accent);background:var(--ui-lavender);color:var(--ui-accent-hover)}
 .ui-family-notices{margin:var(--ui-space-5) 0 0;padding:20px 0 0;border:0;border-top:1px solid var(--ui-border);border-radius:0;background:transparent;box-shadow:none}
+.ui-family-notices:empty{display:none}
 .ui-family-notices>.ui-page-header{margin:0 0 12px}
 .ui-family-notices>.ui-record{margin-top:12px;box-shadow:none}
 .ui-family-notices .ui-record-header h4{margin:0}
@@ -337,10 +328,14 @@ table.data td .ui-control,table.ui-table td .ui-control{min-height:40px;font-siz
 .table-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 8px}
 .table-search{flex:1 1 240px;max-width:360px}
 .table-search input{width:100%;min-height:40px}
+.table-mobile-sort{display:none}
 .table-count{margin:0;color:var(--ui-muted);font-size:.8rem;line-height:1.5}
+.table-count.ui-feedback{padding:0;border:0;background:transparent}
 .table-no-match{color:var(--ui-muted);text-align:center!important;font-style:italic}
 @media(max-width:640px){.table-search{max-width:none}}
 @media screen and (max-width:680px){
+ .table-tools:has(.ui-table--responsive) .table-mobile-sort{display:flex;align-items:center;gap:7px;color:var(--ui-muted);font-size:.75rem;white-space:nowrap}
+ .table-mobile-sort select{max-width:150px;min-height:36px}
  .table-scroll:has(>table.ui-table--responsive){max-height:none;overflow:visible;border:0;background:transparent}
  .table-scroll>table.ui-table--responsive,table.ui-table--responsive{display:block;width:100%;min-width:0;margin:12px 0;border:0;background:transparent;overflow:visible}
  .table-scroll>table.ui-table--responsive{margin:0}
@@ -659,9 +654,8 @@ body.workspace-open .workspace-main .ui-empty-state{justify-items:start;padding:
  .ui-record{padding:14px}
  .ui-record-actions button{flex:1 1 auto}
  .ui-empty-state{padding:26px 18px}
- .ui-family-list>.record{padding:18px}
- .ui-family-list>.record>button{width:100%;margin:5px 0}
- .ui-family-list .ui-record-actions>.ui-action{flex:1 1 100%}
+ .ui-family-list>.record{padding:14px}
+ .ui-family-list .ui-record-actions>.ui-action{flex:1 1 120px;min-height:44px}
  .ui-table caption{font-size:.82rem}
  #onboarding{padding:20px}
 }
@@ -782,6 +776,7 @@ body.workspace-open #setup .setup-form-actions .ui-action{min-width:120px;margin
 body.workspace-open #setup .setup-record-content:has(form[aria-label="Edit student"]) .setup-form-actions,
 body.workspace-open #setup .setup-record-content:has(form[aria-label="Create student"]) .setup-form-actions{position:sticky;bottom:0;z-index:2;padding:12px;background:var(--ui-surface);border-top:1px solid var(--ui-border)}
 body.workspace-open #setup .setup-record-content>button:first-child{margin-bottom:16px;scroll-margin-top:calc(var(--workspace-header-height,80px) + 16px)}
+body.workspace-open #setup .setup-record-content>.setup-back-link:first-child{margin-bottom:8px;padding-inline:6px}
 body.workspace-open #setup .setup-record-content h3{scroll-margin-top:calc(var(--workspace-header-height,80px) + 16px)}
 body.workspace-open #setup .setup-record-content tbody th{text-transform:none;letter-spacing:normal}
 /* Generated by GitHub Copilot - Nov-05-2026 */
@@ -810,7 +805,7 @@ body.workspace-open #setup .setup-record-content tbody th{text-transform:none;le
 .student-profile-summary section{min-width:0;overflow-x:auto}
 .student-profile-summary table{width:100%}
 /* Generated by GitHub Copilot - Nov-05-2026 */
-body.workspace-open #setup .student-identity-header{padding:18px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-lavender)}
+body.workspace-open #setup .setup-record-content>.student-identity-header{padding:12px 16px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-lavender)}
 .student-identity-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;min-width:0;color:var(--ui-muted);font-size:.9rem;overflow-wrap:anywhere}
 .student-profile-summary:has(.student-profile-toolbar){margin-top:16px;padding-top:0;border-top:0}
 .student-profile-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -858,20 +853,28 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 }
 
 /* Teacher attendance and assessment components */
-.attendance-toolbar{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid var(--ui-border)}
+.attendance-toolbar{display:flex;align-items:end;justify-content:flex-start;gap:24px;margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid var(--ui-border)}
 .attendance-toolbar .attendance-date{flex:0 0 190px;align-items:end;gap:0;width:190px;max-width:190px;margin:0}
 .attendance-toolbar .attendance-date .field{width:190px;min-width:0;gap:5px}
 .attendance-toolbar .attendance-date input{min-height:42px}
 .attendance-toolbar-actions{display:flex;justify-content:flex-end}
 .attendance-toolbar-actions .ui-action{min-height:42px;white-space:nowrap}
-.timetable-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0 18px;padding:14px;border:1px solid var(--ui-border);border-radius:10px;background:#f8f7fc}
-.timetable-toolbar>.ui-field{flex:1 1 170px;margin:0;min-width:0}
+.timetable-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),220px));align-items:end;gap:8px 12px;margin:12px 0}
+.timetable-toolbar>.field{margin:0;min-width:0}
 .timetable-toolbar select{width:100%}
+.timetable-matrix td{min-width:96px;overflow-wrap:anywhere}
+.timetable-matrix tbody th{white-space:nowrap;font-variant-numeric:tabular-nums}
 .timetable-configure{margin:22px 0;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface)}
 .timetable-configure>summary{display:flex;align-items:center;min-height:50px;padding:0 16px;cursor:pointer;color:var(--ui-navy);font-size:.9rem;font-weight:700}
 .timetable-configure-body{display:grid;gap:22px;padding:18px;border-top:1px solid var(--ui-border)}
 .timetable-configure-body>section,.timetable-configure-body>form{min-width:0}
-.timetable-summary{margin:0 0 12px;padding:9px 12px;border-radius:8px;background:#f0f9f5;color:#206b3f;font-size:.84rem;font-weight:650}
+.timetable-section-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));align-items:end;gap:10px 14px;max-width:none}
+.timetable-section-form>:is(fieldset,button,[role=alert]){grid-column:1/-1}
+.timetable-section-form>[role=alert]:empty{display:none}
+.timetable-weekdays{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;padding:0;border:0}
+.timetable-weekdays legend{margin-bottom:4px;padding:0;font-weight:650}
+.timetable-weekdays .ui-field{display:flex;align-items:center;gap:6px;min-height:32px;margin:0}
+.timetable-summary{margin:0;color:var(--ui-muted);font-size:.84rem}
 .timetable-add-lesson{margin:16px 0;padding:0 14px;border:1px solid var(--ui-border);border-radius:10px;background:#f8f7fc}
 .timetable-add-lesson>summary{display:flex;align-items:center;min-height:46px;cursor:pointer;color:var(--ui-navy);font-size:.86rem;font-weight:700}
 .timetable-add-lesson[open]{padding-bottom:14px}
@@ -890,6 +893,11 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .attendance-unmarked{display:inline-block;margin:0 0 0 7px;color:#8a641c;font-size:.72rem;font-weight:650}
 .attendance-no-action{color:var(--ui-muted);font-size:.78rem;white-space:nowrap}
 .operations-view,.operations-view>div,.operations-view .table-tools,.operations-view .table-scroll{min-width:0;max-width:100%}
+.operations-form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));align-items:end;gap:10px 14px;max-width:none;margin:12px 0 16px;padding-bottom:12px;border-bottom:1px solid var(--ui-border)}
+.operations-form-grid>.field{min-width:0;margin:0}
+.operations-form-grid>.ui-action{white-space:nowrap}
+.setup-record-content .setup-fieldset{padding-block:12px;gap:10px 16px}
+.setup-record-content .ui-table--records tbody th{font-weight:700}
 .attendance-register-head,.assessment-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:12px 0 16px}
 .attendance-register-head h5,.assessment-detail-title h5{margin:0;color:#25243d;font-size:1.1rem;line-height:1.35}
 .assessment-detail-title p{margin:5px 0 0;color:#64697c;font-size:.86rem;line-height:1.45}
@@ -909,7 +917,7 @@ body.workspace-open #setup .student-identity-header{padding:18px;border:1px soli
 .attendance-totals dt{font-size:.8rem;font-weight:600;color:#554994}
 .attendance-totals dd{margin:0;font-size:1.2rem;font-weight:700;color:#25243d;font-variant-numeric:tabular-nums}
 .attendance-unmarked{display:block;margin-top:4px;color:#a66c3d;font-weight:500}
-.attendance-content>form:not(.inline){max-width:none;padding:16px;background:#fafbfc;border:1px solid #dfe7f0;border-radius:10px}
+.attendance-content>form:not(.inline){max-width:none;padding:0;background:transparent;border:0}
 .attendance-content>form>button{margin:0 8px 8px 0}
 .attendance-content>button{margin-top:8px}
 .note--info{background:#eef7ff;border:1px solid #c5dff8;border-radius:8px;padding:11px 12px;color:#2c5aa0;font-weight:500}
@@ -938,6 +946,7 @@ body.workspace-open .workspace-main>.school-flow-card{padding:0;border:0;border-
 body.workspace-open .workspace-main>.school-flow-card>.ui-page-header{margin:0 0 12px;padding:0;border:0}
 body.workspace-open .workspace-main>.school-flow-card>section{margin:0;padding:0;border:0;background:transparent}
 body.workspace-open .workspace-main>.school-flow-card>section+section{margin-top:20px;padding-top:18px;border-top:1px solid #e3e5ec}
+body.workspace-open .school-flow-card:has(.operations-hub[hidden])>:is(.school-tools-readiness,.school-tools-shortcuts){display:none}
 body.workspace-open .workspace-main .operations section section{border:0;background:transparent}
 body.workspace-open .ui-filter-results{border:0;background:transparent;color:#596579;font-weight:500}
 body.workspace-open .ui-table-sort{background:transparent;box-shadow:none}
@@ -948,3 +957,165 @@ form.table-server-controls{display:grid;grid-template-columns:minmax(160px,2fr) 
 form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:40px}
 @media(max-width:680px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}form.table-server-controls>input{grid-column:1/-1}form.table-server-controls>button{justify-self:start}}
 @media(max-width:680px){.workspace-main .quick-links .payments-action{min-width:0;max-width:100%;white-space:normal}.ui-table--responsive tbody{grid-template-columns:minmax(0,1fr)}.ui-table--responsive tbody tr:not(.table-no-match-row){min-width:0}.ui-table--responsive .row-actions .payments-action{min-width:0;max-width:100%}}
+
+/* ==========================================================================
+   Application shell, page header and filter toolbar (authoritative layer).
+   These rules replace the earlier sidebar/masthead generations above; they load last
+   and use the same selectors, so remove older duplicates when touching those areas.
+   ========================================================================== */
+body.workspace-open{--workspace-header-height:56px;--workspace-sidebar-width:232px}
+body.workspace-open.sidebar-collapsed{--workspace-sidebar-width:64px}
+body:not(.workspace-open) .masthead .workspace-menu-button{display:none}
+
+/* Sidebar: quiet navigation list, no per-item descriptions (the title attribute carries them). */
+body.workspace-open .workspace-sidebar{gap:10px;padding:10px 10px 8px;border:0;background:var(--ui-nav-bg);color:var(--ui-nav-text)}
+body.workspace-open .workspace-sidebar .workspace-nav-link{display:flex;align-items:center;gap:10px;min-height:36px;padding:6px 10px;border:0;border-radius:var(--ui-radius-sm);background:transparent;color:var(--ui-nav-text);font-size:.84rem;font-weight:550;text-align:left;box-shadow:none}
+body.workspace-open .workspace-sidebar .workspace-nav-link .workspace-nav-label{flex:1 1 auto;min-width:0;overflow:hidden;color:inherit;font-size:.84rem;font-weight:inherit;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}
+body.workspace-open .workspace-sidebar .workspace-nav-link .ui-icon{flex:0 0 18px;width:18px;height:18px;color:var(--ui-nav-muted);stroke-width:1.75}
+body.workspace-open .workspace-sidebar .workspace-nav-link:hover{background:var(--ui-nav-hover);color:#fff}
+body.workspace-open .workspace-sidebar .workspace-nav-link:hover .ui-icon{color:#fff}
+body.workspace-open .workspace-sidebar .workspace-nav-link.is-active{background:var(--ui-nav-active);color:#fff;font-weight:650}
+body.workspace-open .workspace-sidebar .workspace-nav-link.is-active .ui-icon{color:#c7d2fe}
+body.workspace-open .workspace-sidebar .workspace-nav-link.is-active::before{position:absolute;display:block;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#a5b4fc;content:""}
+body.workspace-open .workspace-sidebar .workspace-nav-link:focus-visible,body.workspace-open .workspace-collapse:focus-visible{outline:2px solid #a5b4fc;outline-offset:1px}
+body.workspace-open .workspace-nav{display:flex;flex-direction:column;justify-content:flex-start;gap:0}
+body.workspace-open .workspace-nav-group{display:block;margin:0}
+body.workspace-open .workspace-nav-title{margin:14px 10px 4px;color:var(--ui-nav-muted);font-size:.66rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+body.workspace-open .workspace-nav-items{display:grid;gap:2px}
+body.workspace-open .workspace-school-context{gap:5px;padding:0;border:0;background:transparent;color:var(--ui-nav-muted);font-size:.66rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+body.workspace-open .workspace-school-context .ui-icon{display:none}
+body.workspace-open .workspace-school-context select{min-height:36px;padding:6px 28px 6px 10px;border-color:#ffffff1f;border-radius:var(--ui-radius-sm);background-color:#ffffff0d;color:#fff;font-size:.82rem;font-weight:600;letter-spacing:0;text-transform:none}
+body.workspace-open .workspace-sidebar-foot{gap:2px;padding-top:8px;border-top:1px solid #ffffff14}
+body.workspace-open .workspace-role-summary span{color:var(--ui-nav-muted);font-size:.62rem;letter-spacing:.08em}
+body.workspace-open .workspace-role-summary strong{color:var(--ui-nav-text);font-size:.74rem}
+body.workspace-open .workspace-collapse{color:var(--ui-nav-muted)}
+body.workspace-open .workspace-collapse:hover{background:var(--ui-nav-hover);color:#fff}
+
+@media(min-width:761px){
+ /* One continuous dark column: the brand sits in the masthead and the sidebar continues beneath it. */
+ body.workspace-open .masthead{display:flex;align-items:center;gap:16px;min-height:56px;padding:0 20px 0 0;border-bottom:1px solid var(--ui-border);background:#fff;box-shadow:none}
+ body.workspace-open .workspace-menu-button{display:none}
+ body.workspace-open .brand{position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;flex:0 0 var(--workspace-sidebar-width);width:var(--workspace-sidebar-width);min-height:56px;padding:0 16px 0 54px;overflow:hidden;background:var(--ui-nav-bg);color:#fff;font-size:1.02rem;font-weight:700;letter-spacing:-.02em}
+ body.workspace-open .brand::before{position:absolute;left:14px;top:50%;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:var(--ui-accent);box-shadow:none;color:#fff;font-size:1rem;font-weight:750;transform:translateY(-50%)}
+ body.workspace-open .brand span{display:none}
+ body.workspace-open.sidebar-collapsed .brand{padding:0;font-size:0}
+ body.workspace-open.sidebar-collapsed .brand::before{left:17px}
+ body.workspace-open .header-tools{flex:1 1 auto;justify-content:flex-end;width:auto;gap:12px}
+ body.workspace-open #tenant-picker-slot{flex:0 1 300px;min-width:0}
+ body.workspace-open .header-organisation{min-height:36px;gap:8px;padding:3px 10px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:#fff}
+ body.workspace-open .header-organisation-icon{flex:0 0 24px;width:24px;height:24px;padding:4px;border:0;border-radius:6px;background:var(--ui-lavender);color:var(--ui-accent)}
+ body.workspace-open .header-organisation-label{display:none}
+ body.workspace-open .header-organisation strong{color:var(--ui-text);font-size:.82rem;font-weight:650;line-height:1.4}
+ body.workspace-open #account-link{min-width:0;min-height:36px;padding:3px 30px 3px 5px;border-color:var(--ui-border);border-radius:var(--ui-radius);box-shadow:none}
+ body.workspace-open #account-link .header-account-avatar{flex:0 0 28px;width:28px;height:28px;padding:6px}
+ body.workspace-open #account-link .header-account-copy{max-width:150px}
+ body.workspace-open #account-link .header-account-copy small{display:none}
+ body.workspace-open .workspace-shell{grid-template-columns:var(--workspace-sidebar-width) minmax(0,1fr)}
+ body.workspace-open .workspace-sidebar-head{display:none}
+ body.workspace-open .workspace-sidebar{top:var(--workspace-header-height);height:calc(100vh - var(--workspace-header-height));max-height:calc(100vh - var(--workspace-header-height))}
+ body.workspace-open.sidebar-collapsed .workspace-sidebar{padding-inline:10px}
+ body.workspace-open.sidebar-collapsed .workspace-sidebar .workspace-nav-link{justify-content:center;padding-inline:0}
+ body.workspace-open.sidebar-collapsed .workspace-sidebar .workspace-nav-link.is-active::before{left:-10px}
+ body.workspace-open.sidebar-collapsed .workspace-nav-title{height:1px;margin:8px 10px;overflow:hidden;background:#ffffff14;font-size:0}
+ body.workspace-open .workspace-main{padding:16px clamp(20px,2.2vw,32px) 32px}
+}
+
+/* Page header: title on the left, description underneath, primary action on the title row. */
+body.workspace-open .workspace-breadcrumbs{margin:0 0 6px;padding:0;border:0;font-size:.78rem}
+body.workspace-open .workspace-breadcrumbs ol{display:flex;flex-wrap:wrap;gap:0 6px;margin:0;padding:0;list-style:none}
+body.workspace-open .workspace-main>.workspace-intro.ui-page-header{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-height:40px;margin:0 0 14px;padding:0;border:0}
+body.workspace-open .workspace-intro .ui-page-title{font-size:1.4rem;font-weight:680;line-height:1.3}
+body.workspace-open .workspace-intro .ui-page-description{grid-column:1;max-width:72ch;margin:0;color:var(--ui-muted);font-size:.84rem}
+@media(min-width:761px){
+ body.workspace-open .workspace-main.is-focused-setup>.workspace-intro.ui-page-header{margin-bottom:0}
+ body.workspace-open .workspace-main.is-focused-setup #setup .setup-record-content>.setup-list-header{height:40px;margin:-40px 0 12px;pointer-events:none;align-items:center}
+ body.workspace-open .workspace-main.is-focused-setup #setup .setup-record-content>.setup-list-header>*{pointer-events:auto}
+}
+
+/* Filter toolbar: flat strip with the search on top of the filters, secondary sort controls folded in a disclosure. */
+.ui-filter-toolbar.list-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;max-width:none;margin:0 0 14px;padding:0 0 14px;border:0;border-bottom:1px solid var(--ui-border);border-radius:0;background:transparent;box-shadow:none}
+.ui-filter-toolbar.list-filters>label,.ui-filter-toolbar .ui-filter-more>label{display:grid;gap:4px;margin:0;color:var(--ui-muted);font-size:.72rem;font-weight:600}
+.ui-filter-toolbar.list-filters :is(input,select){width:100%;min-height:38px;padding:7px 10px;font-size:.84rem}
+.ui-filter-toolbar>.ui-filter-search{flex:2 1 260px;min-width:200px}
+.ui-filter-toolbar>.ui-filter-status{flex:1 1 150px;max-width:230px}
+.ui-filter-toolbar .ui-filter-actions{display:flex;flex:0 0 auto;gap:8px}
+.ui-filter-toolbar .ui-filter-actions .ui-action{min-height:38px}
+.ui-filter-toolbar .ui-filter-more{display:contents}
+.ui-filter-toolbar .ui-filter-more::before{flex:0 0 100%;height:0;content:""}
+.ui-filter-toolbar .ui-filter-more>label{flex:0 1 170px}
+.ui-filter-toolbar .ui-filter-more-toggle{display:none}
+.ui-filter-toolbar .ui-filter-results{flex:0 0 auto;margin:0 0 0 auto!important;padding:0;border:0;background:transparent;color:var(--ui-muted);font-size:.78rem!important;font-weight:550}
+@media(max-width:760px){
+ .ui-filter-toolbar>.ui-filter-search{flex:1 1 100%}
+ .ui-filter-toolbar>.ui-filter-status{flex:1 1 calc(50% - 6px);max-width:none}
+ .ui-filter-toolbar .ui-filter-actions{flex:1 1 100%}
+ .ui-filter-toolbar .ui-filter-actions .ui-action{flex:1 1 0}
+ .ui-filter-toolbar.list-filters :is(input,select),.ui-filter-toolbar .ui-filter-actions .ui-action{min-height:44px}
+ .ui-filter-toolbar .ui-filter-more{display:flex;flex:1 1 100%;flex-wrap:wrap;gap:10px 12px}
+ .ui-filter-toolbar .ui-filter-more::before{display:none}
+ .ui-filter-toolbar .ui-filter-more-toggle{display:flex;align-items:center;flex:1 1 100%;min-height:36px;padding:0;border:0;background:transparent;color:var(--ui-accent);font:inherit;font-size:.82rem;font-weight:650;cursor:pointer}
+ .ui-filter-toolbar .ui-filter-more:not(.is-open)>label{display:none}
+ .ui-filter-toolbar .ui-filter-more>label{flex:1 1 calc(50% - 6px)}
+ .ui-filter-toolbar .ui-filter-results{margin:0!important}
+}
+
+/* Section headers keep their description under the title instead of floating beside it. */
+body.workspace-open .ui-page-header>.ui-page-description{flex:0 0 100%;order:3;max-width:none;margin:0}
+/* The "View" caption is redundant with the tab list's own label (and is not a tab). */
+.ui-view-switcher-label{display:none}
+
+/* A partial-data note is guidance, not an alert: keep it as quiet text under the metrics. */
+body.workspace-open .dashboard-container [role=status].is-partial{padding:0;border:0;background:transparent;color:var(--ui-muted);font-size:.8rem}
+
+/* Metric values stay compact even when the value is text such as "Not taken". */
+body.workspace-open .dashboard-metric .ui-card-value{font-size:clamp(1.5rem,2.2vw,2rem);line-height:1.15}
+
+/* Keep two-dimensional schedules scrollable and let record rows reflow on phones. */
+@media screen and (max-width:680px){
+ body.workspace-open .table-scroll:has(>table.ui-table--responsive){overflow:visible}
+ body.workspace-open .table-scroll>table.ui-table--responsive{display:block;min-width:0}
+ body.workspace-open .table-scroll>table.ui-table--responsive :is(th,td){width:100%;min-width:0;padding:6px 0;text-align:right}
+ body.workspace-open .table-scroll>table.ui-table--responsive tbody th[scope=row]{padding:5px 0 9px;text-align:left;font-weight:700}
+ .ui-table--responsive tbody th[scope=row]::before{content:none}
+ .ui-table--responsive tbody .ui-action{min-height:40px}
+ .ui-table--responsive .table-no-match-row td{display:block;text-align:left!important}
+ .attendance-class-table tbody tr:not(.table-no-match-row){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+ .attendance-class-table tbody tr>:is(th,td:nth-child(2),td:last-child){grid-column:1/-1}
+ .attendance-class-table tbody td::before{flex:0 1 auto;white-space:nowrap}
+ .attendance-class-table tbody td:last-child::before{content:none}
+ .attendance-class-table tbody td:last-child{justify-content:flex-end}
+ .timetable-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .timetable-toolbar>.field:nth-child(2){grid-column:1/-1;grid-row:2}
+}
+
+/* Attendance toolbar: on phones the column layout must not reuse the desktop 190px flex-basis as a height. */
+@media(max-width:680px){.attendance-toolbar .attendance-date{flex:0 0 auto}}
+.attendance-form-wrapper{padding:0;border:0;background:transparent}
+
+/* The fee explainer is help, not content: it folds away and drops its card chrome when opened. */
+.fee-flow-details{margin:0 0 14px}
+.fee-flow-details>summary{display:inline-flex;align-items:center;min-height:32px;color:var(--ui-accent);font-size:.82rem;font-weight:650;cursor:pointer}
+.fee-flow-details[open]>summary{margin-bottom:8px}
+.fee-flow-details .fee-flow-step{padding:0;border:0;background:transparent}
+
+/* Tablets: the account chip shows only its avatar so the organisation name keeps its room. */
+@media(min-width:761px) and (max-width:1024px){
+ body.workspace-open #account-link{width:auto;max-width:none;min-width:0;padding-right:28px}
+ body.workspace-open #account-link .header-account-copy{display:none}
+ body.workspace-open #tenant-picker-slot{flex-basis:240px}
+}
+/* Phones: the drawer toggle sits in the single masthead, so no second bar is needed. */
+@media(max-width:760px){
+ body.workspace-open .masthead{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 12px}
+ body.workspace-open .brand{display:flex;align-items:center;justify-content:flex-start;flex-direction:row;flex:1 1 auto;min-width:0;min-height:40px;padding-left:44px;text-align:left}
+ body.workspace-open .workspace-menu-button{display:grid;flex:0 0 40px;width:40px;height:40px}
+ body.workspace-open .workspace-mobile-bar{display:none}
+ body.workspace-open .header-tools{flex:0 0 auto;width:auto}
+ body.workspace-open .workspace-sidebar{height:100vh;max-height:100vh;top:0;padding-top:12px}
+ body.workspace-open .workspace-sidebar .workspace-nav-link{min-height:44px}
+ body.workspace-open .workspace-sidebar-head{padding-bottom:12px}
+ /* A closed drawer must not cast a shadow onto the page. */
+ body.workspace-open:not(.sidebar-drawer-open) .workspace-sidebar{box-shadow:none}
+ body.workspace-open .workspace-main.is-focused-setup>.workspace-intro.ui-page-header{min-height:0}
+ body.workspace-open .workspace-main.is-focused-setup #setup .setup-record-content>.setup-list-header{margin:0 0 10px}
+}

@@ -310,7 +310,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
       return[row.legal_name,(r.sections||[]).find(item=>item.value===row.section_id)?.class_label||(row.grade_name?row.grade_name+' / Section '+row.section_name:row.section_name),row.subject_name,row.starts_on,row.ends_on||'—',row.stored_status==='active'&&row.status!=='active'?'Access ended · close assignment':label(row.status),end];
      });
      const assignmentTable=table('Teaching assignments',['Teacher','Class','Subject','From','To','Status','Action'],assignmentRows);
-     teaching.append(pageHeader({title:'Teaching assignments',level:5}),assignmentTable);
+     teaching.append(pageHeader({title:'Teaching assignments',level:5}));
       if(canManageTeaching&&schoolAssignmentScope){
       const candidates=await read(signal=>client.phase1List(tenantId,'teacher_candidates',{schoolId:school.id},{signal}));
       const subjects=await read(signal=>client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}));
@@ -319,7 +319,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        const sectionChoice=choose('Class / section',(r.sections||[]).map(item=>({value:item.value,label:item.label})));
        const subjectChoice=choose('Subject',(subjects.data||[]).map(item=>({value:item.id,label:item.name})));
        const starts=make('input',null,{type:'date',required:true});starts.value=today();
-       const form=make('form',null,{class:'inline','aria-label':'Assign a teacher'});
+       const form=make('form',null,{class:'operations-form-grid','aria-label':'Assign a teacher'});
        form.append(field('Teacher',employee),field('Class / section',sectionChoice),field('Subject',subjectChoice),field('Starts on',starts),make('button','Assign teacher',{type:'submit'}));
        teaching.append(form);
        form.addEventListener('submit',event=>{
@@ -330,6 +330,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        });
       }
      }
+     teaching.append(assignmentTable);
      const slots=await readSchedulePages('timetable_slots','data');
      if(slots){
       const weekdayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -393,6 +394,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const data=await read(signal=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:String(tableState.pageSize),offset:String((tableState.page-1)*tableState.pageSize),q:tableState.query,sort:tableState.sort,order:tableState.order,...(state.value?{status:state.value}:{})},{signal}));if(!data)return;
    if(requestRevision!==listRevision)return;
    if(tableState.page>1&&(tableState.page-1)*tableState.pageSize>=data.total){tableState.page=Math.max(1,Math.ceil(data.total/tableState.pageSize));return load();}
+   head.hidden=filter.hidden=false;
    list.replaceChildren();headerActions.replaceChildren();
 
    const classLabel=a=>tidyClassLabel(a.class_label||a.section_name);
@@ -445,24 +447,25 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    }else if(data.allowed_actions.create&&teacherScope){
     list.append(emptyState({title:'No active teaching assignments',description:'Ask a school administrator to assign your classes and subjects before creating assessments.',level:5}));
    }
-   const assessmentsTable=serverTable('Assessments',['Date','Class','Subject','Title','Status','Results entered','Open'],data.data.map(a=>{const b=make('button','Open',{type:'button','aria-label':'Open '+a.title+' for '+classLabel(a)});b.addEventListener('click',()=>detail(a.id));return[a.assessed_on,classLabel(a),a.subject_name||'Whole class',a.title,statusBadge(a.status),String(a.result_count??0),b];}),{state:tableState,total:data.total,onChange:load,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'subject',label:'Subject'},{value:'title',label:'Title'},{value:'status',label:'Status'},{value:'results',label:'Results entered'}]});assessmentsTable.querySelector('table').classList.add('assessment-list-table');list.append(assessmentsTable);
+   const assessmentsTable=serverTable('Assessments',['Assessment','Date','Class','Subject','Status','Results entered','Action'],data.data.map(a=>{const b=make('button','Open',{type:'button','aria-label':'Open '+a.title+' for '+classLabel(a)});b.addEventListener('click',()=>detail(a.id));return[a.title,a.assessed_on,classLabel(a),a.subject_name||'Whole class',statusBadge(a.status),String(a.result_count??0),b];}),{rowHeader:true,state:tableState,total:data.total,onChange:load,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'subject',label:'Subject'},{value:'title',label:'Title'},{value:'status',label:'Status'},{value:'results',label:'Results entered'}]});assessmentsTable.querySelector('table').classList.add('assessment-list-table');list.append(assessmentsTable);
    if(!data.data.length)list.append(emptyState({title:'No assessments match this filter',description:data.allowed_actions.create?'Choose another status or create a new assessment.':'Choose another status.',level:5}));
    status.textContent='Assessments are current.';
   }
   async function detail(id){
-   ++listRevision;
-   const got=await read(signal=>client.phase1View(tenantId,'assessments',id,{signal}));if(!got)return;
+   const requestRevision=++listRevision;
+   const got=await read(signal=>client.phase1View(tenantId,'assessments',id,{signal}));if(!got||requestRevision!==listRevision)return;
    const a=got.record,etag=got.etag||'"'+a.version+'"',acts=a.allowed_actions,reload=()=>detail(id);
    // Own status line so save and validation messages appear in this view, not on window.status.
    const status=make('p',null,{role:'status'});
-   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link','aria-label':'Back to assessments'});back.prepend(icon('ArrowLeft'));back.addEventListener('click',load);
+   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link','aria-label':'Back to assessments'});back.addEventListener('click',load);
    const detailHead=make('div',null,{class:'assessment-detail-head'}),detailTitle=make('div',null,{class:'assessment-detail-title'});detailTitle.append(make('h5',a.title),make('p',tidyClassLabel(a.class_label||a.section_name)+' · '+(a.subject_name||'Whole class')+' · '+a.assessed_on+' · Maximum '+a.max_mark));detailHead.append(detailTitle,statusBadge(a.status));
+   head.hidden=filter.hidden=true;
    list.replaceChildren(back,detailHead,status);
    if(acts['enter-results']&&!a.roster.length)list.append(emptyState({title:'No students on this assessment date',description:'Students need an active enrolment in this class on the assessment date before marks can be entered.',level:5}));
    else if(acts['enter-results']){
-    const rows=[],form=make('form',null,{'aria-label':'Enter results',class:'assessment-results-form'}),resultStatus=make('p',null,{class:'op-dialog-status',role:'alert'});form.append(make('p','Enter a mark or mark a student absent. Save when your entries are ready; an administrator reviews and publishes results.',{class:'note'}));
+    const rows=[],form=make('form',null,{'aria-label':'Enter results',class:'assessment-results-form'}),resultStatus=make('p',null,{class:'op-dialog-status',role:'alert'});
     // Admission number tells apart students who share a display name; the API keys saves on student_id.
-    const marksTable=table('Results',['Student','Mark (max '+a.max_mark+')','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who+' (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}));marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(make('p','Enter a mark from 0 to '+a.max_mark+', or leave Mark blank and choose a Grade / GPA. Absent students do not receive a mark.',{class:'note'}),marksTable);
+    const marksTable=table('Results',['Student','Mark (max '+a.max_mark+')','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who+' (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}),{rowHeader:true});marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(make('p','Enter a mark or grade, or mark the student absent. Save results when you are ready for review.',{class:'note'}),marksTable);
     form.append(resultStatus,make('button','Save results',{type:'submit'}));list.append(form);
     form.addEventListener('submit',e=>{
      e.preventDefault();
@@ -659,7 +662,8 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   ]){
    const step=make('div',null,{class:'fee-flow-step'});step.append(make('span',number,{class:'fee-flow-number','aria-hidden':'true'}),make('div',null,{class:'fee-flow-copy'}));step.lastElementChild.append(make('strong',title),make('p',copy));guide.append(step);
   }
-  view.append(pageHeader({title:'School fees',description:'Define the school fee structure, assign charges to students, and follow every student’s balance and payments.',level:4}),guide,...fees.nodes);
+  const guideBox=make('details',null,{class:'fee-flow-details'});guideBox.append(make('summary','How school fees work'),guide);
+  view.append(pageHeader({title:'School fees',description:'Define the school fee structure, assign charges to students, and follow every student’s balance and payments.',level:4,className:'ui-visually-hidden'}),guideBox,...fees.nodes);
   /** Refresh the structure form after a write and leave it alone during table paging. */
   async function loadItems(rowsOnly=false){
    if(!can('fee_items.list'))return;
@@ -824,9 +828,11 @@ function withIcon(heading,iconName){
 }
 
  async function renderPayments(){
-  const referenceStamp=generation,r=await references();if(!current(referenceStamp)||r===undefined)return;
+  const canSeeDues=can('student_charges.list')&&can('student_charges.view'),canSeeStatement=can('student_charges.view');
+  const canSeeRoster=canSeeStatement||can('attendance_sessions.list')||can('assessments.list');
+  const referenceStamp=generation,r=canSeeRoster?await references():null;if(!current(referenceStamp)||r===undefined)return;
   const rosterBox=make('section',null,{'aria-label':'Students by class for payments and reports'}),queueBox=make('section',null,{'aria-label':'Bulk print queue'}),packetBox=make('section',null,{'aria-label':'Class packet summary'}),reportBox=make('section',null,{'aria-label':'Student attendance and progress report'}),statementBox=make('section',null,{'aria-label':'Student fee statement'}),listBox=make('section',null,{'aria-label':'Recent payments'}),receiptBox=make('section',null,{'aria-label':'Receipt',class:'receipt'});
-  const student=picker('Student',r?.students),pick=make('form',null,{class:'inline','aria-label':'Find a student statement'});pick.append(field('Student',student),submitAction('Show fee statement','Fees'));
+  const student=picker('Student',r?.students??(canSeeDues?[]:null)),pick=make('form',null,{class:'inline','aria-label':'Find a student statement'});pick.append(field('Student',student),submitAction('Show fee statement','Fees'));
   const section=make('select',null,{'aria-label':'Class / section'});
   section.append(make('option','All classes',{value:''}));
   for(const s of r?.sections||[])section.append(make('option',s.label,{value:s.value}));
@@ -838,9 +844,14 @@ function withIcon(heading,iconName){
   const thirtyDaysAgo=new Date(Date.now()-86400000*30).toISOString().slice(0,10);
   from.value=thirtyDaysAgo;
   const filter=make('form',null,{class:'inline','aria-label':'Filter students by class'});
-  filter.append(field('Class / section',section),field('Search',search),field('Report from',from),field('Report to',to),submitAction('Show students','Search'));
-  const paymentViews=viewPanels([{label:'Students',iconName:'Students',nodes:[filter,rosterBox,queueBox,packetBox]},{label:'Statement and reports',iconName:'Fees',nodes:[pick,statementBox,reportBox,receiptBox]},{label:'Recent payments',iconName:'Payments',nodes:[listBox]}],{label:'Payment views'});
-  view.append(pageHeader({title:'Payments and receipts',description:'Filter by class first, then open statement, attendance report, progress report, and printable receipts.',level:4}),...(r?.students?[]:[refHelp()]),...paymentViews.nodes);
+  if(r?.sections?.length&&r?.enrolments)filter.append(field('Class / section',section));
+  filter.append(field('Search',search),field('Report from',from),field('Report to',to),submitAction('Show students','Search'));
+  const paymentViews=canSeeRoster?viewPanels([
+   {label:'Students',iconName:'Students',nodes:[filter,rosterBox,queueBox,packetBox]},
+   {label:'Statement and reports',iconName:'Fees',nodes:[...(canSeeStatement?[pick,statementBox]:[]),reportBox,receiptBox]},
+   {label:'Recent payments',iconName:'Payments',nodes:[listBox]}
+  ],{label:'Payment views'}):null;
+  view.append(pageHeader({title:'Payments and receipts',level:4,className:'ui-visually-hidden'}),...(canSeeStatement&&!canSeeDues&&!r?.students?[refHelp()]:[]),...(paymentViews?.nodes??[listBox,receiptBox]));
 
   const sectionNames=new Map((r?.sections||[]).map(s=>[s.value,s.label]));
   const selectedStudents=new Set();
@@ -878,6 +889,7 @@ function withIcon(heading,iconName){
    return placements?.some(entry=>(!entry.effective_from||entry.effective_from<=date)&&(!entry.effective_to||entry.effective_to>=date));
   }
   let duesByStudent=null;
+  let studentsWithDues=[];
   let paymentSelection=0;
   let paymentHistoryRevision=0,paymentHistoryPage=1,paymentHistoryStudent=null,paymentHistoryNumber='';
 
@@ -885,18 +897,27 @@ function withIcon(heading,iconName){
   async function loadOutstandingDuesByStudent(){
    if(duesByStudent)return duesByStudent;
    const map=new Map();
+   if(!canSeeDues)return map;
+   const names=new Map();
     let cursor=null;
     do{
      const data=await read(signal=>client.phase1List(tenantId,'student_charges',{schoolId:school.id,outstanding:'true',limit:'200',...(cursor?{cursor}:{})},{signal}));
      if(!data)return null;
      for(const charge of data.data||[]){
       if(!charge.student_id)continue;
+      if(!r?.students&&charge.student_name)names.set(charge.student_id,{value:charge.student_id,display_name:charge.student_name,local_reference:charge.student_reference});
       const totals=map.get(charge.student_id)||new Map();
       totals.set(charge.currency,(totals.get(charge.currency)||0n)+toCents(charge.outstanding||'0.00'));
       map.set(charge.student_id,totals);
      }
      cursor=data.next_cursor;
     }while(cursor);
+   studentsWithDues=[...names.values()].sort((a,b)=>a.display_name.localeCompare(b.display_name));
+   if(!r?.students){
+    const selected=student.value;
+    student.replaceChildren(make('option','Choose student',{value:''}),...studentsWithDues.map(row=>make('option',row.local_reference?row.display_name+' ('+row.local_reference+')':row.display_name,{value:row.value})));
+    student.value=studentsWithDues.some(row=>row.value===selected)?selected:'';
+   }
    duesByStudent=map;
    return map;
   }
@@ -911,7 +932,7 @@ function withIcon(heading,iconName){
 
   function filteredStudents(){
    const sectionId=section.value||null,query=search.value.trim().toLowerCase();
-   return (r?.students||[]).filter(st=>{
+   return (r?.students??studentsWithDues).filter(st=>{
     const current=enrolmentByStudent.get(st.value);
     if(sectionId&&current?.section_id!==sectionId)return false;
     if(!query)return true;
@@ -1106,7 +1127,7 @@ function withIcon(heading,iconName){
     if(from.value&&to.value&&from.value>to.value){status.textContent='From date must be on or before To date.';return false;}
    const students=filteredStudents();
   const shown=students.slice(0,shownCount);
-   rosterBox.replaceChildren(make('h5','Students by class'));
+   rosterBox.replaceChildren(make('h5',r?.students?'Students by class':'Students with outstanding fees'));
    const tools=make('div',null,{class:'quick-links'});
    const selectVisible=iconButton('Select visible','Check');selectVisible.addEventListener('click',()=>{for(const st of shown)selectedStudents.add(st.value);renderRoster();});
    const clearSelected=iconButton('Clear selected','Close');clearSelected.addEventListener('click',()=>{selectedStudents.clear();renderRoster();});
@@ -1144,7 +1165,7 @@ function withIcon(heading,iconName){
    });
      rosterBox.append(table('Students',['Select','Student','Reference','Class/section','Outstanding dues','Actions'],rows));
   if(students.length>shown.length){rosterBox.append(pagination({page:Math.ceil(shown.length/300),hasNext:true,onNext:()=>{shownCount=Math.min(shownCount+300,students.length);renderRoster();},label:'Student roster'}));}
-  if(!students.length)rosterBox.append(emptyState({title:'No students for this filter',description:'Try a different class or search term.',level:5,iconName:'Search'}));
+   if(!students.length)rosterBox.append(emptyState({title:'No students for this filter',description:'Try a different search term.',level:5,iconName:'Search'}));
      renderBulkQueue(students,dueMap);
   if(!selectedStudents.size)packetBox.replaceChildren(withIcon(make('h5','Class packet summary'),'Classes'),emptyState({title:'No class packet yet',description:'Select students and choose Build class packet.',level:5,iconName:'Classes'}));
     return true;
@@ -1282,7 +1303,7 @@ function withIcon(heading,iconName){
   /** Keep a statement beside its own receipt and remove unrelated financial actions. */
   async function receipt(id,statementStudent=null){
    const selection=++paymentSelection;
-   paymentViews.open(1);
+   paymentViews?.open(1);
    if(!statementStudent){statementBox.replaceChildren();student.value='';}
    reportBox.replaceChildren();receiptBox.replaceChildren(make('p','Loading receipt…',{role:'status'}));
    const got=await readPaymentSelection(selection,signal=>client.phase1View(tenantId,'fee_payments',id,{signal}));
@@ -1344,9 +1365,9 @@ function withIcon(heading,iconName){
   from.addEventListener('change',()=>renderRoster());
   to.addEventListener('change',()=>renderRoster());
   if(recoveredReceipt&&current(referenceStamp)){const id=recoveredReceipt;recoveredReceipt=null;await receipt(id);}
-  const rosterLoaded=await renderRoster();
+  const rosterLoaded=canSeeRoster&&await renderRoster();
   await loadList();
-  if(!disposed&&rosterLoaded)status.textContent='Filter by class and search students to manage statements, reports, and receipts.';
+  if(current(referenceStamp)&&rosterLoaded)status.textContent=r?.students?'Search students to manage statements, reports, and receipts.':'Search students with outstanding fees to open their statements.';
  }
  if(areas.some(area=>area[0]===initialArea))open(initialArea);
  return dispose;

@@ -12,7 +12,7 @@ const identity=['guardian_purpose_context','guardian_access_grants_grant','guard
 identity.push('portal_attendance','portal_results');
 identity.push('employee_access_context','employee_role_grant','employee_role_revoke');
 identity.push('employee_invitation_list','employee_invitation_issue','employee_invitation_revoke','employee_invitation_accept','employee_invitation_own');
-identity.push('enrolments_approve','enrolments_apply','enrolments_end');
+identity.push('enrolments_placement_options','enrolments_approve','enrolments_apply','enrolments_end');
 identity.push('auth_status','local_password_login','local_password_change','own_password_change');
 identity.push('platform_local_account_issue');
 identity.push('school_local_account_issue');

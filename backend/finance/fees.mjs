@@ -232,7 +232,7 @@ export async function feeAssignmentCommand(c,who,settings,args){
 }
 
 /* ---------- student charges and statements ---------- */
-const CHARGE_SQL=`SELECT ch.*,coalesce(st.preferred_name,st.legal_name) AS student_name,
+const CHARGE_SQL=`SELECT ch.*,coalesce(st.preferred_name,st.legal_name) AS student_name,st.local_reference AS student_reference,
  coalesce((SELECT sum(al.amount) FROM app.fee_payment_allocations al JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id WHERE al.tenant_id=ch.tenant_id AND al.charge_id=ch.id AND p.status='recorded'),0) AS paid
  FROM app.student_charges ch JOIN app.students st ON st.tenant_id=ch.tenant_id AND st.id=ch.student_id`;
 /** Charge projection with paid/outstanding and a simple due-state against the school date. */
@@ -253,7 +253,8 @@ export async function chargeList(c,who,{token,tenant,query}){
  const rows=(await q(c,`SELECT * FROM (${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ($3::uuid IS NULL OR ch.student_id=$3) AND ($4::text IS NULL OR ch.category=$4)) q
   WHERE (NOT $5::boolean OR (q.status='open' AND q.amount>q.paid)) AND ($6::date IS NULL OR q.due_on>$6::date OR (q.due_on=$6::date AND q.id>$7::uuid)) ORDER BY q.due_on,q.id LIMIT $8`,[tenant,school,student,category,outstanding,after?.date??null,after?.id??null,limit+1])).rows;
  const page=rows.slice(0,limit),last=page.at(-1);
- return{data:page.map(r=>chargeOut(r,today)),next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,d:last.due_on,id:last.id})).toString('base64url'):null};
+ // The school-scoped collection exposes the reference so collectors can distinguish students with the same name.
+ return{data:page.map(r=>({...chargeOut(r,today),student_reference:r.student_reference})),next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,d:last.due_on,id:last.id})).toString('base64url'):null};
 }
 /** Cancel one open charge that has no recorded payment (for example a wrongly mapped bus fee). */
 export async function chargeCommand(c,who,settings,args){

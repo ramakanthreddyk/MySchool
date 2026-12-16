@@ -21,7 +21,7 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
  const setup=table=>table==='schools'?setupPath(table,tenantId,{recordId:school.id}):setupPath(table,tenantId,{schoolId:school.id});
  const staff=workspacePath(tenantId,{view:'users',schoolId:school.id});
  const schedule=workspacePath(tenantId,{view:'staff',schoolId:school.id,panel:'schedule'});
- const ownerNote='Ask an authorised Platform Admin or setup owner to review this school’s permissions, entitlements and required policy. The checklist does not grant access.';
+ const ownerNote='This step needs access you do not have yet. Ask your platform administrator to review this school’s permissions.';
  let readyCount=0;
  /** Present one bounded status without displaying transport or database diagnostics. */
  function step(label,ready,description,href=null,action='Open setup'){

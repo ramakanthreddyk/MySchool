@@ -29438,6 +29438,40 @@
       }
     },
     {
+      "id": "enrolments_placement_options",
+      "module": "F03",
+      "table": "enrolments",
+      "method": "get",
+      "path": "/api/v1/tenants/{tenantId}/enrolments/placement-options",
+      "permission": "enrolments.create",
+      "capability": "students.enrolments.create",
+      "request": null,
+      "response": "EnrolmentPlacementOptions",
+      "transaction": "Current school-scoped enrolments.view and enrolments.create or enrolments.edit with the matching entitlement; project placement fields only",
+      "consumers": [
+        {
+          "id": "F03.enrolments",
+          "kind": "ui_screen",
+          "route": "/tenants/:tenantId/schools/:schoolId/enrolments"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "rbac_relations": "Current school-scoped enrolments.view and enrolments.create or enrolments.edit with the matching entitlement; project placement fields only",
+      "evaluation": [
+        "authorised placement choices",
+        "wrong school",
+        "view-only role",
+        "revoked authority"
+      ]
+    },
+    {
       "id": "enrolments_approve",
       "module": "F03",
       "table": "enrolments",

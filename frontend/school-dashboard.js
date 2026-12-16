@@ -279,7 +279,7 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
    errors||=rows.some(row=>row.sections.state==='ready'&&row.grades.state==='error');
    denied||=rows.some(row=>row.sections.state==='ready'&&row.grades.state==='denied');
    if(errors){status.textContent=denied?'Some data could not be loaded; other sections are hidden by your current access.':'Some data could not be loaded. Available results are shown.';status.classList.add('is-error');retry.hidden=false;}
-   else if(denied){status.textContent=selectedSchoolId&&overviewEmpty.childElementCount?'':'Some figures include only schools you can access.';status.classList.add('is-partial');}
+   else if(denied){status.textContent=selectedSchoolId&&overviewEmpty.childElementCount?'':selectedSchoolId?'Some figures are hidden because your role does not include them.':'Some figures include only schools you can access.';status.classList.add('is-partial');}
    else status.textContent='';
   }catch(error){
    if(!requests.isCurrent(stamp)||error.name==='AbortError')return;

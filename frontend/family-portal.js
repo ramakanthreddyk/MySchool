@@ -1,12 +1,12 @@
 import {familyRoute,familyHomePath,familyAttendancePath,familyResultsPath} from './family-routing.js';
-import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination} from './ui.js';
+import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination,actionButton} from './ui.js';
 
 /** Show only the children and published records shared with this authenticated family. */
 export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),initialAttendanceStudentId=null,initialResultsStudentId=null,isCurrent,onSessionEnded}){
  let alive=true,revision=0,controller;
  let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
- const heading=pageHeader({title:'My children',level:3}),status=make('p',null,{role:'status','aria-live':'polite'}),list=make('div',null,{class:'ui-family-list'}),refresh=make('button','Refresh children');
+ const heading=pageHeader({title:'My children',level:3}),status=make('p',null,{role:'status','aria-live':'polite'}),list=make('div',null,{class:'ui-family-list'}),refresh=actionButton({label:'Refresh children',iconName:'Refresh'});
  const noticeBox=make('section',null,{'aria-label':'School notices',class:'ui-family-notices'});
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
@@ -19,7 +19,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
   let pendingResults=selected?.view==='results'?selected.studentId:initialHistory?.results;
   initialHistory=null;
   const n=++revision;controller?.abort();controller=new AbortController();
-  list.replaceChildren();noticeBox.replaceChildren();status.textContent='';refresh.disabled=true;root.setAttribute('aria-busy','true');
+  list.replaceChildren();noticeBox.replaceChildren();status.textContent='';status.classList.remove('ui-family-count');refresh.disabled=true;root.setAttribute('aria-busy','true');
   try{
    let cursor=null,count=0;
    do{
@@ -28,9 +28,12 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
     for(const child of result.items){
      const childCard=recordCard({title:child.display_name||'Child'}),card=childCard.element;
      card.setAttribute('aria-label','My Child: '+(child.display_name||'Child'));
-     childCard.body.append(make('p','My Child',{class:'note'}),make('p','School: '+(child.school_name||'Not available')),make('p','Class: '+(child.class_name||'Not assigned')),make('p','Section: '+(child.section_name||'Not assigned')));
+     const placement=make('dl',null,{class:'ui-family-placement'});
+     for(const [label,value] of [['School',child.school_name||'Not available'],['Class',child.class_name||'Not assigned'],['Section',child.section_name||'Not assigned']]){
+      const item=make('div');item.append(make('dt',label),make('dd',value));placement.append(item);
+     }
      // Keep the actions above long histories so parents can always find the other view.
-     const actions=card.querySelector('.ui-record-actions');card.insertBefore(actions,childCard.body);
+     const actions=card.querySelector('.ui-record-actions');card.insertBefore(placement,childCard.body);card.insertBefore(actions,childCard.body);
      const feesOpen=childCard.addAction({label:'View fees and payments'}),feesBox=make('div');
      feesOpen.type='button';feesOpen.setAttribute('aria-expanded','false');
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
@@ -48,6 +51,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
       if(pendingResults===child.id){pendingResults=null;queueMicrotask(()=>{if(current(n))resultsHistory(child,resultsOpen,resultsBox,n);});}
       const reportOpen=childCard.addAction({label:'View child report'}),reportBox=make('section',null,{'aria-label':'Child report'});
       reportOpen.type='button';reportOpen.setAttribute('aria-expanded','false');
+      reportBox.id='family-report-'+child.id;reportOpen.setAttribute('aria-controls',reportBox.id);
       reportOpen.addEventListener('click',()=>childReport(child,reportOpen,reportBox,n));childCard.body.append(reportBox);
      }
      const noticesOpen=childCard.addAction({label:'View school notices'}),noticesBox=make('div');
@@ -59,6 +63,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
     cursor=result.next_cursor;if(count>1000)throw Error('Collection bound');
    }while(cursor);
    status.textContent=pendingAttendance||pendingResults?'That child is not available for your current family access.':count?count===1?'1 child shared with you.':count+' children shared with you.':'';
+   status.classList.toggle('ui-family-count',!pendingAttendance&&!pendingResults);
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    loadNotices(n);
   }catch(error){

@@ -5,7 +5,7 @@ import {setupRead,setupWrite,setupQuery,setupError} from './service.mjs';
 import {activate} from './activation.mjs';
 import {setSchoolStatus} from './school-status.mjs';
 import {sendSchoolNotice} from './school-notices.mjs';
-import {enrolmentCommand} from '../registry/enrolments.mjs';
+import {enrolmentCommand,enrolmentPlacementOptions} from '../registry/enrolments.mjs';
 import {rolloverApply,rolloverPreview,rolloverRead} from '../registry/rollover.mjs';
 import {guardianRead,guardianQuery} from '../registry/guardians.mjs';
 const paths={schools:'schools',campuses:'campuses','accounting-entities':'accounting_entities','academic-years':'academic_years',terms:'terms','campus-accounting-assignments':'campus_accounting_assignments',students:'students',guardians:'guardians','guardian-links':'guardian_links',enrolments:'enrolments',programmes:'programmes',grades:'grades',sections:'sections',subjects:'subjects'};
@@ -49,6 +49,10 @@ export function setupHttp({store,settings}){
    if(child){const token=readCookie(req.headers.cookie,cookieName(settings,'session'));if(!token||req.headers.authorization)throw new AuthError('UNAUTHENTICATED',401);if(req.method!=='GET')throw new AuthError('METHOD_NOT_ALLOWED',405);send(200,await store.withActor(token,(c,who)=>guardianRead(c,who,{token,tenant:child[1],id:child[2],contacts:true,query:guardianQuery(child[1],url.searchParams,{contacts:true})}),{serializable:true}));return true;}
    const [,tenant,segment,id,command]=match,table=paths[segment],token=readCookie(req.headers.cookie,cookieName(settings,'session'));
    if(!token||req.headers.authorization)throw new AuthError('UNAUTHENTICATED',401);
+   if(table==='enrolments'&&id==='placement-options'&&!command){
+    if(req.method!=='GET')throw new AuthError('METHOD_NOT_ALLOWED',405);
+    send(200,await store.withActor(token,(c,who)=>enrolmentPlacementOptions(c,who,{token,tenant,query:url.searchParams}),{serializable:true}));return true;
+   }
    if(req.method==='GET'&&!command){
     if(id&&[...url.searchParams.keys()].length)throw new AuthError('VALIDATION_FAILED',422);
     const data=await store.withActor(token,(c,who)=>setupRead(c,who,{token,tenant,table,id,query:id?null:setupQuery(table,tenant,url.searchParams)}),{serializable:true});

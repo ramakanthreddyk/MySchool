@@ -2639,6 +2639,7 @@
         "enrolments_view",
         "enrolments_create",
         "enrolments_edit",
+        "enrolments_placement_options",
         "enrolments_approve",
         "enrolments_apply",
         "enrolments_end",

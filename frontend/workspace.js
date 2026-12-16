@@ -132,7 +132,6 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
      if(active){button.classList.add('is-active');button.setAttribute('aria-current','page');}
      const labelText=document.createElement('span');labelText.className='workspace-nav-label';labelText.textContent=label;
      button.append(icon(iconName||navIcon(label)),labelText);
-     if(hint){const purpose=document.createElement('span');purpose.className='workspace-nav-hint';purpose.textContent=hint;button.append(purpose);}
      button.addEventListener('click',()=>{document.body.classList.remove('sidebar-drawer-open');openRoute(path);});
      return button;
     };
@@ -277,22 +276,22 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   const syncCollapse=()=>{const collapsed=document.body.classList.contains('sidebar-collapsed');collapse.setAttribute('aria-pressed',String(collapsed));collapse.setAttribute('aria-label',collapsed?'Expand sidebar':'Collapse sidebar');collapse.title=collapse.getAttribute('aria-label');collapse.lastElementChild.textContent=collapsed?'Expand':'Collapse sidebar';};
   collapse.append(icon('PanelLeft'),document.createElement('span'));
   collapse.addEventListener('click',()=>{const collapsed=!document.body.classList.contains('sidebar-collapsed');document.body.classList.toggle('sidebar-collapsed',collapsed);try{localStorage.setItem('myschool.sidebar',collapsed?'collapsed':'expanded');}catch{}syncCollapse();});
-  try{document.body.classList.toggle('sidebar-collapsed',localStorage.getItem('myschool.sidebar')==='collapsed');}catch{}
+  try{const stored=localStorage.getItem('myschool.sidebar');document.body.classList.toggle('sidebar-collapsed',stored==='collapsed'||stored===null&&innerWidth>760&&innerWidth<1024);}catch{}
   syncCollapse();
   sidebarFoot.append(roleSummary,collapse);sidebar.append(sidebarFoot);
   // Mobile: the same sidebar becomes a drawer opened from a compact bar, so there is one navigation model.
-  const mobileBar=document.createElement('div');mobileBar.className='workspace-mobile-bar';
   const menuButton=document.createElement('button');menuButton.type='button';menuButton.className='workspace-menu-button';menuButton.setAttribute('aria-label','Open navigation');menuButton.setAttribute('aria-expanded','false');menuButton.append(icon('Menu'));
   const activeItem=navGroups.flatMap(group=>group.items).find(item=>item.active);
-  const mobileTitle=document.createElement('span');mobileTitle.className='workspace-mobile-title';mobileTitle.textContent=activeItem?.label||dashboardSchool?.name||member.tenant_name||'MySchool';
-  mobileBar.append(menuButton,mobileTitle);
+  // The drawer toggle lives in the masthead so small screens keep one top bar instead of two stacked ones.
+  const masthead=document.querySelector('.masthead');
+  masthead?.querySelectorAll('.workspace-menu-button').forEach(button=>button.remove());
+  masthead?.prepend(menuButton);
   /** Close the mobile drawer and restore the control that opened it. */
   function closeNavigation(){document.body.classList.remove('sidebar-drawer-open');menuButton.setAttribute('aria-expanded','false');sidebar.removeAttribute('role');sidebar.removeAttribute('aria-modal');menuButton.focus();}
   const scrim=document.createElement('div');scrim.className='workspace-scrim';scrim.addEventListener('click',closeNavigation);
   menuButton.addEventListener('click',()=>{document.body.classList.add('sidebar-drawer-open');menuButton.setAttribute('aria-expanded','true');sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true');(sidebar.querySelector('.workspace-nav-link.is-active')||sidebar.querySelector('select,button'))?.focus();});
   sidebar.addEventListener('keydown',event=>{if(!document.body.classList.contains('sidebar-drawer-open'))return;if(event.key==='Escape'){event.preventDefault();closeNavigation();return;}if(event.key==='Tab'){const controls=[...sidebar.querySelectorAll('button:not([disabled]),select:not([disabled]),a[href]')].filter(el=>el.getClientRects().length);if(!controls.length)return;const first=controls[0],last=controls.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
   document.body.classList.remove('sidebar-drawer-open');
-  main.append(mobileBar);
   // One header pattern for every workspace page: breadcrumb, title and an optional single-line subtitle.
   const pageTitles={attendance:['Attendance','Take and review daily class registers.'],assessments:['Exams & results','Enter marks, review them and publish results to families.'],schedule:['Timetable','Lessons, teaching assignments and weekly workload.'],fees:['Fees','Define the school fee structure, assign charges and follow each Student’s balance.'],payments:['Payments','Record partial payments, print statements and issue receipts.'],analysis:['Reports','Attendance, results and Student activity for this school.']};
   const pageTitle=currentView==='user-access'?['User access','']:currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Staff directory','Create staff logins, assign roles and manage school access.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Attendance, published results and school notices for your children.']:['Your schools',''];
@@ -359,16 +358,17 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
     // A focused work area (Attendance, Assessments…) opens straight to its task; the readiness and shortcut panel stays on the School tools home.
     const panelTitles={attendance:'Attendance',assessments:'Assessments & results',schedule:'Timetable',fees:'Fees',payments:'Payments and receipts',analysis:'School analysis'};
     const focusedPanel=currentView==='staff'&&Object.hasOwn(panelTitles,currentPanel||'')?currentPanel:null;
-    const schoolTitle=pageHeader({title:currentView==='users'?'People at '+school.name:'School tools: '+school.name,level:3});
+    const schoolTitle=pageHeader({title:currentView==='users'?'People at '+school.name:'School tools: '+school.name,level:3,className:'ui-visually-hidden'});
     if(!focusedPanel&&currentView!=='users')schoolShell.append(schoolTitle);
     if(assignedRoles.includes('owner')&&!focusedPanel&&currentView!=='users'){
      const readinessRoot=document.createElement('section'),readinessStamp=getEpoch();
+     readinessRoot.className='school-tools-readiness';
      readinessRoot.setAttribute('aria-label','School readiness for '+school.name);
      schoolShell.append(readinessRoot);
      employeeDisposers.push(mountSchoolReadiness({root:readinessRoot,client,tenantId:member.tenant_id,school,context,isCurrent:()=>readinessStamp===getEpoch(),onSessionEnded:()=>sessionEnded(readinessStamp,'Your session ended.')}));
     }
     const journeyLinks=document.createElement('div');
-    journeyLinks.className='quick-links';
+    journeyLinks.className='quick-links school-tools-shortcuts';
     const schoolSetupRoute=schoolSetupPath(context,member.tenant_id,school.id);
     const studentsPath=`/tenants/${member.tenant_id}/schools/${school.id}/students`;
     const guardiansPath=`/tenants/${member.tenant_id}/admin/guardians`;
@@ -381,10 +381,6 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
      journeyLinks.append(setupReady&&schoolSetupRoute?quickButton('Open school setup',schoolSetupRoute,{variant:'quiet'}):disabledQuickButton('Open school setup','School setup access is not available with current permissions.',{variant:'quiet'}));
     journeyLinks.append(staffCredentialsReady||staffAccessReady?quickButton('Manage staff',`/tenants/${member.tenant_id}/workspace/staff/${school.id}/users`,{variant:'quiet'}):disabledQuickButton('Manage staff','Staff account and role management is not available with your current permissions.',{variant:'quiet'}));
      journeyLinks.append(guardiansReady?quickButton('Parents and guardians',guardiansPath,{variant:'quiet'}):disabledQuickButton('Parents and guardians','Guardian and family records are not available with current permissions.',{variant:'quiet'}));
-      const credentialHint=document.createElement('p');
-      credentialHint.className='note';
-      credentialHint.textContent='Staff logins and school roles are managed separately in Manage staff. Creating a login does not grant a role. Family portal access is not available in this workspace.';
-      schoolShell.append(credentialHint);
      if(journeyLinks.childElementCount)schoolShell.append(journeyLinks);
     }
     const management=staffManagementAccess(school),mayManage=management.issue||management.roles;
@@ -479,7 +475,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
   }
 
   sidebar.id='workspace-sidebar';sidebar.setAttribute('aria-label','Workspace navigation');
-  main.querySelector('.workspace-menu-button')?.setAttribute('aria-controls',sidebar.id);
+  menuButton.setAttribute('aria-controls',sidebar.id);
   shell.append(sidebar,scrim,main);root.append(shell);
   activeLocation={url:location.href,state:history.state};
  }

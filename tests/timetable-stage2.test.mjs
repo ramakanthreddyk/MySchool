@@ -1,9 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {setTimeout as pause} from 'node:timers/promises';
 import {PGlite} from '@electric-sql/pglite';
 import pg from 'pg';
 import {migrate} from '../database/migrate.mjs';
+import {requireMatchingTarget} from '../database/connection-target.mjs';
+import {postgresConnectionOptions} from '../backend/config.mjs';
 import {previewTimetableSlot} from '../backend/academics/timetable-rules.mjs';
 
 /**
@@ -157,50 +160,119 @@ test('Rejected writes leave the existing approved slot untouched', async () => {
   assert.deepEqual({...row}, {start_minute: 540, end_minute: 600, status: 'active'});
 });
 
-const raceUrl = process.env.TIMETABLE_RACE_DATABASE_URL;
+const runPostgresRace = process.env.MYSCHOOL_TEST_TIMETABLE_POSTGRES === '1';
 
-test('Same teacher in two schools: overlapping concurrent writes allow only one to succeed', {skip: !raceUrl && 'set TIMETABLE_RACE_DATABASE_URL to a disposable migrated database'}, async () => {
-  const setup = new pg.Client({connectionString: raceUrl});
-  await setup.connect();
-  const w = await seedTenant((s, p) => setup.query(s, p), {schools: 2});
-  await setup.end();
-  const [school1, school2] = w.schools;
-  const teacherInSchool1 = w.assignments[school1].t1_6A;
-  const teacherInSchool2 = w.assignments[school2].t1_6A;
+/** Compare the configured owner and runtime targets before creating a disposable schema. */
+async function verifyRaceDatabase(owner) {
+  const runtime = new pg.Client({...postgresConnectionOptions(process.env.DATABASE_URL), connectionTimeoutMillis: 10000});
+  const identity = 'SELECT current_database() AS database,inet_server_addr()::text AS address,inet_server_port() AS port';
+  try {
+    await runtime.connect();
+    const [expected, actual] = await Promise.all([runtime.query(identity), owner.query(identity)]);
+    requireMatchingTarget(expected.rows[0], actual.rows[0]);
+  } finally {
+    await runtime.end();
+  }
+}
 
-  /**
-   * Runs two overlapping inserts for the same teacher in different schools.
-   * The second must block until the first ends; its outcome is returned.
-   * @param {boolean} commitFirst whether the first transaction commits
-   * @param {number} weekday isolates each scenario from earlier committed rows
-   * @returns {Promise<{ok:boolean,code?:string}>}
-   */
-  const scenario = async (commitFirst, weekday) => {
-    const first = new pg.Client({connectionString: raceUrl});
-    const second = new pg.Client({connectionString: raceUrl});
-    await first.connect();
-    await second.connect();
-    const insertSql = 'INSERT INTO app.teacher_timetable_slots(tenant_id,assignment_id,weekday,start_minute,end_minute,created_by_membership_id) VALUES ($1,$2,$3,$4,$5,$6)';
-    try {
-      await first.query('BEGIN');
-      await first.query(insertSql, [w.tenant, teacherInSchool1, weekday, 540, 600, w.membership]);
-      await second.query('BEGIN');
-      let settled = false;
-      const pending = second.query(insertSql, [w.tenant, teacherInSchool2, weekday, 570, 630, w.membership])
-        .then(() => ({ok: true}), (err) => ({ok: false, code: codeOf(err)}))
-        .finally(() => { settled = true; });
-      await new Promise((r) => setTimeout(r, 400));
-      assert.equal(settled, false, 'second writer must wait for the first transaction');
-      await first.query(commitFirst ? 'COMMIT' : 'ROLLBACK');
-      const outcome = await pending;
-      await second.query(outcome.ok ? 'COMMIT' : 'ROLLBACK');
-      return outcome;
-    } finally {
-      await first.end();
-      await second.end();
-    }
+/** Test the deployed guard with real transactions while leaving application tables out of the fixture. */
+test('Same teacher in two schools: overlapping concurrent writes allow only one to succeed', {
+  skip: !runPostgresRace && 'opt in with MYSCHOOL_TEST_TIMETABLE_POSTGRES=1 against the configured test database',
+  timeout: 90000
+}, async () => {
+  assert.ok(process.env.DATABASE_URL, 'Load .env.runtime before running the PostgreSQL timetable test');
+  const connection = {
+    ...postgresConnectionOptions(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL),
+    connectionTimeoutMillis: 10000,
+    statement_timeout: 12000
   };
+  const schema = 'myschool_timetable_test_' + randomUUID().replaceAll('-', '');
+  const setup = new pg.Client(connection);
+  let created = false;
+  try {
+    await setup.connect();
+    await verifyRaceDatabase(setup);
+    await setup.query('BEGIN');
+    await setup.query('SET LOCAL search_path = pg_catalog');
+    const guard = (await setup.query(`SELECT pg_get_functiondef(t.tgfoid) AS body,pg_get_triggerdef(t.oid) AS trigger
+      FROM pg_trigger t WHERE t.tgrelid='app.teacher_timetable_slots'::regclass
+      AND t.tgname='teacher_timetable_slot_guard' AND t.tgenabled IN ('O','A')`)).rows[0];
+    assert.ok(guard, 'The installed timetable slot guard must be enabled');
+    await setup.query('CREATE SCHEMA ' + schema);
+    for (const table of ['schools', 'teacher_assignments', 'teacher_timetable_slots']) {
+      await setup.query(`CREATE TABLE ${schema}.${table} (LIKE app.${table} INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES)`);
+    }
+    await setup.query(guard.body.replaceAll('app.', schema + '.'));
+    await setup.query(`ALTER FUNCTION ${schema}.guard_teacher_timetable_slot() SET search_path TO pg_catalog, ${schema}`);
+    await setup.query(guard.trigger.replaceAll('app.', schema + '.'));
 
-  assert.deepEqual(await scenario(true, 6), {ok: false, code: '23505'});
-  assert.deepEqual(await scenario(false, 7), {ok: true});
+    const tenant = randomUUID(), teacher = randomUUID(), member = randomUUID();
+    const assignments = [];
+    for (const code of ['RACE-A', 'RACE-B']) {
+      const school = (await setup.query(`INSERT INTO ${schema}.schools
+        (tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,$2,$2,'draft','en','UTC') RETURNING id`, [tenant, code])).rows[0].id;
+      const assignment = (await setup.query(`INSERT INTO ${schema}.teacher_assignments
+        (tenant_id,school_id,staff_binding_id,academic_year_id,section_id,subject_id,starts_on,assigned_by_membership_id)
+        VALUES ($1,$2,$3,$4,$5,$6,current_date,$7) RETURNING id`,
+      [tenant, school, teacher, randomUUID(), randomUUID(), randomUUID(), member])).rows[0].id;
+      assignments.push(assignment);
+    }
+    await setup.query('COMMIT');
+    created = true;
+
+    /** Observe a real PostgreSQL lock wait before committing or rolling back the first writer. */
+    async function scenario(commitFirst, weekday, isolation) {
+      const first = new pg.Client(connection), second = new pg.Client(connection);
+      const insert = `INSERT INTO ${schema}.teacher_timetable_slots
+        (tenant_id,assignment_id,weekday,start_minute,end_minute,created_by_membership_id) VALUES ($1,$2,$3,$4,$5,$6)`;
+      try {
+        await Promise.all([first.connect(), second.connect()]);
+        await first.query('BEGIN ISOLATION LEVEL ' + isolation);
+        await first.query(insert, [tenant, assignments[0], weekday, 540, 600, member]);
+        await second.query('BEGIN ISOLATION LEVEL ' + isolation);
+        let outcome;
+        const pending = second.query(insert, [tenant, assignments[1], weekday, 570, 630, member])
+          .then(() => ({ok: true}), error => ({ok: false, code: codeOf(error)}))
+          .then(result => {outcome = result; return result;});
+        const deadline = Date.now() + 7000;
+        let waiting = false;
+        while (!outcome && Date.now() < deadline) {
+          waiting = (await setup.query('SELECT $1 = ANY(pg_blocking_pids($2)) AS waiting', [first.processID, second.processID])).rows[0].waiting;
+          if (waiting) break;
+          await pause(50);
+        }
+        assert.equal(waiting, true, 'The second writer must wait for the first writer’s database lock');
+        await first.query(commitFirst ? 'COMMIT' : 'ROLLBACK');
+        let result = await pending;
+        if (result.ok) {
+          try {await second.query('COMMIT');}
+          catch (error) {result = {ok: false, code: codeOf(error)};}
+        } else await second.query('ROLLBACK');
+        if (commitFirst) {
+          // A serializable writer can see a retryable snapshot conflict first. A fresh attempt must see the saved slot.
+          await assert.rejects(second.query(insert, [tenant, assignments[1], weekday, 570, 630, member]), error => codeOf(error) === '23505');
+        }
+        const rows = (await setup.query(`SELECT assignment_id FROM ${schema}.teacher_timetable_slots WHERE tenant_id=$1 AND weekday=$2`, [tenant, weekday])).rows;
+        assert.deepEqual(rows.map(row => row.assignment_id), [assignments[commitFirst ? 0 : 1]]);
+        return result;
+      } finally {
+        await first.end();
+        await second.end();
+      }
+    }
+
+    assert.deepEqual(await scenario(true, 6, 'READ COMMITTED'), {ok: false, code: '23505'});
+    assert.deepEqual(await scenario(false, 7, 'READ COMMITTED'), {ok: true});
+    assert.deepEqual(await scenario(true, 1, 'SERIALIZABLE'), {ok: false, code: '40001'});
+    assert.deepEqual(await scenario(false, 2, 'SERIALIZABLE'), {ok: true});
+  } finally {
+    try {
+      if (created) {
+        await setup.query('DROP SCHEMA ' + schema + ' CASCADE');
+        assert.equal((await setup.query('SELECT to_regnamespace($1) IS NULL AS removed', [schema])).rows[0].removed, true);
+      }
+    } finally {
+      await setup.end();
+    }
+  }
 });

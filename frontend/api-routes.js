@@ -172,6 +172,10 @@ export const identityRoutes = {
     "path": "/api/v1/tenants/{tenantId}/enrolments",
     "method": "POST"
   },
+  "enrolments_placement_options": {
+    "path": "/api/v1/tenants/{tenantId}/enrolments/placement-options",
+    "method": "GET"
+  },
   "enrolments_view": {
     "path": "/api/v1/tenants/{tenantId}/enrolments/{id}",
     "method": "GET"

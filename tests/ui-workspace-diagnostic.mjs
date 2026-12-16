@@ -28,7 +28,7 @@ test('inspect isolated setup workspace after provider login',async()=>{
    if(label==='phone'){
     assert.equal(await page.locator('.workspace-sidebar').evaluate(el=>getComputedStyle(el).position),'fixed');
     assert.notEqual(await page.locator('.workspace-sidebar').evaluate(el=>getComputedStyle(el).transform),'none');
-    assert.equal(await page.locator('.workspace-mobile-bar').isVisible(),true);
+    assert.equal(await page.locator('.workspace-menu-button').isVisible(),true);
     await page.getByRole('button',{name:'Open navigation',exact:true}).click();
     assert.equal(await page.locator('.workspace-nav').isVisible(),true);
     await page.getByRole('button',{name:'Close navigation',exact:true}).click();

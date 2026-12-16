@@ -328,7 +328,12 @@ export async function runAcademicReleaseGate(){
   for(const viewport of [desktop,phone]){
    for(const session of [platform,admin,teacher,reviewer,parent]){
     await session.page.setViewportSize(viewport);
-    assert.equal(await session.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${session.name} at ${viewport.width}px`);
+    const overflow=await session.page.evaluate(()=>{
+     const limit=innerWidth;
+     if(document.documentElement.scrollWidth<=limit)return null;
+     return [...document.querySelectorAll('body *')].filter(el=>el.getBoundingClientRect().right>limit+1).slice(0,5).map(el=>(el.className&&el.className.baseVal===undefined?el.tagName+'.'+String(el.className).split(' ').join('.'):el.tagName)+' '+Math.round(el.getBoundingClientRect().right)+'px');
+    });
+    assert.equal(overflow,null,`${session.name} at ${viewport.width}px overflows: ${JSON.stringify(overflow)}`);
    }
   }
   journey.stage('School Admin and Parent','revoke the relationship and verify the previous Family link is denied');

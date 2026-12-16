@@ -2,7 +2,7 @@ import {dom as make,formField,pageHeader,emptyState} from './ui.js';
 
 /** Mount the independently policy-pinned staff role workflow. */
 export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSessionEnded}){
- let disposed=false,busy=false,attempt=null,data=null,generation=0,opened=false;
+ let disposed=false,busy=false,attempt=null,data=null,generation=0,opened=false,loaded=false;
  const controller=new AbortController();
  const open=make('button','Manage staff access — '+school.name,{type:'button'});
  const content=make('div'),status=make('p',null,{role:'status','aria-live':'polite'});
@@ -19,9 +19,10 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
  function current(stamp=generation){return!disposed&&isCurrent()&&stamp===generation;}
  /** Clear private records after current authority is lost. */
  function denied(error){
+  const hadData=loaded;
   busy=false;open.disabled=false;data=null;attempt=null;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
-  status.textContent=error.status===409&&error.code==='POLICY_NOT_APPROVED'?'Independent staff-role review has not been configured for this school. Use Staff & roles for school-issued logins, or ask a setup owner to approve a reviewed role policy.':[403,404].includes(error.status)?'School access changed. Current staff details have been cleared. Ask an authorised administrator to review your access.':'School access is unavailable. Reload to check your current permissions.';
+  status.textContent=error.status===409&&error.code==='POLICY_NOT_APPROVED'?'Independent staff-role review has not been configured for this school. Use Staff & roles for school-issued logins, or ask a setup owner to approve a reviewed role policy.':[403,404].includes(error.status)?(hadData?'School access changed. Current staff details have been cleared. Ask an authorised administrator to review your access.':'Reviewed staff access is not available for this school with your current access. Ask an administrator to review your access.'):'School access is unavailable. Reload to check your current permissions.';
   reload.hidden=[403,404].includes(error.status)||error.status===409&&error.code==='POLICY_NOT_APPROVED';
  }
  /** Render only members and roles supplied by the active reviewed policy. */
@@ -71,7 +72,7 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
   const stamp=++generation;busy=true;open.disabled=true;reload.hidden=true;content.replaceChildren();data=null;status.textContent='';
   try{
    const fresh=await client.employeeAccess(tenantId,school.id,{signal:controller.signal});
-   if(!current(stamp))return;data=fresh;render();status.textContent='Reviewed school access is current.';reload.hidden=false;return true;
+   if(!current(stamp))return;data=fresh;loaded=true;render();status.textContent='Reviewed school access is current.';reload.hidden=false;return true;
   }catch(error){if(current(stamp))denied(error);}
   finally{if(current(stamp)){busy=false;open.disabled=false;for(const element of content.querySelectorAll('input,select,button'))element.disabled=!!attempt;}}
  }

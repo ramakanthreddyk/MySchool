@@ -10,6 +10,24 @@ export function enrolmentInput(body){
  if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['reason','effective_on'].includes(k))||typeof body.reason!=='string'||!body.reason.trim()||[...body.reason].length>1000||!body.reason.isWellFormed()||/[\u0000-\u001f\u007f]/.test(body.reason)||Object.hasOwn(body,'effective_on')&&!date(body.effective_on))throw new AuthError('VALIDATION_FAILED',422);
  return body;
 }
+/** Expose only the academic fields needed to select a placement in the actor's authorised school. */
+export async function enrolmentPlacementOptions(c,who,{token,tenant,query}){
+ const school=query.get('school_id');
+ if(!uuid.test(tenant)||!uuid.test(school??'')||[...query.keys()].length!==1)throw new AuthError('VALIDATION_FAILED',422);
+ const state=await setupAuthority(c,token,tenant),scope={tenant_id:tenant,school_id:school};
+ if(state.who.user_id!==who.user_id||state.who.organisation_status!=='active'||
+  !['create','edit'].some(action=>setupCan(state,'enrolments',action,scope)))throw new AuthError('NOT_FOUND',404);
+ const [years,programmes,grades,sections]=await Promise.all([
+  c.query("SELECT id,label,starts_on::text,ends_on::text,status FROM app.academic_years WHERE tenant_id=$1 AND school_id=$2 ORDER BY starts_on DESC,id LIMIT 1001",[tenant,school]),
+  c.query("SELECT id,name,status FROM app.programmes WHERE tenant_id=$1 AND school_id=$2 ORDER BY name,id LIMIT 1001",[tenant,school]),
+  c.query("SELECT id,name,programme_id FROM app.grades WHERE tenant_id=$1 AND school_id=$2 ORDER BY name,id LIMIT 1001",[tenant,school]),
+  c.query(`SELECT x.id,x.name,x.academic_year_id,x.grade_id,x.programme_id,x.status FROM app.sections x
+   JOIN app.academic_years y ON y.tenant_id=x.tenant_id AND y.id=x.academic_year_id AND y.school_id=$2
+   WHERE x.tenant_id=$1 ORDER BY x.name,x.id LIMIT 1001`,[tenant,school])
+ ]);
+ if([years,programmes,grades,sections].some(result=>result.rows.length>1000))throw new AuthError('CONFLICT',409);
+ return{years:years.rows,programmes:programmes.rows,grades:grades.rows,sections:sections.rows};
+}
 /** Recheck current same-binding scope and capability; ordinary placement needs no per-action approval row. */
 async function authority(c,who,args,row){
  const state=await setupAuthority(c,args.token,args.tenant),resource={tenant_id:args.tenant,school_id:row.school_id};

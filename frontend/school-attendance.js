@@ -63,7 +63,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   filters.addEventListener('submit',event=>{event.preventDefault();if(from.value&&to.value&&from.value>to.value){to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return;}Object.assign(historyState,{from:from.value,to:to.value,section:section.value,status:status.value,page:1});loadHistory();});
   list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}),filters);
   if(data.history_classes_truncated)list.append(make('p','Some classes are not listed in the filter. Search by class name to find their registers.',{class:'note note--warning'}));
-  list.append(serverTable('Attendance registers',['Date','Class','Status','Students','Action'],data.data.map(row=>[row.local_date,tidyClassLabel(row.class_label),statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{state:historyState,total:data.total,onChange:loadHistory,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
+  list.append(serverTable('Attendance registers',['Class','Date','Status','Students','Action'],data.data.map(row=>[tidyClassLabel(row.class_label),row.local_date,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{rowHeader:true,state:historyState,total:data.total,onChange:loadHistory,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
  }
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
@@ -141,7 +141,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    form.append(all);
    const rosterTable=table('Mark attendance',['Student','Status','Minutes late'],s.roster.map(row=>{
     const code=choose('Attendance for '+row.display_name,codes,{required:false,value:row.entry?.code==='unknown'?'':row.entry?.code||''}),late=make('input',null,{type:'number',min:1,max:600,inputmode:'numeric','aria-label':'Minutes late for '+row.display_name});late.value=row.entry?.minutes_late??'';late.disabled=code.value!=='late';inputs.push({row,code,late});code.addEventListener('change',()=>{late.disabled=code.value!=='late';if(late.disabled)late.value='';changed();});late.addEventListener('input',changed);return[row.display_name,code,late];
-   }));rosterTable.querySelector('table').classList.add('attendance-mark-table');form.append(rosterTable);
+   }),{rowHeader:true});rosterTable.querySelector('table').classList.add('attendance-mark-table');form.append(rosterTable);
    const save=make('button','Save attendance',{type:'submit',class:saved?'ui-action ui-action--secondary':'ui-action ui-action--primary'});form.append(save);list.append(form);
    /** Prevent submitting stale saved values while there are unsaved selections on screen. */
    function changed(){summary.replaceChildren(totals(inputs.map(item=>item.code.value)));if(submit)submit.disabled=true;hint.textContent='Unsaved changes. Save attendance before submitting.';}

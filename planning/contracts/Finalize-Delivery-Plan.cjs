@@ -318,7 +318,7 @@ require('./account-renewal-contracts.cjs')({schema,api,catalogue,fieldPolicy});
 require('./purpose-grant-contracts.cjs')({api,catalogue,ui});
 require('./employee-access-contracts.cjs')({api,catalogue,ui});
 require('./employee-invitation-contracts.cjs')({api,catalogue,ui,schema,fieldPolicy});
-require('./enrolment-lifecycle-contracts.cjs')({api,catalogue});
+require('./enrolment-lifecycle-contracts.cjs')({api,catalogue,ui});
 require('./school-erp-phase1-contracts.cjs')({api,catalogue,ui});
 require('./local-credentials-contracts.cjs')({api,catalogue,ui});
 require('./platform-local-account-contracts.cjs')({api,catalogue,ui});

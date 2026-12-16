@@ -7,12 +7,25 @@ import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
 import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
+import {schoolRoleIdentity} from '../helpers/setup-fixture.mjs';
+import {browserWrite} from '../helpers/academic-browser-journey.mjs';
+import {setupPath} from '../../frontend/setup-routing.js';
 /** Prove independent approval, lost-response placement retry and private-state clearing on desktop and phone. */
 test('Enrolment lifecycle uses accessible signed-account controls with stable retry on desktop and phone',async()=>{
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
   const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,mfaAcrValues:['fixture:mfa']});let web,browser;
   try{
    const seed=await prepareEnrolment(f);await browserSetupPrerequisites(f);
+   const registrarKeys=['enrolments.list','enrolments.view','enrolments.create','enrolments.apply','enrolments.end','students.list','students.view','students.view.personal'];
+   const registrar=await schoolRoleIdentity(f,'registrar-only',{template:'registrar',keys:registrarKeys,school:seed.school});
+   const otherSchool=await f.admin(async db=>{
+    await db.query(`INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest)
+     VALUES ('students.students.list','F03','list',false,$1),('students.students.view','F03','view',false,$1)
+     ON CONFLICT (key) DO UPDATE SET module=EXCLUDED.module,action=EXCLUDED.action,dependency_manifest=EXCLUDED.dependency_manifest`,[{schema_version:1,kind:'manifest',entries:[]}]);
+    await db.query(`INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version)
+     SELECT $1,$2,id,now()-interval '1 day','active',$3,1 FROM app.capability_definitions WHERE key IN ('students.students.list','students.students.view')`,[tenantA,seed.item,{schema_version:1,kind:'manifest',entries:[]}]);
+    return (await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Out of scope school','OTHER','active','en','UTC') RETURNING id",[tenantA])).rows[0].id;
+   });
    web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
    await waitForWeb(web,origin,f.base);
    browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
@@ -23,12 +36,30 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:subject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
     await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();return page;
    }
-   const author=await signedPage('subject-one'),reviewer=await signedPage('placement-reviewer');
-   const created=await author.evaluate(async({base,tenant,body})=>{
-    const response=await fetch(base+`/api/v1/tenants/${tenant}/enrolments`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)});return{status:response.status,data:await response.json()};
-   },{base:f.base,tenant:tenantA,body:seed.body});
-   assert.equal(created.status,201,JSON.stringify(created.data));
-   const url=origin+`/tenants/${tenantA}/schools/${seed.school}/enrolments/${created.data.id}`;
+   const author=await signedPage('registrar-only'),reviewer=await signedPage('placement-reviewer');
+   const api=`/api/v1/tenants/${tenantA}`;
+   const context=await author.request.get(f.base+api+'/access-context');
+   assert.equal(context.status(),200);
+   assert.deepEqual((await context.json()).permission_keys,[...registrarKeys].sort());
+   const denied=await author.request.get(f.base+api+'/enrolments/placement-options',{params:{school_id:otherSchool}});
+   assert.equal(denied.status(),404);
+   const academic=await author.request.get(f.base+api+'/programmes',{params:{school_id:seed.school}});
+   assert.equal(academic.status(),403);
+   const choices=await author.request.get(f.base+api+'/enrolments/placement-options',{params:{school_id:seed.school}});
+   assert.equal(choices.status(),200,await choices.text());
+   assert.deepEqual((await choices.json()).sections.map(section=>section.id),[seed.section]);
+   const students=await author.request.get(f.base+api+'/students',{params:{school_id:seed.school}});
+   assert.equal(students.status(),200,await students.text());
+   const enrolments=setupPath('enrolments',tenantA,{schoolId:seed.school});
+   await author.goto(origin+enrolments+'/new?student_id='+seed.student);
+   const placement=author.getByRole('form',{name:'Create enrolment',exact:true});
+   try{await placement.getByLabel('Academic year',{exact:true}).selectOption(seed.year,{timeout:10000});}
+   catch(error){throw new Error('Registrar placement form unavailable: '+(await author.locator('body').innerText()).slice(-1800),{cause:error});}
+   await placement.getByLabel('Section',{exact:true}).selectOption(seed.section);
+   await placement.getByLabel('Starts on',{exact:true}).fill(seed.body.effective_from);
+   const created=await browserWrite(author,placement.getByRole('button',{name:'Save',exact:true}),api+'/enrolments');
+   assert.equal(created.student_id,seed.student);
+   const url=origin+enrolments+'/'+created.id;
    await reviewer.goto(url);
    const approval=reviewer.getByRole('form',{name:'Approve enrolment',exact:true});
    try{await approval.waitFor({timeout:10000});}catch(error){throw new Error('Placement detail: '+(await reviewer.locator('body').innerText()).slice(0,3000),{cause:error});}
@@ -41,7 +72,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await apply.getByRole('button',{name:'Apply enrolment',exact:true}).focus();
    assert.equal(await apply.getByRole('button',{name:'Apply enrolment',exact:true}).evaluate(el=>el===document.activeElement),true);
    let lose=label==='desktop';const attempts=[];
-   await author.route(f.base+`/api/v1/tenants/${tenantA}/enrolments/${created.data.id}/commands/apply`,async route=>{
+   await author.route(f.base+api+'/enrolments/'+created.id+'/commands/apply',async route=>{
     attempts.push({body:route.request().postData(),key:route.request().headers()['idempotency-key'],version:route.request().headers()['if-match']});
     if(lose){lose=false;const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');}else await route.continue();
    });
@@ -62,12 +93,16 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     const response=await fetch(base+`/api/v1/tenants/${tenant}/enrolments`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':crypto.randomUUID()},body:JSON.stringify(body)});return{status:response.status,data:await response.json()};
    },{base:f.base,tenant:tenantA,body:seed.body});
    assert.equal(fresh.status,201,JSON.stringify(fresh.data));
-   await author.goto(origin+`/tenants/${tenantA}/schools/${seed.school}/enrolments/${fresh.data.id}`);
-   await author.getByLabel('Approve enrolment reason',{exact:true}).fill('Private draft must clear');
-   await f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenantA,seed.binding]));
+   const freshUrl=origin+enrolments+'/'+fresh.data.id;
+   await reviewer.goto(freshUrl);
+   await approval.getByLabel('Approve enrolment reason',{exact:true}).fill('Review replacement placement');
+   await browserWrite(reviewer,approval.getByRole('button',{name:'Approve enrolment',exact:true}),api+'/enrolments/'+fresh.data.id+'/commands/approve',200);
+   await author.goto(freshUrl);
+   await apply.getByLabel('Apply enrolment reason',{exact:true}).fill('Private draft must clear');
+   await f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenantA,registrar.binding]));
    await author.evaluate(()=>window.dispatchEvent(new Event('focus')));
-   await author.getByLabel('Approve enrolment reason',{exact:true}).waitFor({state:'detached'});
-   assert.equal(await author.getByLabel('Approve enrolment reason',{exact:true}).count(),0);
+   await apply.getByLabel('Apply enrolment reason',{exact:true}).waitFor({state:'detached'});
+   assert.equal(await apply.getByLabel('Apply enrolment reason',{exact:true}).count(),0);
    assert.equal((await author.locator('body').innerText()).includes('Private draft must clear'),false);
    for(const page of [author,reviewer])assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    assert.deepEqual(errors,[]);

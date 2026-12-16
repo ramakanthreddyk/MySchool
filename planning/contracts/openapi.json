@@ -19388,6 +19388,113 @@
         ]
       }
     },
+    "/api/v1/tenants/{tenantId}/enrolments/placement-options": {
+      "get": {
+        "operationId": "enrolments_placement_options",
+        "tags": [
+          "F03"
+        ],
+        "summary": "Read academic choices for enrolment placement",
+        "description": "Current school-scoped enrolments.view and enrolments.create or enrolments.edit with the matching entitlement; project placement fields only",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "school_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "School placement choices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolmentPlacementOptions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe denial, validation failure or unavailable lookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe denial, validation failure or unavailable lookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe denial, validation failure or unavailable lookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe denial, validation failure or unavailable lookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe denial, validation failure or unavailable lookup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "enrolments.create",
+        "x-capability": "students.enrolments.create",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenantId}/enrolments/{id}": {
       "get": {
         "operationId": "enrolments_view",
@@ -222777,6 +222884,144 @@
           }
         }
       },
+      "EnrolmentPlacementOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "years",
+          "programmes",
+          "grades",
+          "sections"
+        ],
+        "properties": {
+          "years": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "label",
+                "starts_on",
+                "ends_on",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "starts_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "programmes": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "grades": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "programme_id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "programme_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "sections": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "academic_year_id",
+                "grade_id",
+                "programme_id",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "academic_year_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "grade_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "programme_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
       "enrolmentsRead": {
         "type": "object",
         "additionalProperties": false,
@@ -310053,6 +310298,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "student_reference": {
+            "type": "string",
+            "maxLength": 64
           },
           "fee_item_id": {
             "type": "string",

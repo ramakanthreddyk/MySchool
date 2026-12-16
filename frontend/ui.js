@@ -83,6 +83,7 @@ const ICONS={
  Alert:['M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],
  Draft:['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z','M14 2v4a2 2 0 0 0 2 2h4','M10 9H8','M16 13H8','M16 17H8'],
  Search:[circle(11,11,8),'M21 21l-4.3-4.3'],
+ Refresh:['M20 7v5h-5','M4 17v-5h5','M5.1 8a8 8 0 0 1 13.2-3L20 7','M4 17l1.7 2a8 8 0 0 0 13.2-3'],
  Download:['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4','M7 10l5 5 5-5','M12 15V3'],
  Print:['M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2','M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6',rect(6,14,12,8,1)],
  Undo:['M9 14L4 9l5-5','M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11'],
@@ -174,7 +175,7 @@ export function searchableTable(caption,headers,rows,options={}){
  const total=rowElements.length,noMatch=dom('tr',null,{hidden:true,class:'table-no-match-row'});
  noMatch.append(dom('td','No rows match this search.',{colspan:headers.length,class:'table-no-match'}));
  body.append(noMatch);
- const label=`Search loaded ${caption.toLowerCase()}`;
+ const label=`Search loaded ${caption.split(' · ',1)[0].toLowerCase()}`;
  const input=dom('input',null,{type:'search',maxlength:100,placeholder:label,'aria-label':label,autocomplete:'off'});
  const saved=options.state||{};input.value=saved.query||'';
  const count=dom('p',null,{class:'table-count',role:'status','aria-live':'polite'});
@@ -198,9 +199,23 @@ export function searchableTable(caption,headers,rows,options={}){
   if(rowElements.length<2||options.sortable===false||rowElements.some(row=>row.cells[index]?.querySelector('input,select,button,a,details'))) return null;
   th.replaceChildren(button);return button;
  });
+ const mobileSort=dom('select',null,{'aria-label':'Sort '+caption});
+ if(sortButtons.some(Boolean)){
+  mobileSort.append(dom('option','Loaded order',{value:'none'}));
+  sortButtons.forEach((button,index)=>{
+   if(!button)return;
+   mobileSort.append(dom('option',headers[index]+' ↑',{value:index+':ascending'}),dom('option',headers[index]+' ↓',{value:index+':descending'}));
+  });
+  mobileSort.addEventListener('change',()=>{
+   const [index,direction]=mobileSort.value.split(':');
+   sortIndex=direction?Number(index):-1;sortDirection=direction||'none';page=1;syncSort();apply();
+  });
+  const label=dom('label','Sort by',{class:'table-mobile-sort'});label.append(mobileSort);bar.append(label);
+ }
  /** Keep one accessible sort state in the header and DOM order in the table body. */
  function syncSort(){
   sortButtons.forEach((button,index)=>{if(button)table.tHead.rows[0].cells[index].setAttribute('aria-sort',sortIndex===index?sortDirection:'none');});
+  mobileSort.value=sortDirection==='none'?'none':sortIndex+':'+sortDirection;
  }
  /** Sort plain-text columns only; controls and rich row actions retain their original order. */
  function orderedRows(matches){
@@ -222,7 +237,8 @@ export function searchableTable(caption,headers,rows,options={}){
   page=Math.min(Math.max(page,1),pages);
   Object.assign(saved,{query:input.value,page,pageSize,sortIndex,sortDirection});
   const start=(page-1)*pageSize,visible=new Set(matches.slice(start,start+pageSize));
-  if(sortDirection!=='none')for(const row of matches)body.append(row);
+  // Restore the loaded order when a user clears the sort.
+  for(const row of matches)body.append(row);
   body.append(noMatch);
   rowElements.forEach(row=>{row.hidden=!visible.has(row);});
   noMatch.hidden=matches.length>0||total===0;
@@ -244,7 +260,7 @@ export function searchableTable(caption,headers,rows,options={}){
 }
 
 /** Render one page of an authorized server-backed table; the owner fetches and scopes every page. */
-export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[]}={}){
+export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[],rowHeader=false}={}){
  const wrap=dom('div',null,{class:'table-tools'}),form=dom('form',null,{class:'table-bar table-server-controls','aria-label':'Filter '+caption});
  const search=dom('input',null,{type:'search',maxlength:100,placeholder:'Search '+caption.toLowerCase(),'aria-label':'Search '+caption.toLowerCase()});search.value=state.query||'';
  const sort=dom('select',null,{'aria-label':'Sort '+caption});for(const item of sortOptions)sort.append(dom('option',item.label,{value:item.value}));sort.value=state.sort;
@@ -253,7 +269,7 @@ export function serverTable(caption,headers,rows,{state,total,onChange,sortOptio
  const submit=dom('button','Search',{type:'submit'});form.append(search,sort,order,size,submit);
  form.addEventListener('submit',event=>{event.preventDefault();Object.assign(state,{query:search.value.trim(),sort:sort.value,order:order.value,pageSize:Number(size.value),page:1});onChange();});
  for(const control of [sort,order,size])control.addEventListener('change',()=>form.requestSubmit());
- const scroll=dom('div',null,{class:'table-scroll table-scroll--remote'});scroll.append(dataTable(caption,headers,rows));
+ const scroll=dom('div',null,{class:'table-scroll table-scroll--remote'});scroll.append(dataTable(caption,headers,rows,{rowHeader}));
  const count=dom('p',total?`Showing ${(state.page-1)*state.pageSize+1}–${Math.min(state.page*state.pageSize,total)} of ${total}`:'No matching records',{class:'table-count',role:'status'});
  const pager=pagination({page:state.page,hasPrevious:state.page>1,hasNext:state.page*state.pageSize<total,label:caption,onPrevious:()=>{state.page--;onChange();},onNext:()=>{state.page++;onChange();}});
  pager.querySelector('.ui-pagination-status').textContent=`Page ${state.page} of ${Math.max(1,Math.ceil(total/state.pageSize))}`;
@@ -312,7 +328,7 @@ export function viewPanels(groups,{label='Choose a view'}={}){
  const panels=groups.map((group,index)=>{const panel=dom('section',null,{class:'ui-view-panel',id:panelId+'-'+index,role:'tabpanel','aria-label':group.label});panel.append(...group.nodes);panel.hidden=index!==0;return panel;});
  const bar=tabBar({label,items:groups.map((group,index)=>({value:String(index),label:group.label,iconName:group.iconName})),selected:'0',onChange:value=>open(Number(value))});
  bar.element.classList.add('ui-view-switcher');
- bar.element.prepend(dom('span','View',{class:'ui-view-switcher-label'}));
+ bar.element.prepend(dom('span','View',{class:'ui-view-switcher-label','aria-hidden':'true'}));
  bar.buttons.forEach((button,index)=>{button.classList.add('ui-view-choice');button.setAttribute('aria-controls',panels[index].id);});
  /** Show the selected view and load it once; failed loads remain retryable. */
  async function open(index){
@@ -391,11 +407,17 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  for(const value of statuses)select.append(uiElement('option',{text:value.replaceAll('_',' ').replace(/^./,letter=>letter.toUpperCase()),attributes:{value}}));
  select.value=status;
  if(statuses.length){const field=uiElement('label',{text:'Status',className:'ui-filter-status'});field.append(select);form.append(field);}
+ // Sort and paging controls are secondary: they stay inline on wide screens and sit behind a toggle on phones.
+ const more=uiElement('div',{className:'ui-filter-more'});
+ const toggle=uiElement('button',{text:'Sort and rows per page',className:'ui-filter-more-toggle',attributes:{type:'button','aria-expanded':'false'}});
+ toggle.addEventListener('click',()=>{const open=more.classList.toggle('is-open');toggle.setAttribute('aria-expanded',String(open));});
+ more.append(toggle);
+ const secondary=new Set(['sort','order','page_size']);
  const additional=extraFilters.map(filter=>{
   const control=uiElement('select',{attributes:{'aria-label':filter.label}});
   for(const option of filter.options||[])control.append(uiElement('option',{text:option.label,attributes:{value:option.value}}));
   control.value=filter.value||'';
-  const field=uiElement('label',{text:filter.label,className:'ui-filter-status'});field.append(control);form.append(field);
+  const field=uiElement('label',{text:filter.label,className:'ui-filter-status'});field.append(control);(secondary.has(filter.key)?more:form).append(field);
   control.addEventListener('change',()=>{refreshClear();if(!busy)form.requestSubmit();});
   return{key:filter.key,control};
  });
@@ -404,6 +426,7 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  const clear=actionButton({label:'Clear filters',variant:'secondary'});
  const result=uiElement('p',{className:'ui-filter-results',attributes:{role:'status','aria-live':'polite','aria-atomic':'true'}});
  actions.append(apply,clear);form.append(actions);
+ if(more.querySelector('label'))form.append(more);
  if(searchDisabled){
   const hint=uiElement('p',{text:'Search is unavailable with your current access. You can still browse the records shared with you.',className:'ui-filter-hint',attributes:{id:'filter-hint-'+crypto.randomUUID()}});
   search.setAttribute('aria-describedby',hint.id);form.append(hint);

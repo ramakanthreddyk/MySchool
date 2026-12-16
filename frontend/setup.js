@@ -203,7 +203,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   let busy=false;
   const shortcutDefaults={...defaults};
   setSectionHeader(table);nav.hidden=table==='students';
-  const back=table==='students'?actionButton({label:row?'Back to student profile':'Back to students',onClick:()=>{if(!busy){if(row)showRecord(table,row.id);else backToStudents();}}}):null;
+  const back=table==='students'?actionButton({label:row?'Back to student profile':'Back to students',iconName:'ArrowLeft',variant:'quiet',className:'setup-back-link',onClick:()=>{if(!busy){if(row)showRecord(table,row.id);else backToStudents();}}}):null;
   if(back)content.append(back);
   const loadingForm=element('p','Loading form…',{role:'status'});content.append(loadingForm);
  if(['students','guardians','guardian_links','enrolments',...academicSetup].includes(table)){
@@ -222,9 +222,12 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   try{
    if(table==='terms'){choices.academic_year_id=await collect('academic_years',{school_id:schoolId});const preferredYear=formDefaults('terms').academic_year_id||selectedAcademicYear();if(preferredYear){const existing=await collect('terms',{school_id:schoolId,academic_year_id:preferredYear});shortcutDefaults.sequence=existing.length+1;}}
    if(table==='campus_accounting_assignments'){choices.campus_id=await collect('campuses',{school_id:schoolId});choices.accounting_entity_id=await collect('accounting_entities',{});}
-   if(table==='grades'||table==='sections'||table==='enrolments')choices.programme_id=await collect('programmes',{school_id:schoolId});
+   if(table==='grades'||table==='sections')choices.programme_id=await collect('programmes',{school_id:schoolId});
    if(table==='sections'){choices.grade_id=await collect('grades',{school_id:schoolId});choices.academic_year_id=await collect('academic_years',{school_id:schoolId});choices.campus_id=await collect('campuses',{school_id:schoolId});}
-   if(table==='enrolments'){choices.student_id=await collect('students',{school_id:schoolId});choices.academic_year_id=await collect('academic_years',{school_id:schoolId});choices.grade_id=await collect('grades',{school_id:schoolId});choices.section_id=await collect('sections',{school_id:schoolId});}
+   if(table==='enrolments'){
+    const [students,placement]=await Promise.all([collect('students',{school_id:schoolId}),client.enrolmentPlacementOptions(tenantId,schoolId)]);
+    choices.student_id=students;choices.academic_year_id=placement.years;choices.programme_id=placement.programmes;choices.grade_id=placement.grades;choices.section_id=placement.sections;
+   }
    if(table==='guardian_links'){
     choices.student_id=await collect('students',{school_id:schoolId});
     try{choices.guardian_id=await collect('guardians',{});}
@@ -430,7 +433,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   filterToolbar=null;
   const n=++revision;content.replaceChildren();content.setAttribute('aria-busy','true');message.textContent='';
   setSectionHeader(table);nav.hidden=table==='students';
-  const back=actionButton({label:table==='students'?'Back to students':'Back to '+names[table].toLowerCase(),onClick:()=>{if(table==='students'){backToStudents();return;}history.replaceState({},'',routeFor(table,schoolId)+(table==='terms'&&selectedAcademicYear()?'?academic_year_id='+selectedAcademicYear():''));load(table,schoolId,{page:listPages.get(filterKey(table,schoolId))||1});}});
+  const back=actionButton({label:table==='students'?'Back to students':'Back to '+names[table].toLowerCase(),iconName:'ArrowLeft',variant:'quiet',className:'setup-back-link',onClick:()=>{if(table==='students'){backToStudents();return;}history.replaceState({},'',routeFor(table,schoolId)+(table==='terms'&&selectedAcademicYear()?'?academic_year_id='+selectedAcademicYear():''));load(table,schoolId,{page:listPages.get(filterKey(table,schoolId))||1});}});
   if(table==='students')content.append(back);
   try{
    if(!await refreshContext(n))return;
@@ -771,7 +774,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     const matches=years.filter(year=>academicYearState(year)===selected.status&&(!selected.q||year.label.toLowerCase().includes(selected.q.toLowerCase()))),start=(page-1)*pageSize;
     data={items:matches.slice(start,start+pageSize),next_cursor:start+pageSize<matches.length?'next':null};
    }else data=await client.setupList(tenantId,table,{limit:String(pageSize),...(selected.q?{q:selected.q}:{}),...(selected.status?{status:selected.status}:{}),...(parent?{school_id:parent}:{}),...(table==='students'&&selected.academic_year_id?{academic_year_id:selected.academic_year_id}:{}),...(table==='students'&&selected.section_id?{section_id:selected.section_id}:{}),...(table==='students'&&selected.sort?{sort:selected.sort,order:selected.order||'asc'}:{}),...(yearFilter?{academic_year_id:yearFilter}:{}),...(cursor?{cursor}: {})});if(!current(n))return;
-   if(!append){content.replaceChildren();content.removeAttribute('aria-busy');const header=pageHeader({title:names[table],description:yearFilter?'Terms in the selected academic year.':setupDescriptions[table],level:3});content.append(header);if(yearFilter)header.append(button('Show all terms',()=>open('terms',parent)));const r=setupMeta[table].route.includes(':schoolId')?{school_id:parent}:{};if(allowed(table,'create',r)){const create=button(table==='campus_accounting_assignments'?'Add assignment':'Create '+singular[table],()=>form(table));create.classList.replace('ui-action--secondary','ui-action--primary');header.append(create);}
+   if(!append){content.replaceChildren();content.removeAttribute('aria-busy');const header=pageHeader({title:names[table],description:yearFilter?'Terms in the selected academic year.':setupDescriptions[table],level:3,className:'setup-list-header'});content.append(header);if(yearFilter)header.append(button('Show all terms',()=>open('terms',parent)));const r=setupMeta[table].route.includes(':schoolId')?{school_id:parent}:{};if(allowed(table,'create',r)){const create=button(table==='campus_accounting_assignments'?'Add assignment':'Create '+singular[table],()=>form(table));create.classList.replace('ui-action--secondary','ui-action--primary');header.append(create);}
     if(['guardians','guardian_links'].includes(table)){
      const selectedSchoolId=parent||navSchoolId||new URLSearchParams(location.search).get('school'),selectedSchool=(context.schools||[]).find(school=>school.id===selectedSchoolId);
      const tabs=tabBar({label:'Guardian management views',selected:table,items:[{value:'guardians',label:'Guardian directory',iconName:'Guardians'},{value:'guardian_links',label:'Student links',iconName:'Students'}],onChange:value=>{

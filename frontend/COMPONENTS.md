@@ -5,8 +5,9 @@ visual rules. `style.css` contains the existing entry/workspace shell layouts;
 it loads first. Keep component styling in `components.css` so individual pages
 do not define another button, field, table or feedback style.
 
-The shared palette is navy, lavender, off-white and white. Use the `--ui-*`
-colour, space and radius tokens. Controls have a 44px minimum target, visible
+The shared palette is ink navy (`--ui-nav-bg`, the sidebar and masthead
+column), indigo accent (`--ui-accent`), lavender tint, cool off-white canvas and
+white. Use the `--ui-*` colour, space and radius tokens. Controls have a 44px minimum target, visible
 keyboard focus, text labels and reduced-motion support. Colour supplements
 status text; it does not determine permissions or business state.
 
@@ -33,7 +34,7 @@ page-local button dimensions.
 | `viewPanels(groups, options)` | A labeled “View” button selector and matching content regions with optional lazy loaders. The owner loads the first view and disposes its requests. |
 | `recordCard({title, metadata, status})` | List card returning element/body/footer and `addAction`. It returns the added button for disclosure handlers. |
 | `infoCard({title, value, description})` | Summary metric or next-step card. |
-| `recordFilterToolbar(options)` | Search/status form with owner-provided callbacks; it leaves short-list counts to the table caption and shows a page indicator only when pagination is active. |
+| `recordFilterToolbar(options)` | Search/status form with owner-provided callbacks; it leaves short-list counts to the table caption and shows a page indicator only when pagination is active. Sort, order and rows-per-page sit behind a "Sort and rows per page" toggle; the search and primary filters stay visible. |
 | `pagination(options)` | Shared accessible Previous/Next pager for server-backed tables and cursor-based lists. |
 | `emptyState({title, description, action})` | Consistent empty collection guidance and an optional authorised action. |
 
