@@ -32,6 +32,23 @@ function periods(section){
  return grid.weekdays.flatMap(weekday=>Array.from({length:grid.period_count},(_,index)=>({weekday,index:index+1,start_minute:grid.day_start+index*grid.period_minutes,end_minute:grid.day_start+(index+1)*grid.period_minutes,break:grid.break_periods.includes(index)})));
 }
 
+/** Split at every displayed boundary so a partial booking never fills an entire period. */
+function timeIntervals(rows,windows=[]){
+ const edges=new Set();
+ for(const row of rows){
+  edges.add(row.start_minute);
+  edges.add(row.end_minute);
+ }
+ // Availability can divide a working period but should not extend the school day.
+ for(const window of windows){
+  for(const minute of [window.start_minute,window.end_minute]){
+   if(rows.some(row=>row.weekday===window.weekday&&row.start_minute<minute&&minute<row.end_minute))edges.add(minute);
+  }
+ }
+ const sorted=[...edges].sort((a,b)=>a-b);
+ return sorted.slice(1).map((end,index)=>[sorted[index],end]);
+}
+
 /** Add one labelled select using stable ids as option values. */
 function select(label,options){const control=make('select',null,{'aria-label':label});for(const option of options)control.append(make('option',option.label,{value:option.value}));return control;}
 
@@ -88,12 +105,17 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  function drawDailyClass(identity,day,lessons){
   const section=bySection.get(identity),periodRows=periods(section).filter(period=>period.weekday===day);
   if(!section?.settings){drawDailyLessons(identity,day,lessons,true);return;}
-  const rows=periodRows.flatMap((period,index)=>{
-   const periodLabel='Period '+(index+1),time=clock(period.start_minute)+'–'+clock(period.end_minute),matches=overlapping(lessons,day,period.start_minute,period.end_minute);
+  const daily=lessons.filter(slot=>slot.weekday===day);
+  const rows=timeIntervals([...periodRows,...daily]).flatMap(([start,end])=>{
+   const [period]=overlapping(periodRows,day,start,end);
+   const matches=overlapping(daily,day,start,end);
+   if(!period&&!matches.length)return[];
+   const periodLabel=period?'Period '+period.index:'Outside working hours',time=clock(start)+'–'+clock(end);
    if(!matches.length)return[[periodLabel,time,'—','—',period.break?'Break':'Unassigned']];
    return matches.map(slot=>{
     const assignment=byAssignment.get(slot.assignment_id);
-    return[periodLabel,time,assignment?.subject_name||slot.subject_name||'Subject',assignment?.legal_name||slot.legal_name||'Teacher',slot.proposed?'Proposed':'Assigned'];
+    const status=slot.proposed?'Proposed':'Assigned';
+    return[periodLabel,time,assignment?.subject_name||slot.subject_name||'Subject',assignment?.legal_name||slot.legal_name||'Teacher',matches.length>1?'Conflict: '+status:status];
    });
   });
   matrix.replaceChildren(rows.length?dataTable('Daily timetable · '+section.label+' · '+DAYS[day-1],['Period','Time','Subject','Teacher','Status'],rows,{rowHeader:true}):emptyState({title:'No periods configured for this day',description:'Choose another day or add this day to the class timetable settings.',level:5}));
@@ -109,9 +131,8 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
    return;
   }
   const grids=isClass?[bySection.get(identity)].filter(Boolean):sections.filter(section=>activeAssignments.some(a=>a.staff_binding_id===identity&&a.section_id===section.section_id));
-  const schoolPeriods=grids.flatMap(periods),windows=(config?.availability||[]).filter(w=>w.staff_binding_id===identity);
-  const ranges=[...schoolPeriods,...related].map(row=>[row.start_minute,row.end_minute]);
-  const edges=[...new Set(ranges.flat())].sort((a,b)=>a-b),times=edges.slice(0,-1).map((start,index)=>[start,edges[index+1]]);
+  const schoolPeriods=grids.flatMap(periods),windows=isClass?[]:(config?.availability||[]).filter(w=>w.staff_binding_id===identity);
+  const times=timeIntervals([...schoolPeriods,...related],windows);
   const days=[...new Set([...grids.flatMap(section=>section.settings?.weekdays||[]),...related.map(slot=>slot.weekday),1,2,3,4,5,6])].sort((a,b)=>a-b);
   /** Resolve one time interval without rebuilding the selected class or teacher's periods. */
   function cell(day,start,end){
@@ -190,38 +211,75 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
   block.value=row.block_periods??1;requirementInputs.set(row.assignment_id,{row,lessons,block});
   return[bySection.get(row.section_id)?.label||sectionLabels.get(row.section_id)||'Class',row.subject_name,row.teacher_name,lessons,block];
  });
- requirementForm.append(pageHeader({title:'Weekly subject requirements',level:5}),requirementRows.length?table('Weekly subject requirements',['Class','Subject','Teacher','Lessons / week','Periods / lesson'],requirementRows):make('p','Assign a Teacher before adding weekly lessons.'),make('p','A blank lessons field leaves an unsaved requirement unchanged. Double periods use 2 periods per lesson.',{class:'note'}),make('button','Save weekly requirements',{type:'submit'}));
+ // Native validation cannot focus a field hidden by the table's search or pagination.
+ requirementForm.noValidate=true;
+ const requirementTable=requirementRows.length?table('Weekly subject requirements',['Class','Subject','Teacher','Lessons / week','Periods / lesson'],requirementRows):null;
+ requirementForm.append(pageHeader({title:'Weekly subject requirements',level:5}),requirementTable??make('p','Assign a Teacher before adding weekly lessons.'),make('p','Leave new rows blank to skip them. Saved requirements need a weekly lesson count. Double periods use 2 periods per lesson.',{class:'note'}),make('button','Save weekly requirements',{type:'submit'}));
  requirementForm.addEventListener('submit',event=>{
-  event.preventDefault();if(!requirementForm.reportValidity())return;
+  event.preventDefault();
   requirementStatus.textContent='';
-  const invalid=[...requirementInputs.values()].find(({lessons,block})=>lessons.value!==''&&(!lessons.validity.valid||!block.value||!block.validity.valid));
-  if(invalid){requirementStatus.textContent='Enter 1–20 lessons per week and 1–3 periods per lesson for '+invalid.row.subject_name+' ('+invalid.row.teacher_name+').';return;}
-  const requirements=[...requirementInputs.values()].filter(({lessons})=>lessons.value!=='').map(({row,lessons,block})=>({assignment_id:row.assignment_id,version:row.version,lessons_per_week:Number(lessons.value),block_periods:Number(block.value)}));
+  const requirements=[];
+  for(const {row,lessons,block} of requirementInputs.values()){
+   const validCount=lessons.validity.valid&&lessons.value!=='';
+   const validBlock=block.validity.valid&&block.value!=='';
+   const blankCount=lessons.validity.valid&&!lessons.value;
+   const defaultBlock=block.validity.valid&&(!block.value||block.valueAsNumber===1);
+   if(row.lessons_per_week==null&&blankCount&&defaultBlock)continue;
+   if(!validCount||!validBlock){
+    const className=bySection.get(row.section_id)?.label||sectionLabels.get(row.section_id)||'Class';
+    requirementStatus.textContent='Enter 1–20 lessons per week and 1–3 periods per lesson for '+className+' · '+row.subject_name+' · '+row.teacher_name+'.';
+    const invalidControl=validCount?block:lessons;
+    requirementTable.revealRow(invalidControl);
+    invalidControl.focus();
+    return;
+   }
+   // An untouched row should not cause a version conflict with another administrator's edit.
+   if(lessons.valueAsNumber===row.lessons_per_week&&block.valueAsNumber===row.block_periods)continue;
+   requirements.push({assignment_id:row.assignment_id,version:row.version,lessons_per_week:lessons.valueAsNumber,block_periods:block.valueAsNumber});
+  }
+  if(!requirements.length){requirementStatus.textContent='No weekly requirements have changed.';return;}
+  if(requirements.length>500){requirementStatus.textContent='Save up to 500 changed requirements at a time.';return;}
   write({resource:'timetable_configuration',action:'save',body:{school_id:school.id,sections:[],requirements},done:'Weekly requirements saved.',reload:onReload},onReload);
  });requirementForm.append(requirementStatus);settings.append(requirementForm);
 
  const availabilityForm=make('form',null,{'aria-label':'Save teacher availability'}),teacher=select('Teacher availability',teachers),day=select('Availability day',DAYS.map((name,index)=>({value:String(index+1),label:name}))),from=make('input',null,{type:'time'}),until=make('input',null,{type:'time'}),windowList=make('div');
- let windows=config.availability.map(w=>({...w}));
+ const windows=config.availability.map(w=>({...w}));
+ const windowStatus=make('p',null,{role:'status'});
  /** Show the editable availability windows without changing saved data until Save is pressed. */
  function showWindows(){
   windowList.replaceChildren();
   for(const [index,w] of windows.entries()){
    const row=make('div',null,{class:'inline'}),remove=make('button','Remove',{type:'button'});
    row.append(make('span',(teachers.find(t=>t.value===w.staff_binding_id)?.label||'Teacher')+' · '+DAYS[w.weekday-1]+' '+clock(w.start_minute)+'–'+clock(w.end_minute)),remove);
-   remove.addEventListener('click',()=>{windows.splice(index,1);showWindows();});windowList.append(row);
+   remove.addEventListener('click',()=>{windows.splice(index,1);showWindows();windowStatus.textContent='Window removed. Save availability to apply the change.';});windowList.append(row);
   }
-  if(!windows.length)windowList.append(make('p','No availability limits saved; Teachers can be scheduled within section working hours.'));
+  if(!windows.length)windowList.append(make('p','With no windows, teachers can be scheduled within section working hours.'));
  }
  const addWindow=make('button','Add window',{type:'button'});
  addWindow.addEventListener('click',()=>{
-  if(!teacher.value||!from.value||!until.value||minute(until.value)<=minute(from.value))return;
+  if(!teacher.value){windowStatus.textContent='Assign a teacher before adding availability.';return;}
+  if(!from.value||!until.value||!availabilityForm.reportValidity()){windowStatus.textContent='Enter both a start time and an end time.';return;}
+  if(minute(until.value)<=minute(from.value)){windowStatus.textContent='The end time must be later than the start time.';until.focus();return;}
   const w={staff_binding_id:teacher.value,weekday:Number(day.value),start_minute:minute(from.value),end_minute:minute(until.value)};
-  if(!windows.some(item=>item.staff_binding_id===w.staff_binding_id&&item.weekday===w.weekday&&item.start_minute===w.start_minute&&item.end_minute===w.end_minute))windows.push(w);
+  if(windows.some(item=>item.staff_binding_id===w.staff_binding_id&&item.weekday===w.weekday&&item.start_minute===w.start_minute&&item.end_minute===w.end_minute)){
+   windowStatus.textContent='This window is already listed.';
+   return;
+  }
+  if(windows.length>=1000){windowStatus.textContent='The school can have up to 1,000 availability windows.';return;}
+  windows.push(w);
+  from.value=until.value='';
+  windowStatus.textContent='Window added. Save availability to apply the change.';
   showWindows();
  });
  availabilityForm.append(pageHeader({title:'Teacher availability',level:5}),make('p','When a Teacher has windows, lessons are placed only inside those windows.',{class:'note'}),field('Teacher',teacher),field('Day',day),field('From',from),field('To',until),addWindow,windowList,make('button','Save availability',{type:'submit'}));
+ addWindow.after(windowStatus);
  availabilityForm.addEventListener('submit',event=>{
   event.preventDefault();
+  if(from.value||until.value){
+   windowStatus.textContent='Select Add window or clear both times before saving availability.';
+   addWindow.focus();
+   return;
+  }
   write({resource:'timetable_configuration',action:'save',body:{school_id:school.id,sections:[],requirements:[],availability:windows.map(({staff_binding_id,weekday,start_minute,end_minute})=>({staff_binding_id,weekday,start_minute,end_minute})),availability_digest:config.availability_digest},done:'Teacher availability saved.',reload:onReload},onReload);
  });showWindows();settings.append(availabilityForm);configureBody.append(settings);
 

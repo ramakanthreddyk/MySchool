@@ -37,7 +37,9 @@ async function waitForReady(child,origin,path,accept,timeout){
  const deadline=Date.now()+timeout;
  while(!closing&&Date.now()<deadline){
   if(child.exitCode!==null||child.signalCode!==null)throw Error('A local service exited before readiness.');
-  const result=await probe(origin,path);if(result&&accept(result))return;
+  const result=await probe(origin,path);
+  if(closing||child.exitCode!==null||child.signalCode!==null)break;
+  if(result&&accept(result))return;
   await pause(250);
  }
  throw Error('Local startup did not become ready. Check service messages and .env.runtime; no alternate ports were used.');

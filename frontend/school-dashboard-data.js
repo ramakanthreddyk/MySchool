@@ -1,4 +1,4 @@
-import {schoolDashboardPermissions} from './school-dashboard-permissions.js';
+import {hasScopedPermission,schoolDashboardPermissions} from './school-dashboard-permissions.js';
 
 const collectionLimit=1000;
 
@@ -8,6 +8,56 @@ export function responseItems(value){
  if(Array.isArray(value?.data))return value.data;
  if(Array.isArray(value?.data?.items))return value.data.items;
  return [];
+}
+
+/** Follow the schedule owners' ID cursors without combining different assignment scopes. */
+export async function readScheduleRows(client,tenantId,resource,query,signal,{teacherOnly=false}={}){
+ const key=resource==='teaching_assignments'?'items':'data';
+ const rows=[];
+ let first,afterId='start';
+ while(true){
+  signal?.throwIfAborted();
+  const page=await client.phase1List(tenantId,resource,{...query,limit:'200',afterId},{signal});
+  signal?.throwIfAborted();
+  first??=page;
+  if(first.assignment_scope!==page.assignment_scope)throw Error('Assignment scope changed during loading.');
+  // Teacher-specific controls need only the scope when the caller manages the school.
+  if(teacherOnly&&page.assignment_scope==='school')return{...page,items:[]};
+  const batch=page[key];
+  for(const row of batch){
+   if(!row.id||(afterId!=='start'&&row.id<=afterId))throw Error('The timetable page did not advance.');
+   afterId=row.id;
+   rows.push(row);
+  }
+  if(batch.length<200)break;
+ }
+ if(teacherOnly){
+  rows.sort((a,b)=>a.section_name.localeCompare(b.section_name,undefined,{numeric:true})||a.subject_name.localeCompare(b.subject_name));
+ }
+ return{...first,[key]:rows};
+}
+
+/** Keep today's preview chronological even though the cursor is ordered by slot ID. */
+async function timetableOverview(client,tenantId,schoolId,signal,teacher){
+ const query={schoolId,today:'true'};
+ if(!teacher)return client.phase1List(tenantId,'timetable_slots',{...query,limit:'5'},{signal});
+ const result=await readScheduleRows(client,tenantId,'timetable_slots',query,signal);
+ result.data.sort((a,b)=>a.start_minute-b.start_minute||a.end_minute-b.end_minute);
+ return result;
+}
+
+/** Keep dashboard counts independent of the number of published assessments in the school. */
+async function assessmentSummary(client,tenantId,schoolId,context,signal){
+ /** The dashboard needs three examples and the server's full count for each status. */
+ async function summary(status){
+  const {data,total}=await client.phase1List(tenantId,'assessments',{schoolId,status,limit:'3'},{signal});
+  return{data,total};
+ }
+ const [draft,reviewed]=await Promise.all([
+  summary('draft'),
+  hasScopedPermission(context,'assessments.publish',schoolId)?summary('reviewed'):null
+ ]);
+ return{draft,reviewed};
 }
 
 /** Read every page of a date-scoped Phase 1 collection while retaining its summary metadata. */
@@ -48,7 +98,7 @@ async function readDashboardSource(allowed,read,onSessionEnded){
 /** Fetch authorized school records using the existing tenant and school owners. */
 export async function loadSchoolDashboardData({client,tenantId,context,school,signal,onSessionEnded}){
  const permissions=schoolDashboardPermissions(context,school.id),read=(allowed,fetch)=>readDashboardSource(allowed,fetch,onSessionEnded);
- const assignmentRead=read(permissions.assignments,()=>client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'200'},{signal}));
+ const assignmentRead=read(permissions.assignments,()=>readScheduleRows(client,tenantId,'teaching_assignments',{schoolId:school.id},signal,{teacherOnly:true}));
  const [students,grades,sections,enrolments,assignments,teachers,attendance,timetable,assessments]=await Promise.all([
   read(permissions.students,()=>readSetupCollection(client,tenantId,'students',school.id,signal)),
   read(permissions.grades,()=>readSetupCollection(client,tenantId,'grades',school.id,signal)),
@@ -57,8 +107,8 @@ export async function loadSchoolDashboardData({client,tenantId,context,school,si
   assignmentRead,
   assignmentRead.then(result=>read(result.state==='ready'&&result.value.assignment_scope==='school',()=>client.phase1List(tenantId,'teacher_candidates',{schoolId:school.id},{signal}))),
   read(permissions.attendance,()=>readPagedSchoolRows(client,tenantId,'attendance_sessions',{schoolId:school.id,today:'true'},signal)),
-  read(permissions.timetable,()=>client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,today:'true',limit:'200'},{signal})),
-  read(permissions.assessments,()=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:'200'},{signal}))
+  assignmentRead.then(result=>read(permissions.timetable,()=>timetableOverview(client,tenantId,school.id,signal,result.value?.assignment_scope==='teacher'))),
+  read(permissions.assessments,()=>assessmentSummary(client,tenantId,school.id,context,signal))
  ]);
  return{school,students,grades,sections,enrolments,assignments,teachers,attendance,timetable,assessments};
 }

@@ -1,3 +1,34 @@
+/** Limit a print action to the chosen record even when sibling reports remain open. */
+export function printReport(root){
+ if(!root.isConnected)return;
+ const body=document.body;
+ for(const previous of body.querySelectorAll('[data-print-scope]'))previous.removeAttribute('data-print-scope');
+ root.setAttribute('data-print-scope','');
+ body.classList.add('printing-report');
+ /** Release the temporary scope on printing, cancellation or a failed print dialog. */
+ function finish(){
+  window.removeEventListener('afterprint',finish);
+  root.removeAttribute('data-print-scope');
+  body.classList.remove('printing-report');
+ }
+ window.addEventListener('afterprint',finish);
+ try{window.print();}catch(error){finish();throw error;}
+}
+
+/** Build a date input value without relying on the browser's locale-specific field order. */
+export function calendarToday(timeZone='UTC'){
+ const formatter=new Intl.DateTimeFormat('en',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+ const parts=Object.fromEntries(formatter.formatToParts(new Date()).map(part=>[part.type,part.value]));
+ return parts.year+'-'+parts.month+'-'+parts.day;
+}
+
+/** Shift a calendar date independently of local midnight and daylight saving transitions. */
+export function shiftCalendarDate(value,days){
+ const date=new Date(value+'T00:00:00Z');
+ date.setUTCDate(date.getUTCDate()+days);
+ return date.toISOString().slice(0,10);
+}
+
 /** Label actual role templates without deriving authority from a username or permissions. */
 export function roleLabel(key){
  const labels={owner:'Organisation Admin',guardian:'Parent',teacher:'Teacher',school_admin:'School Admin',academic_head:'Academic Head',attendance_admin:'Attendance Admin',finance_admin:'Finance Admin',registrar:'Registrar'};
@@ -231,9 +262,15 @@ export function searchableTable(caption,headers,rows,options={}){
   });
  }
  /** Filter by search text, then show only the current page of matches. */
- function apply(){
+ function apply(targetRow){
   const query=input.value.trim().toLowerCase();
-  const matches=orderedRows(rowElements.filter(row=>!query||(texts.get(row)||'').includes(query)));
+  const matches=orderedRows(rowElements.filter(row=>{
+   const match=!query||(texts.get(row)||'').includes(query);
+   // Printing can include later pages without disclosing rows excluded by the search.
+   row.toggleAttribute('data-print-match',match);
+   return match;
+  }));
+  if(targetRow)page=Math.floor(matches.indexOf(targetRow)/pageSize)+1;
   const pages=Math.max(1,Math.ceil(matches.length/pageSize));
   page=Math.min(Math.max(page,1),pages);
   Object.assign(saved,{query:input.value,page,pageSize,sortIndex,sortDirection});
@@ -250,6 +287,13 @@ export function searchableTable(caption,headers,rows,options={}){
   pager.querySelectorAll('button')[0].disabled=page<=1;
   pager.querySelectorAll('button')[1].disabled=page>=pages;
  }
+ /** Bring a validation error into view while preserving compatible filters and sorting. */
+ wrap.revealRow=function(control){
+  const row=control.closest('tr');
+  if(!row?.hidden||!texts.has(row))return;
+  if(!texts.get(row).includes(input.value.trim().toLowerCase()))input.value='';
+  apply(row);
+ };
  input.addEventListener('input',()=>{page=1;apply();});
  bar.append(sizeLabel);
  wrap.append(bar);

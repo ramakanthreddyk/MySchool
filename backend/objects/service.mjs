@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {serializableTransaction} from '../../database/transaction.mjs';
 import fs from 'node:fs';
 import {canonical} from '../auth/crypto.mjs';
 import {evidenceFailure,uuid,boundedBytes,sha256} from './errors.mjs';
@@ -35,13 +36,7 @@ export function evidenceService({pool,storage,scanner,owners,scannerId='clamav-i
  boundedBytes(Buffer.alloc(0),maxBytes);
  async function transaction(tenant,work){
   if(!uuid(tenant))evidenceFailure('EVIDENCE_IDENTITY_INVALID');
-  const c=await pool.connect();
-  try{
-   await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-   await c.query("SELECT set_config('app.tenant_id',$1,true)",[tenant]);
-   await c.query("SET LOCAL statement_timeout='5s'");await c.query("SET LOCAL lock_timeout='2s'");
-   const result=await work(c);await c.query('COMMIT');return result;
-  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}
+  return serializableTransaction(pool,work,tenant);
  }
  function ownerFor(request){
   if(!request||!uuid(request.tenant)||!uuid(request.ownerId)||typeof request.ownerType!=='string'||!Number.isInteger(request.ownerVersion)||request.ownerVersion<1)evidenceFailure('EVIDENCE_IDENTITY_INVALID');

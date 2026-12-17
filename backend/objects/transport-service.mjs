@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {serializableTransaction} from '../../database/transaction.mjs';
 import {AuthError} from '../auth/store.mjs';
 import {canonical,hash} from '../auth/crypto.mjs';
 import {setupHistory} from '../setup/service.mjs';
@@ -51,11 +52,7 @@ export function objectTransportService({pool,storage,scanner,settings,urlKey,max
  const secret=Buffer.from(urlKey);boundedBytes(Buffer.alloc(0),maxBytes);
  async function tx(tenant,work){
   if(!uuid(tenant))fail('VALIDATION_FAILED',422);
-  const c=await pool.connect();try{
-   await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');await c.query("SELECT set_config('app.tenant_id',$1,true)",[tenant]);
-   await c.query("SET LOCAL statement_timeout='5s'");await c.query("SET LOCAL lock_timeout='2s'");
-   const result=await work(c);await c.query('COMMIT');return result;
-  }catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;}finally{c.release();}
+  return serializableTransaction(pool,work,tenant);
  }
  const url=(tenant,id,token)=>settings.publicOrigin+'/api/v1/tenants/'+tenant+'/objects/'+id+'/content?token='+encodeURIComponent(token);
  const uploadToken=binding=>crypto.createHmac('sha256',secret).update(canonical(['object-upload-v1',binding.tenant_id,binding.id,binding.command_id,binding.membership_id])).digest('base64url');

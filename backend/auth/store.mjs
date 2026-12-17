@@ -3,7 +3,8 @@ import {hash,seal,unseal,auditDigest} from './crypto.mjs';
 import {appendAudit} from './audit.mjs';
 import {accessContext} from '../access/context.mjs';
 export class AuthError extends Error {constructor(code,status=401){super(code);this.code=code;this.status=status;}}
-export async function transaction(pool,work){const c=await pool.connect();try{await c.query('BEGIN');const value=await work(c);await c.query('COMMIT');return value;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
+import {transaction} from '../../database/transaction.mjs';
+export {transaction};
 export function authStore(pool,settings){
  async function actor(c,token,{revoked=false}={}){
   const row=(await c.query('SELECT s.id AS session_id,s.user_id,s.auth_level,s.revoked_at,s.logout_key_hash,s.expires_at,(s.expires_at>now()) AS unexpired,s.security_version,u.security_version AS current_security_version,u.status,u.locale,s.local_password_version FROM app.sessions s JOIN app.users u ON u.id=s.user_id WHERE s.token_hash=$1',[hash(token)])).rows[0];

@@ -843,10 +843,14 @@ body.workspace-open #setup .setup-record-content>.student-identity-header{paddin
  .ui-empty-state{display:none}
  table.data,table.ui-table{display:table;overflow:visible;border-color:#999;box-shadow:none}
  .ui-feedback,.ui-family-list>.record>button{display:none}
- /* Print only the student report: hide everything else, keep the report's own content visible. */
+ /* Several records can remain open while a single one is printed. */
  body.printing-report *{visibility:hidden!important}
  body.printing-report [data-print-scope],body.printing-report [data-print-scope] *{visibility:visible!important}
  body.printing-report [data-print-scope]{position:absolute;left:0;top:0;width:100%;background:#fff!important;color:#000}
+ body.printing-report [data-print-scope] .table-scroll{max-height:none!important;overflow:visible!important}
+ body.printing-report [data-print-scope] .table-bar,body.printing-report [data-print-scope] .ui-table-sort .ui-icon{display:none!important}
+ body.printing-report [data-print-scope] th .ui-table-sort{display:block!important}
+ body.printing-report [data-print-scope] table tbody tr[data-print-match][hidden]{display:table-row!important}
  body.printing-report .student-report-filters,body.printing-report .ui-action,body.printing-report .ui-tabs{display:none!important}
  body.printing-report .student-report-print-title{display:block;font-weight:600;margin:0 0 8px}
  body.printing-report .student-report-panel[hidden]{display:block!important}

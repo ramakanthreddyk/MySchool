@@ -11,7 +11,7 @@ import {mountAcademicRollover} from './academic-rollover.js';
 import {mountParentLogin} from './parent-login.js';
 import {mountAdminParentRelationship} from './admin-parent-relationship.js';
 import {renderStudentReport} from './student-report.js';
-import {recordFilterToolbar,actionButton,statusBadge,dom as element,pageHeader,emptyState,icon,tableShell,dataTable,rowActions,pagination,tabBar,schoolClassLabel,tidyClassLabel} from './ui.js';
+import {calendarToday,recordFilterToolbar,actionButton,statusBadge,dom as element,pageHeader,emptyState,icon,tableShell,dataTable,rowActions,pagination,tabBar,schoolClassLabel,tidyClassLabel} from './ui.js';
 
 /** Choose fields that help staff scan each setup list without exposing related records by ID. */
 const tableColumns={
@@ -58,7 +58,7 @@ function setupTable(table,caption){
 }
 /** Display API date values without exposing their transport timestamp on the profile. */
 function academicYearState(row){
- const today=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const today=calendarToday();
  return row.status==='active'&&row.ends_on<today?'ended':row.status;
 }
 function dateLabel(value){
@@ -262,7 +262,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   }
   const shortcutSection=table==='sections'&&!row&&defaults.grade_id;
   if(shortcutSection){
-   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const today=calendarToday();
    const activeYears=choices.academic_year_id?.filter(year=>year.status==='active')||[],activeCampuses=choices.campus_id?.filter(campus=>campus.status==='active')||[];
    const currentYear=activeYears.find(year=>year.starts_on<=today&&year.ends_on>=today)||activeYears.at(-1);
    const mainCampus=activeCampuses.find(campus=>/main/i.test(campus.name||''))||activeCampuses[0];
@@ -329,13 +329,13 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     if(row&&table==='guardian_links'&&!Array.from(input.options).some(o=>o.value===row[field.name])){content.replaceChildren();message.textContent='Current parent access changed. This guardian link form has closed.';return;}
     const available=choices[field.name].filter(choiceAllowed);
     const onlyValue=available.length===1?available[0].id:null;
-    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const today=calendarToday();
     const currentYear=table==='enrolments'&&field.name==='academic_year_id'?available.find(choice=>choice.starts_on<=today&&choice.ends_on>=today)?.id:null;
     input.value=row?.[field.name]||shortcutDefaults[field.name]||table==='terms'&&field.name==='academic_year_id'&&selectedAcademicYear()||currentYear||onlyValue||'';
     if(row&&setupMeta[table].immutable.includes(field.name)||!row&&table==='terms'&&field.name==='academic_year_id'&&input.value)input.disabled=true;
    }else if(field.enum){input=element('select',null,{id,name:field.name,required:'required'});for(const value of field.enum.filter(v=>(table!=='guardians'||row||v==='normal')&&(table!=='sections'||field.name!=='status'||v!=='active'||choices.academic_year_id?.some(year=>year.id===row?.academic_year_id&&year.status==='active'))))input.append(element('option',value.replace(/^./,c=>c.toUpperCase()),{value}));input.value=row?.[field.name]||field.enum[0];if(row&&setupMeta[table].immutable.includes(field.name))input.disabled=true;}
    else if(field.type==='boolean'){input=element('select',null,{id,name:field.name});input.append(element('option','No',{value:'false'}),element('option','Yes',{value:'true'}));input.value=String(row?.[field.name]??false);if(field.name==='parallel_allowed')input.disabled=true;}
-   else{input=element(field.name==='address'?'textarea':'input',null,{id,name:field.name,type:field.type==='integer'?'number':field.format==='date'?'date':'text',...(field.type==='integer'?{min:field.minimum??1,max:field.maximum,step:1}:{}),...(field.required?{required:'required'}:{}),maxLength:field.maxLength||4000});input.value=row?.[field.name]??shortcutDefaults[field.name]??(table==='campuses'&&field.name==='timezone'?context.timezone||'Asia/Kolkata':table==='guardians'&&field.name==='preferred_language'?'en':table==='guardian_links'&&field.name==='effective_from'?new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()):table==='enrolments'&&field.name==='effective_from'?new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()):'');if(row&&setupMeta[table].immutable.includes(field.name))input.readOnly=true;}
+   else{input=element(field.name==='address'?'textarea':'input',null,{id,name:field.name,type:field.type==='integer'?'number':field.format==='date'?'date':'text',...(field.type==='integer'?{min:field.minimum??1,max:field.maximum,step:1}:{}),...(field.required?{required:'required'}:{}),maxLength:field.maxLength||4000});input.value=row?.[field.name]??shortcutDefaults[field.name]??(table==='campuses'&&field.name==='timezone'?context.timezone||'Asia/Kolkata':table==='guardians'&&field.name==='preferred_language'?'en':table==='guardian_links'&&field.name==='effective_from'?calendarToday():table==='enrolments'&&field.name==='effective_from'?calendarToday():'');if(row&&setupMeta[table].immutable.includes(field.name))input.readOnly=true;}
    input.setAttribute('aria-label',fieldLabel);label.htmlFor=id;
    const locked=Boolean(row)&&setupMeta[table].immutable.includes(field.name);
    if(input.required&&!locked)label.append(' (required)');

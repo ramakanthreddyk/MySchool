@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {serializableTransaction as transaction} from '../../database/transaction.mjs';
 import {canonical} from '../auth/crypto.mjs';
 import {AuthError} from '../auth/store.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -32,13 +33,6 @@ async function principal(c,id,jobId=null){
  const scopes=(await c.query('SELECT id FROM app.scope_bindings WHERE tenant_id=$1 AND id=ANY($2::uuid[])',[p.tenant_id,grants.scopes])).rows;
  if(scopes.length!==new Set(grants.scopes).size)throw fail();
  return{...p,grants};
-}
-async function transaction(pool,work){
- const c=await pool.connect();try{
-  await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-  await c.query("SET LOCAL statement_timeout='5s'");await c.query("SET LOCAL lock_timeout='2s'");
-  try{const result=await work(c);await c.query('COMMIT');return result;}catch(error){await c.query('ROLLBACK');throw error;}
- }finally{c.release();}
 }
 function permitted(p,owner){return p.grants.permissions.includes(owner.permission)&&p.grants.capabilities.includes(owner.capability);}
 async function actorCurrent(c,job){

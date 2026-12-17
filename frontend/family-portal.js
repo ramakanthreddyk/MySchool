@@ -1,17 +1,47 @@
 import {familyRoute,familyHomePath,familyAttendancePath,familyResultsPath} from './family-routing.js';
-import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination,actionButton} from './ui.js';
+import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination,actionButton,printReport} from './ui.js';
 
 /** Show only the children and published records shared with this authenticated family. */
 export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),initialAttendanceStudentId=null,initialResultsStudentId=null,isCurrent,onSessionEnded}){
  let alive=true,revision=0,controller;
  let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
+ const requests=new WeakMap();
+ /** A panel may close and reopen while the previous page or receipt is still loading. */
+ function beginPanelRead(box,n){
+  const token=Symbol();
+  requests.set(box,token);
+  return ()=>current(n)&&requests.get(box)===token&&root.contains(box);
+ }
+ /** Access loss applies to the whole portal even when a newer selection is loading. */
+ function accessLost(error,n){
+  if(!current(n))return true;
+  if(![401,403,404].includes(error.status))return false;
+  clearAccessViews();
+  status.textContent=error.status===401?'Your session ended. Sign in again.':'Your family access changed. Contact the school if you need help.';
+  if(error.status===401)onSessionEnded();
+  return true;
+ }
  const heading=pageHeader({title:'My children',level:3}),status=make('p',null,{role:'status','aria-live':'polite'}),list=make('div',null,{class:'ui-family-list'}),refresh=actionButton({label:'Refresh children',iconName:'Refresh'});
  const noticeBox=make('section',null,{'aria-label':'School notices',class:'ui-family-notices'});
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews(){++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews(){++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ /** Closing a different child's panel must leave the active history link intact. */
+ function bindHistory(button,path,toggle){
+  let returnPath=familyRoute(location.pathname)?familyHomePath(tenantId):location.pathname;
+  button.type='button';button.setAttribute('aria-expanded','false');
+  button.addEventListener('click',()=>{
+   if(button.getAttribute('aria-expanded')==='true'){
+    if(location.pathname===path)history.replaceState(null,'',returnPath);
+   }else if(location.pathname!==path){
+    if(!familyRoute(location.pathname))returnPath=location.pathname;
+    history.pushState(null,'',path);
+   }
+   toggle();
+  });
+ }
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
  async function load(){
   const route=familyRoute(location.pathname),selected=route?.tenantId===tenantId?route:null;
@@ -39,15 +69,17 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(permissions.has('portal.attendance')){
-    const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');let returnPath=familyRoute(location.pathname)?familyHomePath(tenantId):location.pathname;
+    const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
     attendanceBox.id='family-attendance-'+child.id;attendanceOpen.setAttribute('aria-controls',attendanceBox.id);
-    attendanceOpen.type='button';attendanceOpen.setAttribute('aria-expanded','false');attendanceOpen.addEventListener('click',()=>{if(attendanceOpen.getAttribute('aria-expanded')==='true'){history.replaceState(null,'',returnPath);}else{if(!familyRoute(location.pathname))returnPath=location.pathname;history.pushState(null,'',familyAttendancePath(tenantId,child.id));}attendanceHistory(child,attendanceOpen,attendanceBox,n);});childCard.body.append(attendanceBox);
+    bindHistory(attendanceOpen,familyAttendancePath(tenantId,child.id),()=>attendanceHistory(child,attendanceOpen,attendanceBox,n));
+    childCard.body.append(attendanceBox);
       if(pendingAttendance===child.id){pendingAttendance=null;queueMicrotask(()=>{if(current(n))attendanceHistory(child,attendanceOpen,attendanceBox,n);});}
      }
      if(permissions.has('portal.results')){
-    const resultsOpen=childCard.addAction({label:'View published results'}),resultsBox=make('div');let returnPath=familyRoute(location.pathname)?familyHomePath(tenantId):location.pathname;
+    const resultsOpen=childCard.addAction({label:'View published results'}),resultsBox=make('div');
     resultsBox.id='family-results-'+child.id;resultsOpen.setAttribute('aria-controls',resultsBox.id);
-    resultsOpen.type='button';resultsOpen.setAttribute('aria-expanded','false');resultsOpen.addEventListener('click',()=>{if(resultsOpen.getAttribute('aria-expanded')==='true'){history.replaceState(null,'',returnPath);}else{if(!familyRoute(location.pathname))returnPath=location.pathname;history.pushState(null,'',familyResultsPath(tenantId,child.id));}resultsHistory(child,resultsOpen,resultsBox,n);});childCard.body.append(resultsBox);
+    bindHistory(resultsOpen,familyResultsPath(tenantId,child.id),()=>resultsHistory(child,resultsOpen,resultsBox,n));
+    childCard.body.append(resultsBox);
       if(pendingResults===child.id){pendingResults=null;queueMicrotask(()=>{if(current(n))resultsHistory(child,resultsOpen,resultsBox,n);});}
       const reportOpen=childCard.addAction({label:'View child report'}),reportBox=make('section',null,{'aria-label':'Child report'});
       reportOpen.type='button';reportOpen.setAttribute('aria-expanded','false');
@@ -67,9 +99,9 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    loadNotices(n);
   }catch(error){
-   if(!current(n))return;list.replaceChildren();noticeBox.replaceChildren();
-   if(error.status===401){status.textContent='Your session ended. Sign in again.';onSessionEnded();}
-   else status.textContent=[403,404].includes(error.status)?'Your family access changed. Contact the school if you need help.':'Your children could not be loaded. Please try again.';
+   if(accessLost(error,n))return;
+   clearAccessViews();
+   status.textContent='Your children could not be loaded. Please try again.';
   }finally{if(current(n)){refresh.disabled=false;root.removeAttribute('aria-busy');}}
  }
  /** Build a printable report from the current linked-child projection and published results only. */
@@ -82,18 +114,16 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    const rows=[];let cursor=null;
    do{const page=await client.portalResults(tenantId,child.id,{limit:100,...(cursor?{cursor}:{})},{signal:controller.signal});if(!current(n))return;rows.push(...page.items);cursor=page.next_cursor;}while(cursor&&rows.length<1000);
    const linked=overview.child;
-   box.dataset.printScope='family-report';
    box.append(pageHeader({title:'Report for '+linked.display_name,description:[linked.school_name,linked.class_name,linked.section_name&&'Section '+linked.section_name].filter(Boolean).join(' · '),level:5}));
    box.append(rows.length?table('Published results for '+linked.display_name,['Date','Subject','Assessment','Mark','Grade'],rows.map(row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':row.mark==null?'—':row.mark+' / '+row.max_mark,row.grade_label??'—'])):emptyState({title:'No published results',description:'A report will show results after the school publishes them.',level:5}));
    if(cursor)box.append(make('p','This report shows the first 1,000 published results. Contact the school for older results.',{class:'note'}));
    const print=make('button','Print or save as PDF',{type:'button'});
-   print.addEventListener('click',()=>{document.body.classList.add('printing-report');const done=()=>{document.body.classList.remove('printing-report');window.removeEventListener('afterprint',done);};window.addEventListener('afterprint',done);window.print();});
+   print.addEventListener('click',()=>printReport(box));
    box.append(print);
   }catch(error){
-   if(!current(n))return;box.replaceChildren();button.setAttribute('aria-expanded','false');
-   if(error.status===401){clearAccessViews();onSessionEnded();}
-   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
-   else box.append(make('p','The child report could not be loaded. Close and reopen it to try again.'));
+   if(accessLost(error,n))return;
+   button.setAttribute('aria-expanded','false');
+   box.replaceChildren(make('p','The child report could not be loaded. Select View child report to try again.'));
   }finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
  /** Read notices for this child through the same relationship-scoped portal endpoint. */
@@ -107,11 +137,9 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    if(!result.items.length)box.append(make('p','No school notices to show.',{class:'note'}));
    for(const notice of result.items){const card=recordCard({title:notice.title||'School notice'});card.body.append(make('p',notice.body||''));box.append(card.element);}
   }catch(error){
-   if(!current(n))return;
-   box.replaceChildren();button.setAttribute('aria-expanded','false');
-   if(error.status===401){clearAccessViews();onSessionEnded();}
-   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
-   else box.append(make('p','School notices could not be loaded. Close and reopen this view to try again.'));
+   if(accessLost(error,n))return;
+   button.setAttribute('aria-expanded','false');
+   box.replaceChildren(make('p','School notices could not be loaded. Select View school notices to try again.'));
   }finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
  // Generated by GitHub Copilot - Oct-23-2026
@@ -129,9 +157,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
     noticeBox.append(card.element);
    }
   }catch(error){
-   if(!current(n)||error.name==='AbortError')return;
-   if(error.status===401){clearAccessViews();onSessionEnded();return;}
-   if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';return;}
+   if(accessLost(error,n)||error.name==='AbortError')return;
    noticeBox.replaceChildren(make('p','School notices could not be loaded. Please try again.'));
   }
  }
@@ -156,33 +182,37 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
     view.addEventListener('click',()=>feeReceipt(payment,view,receiptBox,n));
     return[payment.receipt_number,payment.received_on,payment.currency+' '+payment.amount,words(payment.status),view];
    })),receiptBox);
-  }catch(error){feeFailure(error,box,n);}
+  }catch(error){
+   if(accessLost(error,n))return;
+   button.setAttribute('aria-expanded','false');
+   box.replaceChildren(make('p','Financial details could not be loaded. Select View fees and payments to try again.'));
+  }
   finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
  /** Load the existing receipt endpoint so current relationship revocation also covers receipts. */
  async function feeReceipt(payment,button,box,n){
-  button.disabled=true;box.replaceChildren();
+  const selected=beginPanelRead(box,n);
+  button.disabled=true;box.setAttribute('aria-busy','true');
+  box.replaceChildren(make('p','Loading receipt…',{role:'status'}));
   try{
    const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:controller.signal});
-   if(!current(n))return;
-   box.append(pageHeader({title:'Receipt '+record.receipt_number,level:5}),make('p',(record.school_name||'School')+' · '+record.student_name+' · '+record.received_on+' · '+words(record.method)),
+   if(!selected())return;
+   box.replaceChildren(pageHeader({title:'Receipt '+record.receipt_number,level:5}),make('p',(record.school_name||'School')+' · '+record.student_name+' · '+record.received_on+' · '+words(record.method)),
     table('Receipt lines',['Fee','Period','Amount'],record.allocations.map(line=>[line.description,line.period_label,record.currency+' '+line.amount])),make('p','Total received: '+record.currency+' '+record.amount));
-  }catch(error){feeFailure(error,box,n);}
-  finally{if(current(n))button.disabled=false;}
- }
- /** Remove all private family views when an authorised financial read loses access. */
- function feeFailure(error,box,n){
-  if(!current(n))return;
-  box.replaceChildren();
-  if(error.status===401){clearAccessViews();onSessionEnded();}
-  else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
-  else box.append(make('p','Financial details could not be loaded. Close and reopen this view to try again.'));
+  }catch(error){
+   if(accessLost(error,n)||!selected())return;
+   box.replaceChildren(make('p','The receipt could not be loaded. Select View receipt to try again.'));
+  }finally{
+   if(current(n))button.disabled=false;
+   if(selected())box.removeAttribute('aria-busy');
+  }
  }
  /** Page an authorized history and clear private views if its access expires. */
  async function openHistory(child,button,box,n,{fetchPage,title,tableName,columns,formatRow,emptyTitle,emptyDescription,label}){
   /** Ignore responses after the user closes this history. */
   const expanded=()=>button.getAttribute('aria-expanded')==='true';
-  if(expanded()){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
+  if(expanded()){requests.delete(box);button.setAttribute('aria-expanded','false');box.removeAttribute('aria-busy');box.replaceChildren();return;}
+  const selected=beginPanelRead(box,n);
   button.setAttribute('aria-expanded','true');
   button.disabled=true;
   box.replaceChildren();
@@ -190,19 +220,17 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
   let cursor=null;
   /** Recheck the current view before applying an error from an older request. */
   function failed(error){
-   if(!current(n)||!expanded())return;
+   if(accessLost(error,n)||!selected())return;
    box.replaceChildren();
    button.setAttribute('aria-expanded','false');
-   if(error.status===401){status.textContent='Your session ended. Sign in again.';onSessionEnded();}
-   else if([403,404].includes(error.status)){clearAccessViews();status.textContent='Your family access changed. Contact the school if you need help.';}
-   else box.append(make('p',label+' could not be loaded. Close and reopen this view to try again.'));
+   box.append(make('p',label+' could not be loaded. Select the history again to retry.'));
   }
   /** Request each page through the signed client so access is checked for every read. */
   async function page(){
    box.setAttribute('aria-busy','true');
    try{
     const result=await fetchPage(tenantId,child.id,{limit:pageSize,...(cursor?{cursor}:{})},{signal:controller.signal});
-    if(!current(n)||!expanded())return;
+    if(!selected())return;
     rows.push(...result.items);
     cursor=result.next_cursor;
     const name=child.display_name||'your child';
@@ -216,9 +244,9 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
      },label});
      box.append(more);
     }
-   }finally{if(current(n))box.removeAttribute('aria-busy');}
+   }finally{if(selected())box.removeAttribute('aria-busy');}
   }
-  try{await page();}catch(error){failed(error);}finally{if(current(n))button.disabled=false;}
+  try{await page();}catch(error){failed(error);}finally{if(selected())button.disabled=false;}
  }
  /** Use the daily attendance projection and its domain-specific table. */
  function attendanceHistory(child,button,box,n){

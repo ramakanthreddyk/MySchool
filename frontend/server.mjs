@@ -33,7 +33,10 @@ files['/ui-feedback.js']='ui-feedback.js';
 files['/components.css']='components.css';
 for(const name of ['identity','employee','guardian','evidence','school','session'])files['/api/'+name+'-client.js']='api/'+name+'-client.js';
 const server=http.createServer(async(req,res)=>{
- const route=new URL(req.url,'http://localhost').pathname;res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');
+ res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');
+ let route;
+ try{route=new URL(req.url,'http://localhost').pathname;}
+ catch{res.writeHead(400);res.end();return;}
  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' "+parsed.origin+"; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'");
  if(req.method!=='GET'){res.writeHead(405);res.end();return;}
  if(route==='/config.json'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({backendUrl:backendUrl.replace(/\/$/,''),familyPortalEnabled:true}));return;}

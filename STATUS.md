@@ -49,6 +49,18 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+**Family portal and printing review (2026-12-17).** Receipt and history panels ignore superseded responses while access loss clears private family views. Closing a different history panel preserves the current child’s link. Print actions now select a single report, receipt, statement, schedule, queue or packet. Searchable tables print all loaded rows matching the current search across local pages. JavaScript syntax and diff checks passed. Browser, print and automated tests were not requested or run.
+
+**School operations review (2026-12-17).** Access denials invalidate pending views and clear cached references and recovered receipts. Payment recovery checks the active view before applying its result. Explicit retry requests keep the original write key and body. Select visible now adds only students on the current filtered table page. Both Clear selected controls preserve table position. Changed selections and report dates invalidate previous class packets and prevent stale combined exports. JavaScript syntax and diff checks passed. No tests were requested or run.
+
+**Teacher dashboard and assessment paging (2026-12-17).** Teacher assignment counts, today's timetable totals and assessment choices now use the schedule screen's shared ID paging logic. Personal class and lesson counts exclude schools with school-wide assignment scope. The teacher preview orders lessons by start time. School-wide previews request just the first five chronological slots. Superseded dashboard requests cannot end a newer session. No tests were requested or run.
+
+**Cross-codebase review (2026-12-17).** Authentication, tenant work, jobs and evidence now share pooled transaction cleanup. Failed setup triggers rollback, and a failed rollback discards the connection while preserving the original error. Worker startup checks the connected role and one-shot runs page through all principals. Backend diagnostics omit raw connection messages. The frontend server handles malformed URLs and the local runner rechecks shutdown after readiness probes. School date inputs use stable calendar formatting and report ranges use school-local dates. Dashboard draft and reviewed counts use filtered assessment totals, with up to three examples per status. Student and attendance counts no longer assume an exact page boundary means more rows. Node syntax checks passed for 219 JavaScript sources across backend, database, frontend, scripts and shared. The static import scan found no missing relative paths. No automated or browser tests were requested or run. No database changes.
+
+**Timetable settings review (2026-12-17).** Weekly requirement saves now send only changed rows with their versions. Validation reveals and focuses invalid inputs across search and pagination, including cleared saved counts. Availability editing reports invalid and duplicate windows and prevents saving while entered times are still pending. Reviewed against the existing configuration handler. Tests were not requested or run.
+
+**Timetable display review (2026-12-17).** Daily class views now include lessons outside configured hours, show partial periods at their actual times and flag overlapping lessons. Weekly teacher views split periods at saved availability boundaries. Both views share the same time interval calculation. Scheduling and saved data are unchanged. Reviewed the diff only. Tests were not requested or run.
+
 **Additional role and case coverage (2026-12-17).** Teachers now open their own weekly timetable by default and can choose a day to see lessons in start-time order across their assigned classes. The restricted Teacher fixture showed two assigned classes, excluded another teacher’s lesson and configuration controls, and lost timetable and assessment access after membership ended. The school administrator’s scoped timetable read saw all three fixture lessons. A Parent reopened a receipt after reload at 360 px, and refreshing after relationship revocation cleared the child and receipt. The focused Timetable Admin, ten-student attendance, Registrar enrolment, and School Operations journeys passed. School Operations exercised separate Attendance Admin, finance, Cashier and Reconciler sessions. All runs used isolated fixture data. Teacher and Parent screenshots are in [test-results/ux](test-results/ux).
 
 **Populated Classes and Staff UX (2026-12-17).** View sections opens the selected class through the existing server filter and preserves that scope through section details, reload and paging. Section rows show the academic year. Class summaries group repeated section names across years and show a short list. Staff rows expand a revocation form only when requested; cancelling clears the unsaved reason and returns focus to the row action. The server-table toolbar responds to its container width, which fixes overflow at 768 px with the sidebar expanded. The sidebar groups also stay in one scrollable column in short windows. The connected setup journey and focused Staff role journeys passed with isolated data. Screenshots at 1440, 1280, 768, 390 and 360 px are in [test-results/ux](test-results/ux). The configured Organisation Admin login pair remains absent.
@@ -662,6 +674,18 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 </details>
 
 ## Next
+
+- When browser verification is requested, switch quickly between receipts, reopen a history during paging, and revoke family access with requests pending. Check print previews with two child reports open, a receipt beside a statement, and filtered multi-page queues.
+
+- When browser tests are requested, check payment recovery during access changes, retry after a temporary conflict, filtered roster selection across pages, and selection or date changes during bulk report generation.
+
+- When tests are requested, check the teacher dashboard and assessment choices with 200 and 201 assignments, a mixed teacher and school administrator account, and a school switch during loading.
+
+- When tests are requested, verify transaction setup and rollback failures, worker paging beyond 100 principals, shutdown during readiness, school dates around midnight and dashboard totals with more than 200 assessments.
+
+- When browser checks are requested, verify weekly requirement errors across filtered pages, independent edits by two administrators, and adding, removing and saving teacher availability windows.
+
+- When browser checks are requested, compare daily and weekly views for lessons that cross period boundaries or fall on a day with no configured periods. Check a teacher whose availability starts or ends within a period.
 
 - **UX acceptance.** Repeat the configured-account visual pass when the Organisation Admin login is available and Teacher and Parent can reach their workspaces. Populated Class and Staff lists passed in isolation. The Teacher multi-class timetable passed in isolation. The remaining populated timetable review is the administrator’s generation and editing workflow across several classes and teachers. Keep real school records intact.
 

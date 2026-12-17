@@ -1,5 +1,5 @@
 import {notify} from './ui-feedback.js';
-import {dom,formField,pageHeader,dataTable,actionButton} from './ui.js';
+import {calendarToday,dom,formField,pageHeader,dataTable,actionButton} from './ui.js';
 
 /** Render the existing school's bulk year transition inside Academic years. */
 export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearId=null,batchId=null,onBack}){
@@ -142,7 +142,7 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   try{
    if(batchId){await showResult(batchId);return;}
    years=await all('academic_years');if(disposed)return;
-   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+   const today=calendarToday();
    const activeYears=years.filter(year=>year.status==='active'&&year.starts_on&&year.ends_on>=year.starts_on);
    const currentYear=activeYears.find(year=>year.starts_on<=today&&year.ends_on>=today);
    source.append(dom('option','Choose source year',{value:''}));

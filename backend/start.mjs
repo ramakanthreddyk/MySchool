@@ -41,8 +41,8 @@ try{
  const settings=authConfig(process.env,c.webOrigin);
  startupStage='connecting runtime database';
  pool=new pg.Pool({...postgresConnectionOptions(c.databaseUrl),connectionTimeoutMillis:30000,max:10,idleTimeoutMillis:30000});
- pool.on('error',(err)=>{console.error('Database pool error:',err.code,err.message);});
- pool.on('connect',(client)=>{client.on('error',(err)=>{console.error('Database client error:',err.code,err.message);});});
+ pool.on('error',err=>console.error(startupDiagnostic('Database pool error',err)));
+ pool.on('connect',client=>client.on('error',err=>console.error(startupDiagnostic('Database client error',err))));
  // Resolve the authenticated role from PostgreSQL, not the URL username: URL
  // query parameters and connection defaults can select a different user.
  startupStage='reading runtime role';
@@ -98,7 +98,7 @@ try{
   const ready=()=>{server.off('error',failed);resolve();};
   server.once('error',failed);server.once('listening',ready);server.listen(c.port,c.host);
  });
- server.on('error',(err)=>{console.error('Backend listener error:',err.code,err.message);});
+ server.on('error',err=>console.error(startupDiagnostic('Backend listener error',err)));
  console.log('Backend foundation listening on configured host/port.');
  const stop=()=>server.close(()=>{pool.end();evidencePool?.end();});process.once('SIGINT',stop);process.once('SIGTERM',stop);
 }catch(error){
