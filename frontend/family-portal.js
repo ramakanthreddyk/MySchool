@@ -150,7 +150,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    if(!statement.currency_totals.length)box.append(make('p','No charges on the current balance.'));
    if(statement.charges_truncated)box.append(make('p','Showing up to 500 charges, with outstanding charges prioritised. Balances include all charges.',{class:'note'}));
    box.append(table('Fees for '+(child.display_name||'your child'),['Fee','Period','Due','Assigned','Paid','Outstanding'],statement.charges.map(row=>[row.description,row.period_label,row.due_on,row.currency+' '+row.amount,row.currency+' '+row.paid,row.currency+' '+row.outstanding])));
-   const receiptBox=make('section',null,{'aria-label':'Family payment receipt'});
+   const receiptBox=make('section',null,{'aria-label':'Family payment receipt',class:'family-fee-receipt'});
    box.append(table('Payments for '+(child.display_name||'your child'),['Receipt','Date','Amount','Status','View'],(statement.payments||[]).map(payment=>{
     const view=make('button','View receipt',{type:'button','aria-label':'View receipt '+payment.receipt_number});
     view.addEventListener('click',()=>feeReceipt(payment,view,receiptBox,n));

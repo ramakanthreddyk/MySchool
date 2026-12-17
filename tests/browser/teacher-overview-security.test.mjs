@@ -47,7 +47,7 @@ async function schoolRequest(f,cookie,path,{body,version}={}){
  return{status:response.status,data:await response.json()};
 }
 
-test('Teacher Overview sends only supported requests and assessment access ends with the membership',async()=>{
+test('Teacher uses a multi-class timetable and loses assessment access when the membership ends',async()=>{
  assert.equal(devAccessRelaxed(),false,'acceptance fixture must not bypass authorisation');
  const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let web,browser,context;
  try{
@@ -81,6 +81,20 @@ test('Teacher Overview sends only supported requests and assessment access ends 
   }
   assert.equal((await schoolRequest(f,teacherCookie,'assessments',{body:{section_id:seed.section,subject_id:seed.maths,subject_name:'Mathematics',title:'Denied create',assessed_on:seed.today,max_mark:'100'}})).status,404);
   assert.equal((await schoolRequest(f,teacherCookie,'assessments',{body:{section_id:seed.otherSection,subject_id:seed.english,subject_name:'English',title:'Denied other class',assessed_on:seed.today,max_mark:'100'}})).status,404);
+  await f.admin(async db=>{
+   const second=(await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) SELECT tenant_id,academic_year_id,grade_id,programme_id,campus_id,'West',20,'active' FROM app.sections WHERE tenant_id=$1 AND id=$2 RETURNING id",[tenantA,seed.section])).rows[0].id;
+   const profile=(await db.query("INSERT INTO app.staff_profiles(tenant_id,legal_name,staff_reference,status) VALUES($1,'Other Teacher','OTHER-TEACHER','active') RETURNING id",[tenantA])).rows[0].id;
+   const anotherBinding=(await db.query("INSERT INTO app.staff_user_bindings(tenant_id,staff_id,membership_id,verified_at,status) VALUES($1,$2,$3,clock_timestamp(),'active') RETURNING id",[tenantA,profile,f.member])).rows[0].id;
+   const assignments=[];
+   for(const [binding,section,subject] of [[seed.binding,second,seed.english],[anotherBinding,seed.otherSection,seed.maths]]){
+    const result=await db.query('INSERT INTO app.teacher_assignments(tenant_id,school_id,staff_binding_id,academic_year_id,section_id,subject_id,starts_on,assigned_by_membership_id) VALUES($1,$2,$3,$4,$5,$6,current_date-20,$7) RETURNING id',[tenantA,seed.school,binding,seed.year,section,subject,f.member]);
+    assignments.push(result.rows[0].id);
+   }
+   for(const [assignment,start] of [[seed.assignment,480],[assignments[0],525],[assignments[1],570]])await db.query('INSERT INTO app.teacher_timetable_slots(tenant_id,assignment_id,weekday,start_minute,end_minute,created_by_membership_id) VALUES($1,$2,1,$3,$4,$5)',[tenantA,assignment,start,start+45,f.member]);
+  });
+  const schoolWeek=await schoolRequest(f,adminCookie,`timetable-slots?schoolId=${seed.school}&weekday=1`);
+  assert.equal(schoolWeek.status,200);
+  assert.equal(schoolWeek.data.data.length,3);
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   context=await browser.newContext({viewport:{width:1280,height:900}});
@@ -94,9 +108,32 @@ test('Teacher Overview sends only supported requests and assessment access ends 
   await overview.locator('[aria-busy="true"]').waitFor({state:'hidden',timeout:10000}).catch(()=>{});
   assert.equal(requested.some(path=>path.endsWith('/teacher-candidates')),false,'Teacher Overview must not request administrator candidates');
   assert.deepEqual(failed,[]);
+  await page.goto(origin+`/tenants/${tenantA}/workspace/staff/${seed.school}?panel=schedule`);
+  const schedule=page.getByRole('region',{name:'Weekly timetable'});
+  const week=schedule.getByRole('table',{name:'Teacher timetable matrix'});
+  await week.getByText('English — Grade / Section West',{exact:true}).waitFor();
+  assert.doesNotMatch(await week.innerText(),/Mathematics|Other/);
+  await page.setViewportSize({width:360,height:850});
+  await schedule.getByLabel('Day',{exact:true}).selectOption('1');
+  const daily=schedule.getByRole('table',{name:'Daily timetable · Scope Teacher · Monday'});
+  await daily.getByText('Grade / Section West',{exact:true}).waitFor();
+  assert.equal(await daily.locator('tbody tr').count(),2);
+  assert.match(await daily.innerText(),/08:00–08:45[\s\S]*08:45–09:30/);
+  assert.doesNotMatch(await daily.innerText(),/Mathematics|Other/);
+  assert.equal(await schedule.getByText('Configure timetable',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await schedule.getByLabel('Day',{exact:true}).selectOption('7');
+  await schedule.getByText('No assigned lessons for this day',{exact:true}).waitFor();
+  assert.equal(requested.some(path=>path.endsWith('/teacher-candidates')),false);
+  assert.deepEqual(failed,[]);
   const before=await schoolRequest(f,adminCookie,`teaching-assignments?schoolId=${seed.school}`);
   assert.equal(before.status,200);assert.equal(before.data.items.find(item=>item.id===seed.assignment).status,'active');
+  await schedule.getByLabel('Day',{exact:true}).selectOption('1');
+  await daily.getByText('Grade / Section West',{exact:true}).waitFor();
   await f.admin(db=>db.query("UPDATE app.tenant_memberships SET status='ended' WHERE tenant_id=$1 AND id=$2",[tenantA,seed.membership]));
+  await page.reload();
+  await page.getByText('No current access to this organisation.',{exact:true}).waitFor();
+  assert.equal(await schedule.count(),0);
   const after=await schoolRequest(f,adminCookie,`teaching-assignments?schoolId=${seed.school}`);
   assert.equal(after.status,200,JSON.stringify(after.data));
   const stale=after.data.items.find(item=>item.id===seed.assignment);

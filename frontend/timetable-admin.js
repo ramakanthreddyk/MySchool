@@ -1,6 +1,24 @@
 import {dom as make,formField as field,searchableTable as table,dataTable,pageHeader,emptyState,schoolClassLabel,tidyClassLabel} from './ui.js';
 
 const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const PLAN_REASONS={
+ TEACHER_UNAVAILABLE:'The teacher’s availability does not cover these periods.',
+ TEACHER_BUSY:'The teacher already has lessons during the available periods.',
+ SECTION_BUSY:'The class already has lessons during the available periods.',
+ NO_PERIOD_GRID:'No teaching period fits the length of this lesson.',
+ SECTION_NOT_CONFIGURED:'Set the working days and periods for this class.',
+ SEARCH_LIMIT:'The preview stopped before finding a time for this lesson.'
+};
+const PLAN_ERRORS={
+ INVALID_WEEKDAYS:'Choose at least one working day.',
+ INVALID_DAY_START:'Enter a start time.',
+ INVALID_PERIOD_MINUTES:'Set the period length to 5–240 minutes.',
+ INVALID_PERIOD_COUNT:'Set 1–20 periods per day.',
+ INVALID_BREAK:'Use break numbers within the day’s periods.',
+ DAY_PAST_MIDNIGHT:'Adjust the start time or periods so the day ends by midnight.',
+ SECTION_CONFLICT:'The saved timetable has overlapping lessons for a class.',
+ TEACHER_CONFLICT:'The saved timetable has overlapping lessons for a teacher.'
+};
 
 /** Format a minute of the school day for timetable cells and controls. */
 function clock(minute){return String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');}
@@ -18,7 +36,7 @@ function periods(section){
 function select(label,options){const control=make('select',null,{'aria-label':label});for(const option of options)control.append(make('option',option.label,{value:option.value}));return control;}
 
 /** Render the existing slots and a proposed plan against saved class grids and teacher availability. */
-export async function renderTimetableAdmin({root,client,tenantId,school,assignments,slots,sectionLabels,admin,read,write,onReload,isCurrent}){
+export async function renderTimetableAdmin({root,client,tenantId,school,assignments,slots,sectionLabels,admin,ownSchedule=false,read,write,onReload,isCurrent}){
  const activeAssignments=assignments.filter(item=>item.status==='active');
  const activeIds=new Set(activeAssignments.map(item=>item.id));
  const activeSlots=slots.filter(item=>item.status==='active'&&item.assignment_status==='active'&&activeIds.has(item.assignment_id));
@@ -29,6 +47,7 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  const sections=(config?.sections||[...new Map([...sectionLabels].map(([section_id,label])=>[section_id,{section_id,label,settings:null}]).concat(activeAssignments.map(item=>[item.section_id,{section_id:item.section_id,label:sectionLabels.get(item.section_id)||schoolClassLabel(item.grade_name,item.section_name),settings:null}]))).values()]).map(item=>({...item,label:tidyClassLabel(item.label)}));
  const bySection=new Map(sections.map(item=>[item.section_id,item]));
  const mode=select('Timetable view',[{value:'class',label:'Class view'},{value:'teacher',label:'Teacher view'}]);
+ if(ownSchedule&&teachers.length)mode.value='teacher';
  const target=select('Class or Teacher',[]),dayTarget=select('Day',[{value:'all',label:'All days'},...DAYS.map((label,index)=>({value:String(index+1),label}))]),matrix=make('div',null,{'aria-live':'polite'}),proposal=make('section',null,{'aria-label':'Generated timetable preview'});
  const matrixToolbar=make('div',null,{class:'timetable-toolbar'});
  const targetField=field('Class',target),dayField=field('Day',dayTarget);
@@ -41,8 +60,6 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
   target.replaceChildren(...items.map(item=>make('option',item.label,{value:item.value})));
   if(items.some(item=>item.value===old))target.value=old;
   targetField.firstChild.nodeValue=mode.value==='class'?'Class':'Teacher';
-  dayField.hidden=mode.value!=='class';
-  dayTarget.disabled=dayField.hidden;
  }
 
  /** Label a lesson from authorised assignment and section records. */
@@ -52,39 +69,32 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
   return subject+' — '+(isClass?assignment?.legal_name||slot.legal_name||'Teacher':bySection.get(slot.section_id)?.label||sectionLabels.get(slot.section_id)||'Class');
  }
 
- /** Resolve a selected time range to occupied, break, unavailable, free or outside hours. */
- function cell(day,start,end,isClass,identity){
-  const owned=activeSlots.filter(slot=>slot.weekday===day&&slot.start_minute<end&&slot.end_minute>start&&(isClass?slot.section_id===identity:slot.staff_binding_id===identity));
-  const proposed=(preview?.placed||[]).filter(slot=>slot.weekday===day&&slot.start_minute<end&&slot.end_minute>start&&(isClass?slot.section_id===identity:slot.staff_binding_id===identity));
-  const hits=[...owned.map(slot=>({slot,prefix:''})),...proposed.map(slot=>({slot,prefix:'Proposed: '}))];
-  if(hits.length>1)return 'Conflict: '+hits.map(hit=>hit.prefix+lessonText(hit.slot,isClass)).join(' / ');
-  if(hits.length===1)return hits[0].prefix+lessonText(hits[0].slot,isClass);
-  const grids=isClass?[bySection.get(identity)].filter(Boolean):sections.filter(section=>activeAssignments.some(a=>a.staff_binding_id===identity&&a.section_id===section.section_id));
-  const periodRows=grids.flatMap(periods).filter(p=>p.weekday===day&&p.start_minute<end&&p.end_minute>start);
-  if(!periodRows.length)return config?'Outside working hours':'Free';
-  if(periodRows.every(p=>p.break))return'Break';
-  if(!isClass){
-   const windows=(config?.availability||[]).filter(w=>w.staff_binding_id===identity);
-   if(windows.length&&!windows.some(w=>w.weekday===day&&w.start_minute<=start&&w.end_minute>=end))return'Unavailable';
-  }
-  return'Free';
+ /** Share exact overlap boundaries between the weekly and daily views. */
+ function overlapping(rows,day,start,end){return rows.filter(row=>row.weekday===day&&row.start_minute<end&&row.end_minute>start);}
+
+ /** List exact lesson times when the selected classes do not share a period grid. */
+ function drawDailyLessons(identity,day,lessons,isClass){
+  const name=isClass?bySection.get(identity)?.label:teachers.find(teacher=>teacher.value===identity)?.label;
+  const daily=lessons.filter(slot=>slot.weekday===day).sort((a,b)=>a.start_minute-b.start_minute||a.end_minute-b.end_minute);
+  const rows=daily.map(slot=>{
+   const assignment=byAssignment.get(slot.assignment_id);
+   const context=isClass?assignment?.legal_name||slot.legal_name||'Teacher':bySection.get(slot.section_id)?.label||'Class';
+   return[clock(slot.start_minute)+'–'+clock(slot.end_minute),assignment?.subject_name||slot.subject_name||'Subject',context,slot.proposed?'Proposed':'Assigned'];
+  });
+  matrix.replaceChildren(rows.length?dataTable('Daily timetable · '+name+' · '+DAYS[day-1],['Time','Subject',isClass?'Teacher':'Class','Status'],rows,{rowHeader:true}):emptyState({title:'No assigned lessons for this day',description:'Choose another day to see the schedule.',level:5}));
  }
 
  /** Render every configured period for one class and day, including breaks and unassigned periods. */
- function drawDailyClass(identity,day){
+ function drawDailyClass(identity,day,lessons){
   const section=bySection.get(identity),periodRows=periods(section).filter(period=>period.weekday===day);
-  if(!section?.settings){
-   const lessons=activeSlots.filter(slot=>slot.section_id===identity&&slot.weekday===day)
-    .sort((a,b)=>a.start_minute-b.start_minute||a.end_minute-b.end_minute);
-   if(!lessons.length){matrix.replaceChildren(emptyState({title:'No assigned lessons for this day',description:'Choose another day or class to view scheduled lessons.',level:5}));return;}
-   matrix.replaceChildren(dataTable('Daily timetable · '+section.label+' · '+DAYS[day-1],['Time','Subject','Teacher'],
-    lessons.map(slot=>[clock(slot.start_minute)+'–'+clock(slot.end_minute),slot.subject_name,slot.legal_name]),{rowHeader:true}));
-   return;
-  }
-  const rows=periodRows.map((period,index)=>{
-   if(period.break)return[String(index+1),clock(period.start_minute)+'–'+clock(period.end_minute),'Break','—','Break'];
-   const slot=activeSlots.find(item=>item.section_id===identity&&item.weekday===day&&item.start_minute<period.end_minute&&item.end_minute>period.start_minute),assignment=slot&&byAssignment.get(slot.assignment_id);
-   return[String(index+1),clock(period.start_minute)+'–'+clock(period.end_minute),assignment?.subject_name||slot?.subject_name||'Unassigned',assignment?.legal_name||slot?.legal_name||'—',slot?'Assigned':'Unassigned'];
+  if(!section?.settings){drawDailyLessons(identity,day,lessons,true);return;}
+  const rows=periodRows.flatMap((period,index)=>{
+   const periodLabel='Period '+(index+1),time=clock(period.start_minute)+'–'+clock(period.end_minute),matches=overlapping(lessons,day,period.start_minute,period.end_minute);
+   if(!matches.length)return[[periodLabel,time,'—','—',period.break?'Break':'Unassigned']];
+   return matches.map(slot=>{
+    const assignment=byAssignment.get(slot.assignment_id);
+    return[periodLabel,time,assignment?.subject_name||slot.subject_name||'Subject',assignment?.legal_name||slot.legal_name||'Teacher',slot.proposed?'Proposed':'Assigned'];
+   });
   });
   matrix.replaceChildren(rows.length?dataTable('Daily timetable · '+section.label+' · '+DAYS[day-1],['Period','Time','Subject','Teacher','Status'],rows,{rowHeader:true}):emptyState({title:'No periods configured for this day',description:'Choose another day or add this day to the class timetable settings.',level:5}));
  }
@@ -92,13 +102,28 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  /** Draw exact period boundaries, including slots that overlap only part of a period. */
  function drawMatrix(){
   const isClass=mode.value==='class',identity=target.value;
-  if(isClass&&identity&&dayTarget.value!=='all'){drawDailyClass(identity,Number(dayTarget.value));return;}
+  const related=[...activeSlots,...(preview?.placed||[]).map(slot=>({...slot,proposed:true}))].filter(slot=>isClass?slot.section_id===identity:slot.staff_binding_id===identity);
+  if(identity&&dayTarget.value!=='all'){
+   if(isClass)drawDailyClass(identity,Number(dayTarget.value),related);
+   else drawDailyLessons(identity,Number(dayTarget.value),related,false);
+   return;
+  }
   const grids=isClass?[bySection.get(identity)].filter(Boolean):sections.filter(section=>activeAssignments.some(a=>a.staff_binding_id===identity&&a.section_id===section.section_id));
-  const related=[...activeSlots,...(preview?.placed||[])].filter(slot=>isClass?slot.section_id===identity:slot.staff_binding_id===identity);
-  const ranges=[...grids.flatMap(periods).map(p=>[p.start_minute,p.end_minute]),...related.map(slot=>[slot.start_minute,slot.end_minute])];
+  const schoolPeriods=grids.flatMap(periods),windows=(config?.availability||[]).filter(w=>w.staff_binding_id===identity);
+  const ranges=[...schoolPeriods,...related].map(row=>[row.start_minute,row.end_minute]);
   const edges=[...new Set(ranges.flat())].sort((a,b)=>a-b),times=edges.slice(0,-1).map((start,index)=>[start,edges[index+1]]);
   const days=[...new Set([...grids.flatMap(section=>section.settings?.weekdays||[]),...related.map(slot=>slot.weekday),1,2,3,4,5,6])].sort((a,b)=>a-b);
-  const rows=times.map(([start,end])=>[clock(start)+'–'+clock(end),...days.map(day=>cell(day,start,end,isClass,identity))]);
+  /** Resolve one time interval without rebuilding the selected class or teacher's periods. */
+  function cell(day,start,end){
+   const hits=overlapping(related,day,start,end);
+   if(hits.length)return (hits.length>1?'Conflict: ':'')+hits.map(slot=>(slot.proposed?'Proposed: ':'')+lessonText(slot,isClass)).join(' / ');
+   const periodRows=overlapping(schoolPeriods,day,start,end);
+   if(!periodRows.length)return config?'Outside working hours':'Free';
+   if(periodRows.every(p=>p.break))return 'Break';
+   if(!isClass&&windows.length&&!windows.some(w=>w.weekday===day&&w.start_minute<=start&&w.end_minute>=end))return 'Unavailable';
+   return 'Free';
+  }
+  const rows=times.map(([start,end])=>[clock(start)+'–'+clock(end),...days.map(day=>cell(day,start,end))]);
   const scroll=make('div',null,{class:'table-scroll timetable-matrix'});
   scroll.append(dataTable(isClass?'Class timetable matrix':'Teacher timetable matrix',['Time',...days.map(day=>DAYS[day-1])],rows,{mobileCards:false,rowHeader:true}));
   matrix.replaceChildren(rows.length?scroll:emptyState({title:'No timetable periods to show',description:admin?'Save working days and periods for a class.':'No assigned lessons are available.',level:5}));
@@ -128,8 +153,7 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
   });
   cancellation.append(cancelForm);
  }else cancellation.append(make('p','No scheduled lessons to cancel.'));
- root.append(cancellation);
- if(!config){root.append(make('p','Saved timetable settings are unavailable for this school.',{role:'status'}));return;}
+ if(!config){root.append(make('p','Saved timetable settings are unavailable for this school.',{role:'status'}),cancellation);return;}
 
  const settings=make('section',null,{'aria-label':'Saved timetable settings'}),sectionPicker=select('Section settings',sections.map(s=>({value:s.section_id,label:s.label}))),sectionForm=make('form',null,{'aria-label':'Save section timetable settings'});
  const configure=make('details',null,{class:'timetable-configure'}),configureBody=make('div',null,{class:'timetable-configure-body'});
@@ -199,28 +223,45 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
  availabilityForm.addEventListener('submit',event=>{
   event.preventDefault();
   write({resource:'timetable_configuration',action:'save',body:{school_id:school.id,sections:[],requirements:[],availability:windows.map(({staff_binding_id,weekday,start_minute,end_minute})=>({staff_binding_id,weekday,start_minute,end_minute})),availability_digest:config.availability_digest},done:'Teacher availability saved.',reload:onReload},onReload);
- });showWindows();settings.append(availabilityForm);configureBody.append(settings);root.append(configure);
+ });showWindows();settings.append(availabilityForm);configureBody.append(settings);
 
  const generate=make('button','Generate preview',{type:'button'});
+ const generation=make('section',null,{class:'timetable-generation','aria-label':'Plan timetable lessons'});
+ const generationHeader=pageHeader({title:'Plan lessons',description:'Uses saved class periods, subject requirements and teacher availability.',level:5});
+ generationHeader.append(generate);generation.append(generationHeader,proposal);
  /** Show unallocated reasons and an explicit Save action for a valid proposal. */
  function showProposal(){
   proposal.replaceChildren();drawMatrix();if(!preview)return;
-  const summary=make('p',`${preview.placed.length} proposed lesson${preview.placed.length===1?'':'s'}; ${preview.unallocated.length} unallocated. ${preview.status}.`,{role:'status'});
+  const missing=preview.unallocated.reduce((total,item)=>total+item.missing,0);
+  const placed=preview.placed.length;
+  const summary=make('p',placed+' proposed '+(placed===1?'lesson':'lessons')+' · '+missing+' '+(missing===1?'lesson':'lessons')+' still to schedule',{role:'status'});
   const proposedRows=preview.placed.map(slot=>[bySection.get(slot.section_id)?.label||sectionLabels.get(slot.section_id)||'Class',DAYS[slot.weekday-1],clock(slot.start_minute)+'–'+clock(slot.end_minute),lessonText(slot,true)]);
-  proposal.append(pageHeader({title:'Generated timetable preview',level:5}),summary,proposedRows.length?table('Proposed lessons',['Class','Day','Time','Subject and Teacher'],proposedRows):make('p','No new lessons can be allocated from the saved requirements.'));
-  if(preview.unallocated.length)proposal.append(table('Unallocated lessons',['Class','Subject','Teacher','Missing','Reason'],preview.unallocated.map(item=>[bySection.get(item.section_id)?.label||'Class',byAssignment.get(item.assignment_id)?.subject_name||'Subject',byAssignment.get(item.assignment_id)?.legal_name||'Teacher',String(item.missing),item.reason])));
-  if(preview.errors?.length)proposal.append(make('p','Configuration errors: '+preview.errors.map(item=>item.code).join(', '),{role:'alert'}));
+  proposal.append(pageHeader({title:'Generated timetable preview',level:5}),summary);
+  if(preview.status==='SEARCH_LIMIT')proposal.append(make('p','The preview stopped before checking every possible schedule. Review the lessons still to schedule and try again.',{class:'note'}));
+  const issues=[...(preview.errors||[]),...(preview.conflicts||[])];
+  for(const issue of issues){
+   const className=bySection.get(issue.section_id)?.label;
+   const message=PLAN_ERRORS[issue.code]||'Review the saved timetable settings before trying again.';
+   proposal.append(make('p',className?className+' — '+message:message,{role:'alert'}));
+  }
+  const previewTableOptions={simpleOnSinglePage:true,rowHeader:true};
+  if(proposedRows.length)proposal.append(table('Proposed lessons',['Class','Day','Time','Subject and teacher'],proposedRows,previewTableOptions));
+  if(missing)proposal.append(table('Lessons still to schedule',['Class','Subject','Teacher','Lessons left','Reason'],preview.unallocated.map(item=>[bySection.get(item.section_id)?.label||sectionLabels.get(item.section_id)||'Class',byAssignment.get(item.assignment_id)?.subject_name||'Subject',byAssignment.get(item.assignment_id)?.legal_name||'Teacher',String(item.missing),PLAN_REASONS[item.reason]||'Review the class timetable and teacher availability.']),previewTableOptions));
+  if(!missing&&!issues.length&&!placed)proposal.append(make('p','There are no new lessons to schedule from the saved requirements.'));
   if(preview.valid&&preview.placed.length){
-   const save=make('button','Save generated timetable',{type:'button'});
+   const save=make('button','Save generated timetable',{type:'button',class:'ui-action--primary'});
    save.addEventListener('click',()=>write({resource:'timetable_generation',action:'commit',body:{school_id:school.id,plan_digest:preview.digest},done:'Generated timetable saved.',reload:onReload},onReload));
    proposal.append(make('p','Review the proposed lessons before saving. Preview has not changed the timetable.'),save);
   }
  }
  generate.addEventListener('click',async()=>{
-  generate.disabled=true;preview=null;proposal.replaceChildren(make('p','Generating preview…',{role:'status'}));
+  generate.disabled=true;preview=null;drawMatrix();proposal.replaceChildren(make('p','Generating preview…',{role:'status'}));
   const result=await read(signal=>client.phase1Command(tenantId,'timetable_generation','preview',{school_id:school.id},{key:crypto.randomUUID(),signal}));
-  if(!isCurrent())return;preview=result?.record||null;generate.disabled=false;showProposal();
- });configureBody.append(pageHeader({title:'Generate a timetable',level:5}),make('p','Preview the timetable using saved periods, subject requirements and teacher availability.',{class:'note'}),generate,proposal);
+  if(!isCurrent())return;
+  preview=result?.record||null;generate.disabled=false;
+  if(preview)showProposal();
+  else proposal.replaceChildren(make('p','The timetable preview could not be generated. Try again.',{role:'status'}));
+ });
 
  const movable=activeSlots.filter(slot=>bySection.get(slot.section_id)?.settings),moveSection=make('section',null,{'aria-label':'Move a timetable lesson'});
  const lesson=select('Lesson to move',movable.map(slot=>({value:slot.id,label:DAYS[slot.weekday-1]+' '+clock(slot.start_minute)+'–'+clock(slot.end_minute)+' '+(bySection.get(slot.section_id)?.label||'Class')+' · '+lessonText(slot,true)}))),destination=select('New period',[]);
@@ -249,6 +290,7 @@ export async function renderTimetableAdmin({root,client,tenantId,school,assignme
   const [weekday,start_minute,end_minute]=destination.value.split(':').map(Number);
   write({resource:'timetable_slots',action:'move',id:selected.id,etag:'"'+selected.version+'"',body:{weekday,start_minute,end_minute},done:'Lesson moved; the original remains in history.',reload:onReload},onReload);
  });
- moveSection.append(pageHeader({title:'Move a lesson',level:5}),make('p','Choose a saved working period. The server checks Teacher and class conflicts, then cancels and replaces the lesson in one transaction.',{class:'note'}),movable.length?moveForm:make('p','Save a section grid and timetable lesson before moving it.'));
+ moveSection.append(pageHeader({title:'Move a lesson',level:5}),make('p','Choose a new teaching period for the entire lesson. You’ll be told if the teacher or class is already booked.',{class:'note'}),movable.length?moveForm:make('p','Save the class periods and add a lesson before moving it.'));
  configureBody.append(moveSection);
+ root.append(generation,configure,cancellation);
 }

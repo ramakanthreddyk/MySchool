@@ -196,6 +196,50 @@ test('Connected school journey from platform onboarding to school setup', {timeo
     assert.equal(persisted.section.grade_id,persisted.grade.id,'Section must reference created grade');
     assert.equal(persisted.section.academic_year_id,persisted.year.id,'Section must reference created academic year');
 
+    // A populated school needs class-specific paging, even when section names recur across years.
+    await f.admin(async db=>{
+     const anotherGrade=(await db.query("INSERT INTO app.grades(tenant_id,school_id,programme_id,code,name,status) VALUES ($1,$2,$3,'G7','Grade 7','active') RETURNING id",[tenantId,schoolId,persisted.programme.id])).rows[0].id;
+     const earlierYear=(await db.query("INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status) VALUES ($1,$2,'Earlier year',current_date-430,current_date-65,'closed') RETURNING id",[tenantId,schoolId])).rows[0].id;
+     const sectionParams=[tenantId,persisted.year.id,persisted.grade.id,persisted.programme.id,persisted.section.campus_id];
+     await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) SELECT $1,$2,$3,$4,$5,'Group '||lpad(n::text,2,'0'),40,'draft' FROM generate_series(1,12) n",sectionParams);
+     await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) VALUES ($1,$2,$3,$4,$5,'Class 6-A',40,'closed')",[tenantId,earlierYear,persisted.grade.id,persisted.programme.id,persisted.section.campus_id]);
+     await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) VALUES ($1,$2,$3,$4,$5,'West',40,'draft')",[tenantId,persisted.year.id,anotherGrade,persisted.programme.id,persisted.section.campus_id]);
+    });
+    await owner.goto(origin+setupPath('grades',tenantId,{schoolId}));
+    await owner.getByRole('button',{name:'View sections for Grade 6',exact:true}).click();
+    const sectionRows=owner.getByRole('table',{name:'Sections records'}).locator('tbody tr');
+    await sectionRows.first().waitFor();
+    assert.equal(await sectionRows.count(),14);
+    assert.equal(new URL(owner.url()).searchParams.get('grade_id'),persisted.grade.id);
+    assert.doesNotMatch(await owner.getByRole('table',{name:'Sections records'}).innerText(),/Grade 7|West/);
+    assert.equal(await sectionRows.filter({hasText:'Class 6-A'}).count(),2);
+    await sectionRows.filter({hasText:'Earlier year'}).getByRole('button',{name:/^View .*Class 6-A/}).click();
+    await owner.getByRole('button',{name:'Back to sections',exact:true}).click();
+    await sectionRows.first().waitFor();
+    assert.equal(new URL(owner.url()).searchParams.get('grade_id'),persisted.grade.id);
+    await owner.reload();
+    await owner.getByText('Sections for Grade 6',{exact:true}).waitFor();
+    assert.equal(await sectionRows.count(),14);
+    const listOptions=owner.getByRole('button',{name:'Sort and rows per page',exact:true});
+    if(await listOptions.isVisible())await listOptions.click();
+    await owner.getByLabel('Rows per page',{exact:true}).selectOption('10');
+    const sectionPages=owner.getByRole('navigation',{name:'Sections pages'});
+    await sectionPages.getByRole('button',{name:'Next',exact:true}).click();
+    await sectionPages.getByText('Page 2',{exact:true}).waitFor();
+    assert.equal(await sectionRows.count(),4);
+    await owner.setViewportSize({width:1280,height:620});
+    const rail=owner.getByRole('navigation',{name:'Workspace sections'});
+    assert.equal(await rail.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight>el.clientHeight),true);
+    await owner.setViewportSize({width:360,height:800});
+    assert.equal(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await owner.getByRole('button',{name:'Back to classes',exact:true}).click();
+    await owner.getByRole('button',{name:'View sections for Grade 7',exact:true}).click();
+    await owner.getByText('Sections for Grade 7',{exact:true}).waitFor();
+    assert.equal(await sectionRows.count(),1);
+    await owner.getByRole('button',{name:'Show all sections',exact:true}).click();
+    await owner.getByRole('button',{name:/^View .*Grade 7.*West/}).waitFor();
+    assert.equal(await sectionRows.count(),15);
+
     const unauthorizedContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     const unauthorized=await unauthorizedContext.newPage();
     unauthorized.on('pageerror',error=>errors.push(error.message));

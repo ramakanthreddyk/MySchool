@@ -284,7 +284,8 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
 
  /* ---------- attendance ---------- */
  async function renderSchedule(){
-  const referenceStamp=generation,r=await references();if(!current(referenceStamp)||r===undefined)return;
+  const canManageTeaching=can('assessments.create')&&can('attendance_sessions.generate');
+  const referenceStamp=generation,r=canManageTeaching||can('sections.list')?await references():null;if(!current(referenceStamp)||r===undefined)return;
   const from=make('input',null,{type:'date',required:true}),to=make('input',null,{type:'date',required:true});
   from.value=today();
   to.value=new Date(Date.now()+86400000*7).toISOString().slice(0,10);
@@ -294,7 +295,6 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   const timetable=make('section',null,{'aria-label':'Weekly timetable'});
   const scheduleViews=viewPanels([{label:'Timetable',nodes:[timetable]},{label:'Teachers & subjects',nodes:[teaching]},{label:'Attendance & exams',nodes:[filter,list]}],{label:'Schedule views'});
   view.append(...scheduleViews.nodes);
-  const canManageTeaching=can('assessments.create')&&can('attendance_sessions.generate');
   async function load(){
    if(from.value>to.value){status.textContent='From date must be on or before To date.';return;}
    teaching.replaceChildren();
@@ -304,10 +304,15 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     if(assignments){
      const rows=assignments.items||[];
       const schoolAssignmentScope=assignments.assignment_scope==='school';
+     if(!schoolAssignmentScope){
+      const selected=section.value,classes=new Map(rows.filter(item=>item.status==='active').map(item=>[item.section_id,schoolClassLabel(item.grade_name,item.section_name)]));
+      section.replaceChildren(make('option','All assigned classes',{value:''}),...[...classes].map(([value,name])=>make('option',name,{value})));
+      if(classes.has(selected))section.value=selected;
+     }
      const assignmentRows=rows.map(row=>{
        const end=canManageTeaching&&schoolAssignmentScope?make('button','End',{type:'button','aria-label':'End assignment for '+row.legal_name+' — '+row.section_name+' '+row.subject_name,disabled:row.stored_status!=='active'}):'—';
        if(end!=='—')end.addEventListener('click',()=>write({resource:'teaching_assignments',action:'end',id:row.id,etag:'"'+row.version+'"',body:{},done:'Teaching assignment ended.',reload:load},load));
-      return[row.legal_name,(r.sections||[]).find(item=>item.value===row.section_id)?.class_label||(row.grade_name?row.grade_name+' / Section '+row.section_name:row.section_name),row.subject_name,row.starts_on,row.ends_on||'—',row.stored_status==='active'&&row.status!=='active'?'Access ended · close assignment':label(row.status),end];
+      return[row.legal_name,(r?.sections||[]).find(item=>item.value===row.section_id)?.class_label||schoolClassLabel(row.grade_name,row.section_name),row.subject_name,row.starts_on,row.ends_on||'—',row.stored_status==='active'&&row.status!=='active'?'Access ended · close assignment':label(row.status),end];
      });
      const assignmentTable=table('Teaching assignments',['Teacher','Class','Subject','From','To','Status','Action'],assignmentRows);
      teaching.append(pageHeader({title:'Teaching assignments',level:5}));
@@ -316,7 +321,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
       const subjects=await read(signal=>client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}));
       if(candidates&&subjects){
        const employee=choose('Teacher',(candidates.data||[]).map(item=>({value:item.staff_binding_id,label:item.legal_name})));
-       const sectionChoice=choose('Class / section',(r.sections||[]).map(item=>({value:item.value,label:item.label})));
+       const sectionChoice=choose('Class / section',(r?.sections||[]).map(item=>({value:item.value,label:item.label})));
        const subjectChoice=choose('Subject',(subjects.data||[]).map(item=>({value:item.id,label:item.name})));
        const starts=make('input',null,{type:'date',required:true});starts.value=today();
        const form=make('form',null,{class:'operations-form-grid','aria-label':'Assign a teacher'});
@@ -324,7 +329,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        teaching.append(form);
        form.addEventListener('submit',event=>{
         event.preventDefault();if(!form.reportValidity())return;
-        const selectedSection=(r.sections||[]).find(item=>item.value===sectionChoice.value);
+        const selectedSection=(r?.sections||[]).find(item=>item.value===sectionChoice.value);
         if(!selectedSection?.academic_year_id){status.textContent='The selected class has no academic year.';return;}
         write({resource:'teaching_assignments',action:'create',body:{school_id:school.id,staff_binding_id:employee.value,academic_year_id:selectedSection.academic_year_id,section_id:sectionChoice.value,subject_id:subjectChoice.value,starts_on:starts.value},done:'Teacher assigned.',reload:load},load);
        });
@@ -334,10 +339,11 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      const slots=await readSchedulePages('timetable_slots','data');
      if(slots){
       const weekdayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
-      const sectionLabels=new Map((r?.sections||[]).map(item=>[item.value,item.class_label]));
+      const scopedSections=new Set(rows.map(item=>item.section_id));
+      const sectionLabels=new Map((r?.sections||[]).filter(item=>schoolAssignmentScope||scopedSections.has(item.value)).map(item=>[item.value,item.class_label]));
       const activeSlotCount=(slots.data||[]).filter(slot=>slot.status==='active'&&slot.assignment_status==='active').length;
        timetable.append(make('p',activeSlotCount+' active '+(activeSlotCount===1?'lesson':'lessons')+' scheduled.',{class:'timetable-summary',role:'status'}));
-       await renderTimetableAdmin({root:timetable,client,tenantId,school,assignments:rows,slots:slots.data||[],sectionLabels,admin:canManageTeaching&&schoolAssignmentScope,read,write,onReload:load,isCurrent:()=>current(referenceStamp)});
+       await renderTimetableAdmin({root:timetable,client,tenantId,school,assignments:rows,slots:slots.data||[],sectionLabels,admin:canManageTeaching&&schoolAssignmentScope,ownSchedule:!schoolAssignmentScope,read,write,onReload:load,isCurrent:()=>current(referenceStamp)});
       const activeAssignments=rows.filter(row=>row.status==='active');
       if(canManageTeaching&&schoolAssignmentScope&&activeAssignments.length){
        const assignment=choose('Teacher, class and subject',activeAssignments.map(row=>({value:row.id,label:schoolClassLabel(row.grade_name,row.section_name)+' · '+row.subject_name+' · '+row.legal_name})));

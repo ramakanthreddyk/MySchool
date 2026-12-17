@@ -85,10 +85,30 @@ test('Timetable Admin UI saves settings, previews, commits and moves a lesson in
   await teacherMatrix.getByText('Unavailable',{exact:true}).first().waitFor();
   await teacherMatrix.getByText('Outside working hours',{exact:true}).first().waitFor();
   await root.getByLabel('Timetable view').selectOption('class');
+  await root.getByText('Configure timetable',{exact:true}).click();
+  assert.equal(await section.isVisible(),false);
   await root.getByRole('button',{name:'Generate preview'}).click();
   const proposal=root.getByRole('region',{name:'Generated timetable preview'});
-  await proposal.getByText('2 proposed lessons; 0 unallocated. FEASIBLE.').waitFor();
-  await root.getByRole('table',{name:'Class timetable matrix'}).getByText('Break',{exact:true}).first().waitFor();
+  await proposal.getByText('2 proposed lessons · 0 lessons still to schedule').waitFor();
+  const classMatrix=root.getByRole('table',{name:'Class timetable matrix'}),timetableDay=root.locator('.timetable-toolbar').getByLabel('Day',{exact:true});
+  await classMatrix.getByText('Break',{exact:true}).first().waitFor();
+  assert.equal(await classMatrix.getByText('Proposed: Mathematics — Timetable Teacher',{exact:true}).count(),2);
+  await page.setViewportSize({width:360,height:800});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  const scroll=classMatrix.locator('..');
+  const timeColumn=await scroll.evaluate(panel=>{
+   const cell=panel.querySelector('tbody th');
+   const before=cell.getBoundingClientRect().left;
+   panel.scrollLeft=panel.scrollWidth;
+   return {scrollLeft:panel.scrollLeft,delta:cell.getBoundingClientRect().left-before};
+  });
+  assert.ok(timeColumn.scrollLeft>0,'the weekly timetable scrolls inside its panel');
+  assert.ok(Math.abs(timeColumn.delta)<2,'the time column stays visible when scrolling');
+  await timetableDay.selectOption('6');
+  const daily=root.getByRole('table',{name:/^Daily timetable/});
+  await daily.getByText('Proposed',{exact:true}).first().waitFor();
+  assert.equal(await daily.getByText('Proposed',{exact:true}).count(),2);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await proposal.getByRole('button',{name:'Save generated timetable'}).click();
   await page.getByRole('region',{name:'Notifications'}).getByText('Generated timetable saved.').waitFor();
   await reopen();
@@ -114,9 +134,9 @@ test('Timetable Admin UI saves settings, previews, commits and moves a lesson in
   await reopen();
   await root.getByRole('button',{name:'Generate preview'}).click();
   const shortfall=root.getByRole('region',{name:'Generated timetable preview'});
-  await shortfall.getByText(/1 proposed lesson; 1 unallocated/).waitFor();
-  const shortfallText=await shortfall.getByRole('table',{name:'Unallocated lessons'}).innerText();
-  assert.match(shortfallText,/SECTION_BUSY|TEACHER_BUSY|TEACHER_UNAVAILABLE|NO_PERIOD_GRID|SECTION_NOT_CONFIGURED/,shortfallText);
+  await shortfall.getByText('1 proposed lesson · 1 lesson still to schedule').waitFor();
+  const shortfallText=await shortfall.getByRole('table',{name:'Lessons still to schedule'}).innerText();
+  assert.match(shortfallText,/already has lessons|availability does not cover/,shortfallText);
   assert.equal(await shortfall.getByRole('button',{name:'Save generated timetable'}).count(),0);
   assert.deepEqual(errors,[]);
   for(const slot of (await f.admin(db=>db.query("SELECT id,version FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND assignment_id=$2 AND status='active'",[tenantA,seed.assignment]))).rows){

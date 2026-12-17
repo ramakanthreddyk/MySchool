@@ -91,7 +91,16 @@ test('Organisation admin directly manages school roles from the staff settings p
    const other=await context.request.get(f.base+`/api/v1/tenants/${tenantA}/schools/${seed.other}/employee-access/management?limit=10&offset=0`);assert.ok([403,404].includes(other.status()));
    const otherTenant=await context.request.get(f.base+`/api/v1/tenants/${tenantB}/schools/${seed.school}/employee-access/management?limit=10&offset=0`);assert.ok([403,404].includes(otherTenant.status()));
    if(label==='desktop'){assert.equal(grantAttempts.length,2);assert.deepEqual(grantAttempts[0],grantAttempts[1]);}
-   const revoke=access.getByRole('form',{name:'Revoke School registrar for Local staff browser fixture',exact:true});await revoke.waitFor();
+   const revoke=access.getByRole('form',{name:'Revoke School registrar for Local staff browser fixture',exact:true});
+   const openRevoke=access.getByText('Revoke role',{exact:true});
+   assert.equal(await revoke.isVisible(),false);
+   await openRevoke.click();
+   await revoke.getByLabel('Reason',{exact:true}).fill('Unsaved reason');
+   await revoke.getByRole('button',{name:'Cancel',exact:true}).click();
+   assert.equal(await revoke.isVisible(),false);
+   assert.equal(await openRevoke.evaluate(node=>node===document.activeElement),true);
+   await openRevoke.click();
+   assert.equal(await revoke.getByLabel('Reason',{exact:true}).inputValue(),'');
    await f.admin(async db=>{
     assert.equal((await db.query("SELECT count(*)::int AS n FROM app.school_employee_direct_role_assignments WHERE tenant_id=$1",[tenantA])).rows[0].n,1);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM app.role_bindings WHERE tenant_id=$1 AND membership_id=$2 AND role_id=$3 AND revoked_at IS NULL",[tenantA,account,seed.role])).rows[0].n,1);
@@ -142,7 +151,10 @@ test('Staff table searches beyond the first page within the permitted school',as
   await access.getByLabel('Search active staff roles').fill('Paged staff fixture 12');await access.getByRole('form',{name:'Filter Active staff roles'}).getByRole('button',{name:'Search'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
   await access.getByLabel('Rows per page for Active staff roles').selectOption('25');await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();assert.equal(await access.getByLabel('Search active staff roles').inputValue(),'Paged staff fixture 12');
   await access.getByLabel('Role name').fill('School registrar');await access.getByRole('button',{name:'Apply role filter'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
-  await page.setViewportSize({width:390,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  for(const width of [768,390,360]){
+   await page.setViewportSize({width,height:900});
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`staff table fits at ${width}px`);
+  }
   await context.close();
  }finally{if(browser)await browser.close();if(web){web.kill();await new Promise(resolve=>{if(web.exitCode!==null)resolve();else web.once('exit',resolve);});}await f.close();}
 });

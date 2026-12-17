@@ -77,10 +77,18 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.getByText('USD 100.00 assigned · USD 40.00 paid · USD 60.00 outstanding').waitFor();
   await page.getByRole('button',{name:'View receipt R-LINKED'}).click();
   await page.getByRole('heading',{name:'Receipt R-LINKED'}).waitFor();
+  await page.setViewportSize({width:360,height:850});
+  await page.reload();
+  await page.getByRole('button',{name:'View fees and payments'}).click();
+  await page.getByRole('button',{name:'View receipt R-LINKED'}).click();
+  await page.getByRole('heading',{name:'Receipt R-LINKED'}).waitFor();
+  await page.getByText('Total received: USD 40.00',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.getByText('Unrelated child').count(),0);assert.deepEqual(errors,[]);
   const revoked=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',grant.id,{reason:'Fixture access ended'},{key:crypto.randomUUID(),version:grant.version});assert.equal(revoked.version,grant.version+1);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id)).status,404);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.linked.payment)).status,404);
   await page.getByRole('button',{name:'Refresh children'}).click();await page.getByRole('heading',{name:'No children available'}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Receipt R-LINKED'}).count(),0);
  }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();for(const [name,value] of [['MYSCHOOL_TEST_PARENT_FEES',previous.fees],['MYSCHOOL_DEV_FAMILY_PORTAL',previous.portal]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}}
 });

@@ -166,20 +166,21 @@ const TABLE_PAGE_SIZE=10;
 
 /**
  * Table with a client-side search over rows already loaded by the owner; it never fetches or authorizes data.
- * Search appears only when the list is long enough to need it, and the count reports matches.
+ * Callers can keep the default row order and hide table controls for short, single-page lists.
  */
 export function searchableTable(caption,headers,rows,options={}){
  const wrap=dom('div',null,{class:'table-tools'});
  const table=dataTable(caption,headers,rows,options);
  const body=table.tBodies[0],rowElements=[...body.rows],texts=new Map(rowElements.map(row=>[row,row.textContent.toLowerCase()]));
  const total=rowElements.length,noMatch=dom('tr',null,{hidden:true,class:'table-no-match-row'});
+ const simple=options.simpleOnSinglePage&&total<=TABLE_PAGE_SIZE;
  noMatch.append(dom('td','No rows match this search.',{colspan:headers.length,class:'table-no-match'}));
  body.append(noMatch);
  const label=`Search loaded ${caption.split(' · ',1)[0].toLowerCase()}`;
  const input=dom('input',null,{type:'search',maxlength:100,placeholder:label,'aria-label':label,autocomplete:'off'});
  const saved=options.state||{};input.value=saved.query||'';
  const count=dom('p',null,{class:'table-count',role:'status','aria-live':'polite'});
- const bar=dom('div',null,{class:'table-bar'});
+ const bar=dom('div',null,{class:'table-bar',hidden:simple});
  bar.append(dom('label',null,{class:'table-search'}),count);
  bar.querySelector('label').append(input);
  let page=saved.page||1,pageSize=saved.pageSize||TABLE_PAGE_SIZE,sortIndex=saved.sortIndex??options.sortColumn??-1,sortDirection=saved.sortDirection??options.sortDirection??'none';
@@ -196,7 +197,7 @@ export function searchableTable(caption,headers,rows,options={}){
    else sortDirection=sortDirection==='ascending'?'descending':sortDirection==='descending'?'none':'ascending';
    page=1;syncSort();apply();
   });
-  if(rowElements.length<2||options.sortable===false||rowElements.some(row=>row.cells[index]?.querySelector('input,select,button,a,details'))) return null;
+  if(simple||total<2||options.sortable===false||rowElements.some(row=>row.cells[index]?.querySelector('input,select,button,a,details'))) return null;
   th.replaceChildren(button);return button;
  });
  const mobileSort=dom('select',null,{'aria-label':'Sort '+caption});

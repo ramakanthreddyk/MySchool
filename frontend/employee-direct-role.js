@@ -26,16 +26,8 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  }
  /** Build the school-specific role selection and direct assignment forms. */
  function render(){
-  content.replaceChildren(pageHeader({title:'Staff roles — '+school.name,level:3}),make('p','Select existing school-only roles for this school, then explicitly assign one to a completed login issued by this school. Role selection alone never grants access. Existing reviewed invitations remain available separately.',{class:'note'}));
-  
-  // Add workflow progress indicator
-  const workflowIndicator=make('div',null,{class:'workflow-step-indicator'});
-  const wstep1=make('div',null,{class:'workflow-step complete'});wstep1.append(make('span','✓',{class:'badge badge--success'}),make('span','Step 1: Create staff login',{class:'workflow-label'}));
-  const wstep2=make('div',null,{class:'workflow-step current'});wstep2.append(make('span','2',{class:'badge badge--info'}),make('span','Step 2: Assign teacher role',{class:'workflow-label'}));
-  const wstep3=make('div',null,{class:'workflow-step pending'});wstep3.append(make('span','3',{class:'badge badge--info'}),make('span','Step 3: Assign to classes',{class:'workflow-label'}));
-  workflowIndicator.append(wstep1,wstep2,wstep3);
-  content.append(workflowIndicator);
-  
+  content.replaceChildren(pageHeader({title:'Staff roles — '+school.name,description:'Assign a school role after the staff member has set up their login.',level:3}));
+
   if(data.can_configure){
    const advanced=make('details',null,{class:'staff-role-configuration'}),form=make('form',null,{'aria-label':'Choose roles available to this school'}),choices=make('select',null,{multiple:'multiple','aria-label':'Roles available for this school','size':Math.min(Math.max(data.roles.length,3),8)});
    advanced.append(make('summary','Advanced: choose roles available in this school'));
@@ -63,7 +55,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
     select.append(make('option',placeholder,{value:''}));for(const item of items)select.append(make('option',item.label,{value:item.id}));if(items.length===1)select.value=items[0].id;
     form.append(formField(label,select));
    }
-   form.append(make('p','The staff name and assignment reference are taken from the selected login. The audit record includes the chosen role and school.',{class:'note'}),make('button','Assign school role',{type:'submit'}));content.append(form);
+   form.append(make('button','Assign school role',{type:'submit'}));content.append(form);
    form.addEventListener('submit',event=>{
     event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;
     const m=data.members.find(item=>item.id===member.value),r=data.roles.find(item=>item.id===role.value&&data.selected_role_ids.includes(item.id));if(!m||!r)return;
@@ -78,16 +70,20 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
    const rows=data.bindings.map(binding=>{
     let action='—';
     if(data.can_revoke){
+     const disclosure=make('details',null,{class:'staff-revoke'}),summary=make('summary','Revoke role',{class:'ui-action ui-action--secondary','aria-label':'Revoke '+binding.role_name+' for '+binding.member_label});
      const form=make('form',null,{'aria-label':'Revoke '+binding.role_name+' for '+binding.member_label});
      const reason=make('input',null,{required:'required',maxlength:'1000',autocomplete:'off',placeholder:'Why are you revoking this role?'});
-     form.append(formField('Reason',reason),make('button','Revoke',{type:'submit',class:'btn--danger'}));
+     const controls=make('div',null,{class:'staff-revoke-actions'}),cancel=make('button','Cancel',{type:'button',class:'ui-action--quiet'});
+     cancel.addEventListener('click',()=>{reason.value='';disclosure.open=false;summary.focus();});
+     controls.append(cancel,make('button','Revoke',{type:'submit',class:'btn--danger'}));
+     form.append(formField('Reason',reason),controls);
      form.addEventListener('submit',event=>{event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;attempt={action:'revoke',id:binding.id,etag:'"'+binding.version+'"',key:crypto.randomUUID(),body:{reason:reason.value.trim()}};run();});
-     action=form;
+     disclosure.append(summary,form);action=disclosure;
     }
     return[binding.member_label,make('span',binding.role_name,{class:'badge badge--info'}),action];
    });
    const filter=make('form',null,{'aria-label':'Filter staff roles',class:'inline'}),roleFilter=make('input',null,{'aria-label':'Role name',maxlength:'200',placeholder:'All roles'});roleFilter.value=tableState.role;
-   filter.append(formField('Role name',roleFilter),make('button','Apply role filter',{type:'submit'}));filter.addEventListener('submit',event=>{event.preventDefault();tableState.role=roleFilter.value.trim();tableState.page=1;load();});content.append(filter,make('p','Showing active school role assignments.',{class:'note'}));
+   filter.append(formField('Role name',roleFilter),make('button','Apply role filter',{type:'submit'}));filter.addEventListener('submit',event=>{event.preventDefault();tableState.role=roleFilter.value.trim();tableState.page=1;load();});content.append(filter);
    content.append(serverTable('Active staff roles',['Staff name','Role','Actions'],rows,{rowHeader:true,state:tableState,total:data.total,onChange:load,sortOptions:[{value:'name',label:'Staff name'},{value:'role',label:'Role'}]}));
    if(!data.bindings.length)content.append(emptyState({title:'No assigned school roles match',description:'Change the search or role filter, or assign a completed staff login.',level:4}));
   }

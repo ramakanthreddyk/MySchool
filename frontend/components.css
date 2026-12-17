@@ -136,7 +136,11 @@ h3.ui-page-title{font-size:1.16rem}
 .ui-toast p{flex:1;margin:9px 0;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere}
 .ui-toast .ui-action{flex:0 0 var(--ui-control-height);padding:8px;font-size:1.2rem;pointer-events:auto}
 .ui-toast--error{border-left-color:#9e252c}
-@media(max-width:640px){.ui-toasts{right:16px;bottom:16px}}
+@media(max-width:640px){
+ .ui-toasts{right:16px;bottom:12px;gap:6px}
+ .ui-toast{align-items:center;gap:8px;padding:3px 8px 3px 12px}
+ .ui-toast p{margin:5px 0}
+}
 @media(prefers-reduced-motion:reduce){.ui-progress::after{animation:none;width:100%}}
 @media print{.ui-progress,.ui-toasts{display:none!important}}
 
@@ -302,6 +306,7 @@ body.workspace-open #setup .ui-filter-results{flex:0 0 auto;align-self:center}
 .ui-family-list .ui-record-actions>[aria-expanded=true]{border-color:var(--ui-accent);background:var(--ui-lavender);color:var(--ui-accent-hover)}
 .ui-family-notices{margin:var(--ui-space-5) 0 0;padding:20px 0 0;border:0;border-top:1px solid var(--ui-border);border-radius:0;background:transparent;box-shadow:none}
 .ui-family-notices:empty{display:none}
+.family-fee-receipt:empty{display:none}
 .ui-family-notices>.ui-page-header{margin:0 0 12px}
 .ui-family-notices>.ui-record{margin-top:12px;box-shadow:none}
 .ui-family-notices .ui-record-header h4{margin:0}
@@ -863,7 +868,11 @@ body.workspace-open #setup .setup-record-content>.student-identity-header{paddin
 .timetable-toolbar>.field{margin:0;min-width:0}
 .timetable-toolbar select{width:100%}
 .timetable-matrix td{min-width:96px;overflow-wrap:anywhere}
-.timetable-matrix tbody th{white-space:nowrap;font-variant-numeric:tabular-nums}
+.timetable-matrix tbody th{position:sticky;left:0;background:var(--ui-surface);border-right:1px solid var(--ui-border);white-space:nowrap;font-variant-numeric:tabular-nums}
+.timetable-matrix thead th:first-child{left:0;z-index:2}
+.timetable-generation{margin:14px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--ui-border);border-radius:0;background:transparent;box-shadow:none}
+.timetable-generation>.ui-page-header{align-items:center;justify-content:space-between}
+.timetable-generation [aria-label='Generated timetable preview']:empty{display:none}
 .timetable-configure{margin:22px 0;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-surface)}
 .timetable-configure>summary{display:flex;align-items:center;min-height:50px;padding:0 16px;cursor:pointer;color:var(--ui-navy);font-size:.9rem;font-weight:700}
 .timetable-configure-body{display:grid;gap:22px;padding:18px;border-top:1px solid var(--ui-border)}
@@ -898,6 +907,18 @@ body.workspace-open #setup .setup-record-content>.student-identity-header{paddin
 .operations-form-grid>.ui-action{white-space:nowrap}
 .setup-record-content .setup-fieldset{padding-block:12px;gap:10px 16px}
 .setup-record-content .ui-table--records tbody th{font-weight:700}
+.setup-class-scope{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px;padding:6px 10px;border-radius:var(--ui-radius-sm);background:var(--ui-lavender);color:var(--ui-navy)}
+.setup-class-scope strong{flex:1 1 180px;overflow-wrap:anywhere}
+.setup-class-scope .ui-action{min-height:36px}
+.staff-revoke{text-align:left}
+.staff-revoke>summary{width:max-content;cursor:pointer;list-style:none}
+.staff-revoke>summary::-webkit-details-marker{display:none}
+.staff-revoke>form{gap:8px;width:min(290px,100%);margin:8px 0 0}
+.staff-revoke-actions{display:flex;flex-wrap:wrap;gap:6px}
+@media screen and (max-width:680px){
+ .ui-table--responsive tbody td:has(>.staff-revoke){display:block;text-align:left}
+ .ui-table--responsive tbody td:has(>.staff-revoke)::before{content:none}
+}
 .attendance-register-head,.assessment-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:12px 0 16px}
 .attendance-register-head h5,.assessment-detail-title h5{margin:0;color:#25243d;font-size:1.1rem;line-height:1.35}
 .assessment-detail-title p{margin:5px 0 0;color:#64697c;font-size:.86rem;line-height:1.45}
@@ -953,9 +974,10 @@ body.workspace-open .ui-table-sort{background:transparent;box-shadow:none}
 body.workspace-open .ui-table-sort:hover{background:#eeedf6}
 @media(max-width:760px){body.workspace-open .workspace-main>.school-flow-card{padding:0}.staff-login-cards{grid-template-columns:minmax(0,1fr)}.staff-login-card{padding:14px}}
 @media(max-width:680px){.table-scroll:has(>table.ui-table--responsive){max-width:100%;overflow-x:auto}.table-tools{min-width:0;max-width:100%}.table-bar{min-width:0}.table-bar>input,.table-bar>select{min-width:0;max-width:100%}}
+.table-tools:has(>form.table-server-controls){container:server-table / inline-size}
 form.table-server-controls{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1fr) minmax(120px,1fr) minmax(70px,.5fr) auto;align-items:center;gap:8px;max-width:none}
 form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:40px}
-@media(max-width:680px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}form.table-server-controls>input{grid-column:1/-1}form.table-server-controls>button{justify-self:start}}
+@container server-table (max-width:600px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}form.table-server-controls>input{grid-column:1/-1}form.table-server-controls>button{justify-self:start}}
 @media(max-width:680px){.workspace-main .quick-links .payments-action{min-width:0;max-width:100%;white-space:normal}.ui-table--responsive tbody{grid-template-columns:minmax(0,1fr)}.ui-table--responsive tbody tr:not(.table-no-match-row){min-width:0}.ui-table--responsive .row-actions .payments-action{min-width:0;max-width:100%}}
 
 /* ==========================================================================
@@ -978,8 +1000,8 @@ body.workspace-open .workspace-sidebar .workspace-nav-link.is-active{background:
 body.workspace-open .workspace-sidebar .workspace-nav-link.is-active .ui-icon{color:#c7d2fe}
 body.workspace-open .workspace-sidebar .workspace-nav-link.is-active::before{position:absolute;display:block;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#a5b4fc;content:""}
 body.workspace-open .workspace-sidebar .workspace-nav-link:focus-visible,body.workspace-open .workspace-collapse:focus-visible{outline:2px solid #a5b4fc;outline-offset:1px}
-body.workspace-open .workspace-nav{display:flex;flex-direction:column;justify-content:flex-start;gap:0}
-body.workspace-open .workspace-nav-group{display:block;margin:0}
+body.workspace-open .workspace-nav{display:flex;flex-flow:column nowrap;justify-content:flex-start;gap:0}
+body.workspace-open .workspace-nav-group{display:block;flex:0 0 auto;margin:0}
 body.workspace-open .workspace-nav-title{margin:14px 10px 4px;color:var(--ui-nav-muted);font-size:.66rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
 body.workspace-open .workspace-nav-items{display:grid;gap:2px}
 body.workspace-open .workspace-school-context{gap:5px;padding:0;border:0;background:transparent;color:var(--ui-nav-muted);font-size:.66rem;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
@@ -1085,7 +1107,7 @@ body.workspace-open .dashboard-metric .ui-card-value{font-size:clamp(1.5rem,2.2v
  .attendance-class-table tbody td:last-child::before{content:none}
  .attendance-class-table tbody td:last-child{justify-content:flex-end}
  .timetable-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
- .timetable-toolbar>.field:nth-child(2){grid-column:1/-1;grid-row:2}
+ .timetable-toolbar>.field:last-child{grid-column:1/-1}
 }
 
 /* Attendance toolbar: on phones the column layout must not reuse the desktop 190px flex-basis as a height. */
