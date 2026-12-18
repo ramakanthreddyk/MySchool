@@ -49,7 +49,7 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
-- Prepared Vercel static output with a shared allowlist, same-origin API routes, Railway API and optional worker configurations. Build completed with a placeholder origin. Fresh staging PostgreSQL provisioned and accepting connections. No tests, application migrations or app deployments ran.
+- Staging uses Vercel and Railway with a restricted PostgreSQL runtime login. Initial checks verified 130 migration checksums, local auth flags and anonymous access denial. Hosted npm start accepts injected variables without a local file. No test suite ran.
 
 **Attendance review (2026-12-18).** Daily attendance reads all register pages and includes classes without registers at the 200-row boundary. Invalid dates clear previous actions, and failed register reads offer a retry. Pending saves freeze the roster while preserving the original retry. Reverting edits restores submission eligibility, and validation reveals late-minute errors on hidden pages. Focus refresh skips drafts. In-app navigation asks before discarding edits. Changing the student clears a previous correction reason. Automated and browser tests were not requested or run.
 
@@ -687,7 +687,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 ## Next
 
-- Connect the staging projects, set the public origins and provision separate database roles before API startup. Verify readiness, sign-in, deep links and session persistence before release.
+- Provision the first authorized operator and check authenticated sessions and recovery before release. Configure the activation worker separately when needed.
 
 - When requested, check days with 200 and 201 registers, hidden late-minute errors, reverting edits, switching students during a correction, and retrying interrupted multi-batch attendance saves.
 
