@@ -750,7 +750,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(!canList(table,parent)){filterToolbar=null;content.replaceChildren();content.removeAttribute('aria-busy');message.textContent='No current access to this setup module.';return;}
    const rolloverParams=new URLSearchParams(location.search),rolloverSchool=rolloverParams.get('rolloverSchool');
    if(table==='academic_years'&&rolloverSchool&&context.schools.some(s=>s.id===rolloverSchool)&&allowed('enrolments','view',{school_id:rolloverSchool})&&allowed('enrolments','create',{school_id:rolloverSchool})){
-    content.removeAttribute('aria-busy');lifecycleDisposer=mountAcademicRollover({root:content,client,tenantId,schoolId:rolloverSchool,sourceYearId:rolloverParams.get('sourceYear'),batchId:rolloverParams.get('rollover'),onBack:()=>{history.replaceState({},'',routeFor('academic_years',parent));load('academic_years',parent);}});return;
+    content.removeAttribute('aria-busy');lifecycleDisposer=mountAcademicRollover({root:content,client,tenantId,schoolId:rolloverSchool,calendarTimezone:context.schools.find(s=>s.id===rolloverSchool)?.timezone||'UTC',onSessionEnded,sourceYearId:rolloverParams.get('sourceYear'),batchId:rolloverParams.get('rollover'),onBack:()=>{history.replaceState({},'',routeFor('academic_years',parent));load('academic_years',parent);}});return;
    }
    const privateSearch=setupAllowed(context,table,'list',{school_id:parent},true)||table==='guardians'&&context.schools.some(s=>setupAllowed(context,table,'list',{school_id:s.id},true));
    if(['students','guardians'].includes(table)&&!privateSearch){const safe=listFilters(table,parent);filters.set(filterKey(table,parent),{...safe,q:''});}

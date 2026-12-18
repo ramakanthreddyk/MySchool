@@ -58,15 +58,22 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,isCur
  }
  /** Fetch current read and action authority before displaying any staff label or draft. */
  async function load(){
-  if(disposed||!isCurrent()||busy)return;const stamp=++generation;busy=true;open.disabled=true;content.replaceChildren();access=null;items=[];reload.hidden=true;status.textContent='';
+  if(disposed||!isCurrent()||busy)return;const stamp=++generation;busy=true;open.disabled=true;content.replaceChildren();access=null;items=[];reload.hidden=true;retry.hidden=true;status.textContent='';
   try{
    const fresh=school?await client.employeeAccess(tenantId,school.id,{signal:controller.signal}):null;
-   const list=school?await client.employeeInvitations(tenantId,school.id,{signal:controller.signal}):await client.ownEmployeeInvitations(tenantId,{signal:controller.signal});
    if(!current(stamp))return;
    if(attempt&&school&&(attempt.action==='invite'&&!fresh.can_grant||attempt.action==='revoke'&&!fresh.can_revoke)){denied({status:404});return;}
+   const list=school?await client.employeeInvitations(tenantId,school.id,{signal:controller.signal}):await client.ownEmployeeInvitations(tenantId,{signal:controller.signal});
+   if(!current(stamp))return;
    access=fresh;items=list.items;render();reload.hidden=false;retry.hidden=!attempt;status.textContent=attempt?'A previous outcome is unconfirmed. Retry the same request.':'Staff invitations are current.';
    return true;
-  }catch(error){if(current(stamp))denied(error);}
+  }catch(error){
+   if(!current(stamp))return;
+   if(attempt&&(!error.status||error.status===429||error.status>=500)){
+    reload.hidden=false;status.textContent='The previous invitation request is unconfirmed. Reload to check access before retrying.';return;
+   }
+   denied(error);
+  }
   finally{if(current(stamp)){busy=false;open.disabled=false;lock();}}
  }
  /** Recheck private source after returning to the window without changing an uncertain request. */
@@ -82,7 +89,7 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,isCur
    if(!current(stamp))return;
    if([401,403,404].includes(error.status)){denied(error);return;}
    if([400,422].includes(error.status)){attempt=null;reload.hidden=false;status.textContent='Check the invitation details and try again.';return;}
-   if([409,412].includes(error.status)){attempt=null;access=null;items=[];content.replaceChildren();reload.hidden=false;status.textContent='The invitation or its source changed. Reload before making another request.';return;}
+   if([409,412].includes(error.status)&&error.code!=='RETRY_REQUIRED'){attempt=null;access=null;items=[];content.replaceChildren();reload.hidden=false;status.textContent='The invitation or its source changed. Reload before making another request.';return;}
    retry.hidden=false;status.textContent='The invitation outcome could not be confirmed. Retry the same request.';
   }finally{if(current(stamp)){busy=false;lock();}}
  }

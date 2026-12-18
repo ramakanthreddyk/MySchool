@@ -163,16 +163,19 @@ export function passwordField(text,{name,autocomplete='current-password',require
  const input=dom('input',null,{name,type:'password',required,autocomplete,maxLength,'aria-label':text,...(minLength?{minLength}: {})});
  const toggle=actionButton({label:'Show',variant:'quiet',ariaLabel:'Show '+text.toLowerCase()});
  toggle.type='button';
+ /** Keep the input and its accessible action consistent when a form starts another account. */
+ function setVisible(visible){
+  input.type=visible?'text':'password';
+  toggle.textContent=visible?'Hide':'Show';
+  toggle.setAttribute('aria-label',(visible?'Hide ':'Show ')+text.toLowerCase());
+ }
  toggle.addEventListener('click',()=>{
-  const visible=input.type==='text';
-  input.type=visible?'password':'text';
-  toggle.textContent=visible?'Show':'Hide';
-  toggle.setAttribute('aria-label',(visible?'Show ':'Hide ')+text.toLowerCase());
+  setVisible(input.type!=='text');
   input.focus();
  });
  const control=dom('span',null,{class:'ui-password-control'});control.append(input,toggle);
  const field=formField(text,control,{hint});
- return{field,input,toggle};
+ return{field,input,toggle,setVisible};
 }
 
 /** Build a captioned table with one shared header, body and keyboard focus target. */

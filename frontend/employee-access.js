@@ -69,11 +69,21 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
  /** Load only the legacy policy-pinned access context. */
  async function load(){
   if(disposed||!isCurrent()||busy)return;
-  const stamp=++generation;busy=true;open.disabled=true;reload.hidden=true;content.replaceChildren();data=null;status.textContent='';
+  const stamp=++generation;busy=true;open.disabled=true;reload.hidden=true;retry.hidden=true;content.replaceChildren();data=null;status.textContent='';
   try{
    const fresh=await client.employeeAccess(tenantId,school.id,{signal:controller.signal});
-   if(!current(stamp))return;data=fresh;loaded=true;render();status.textContent='Reviewed school access is current.';reload.hidden=false;return true;
-  }catch(error){if(current(stamp))denied(error);}
+   if(!current(stamp))return;
+   if(attempt&&!(attempt.action==='grant'?fresh.can_grant:fresh.can_revoke)){denied({status:403});return;}
+   data=fresh;loaded=true;render();retry.hidden=!attempt;reload.hidden=false;
+   status.textContent=attempt?'A previous access change is unconfirmed. Retry the same request.':'Reviewed school access is current.';
+   return true;
+  }catch(error){
+   if(!current(stamp))return;
+   if(attempt&&(!error.status||error.status===429||error.status>=500)){
+    reload.hidden=false;status.textContent='The previous change is unconfirmed. Reload to check access before retrying.';return;
+   }
+   denied(error);
+  }
   finally{if(current(stamp)){busy=false;open.disabled=false;for(const element of content.querySelectorAll('input,select,button'))element.disabled=!!attempt;}}
  }
  /** Recheck reviewed access after returning to the school page. */
@@ -91,14 +101,14 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
   }catch(error){
    if(!current(stamp))return;
    if([401,403,404].includes(error.status)){denied(error);return;}
-   if([400,409,412,422].includes(error.status)){
+   if([400,409,412,422].includes(error.status)&&error.code!=='RETRY_REQUIRED'){
     attempt=null;data=null;content.replaceChildren();reload.hidden=false;
     status.textContent='The reviewed policy, staff membership, or role changed. Reload before making another change.';return;
    }
-   busy=false;retry.hidden=false;reload.hidden=false;
+   retry.hidden=false;reload.hidden=false;
    status.textContent='The result is uncertain. Retry the same reviewed access request or reload to reconcile.';
    for(const element of content.querySelectorAll('input,select,button'))element.disabled=true;
-  }
+  }finally{if(current(stamp))busy=false;}
  }
  /** Open the reviewed policy context on demand. */
  open.addEventListener('click',()=>{opened=true;load();});

@@ -2,8 +2,9 @@ import {notify} from './ui-feedback.js';
 import {calendarToday,dom,formField,pageHeader,dataTable,actionButton} from './ui.js';
 
 /** Render the existing school's bulk year transition inside Academic years. */
-export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearId=null,batchId=null,onBack}){
+export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearId=null,batchId=null,calendarTimezone='UTC',onSessionEnded,onBack}){
  let disposed=false,working=false,preview=null,loaded=null,years=[],sections=[],page=0,attempt=null;
+ let studentQuery='';
  const mappings=new Map(),exceptions=new Map(),status=dom('p',null,{role:'status','aria-live':'polite'}),main=dom('div',null,{class:'setup-rollover'});
  const workflow=dom('div');
  workflow.append(pageHeader({title:'Promote students to the next year',description:'MySchool creates active placements for the target year after you review class mappings, repeaters, transfers and capacity. Existing placements stay in the old year.',level:3}),actionButton({label:'Back to academic years',onClick:onBack}),dom('p','Automatic mapping matches the same section letter/name to the next grade, for example 6 A to 7 A. Review every suggestion before confirming.',{class:'note'}),status,main);
@@ -16,8 +17,26 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
  function changed(){preview=null;attempt=null;status.textContent=missingOverride()?'Choose a target class for every student marked Repeat or Transfer.':'Choices changed. Preview again before applying.';render();}
  /** Compose the exact bounded API input from current selection. */
  function input(){return{source_year_id:source.value,target_year_id:target.value,mappings:[...mappings].filter(([,value])=>value).map(([source_section_id,target_section_id])=>({source_section_id,target_section_id})),exceptions:[...exceptions].map(([student_id,value])=>({student_id,...value}))};}
+ /** Release student decisions and prevent reapplying a confirmed or inaccessible plan. */
+ function clearPlan(){
+  preview=loaded=attempt=null;sections=[];years=[];studentQuery='';page=0;
+  mappings.clear();exceptions.clear();confirm.checked=false;
+  source.replaceChildren();target.replaceChildren();
+  main.replaceChildren();
+ }
+ /** Remove the roster on denied reads as well as denied writes. */
+ function accessLost(error){
+  if(![401,403,404].includes(error.status))return false;
+  clearPlan();
+  status.textContent=error.status===401?'Your session ended. Sign in again.':'This school or rollover is no longer available. Reopen Academic years to check your access.';
+  if(error.status===401)onSessionEnded?.();
+  return true;
+ }
  /** Show actionable errors without leaking backend or database diagnostics. */
- function showError(error){status.textContent=error.status===412?'The roster or school setup changed. Preview again.':error.status===409?'Resolve the class mapping, capacity or overlap issues and preview again.':error.status===401||error.status===404?'Your current school access is unavailable. Reload the page.':'The rollover could not be completed. Try again.';}
+ function showError(error){
+  if(accessLost(error))return;
+  status.textContent=error.status===412?'The roster or school setup changed. Preview again.':error.status===409?'Resolve the class mapping, capacity or overlap issues and preview again.':'The rollover could not be completed. Try again.';
+ }
  const source=dom('select',null,{'aria-label':'Source academic year'}),target=dom('select',null,{'aria-label':'Target academic year'}),load=actionButton({label:'Load classes',onClick:loadClasses}),previewButton=actionButton({label:'Preview placements',variant:'primary',onClick:runPreview}),confirm=dom('input',null,{type:'checkbox'}),apply=actionButton({label:'Confirm and apply rollover',variant:'primary',onClick:runApply});
  /** Offer only years that follow the source, including draft years that still need activation. */
  function followingYears(){
@@ -41,8 +60,10 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   const locked=working||Boolean(attempt),targetReady=followingYears().some(year=>year.id===target.value&&year.status==='active');
   for(const control of main.querySelectorAll('select,input'))control.disabled=locked||control.dataset.unavailable==='true';
   load.disabled=previewButton.disabled=locked||!targetReady||missingOverride();
-  apply.disabled=working||!targetReady||!preview?.ready||missingOverride();
+  confirm.disabled=locked||!preview?.ready;
+  apply.disabled=working||!targetReady||!preview?.ready||!confirm.checked||missingOverride();
  }
+ confirm.addEventListener('change',syncControls);
  /** Restore control availability after either outcome, including when a request rebuilt the view. */
  function setWorking(value){
   working=value;
@@ -62,7 +83,7 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
     const checked=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;
     loaded=preview=checked;sections=checked.target_sections;
    }
-   status.textContent=preview?.ready?`${data.total} students checked. Suggested mappings are ready for review and confirmation.`:`${data.total} students found. Review the class mappings and any student exceptions.`;
+   status.textContent=preview?.ready?`${loaded.total} students checked. Suggested mappings are ready for review and confirmation.`:`${loaded.total} students found. Review the class mappings and any student exceptions.`;
    render();
   }catch(error){if(!disposed){render();showError(error);}}
   finally{setWorking(false);}
@@ -86,18 +107,36 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   try{
    attempt??={body:{...input(),digest:preview.digest,confirm:true},key:crypto.randomUUID()};
    const result=await client.rolloverApply(tenantId,schoolId,attempt.body,{key:attempt.key});if(disposed)return;
-   attempt=null;notify('Year rollover applied.');
-   history.replaceState({},'',location.pathname+`?rolloverSchool=${encodeURIComponent(schoolId)}&rollover=${encodeURIComponent(result.id)}`);
+   if(!result?.id)throw Error('Missing rollover receipt');
+   clearPlan();notify('Year rollover applied.');
+   const url=new URL(location.href);
+   url.searchParams.set('rolloverSchool',schoolId);url.searchParams.set('rollover',result.id);
+   url.searchParams.delete('sourceYear');
+   try{history.replaceState({},'',url);}catch{/* The saved receipt can still be read in this view. */}
    await showResult(result.id);
   }catch(error){
    if(!disposed){
-    if([400,409,412,422].includes(error.status)){attempt=null;preview=null;render();}
-    showError(error);
+    if(accessLost(error))return;
+    if([400,409,412,422].includes(error.status)&&error.code!=='RETRY_REQUIRED'){
+     attempt=null;preview=null;render();showError(error);
+    }else{
+     status.textContent='The rollover outcome is unconfirmed. Use Confirm and apply rollover again to check the same request.';
+    }
    }
   }finally{setWorking(false);}
  }
  /** Reload the persisted batch and its per-student decisions after commit or refresh. */
- async function showResult(id){try{const result=await client.rolloverView(tenantId,schoolId,id);if(disposed)return;main.replaceChildren(pageHeader({title:'Rollover results',description:'Saved placements and decisions for this school.',level:4}),dataTable('Rollover summary',['Result','Count'],[['Students reviewed',result.summary.total],['New placements',result.summary.placed],['Repeaters',result.summary.repeated],['Section transfers',result.summary.transferred],['Leaving',result.summary.left],['Graduating',result.summary.graduated],['Held for review',result.summary.held]]),dom('p',`Applied ${new Date(result.created_at).toLocaleString()}.`));status.textContent='Saved rollover reloaded.';}catch(error){if(!disposed)showError(error);}}
+ async function showResult(id){
+  main.replaceChildren();status.textContent='Loading saved rollover…';
+  try{
+   const result=await client.rolloverView(tenantId,schoolId,id);if(disposed)return;
+   main.replaceChildren(pageHeader({title:'Rollover results',description:'Saved placements and decisions for this school.',level:4}),dataTable('Rollover summary',['Result','Count'],[['Students reviewed',result.summary.total],['New placements',result.summary.placed],['Repeaters',result.summary.repeated],['Section transfers',result.summary.transferred],['Leaving',result.summary.left],['Graduating',result.summary.graduated],['Held for review',result.summary.held]]),dom('p',`Applied ${new Date(result.created_at).toLocaleString()}.`));status.textContent='Saved rollover reloaded.';
+  }catch(error){
+   if(disposed||accessLost(error))return;
+   status.textContent='The saved rollover could not be displayed. Reload the results to try again.';
+   main.replaceChildren(actionButton({label:'Reload rollover results',onClick:()=>showResult(id)}));
+  }
+ }
  /** Render class mappings and the current page of student exceptions. */
  function render(){if(disposed)return;const setup=dom('div',null,{class:'setup-form-actions'}),targetYear=years.find(year=>year.id===target.value),targetReady=targetYear?.status==='active';setup.append(formField('Source academic year',source),formField('Target academic year',target),load,previewButton);main.replaceChildren(setup);syncControls();
   if(source.value&&!followingYears().length)main.append(dom('p','Set up an academic year that starts after the source year ends.',{class:'note'}));
@@ -110,6 +149,8 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   /** Rebuild only the visible student page while retaining every choice. */
   function renderStudents(query,host){
    const list=data.rows.filter(r=>r.student_name.toLowerCase().includes(query.toLowerCase()));
+   studentQuery=query;
+   page=Math.min(page,Math.max(0,Math.ceil(list.length/50)-1));
    const slice=list.slice(page*50,(page+1)*50);
    const rows=slice.map(r=>{
     const studentLabel=`${r.student_name} (${r.source_label})`;
@@ -133,7 +174,8 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
    nav.append(dom('span',`${list.length? page*50+1:0}–${Math.min((page+1)*50,list.length)} of ${list.length}`),previous,next);host.append(nav);
    syncControls();
   }
-  renderStudents('',students);
+  search.value=studentQuery;
+  renderStudents(studentQuery,students);
   main.append(pageHeader({title:'Preview',description:preview?`${preview.total} students · ${preview.rows.filter(r=>r.errors.length).length} needing attention`:'Choices changed. Preview again.',level:4}),dataTable('Target class capacity',['Target class','Existing','Proposed','Capacity'],sections.map(s=>[s.label,s.occupied,s.proposed,s.capacity])));
   const confirmation=formField('I have reviewed the proposed placements and exceptions',confirm);confirm.checked=false;main.append(confirmation,apply);syncControls();
  }
@@ -142,7 +184,7 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   try{
    if(batchId){await showResult(batchId);return;}
    years=await all('academic_years');if(disposed)return;
-   const today=calendarToday();
+   const today=calendarToday(calendarTimezone);
    const activeYears=years.filter(year=>year.status==='active'&&year.starts_on&&year.ends_on>=year.starts_on);
    const currentYear=activeYears.find(year=>year.starts_on<=today&&year.ends_on>=today);
    source.append(dom('option','Choose source year',{value:''}));
@@ -150,12 +192,12 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
    source.value=activeYears.find(year=>year.id===sourceYearId)?.id||currentYear?.id||'';
    refreshTargets();
    for(const control of [source,target])control.addEventListener('change',()=>{
-    preview=null;loaded=null;mappings.clear();exceptions.clear();status.textContent='';
+    preview=null;loaded=null;sections=[];page=0;studentQuery='';mappings.clear();exceptions.clear();status.textContent='';
     if(control===source)refreshTargets();
     render();
    });
    render();
   }catch(error){if(!disposed)showError(error);}
  }
- start();return()=>{disposed=true;main.replaceChildren();};
+ start();return()=>{disposed=true;clearPlan();};
 }

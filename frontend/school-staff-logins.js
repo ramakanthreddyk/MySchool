@@ -8,7 +8,25 @@ function temporaryPassword(){
 }
 /** Staff login issuance stays separate from reviewed school-role assignment. */
 export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPassword=false,isCurrent,onSessionEnded,onAccessLost}){
- let disposed=false,busy=false,attempt=null,resetBusy=false,resetAttempt=null,successUsername=null;const controller=new AbortController(),fields={},resetFields={};
+ let disposed=false,busy=false,attempt=null,resetBusy=false,resetAttempt=null;
+ const controller=new AbortController(),fields={},resetFields={};
+ const passwords=new Map();
+ /** Keep generated values masked between staff accounts and leave completed forms empty. */
+ function addPassword(target,inputs,label){
+  const control=passwordField(label,{name:'temporary_password',autocomplete:'new-password',maxLength:128,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});
+  inputs.temporary_password=control.input;
+  control.input.value=temporaryPassword();
+  passwords.set(inputs,control);
+  target.append(control.field);
+ }
+ /** A confirmed or rejected attempt no longer needs its private request body. */
+ function clearAttempt(pending,inputs){
+  for(const key of Object.keys(pending.body))pending.body[key]='';
+  const control=passwords.get(inputs);
+  control.input.value='';
+  control.setVisible(false);
+  control.needsPassword=true;
+ }
  const form=make('form',null,{'aria-label':'Create staff login for '+school.name}),status=make('p','',{role:'status','aria-live':'polite'});
  root.classList.add('staff-login-workspace');
  root.append(pageHeader({title:'Staff logins · '+school.name,description:'Issue a temporary login or reset a password for a person already managed by this school. School roles remain explicit and are assigned separately.',level:3}));
@@ -25,9 +43,15 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPass
  root.append(details);
  
  for(const [name,label,type,max]of [['display_name','Staff name','text',200],['username','Username','text',64],['temporary_password','Temporary password','password',128]]){
-  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});fields[name]=control.input;fields[name].value=temporaryPassword();form.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'off'});fields[name]=input;form.append(formField(label,input));}
+  if(type==='password'){addPassword(form,fields,label);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'off'});fields[name]=input;form.append(formField(label,input));}
  }
- fields.display_name.addEventListener('input',()=>{if(fields.username.dataset.edited==='true')return;const base=fields.display_name.value.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'.').replace(/^\\.|\\.$/g,'').slice(0,50);const suffix=crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0,4);fields.username.value=base?base+'.'+suffix:'';});
+ fields.display_name.addEventListener('input',()=>{
+  if(fields.username.dataset.edited==='true')return;
+  const base=fields.display_name.value.trim().toLowerCase().normalize('NFKD')
+   .replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,'.').slice(0,50).replace(/^\.|\.$/g,'');
+  const suffix=crypto.getRandomValues(new Uint32Array(1))[0].toString(36).slice(0,4);
+  fields.username.value=base?base+'.'+suffix:'';
+ });
  fields.username.addEventListener('input',()=>{fields.username.dataset.edited='true';});
  const submit=make('button','Create staff login',{type:'submit'}),retry=make('button','Retry the same staff login',{type:'button'});retry.hidden=true;form.append(submit,status);
  const cards=make('div',null,{class:'staff-login-cards'}),createCard=make('section',null,{class:'staff-login-card','aria-labelledby':'staff-login-create-title'}),resetCard=make('section',null,{class:'staff-login-card','aria-labelledby':'staff-login-reset-title'});
@@ -36,20 +60,36 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPass
  cards.append(createCard,resetCard);root.append(cards);
  const resetForm=make('form',null,{'aria-label':'Reset staff password for '+school.name}),resetStatus=make('p','',{role:'status','aria-live':'polite'});
  for(const [name,label,type,max]of [['username','Staff username','text',64],['temporary_password','New temporary password','password',128]]){
-  if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Generated securely. Show it when sharing it with the staff member.'});resetFields[name]=control.input;resetFields[name].value=temporaryPassword();resetForm.append(control.field);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
+  if(type==='password'){addPassword(resetForm,resetFields,label);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
  }
  configureUsernameField(fields.username);configureUsernameField(resetFields.username);
  const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);
  if(canResetPassword)resetCard.append(make('h4','Reset a staff password',{id:'staff-login-reset-title'}),make('p','Only a school-issued login that is still limited to this school can be reset. The new temporary password is required on first sign-in.',{class:'note'}),resetForm,resetRetry);
  else resetCard.append(make('h4','Password reset requires MFA',{id:'staff-login-reset-title'}),make('p','Staff password resets require a recently confirmed authenticator. Open Account settings, confirm your authenticator, then return here to reset a password.',{class:'note note--info'}));
  const current=()=>!disposed&&isCurrent();
+ for(const [target,inputs,message] of [[form,fields,status],[resetForm,resetFields,resetStatus]]){
+  target.addEventListener('input',event=>{
+   if(!current()||event.target.disabled)return;
+   if(target===form)createCard.querySelector('.success-confirmation')?.remove();
+   message.textContent='';
+   const control=passwords.get(inputs);
+   if(control.needsPassword){
+    control.needsPassword=false;
+    if(event.target!==control.input&&!control.input.value){
+     control.setVisible(false);
+     control.input.value=temporaryPassword();
+    }
+   }
+  });
+ }
  /** Keep displayed inputs consistent with any immutable unconfirmed request. */
  function lock(){for(const input of Object.values(fields))input.disabled=busy||!!attempt;submit.disabled=busy||!!attempt;for(const input of Object.values(resetFields))input.disabled=resetBusy||!!resetAttempt;resetSubmit.disabled=resetBusy||!!resetAttempt;}
  function clear(){disposed=true;controller.abort();for(const input of [...Object.values(fields),...Object.values(resetFields)])input.value='';for(const pending of [attempt,resetAttempt])if(pending)for(const key of Object.keys(pending.body))pending.body[key]='';attempt=null;resetAttempt=null;root.replaceChildren();}
  async function run(){if(!current()||busy||!attempt)return;busy=true;lock();retry.hidden=true;status.textContent='';
   try{const result=await client.issueSchoolLocalAccount(tenantId,school.id,attempt.body,{key:attempt.key,signal:controller.signal});if(!current())return;
-   successUsername=attempt.body.username;const displayName=attempt.body.display_name;
-   for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;for(const input of Object.values(fields))input.value='';
+   const successUsername=attempt.body.username,displayName=attempt.body.display_name;
+   clearAttempt(attempt,fields);attempt=null;
+   fields.display_name.value='';fields.username.value='';delete fields.username.dataset.edited;
    
    // Show enhanced success confirmation
    const confirmPanel=make('div',null,{class:'success-confirmation'});
@@ -73,8 +113,11 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPass
    createCard.insertBefore(confirmPanel,form.nextSibling);
    notify('Staff login created — assign a role after password replacement');status.textContent='Staff login created. Assign school access from the Staff & roles tab after the temporary password is replaced.';
   }catch(error){if(!current())return;if(error.status===401){clear();onSessionEnded();return;}if(error.status===403){clear();onAccessLost();return;}
-   if(error.status===404){if(attempt)for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;fields.temporary_password.value='';status.textContent='The staff login could not be created for this school. Check that the school is active and your school access is current.';return;}
-   if([409,422].includes(error.status)){if(attempt)for(const key of Object.keys(attempt.body))attempt.body[key]='';attempt=null;fields.temporary_password.value='';status.textContent='The staff login could not be created. Check the username and details before trying again.';return;}
+   if([400,404,409,422].includes(error.status)&&error.code!=='RETRY_REQUIRED'){
+    clearAttempt(attempt,fields);attempt=null;
+    status.textContent=error.status===404?'The staff login could not be created for this school. Check that the school is active and your school access is current.':'The staff login could not be created. Check the username and details before trying again.';
+    return;
+   }
    retry.hidden=false;status.textContent='Account creation could not be confirmed. Retry the same request to confirm its outcome.';
   }finally{if(current()){busy=false;lock();}}
  }
@@ -82,10 +125,10 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPass
  retry.addEventListener('click',run);
  async function runReset(){if(!current()||resetBusy||!resetAttempt)return;resetBusy=true;lock();resetRetry.hidden=true;resetStatus.textContent='';
   try{await client.resetSchoolLocalPassword(tenantId,school.id,resetAttempt.body,{key:resetAttempt.key,signal:controller.signal});if(!current())return;
-   for(const key of Object.keys(resetAttempt.body))resetAttempt.body[key]='';resetAttempt=null;for(const input of Object.values(resetFields))input.value='';
+   clearAttempt(resetAttempt,resetFields);resetAttempt=null;resetFields.username.value='';
    resetStatus.textContent='Password reset. Give the new temporary password privately. The staff member must change it on first sign-in.';
   }catch(error){if(!current())return;if(error.status===401){clear();onSessionEnded();return;}if(error.status===403){clear();onAccessLost();return;}
-   if([404,409,422].includes(error.status)){if(resetAttempt)for(const key of Object.keys(resetAttempt.body))resetAttempt.body[key]='';resetAttempt=null;resetFields.temporary_password.value='';resetStatus.textContent='Reset was not accepted. Check the staff username, school and current access before trying again.';return;}
+   if([400,404,409,422].includes(error.status)&&error.code!=='RETRY_REQUIRED'){clearAttempt(resetAttempt,resetFields);resetAttempt=null;resetStatus.textContent='Reset was not accepted. Check the staff username, school and current access before trying again.';return;}
    resetRetry.hidden=false;resetStatus.textContent='Password reset could not be confirmed. Retry the same request to confirm its outcome.';
   }finally{if(current()){resetBusy=false;lock();}}
  }

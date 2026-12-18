@@ -49,6 +49,16 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+**Attendance review (2026-12-18).** Daily attendance reads all register pages and includes classes without registers at the 200-row boundary. Invalid dates clear previous actions, and failed register reads offer a retry. Pending saves freeze the roster while preserving the original retry. Reverting edits restores submission eligibility, and validation reveals late-minute errors on hidden pages. Focus refresh skips drafts. In-app navigation asks before discarding edits. Changing the student clears a previous correction reason. Automated and browser tests were not requested or run.
+
+**Academic rollover and enrolment review (2026-12-18).** Confirmed rollover writes clear the editable plan before loading the receipt. A failed receipt read offers a read-only retry. Unconfirmed applies retain the original request and key. Access loss clears the roster, and session expiry invokes the setup session handler. Student searches persist across decision edits and reset with year changes. Rollover and school operations use the school time zone supplied by the workspace. Enrolment actions require a reload after a version conflict and retain the original attempt during temporary failures. Syntax checks passed for the four edited JavaScript files. Automated and browser tests were not requested or run.
+
+**Evidence review (2026-12-18).** Selecting or refreshing evidence resets the review reason and identity confirmation. A required repeat review unlocks the download action. Stale versions and rejected decisions no longer offer an identical retry, while uncertain requests retain the original key. After upload confirmation the browser releases the selected file and signed upload URL. Check retries reuse the stored object and version. Uploader and reviewer downloads now share the same scoped client path. No automated or browser tests were requested or run.
+
+**Guardian invitations and family access review (2026-12-17).** Invitation codes clear on expiry, contact change, or refresh showing that the invitation is no longer pending. Changing the contact does not revoke an issued invitation. Guardian account claims, invitation changes, binding revocations and family permission changes distinguish temporary failures from conflicts requiring review. A stale guardian version requires reopening the record. Switching family accounts clears the previous permission choices and reason. JavaScript syntax and diff checks passed. No automated or browser tests were requested or run.
+
+**Staff access and login review (2026-12-17).** Reviewed role changes now release the busy state after rejection so Reload works. Reviewed roles, direct roles and invitations retain unconfirmed requests in memory through transient refresh failures. Retry is hidden during revalidation and restored after access is confirmed. Denied access clears the pending request. Staff login creation clears the previous confirmation on new input, resets manual username overrides after success and handles accented names in suggestions. Issuance and reset forms clear and mask finished passwords and generate a fresh one when the next account entry begins. Syntax and diff checks passed. No automated or browser tests were requested or run.
+
 **Family portal and printing review (2026-12-17).** Receipt and history panels ignore superseded responses while access loss clears private family views. Closing a different history panel preserves the current child’s link. Print actions now select a single report, receipt, statement, schedule, queue or packet. Searchable tables print all loaded rows matching the current search across local pages. JavaScript syntax and diff checks passed. Browser, print and automated tests were not requested or run.
 
 **School operations review (2026-12-17).** Access denials invalidate pending views and clear cached references and recovered receipts. Payment recovery checks the active view before applying its result. Explicit retry requests keep the original write key and body. Select visible now adds only students on the current filtered table page. Both Clear selected controls preserve table position. Changed selections and report dates invalidate previous class packets and prevent stale combined exports. JavaScript syntax and diff checks passed. No tests were requested or run.
@@ -674,6 +684,16 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 </details>
 
 ## Next
+
+- When requested, check days with 200 and 201 registers, hidden late-minute errors, reverting edits, switching students during a correction, and retrying interrupted multi-batch attendance saves.
+
+- When requested, verify a saved rollover followed by a failed receipt read, a lost apply response, year changes during a filtered review, access loss, enrolment conflicts and date defaults around school midnight.
+
+- When requested, verify switching evidence during identity review, repeated downloads after a review requirement, interrupted uploads and completion retries, stale owner versions and access loss during a download.
+
+- When browser checks are requested, verify expired and claimed invitations, changing verified contacts, retrying a lost response, refreshing a stale binding before revocation, and switching family accounts with unsaved permission choices.
+
+- When requested, verify rejected role changes followed by Reload, transient refresh failures during pending role and invitation retries, access revocation before retry, and consecutive staff logins and resets with password visibility toggled.
 
 - When browser verification is requested, switch quickly between receipts, reopen a history during paging, and revoke family access with requests pending. Check print previews with two child reports open, a receipt beside a statement, and filtered multi-page queues.
 

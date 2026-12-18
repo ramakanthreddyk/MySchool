@@ -1,5 +1,23 @@
 import {notify} from './ui-feedback.js';
 import {dom as make,pageHeader,formField,emptyState} from './ui.js';
+/** A definitive conflict cannot be fixed by replaying the same stale evidence version. */
+function needsFreshReview(error){
+ return error.status===412||(error.status===409&&error.code!=='RETRY_REQUIRED');
+}
+
+/** Both uploaders and reviewers must fetch a fresh authorised link for each download. */
+async function downloadEvidence(client,tenantId,id,signal,current){
+ const link=await client.objectDownload(tenantId,id,{signal});
+ if(!current())return;
+ const blob=await client.objectBytes(tenantId,id,link.authorized_url,{signal});
+ if(!current())return;
+ const url=URL.createObjectURL(blob);
+ try{
+  const extension={'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[blob.type]||'bin';
+  make('a',null,{href:url,download:'evidence.'+extension}).click();
+ }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+}
+
 // Restricted owner component. URLs/tokens/file contents live only in this view;
 // they never enter localStorage, normal record DTOs, logs or browser history.
 export function mountEvidence({root,client,tenantId,ownerId,ownerVersion,isCurrent,onSessionEnded,onAccessLost,ownerType='guardian_links'}){
@@ -21,32 +39,64 @@ export function mountEvidence({root,client,tenantId,ownerId,ownerVersion,isCurre
   event.preventDefault();if(busy||!current()||!form.reportValidity())return;
   const cleanedReason=reason.value.trim().replace(/[\r\n\t]+/g,' ');
   if(!completeKey&&!cleanedReason){status.textContent='Enter a reason for the evidence.';return;}
-  if(!selection){
+  if(!selection&&!etag){
    const chosen=file.files[0];if(!chosen||!['application/pdf','image/png','image/jpeg'].includes(chosen.type)||chosen.size<1||chosen.size>52428800){status.textContent='Choose a PDF, PNG or JPEG file up to 50 MB.';return;}
    selection=chosen;uploadKey=crypto.randomUUID();
   }
   if(!completeKey){completeKey=crypto.randomUUID();reasonValue=cleanedReason;}
   busy=true;submit.disabled=true;file.disabled=true;reason.disabled=true;status.textContent='';
   try{
-   if(!reserved){let bytes;try{bytes=await selection.arrayBuffer();const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');if(!current())return;reserved=await client.objectReserve(tenantId,{owner_type:ownerType,owner_id:ownerId,content_type:selection.type,byte_size:selection.size,checksum:digest},{etag:'"'+ownerVersion+'"',key:uploadKey,signal:controller.signal});}finally{if(bytes)new Uint8Array(bytes).fill(0);}}
+   if(!reserved){
+    const bytes=await selection.arrayBuffer();
+    let digest;
+    try{
+     if(!current())return;
+     const hash=await crypto.subtle.digest('SHA-256',bytes);
+     digest=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+    }finally{new Uint8Array(bytes).fill(0);}
+    if(!current())return;
+    const reservation=await client.objectReserve(tenantId,{owner_type:ownerType,owner_id:ownerId,content_type:selection.type,byte_size:selection.size,checksum:digest},{etag:'"'+ownerVersion+'"',key:uploadKey,signal:controller.signal});
+    if(!current())return;
+    reserved=reservation;
+   }
+   if(!etag){
+    const uploaded=await client.objectPut(tenantId,reserved.object_id,reserved.upload_url,selection,{key:uploadKey,signal:controller.signal});
+    if(!current())return;
+    if(!uploaded.etag)throw Error('Missing upload version');
+    // Completion retries only need the reserved object and its confirmed version.
+    etag=uploaded.etag;reserved={object_id:reserved.object_id};
+    selection=uploadKey=null;file.value='';
+   }
+   const completed=await client.objectComplete(tenantId,reserved.object_id,{reason:reasonValue},{etag,key:completeKey,signal:controller.signal});
    if(!current())return;
-   if(!etag){status.textContent='';const uploaded=await client.objectPut(tenantId,reserved.object_id,reserved.upload_url,selection,{key:uploadKey,signal:controller.signal});if(!current())return;etag=uploaded.etag;}
-   status.textContent='';result=await client.objectComplete(tenantId,reserved.object_id,{reason:reasonValue},{etag,key:completeKey,signal:controller.signal});if(!current())return;
+   result=completed;
    status.textContent=result.status==='clean'?(ownerType==='guardian_account_invitations'?'Identity evidence checked and ready for independent account review.':ownerType==='guardian_contacts'?'Evidence checked and ready for independent contact review.':'Evidence checked and ready for review. This link still awaits verification.'):result.status==='rejected'?'This file could not be accepted.':'The check did not complete. Evidence remains unavailable for use.';
    if(result.status==='clean')notify('Evidence ready for review.');download.hidden=result.status!=='clean';submit.textContent=result.status==='quarantined'?'Retry evidence check':'Evidence check complete';submit.disabled=result.status!=='quarantined';
    if(result.status==='quarantined'){etag='"'+result.version+'"';completeKey=crypto.randomUUID();}
+   else{reasonValue=completeKey=null;reason.value='';}
   }catch(e){
    failure(e);
+   if(current()&&needsFreshReview(e)){
+    clear();submit.hidden=true;download.hidden=true;
+    if(e.status===409&&!['CAPACITY_EXCEEDED','POLICY_NOT_APPROVED'].includes(e.code))status.textContent='The evidence changed. Reopen this record before uploading again.';
+    return;
+   }
    if(current()&&[400,422].includes(e.status)){
     if(!etag){selection=reserved=null;uploadKey=null;file.disabled=false;}
     completeKey=reasonValue=null;reason.disabled=false;submit.textContent='Upload and check evidence';
    }else if(current())submit.textContent='Retry the same evidence request';
   }
-  finally{if(current()){busy=false;if(!result||result.status==='quarantined')submit.disabled=false;}}
+  finally{if(current()){busy=false;if(!submit.hidden&&(!result||result.status==='quarantined'))submit.disabled=false;}}
  });
  download.addEventListener('click',async()=>{
   if(busy||!current()||!reserved)return;busy=true;download.disabled=true;
-  try{const link=await client.objectDownload(tenantId,reserved.object_id,{signal:controller.signal});if(!current())return;const blob=await client.objectBytes(tenantId,reserved.object_id,link.authorized_url,{signal:controller.signal});if(!current())return;const url=URL.createObjectURL(blob),a=make('a',null,{href:url,download:'evidence.'+({'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[blob.type]||'bin')});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){failure(e);}finally{if(current()){busy=false;download.disabled=false;}}
+  try{
+   await downloadEvidence(client,tenantId,reserved.object_id,controller.signal,current);
+   if(current())status.textContent='Evidence download requested.';
+  }catch(e){
+   failure(e);
+   if(current())status.textContent='The checked evidence could not be downloaded. Try downloading it again.';
+  }finally{if(current()){busy=false;download.disabled=false;}}
  });
  return dispose;
 }
@@ -61,11 +111,22 @@ export function mountGuardianReview({root,client,tenantId,ownerId,ownerVersion,i
  const current=()=>!disposed&&isCurrent();
  function dispose(){if(disposed)return;disposed=true;controller.abort();observer.disconnect();attempt=selected=null;if(identityConfirm)identityConfirm.checked=false;reason.value='';list.replaceChildren();root.replaceChildren();}
  const observer=new MutationObserver(()=>{if(!root.isConnected||!isCurrent())dispose();});observer.observe(document.body,{childList:true,subtree:true});
- function failure(e){if(!current())return;if(e.status===401){dispose();onSessionEnded();return;}if([403,404].includes(e.status)||e.code==='SOURCE_CHANGED'){dispose();onAccessLost();return;}status.textContent=e.status===412?'This record changed. Reopen it before deciding.':e.code==='POLICY_NOT_APPROVED'?'Verification is unavailable under the current approved settings.':e.code==='EVIDENCE_REVIEW_REQUIRED'?'Download and review the checked evidence before deciding.':'The result could not be confirmed. Retry the same decision to confirm it.';}
+ /** Decisions and identity confirmations apply only to the evidence the reviewer downloaded. */
+ function resetReview(){
+  reviewed=false;submit.disabled=true;reason.value='';
+  if(identityConfirm){identityConfirm.checked=false;identityConfirm.disabled=true;}
+ }
+ /** Distinguish unavailable evidence from an uncertain verification write. */
+ function failure(e,fallback='The result could not be confirmed. Retry the same decision to confirm it.'){
+  if(!current())return;
+  if(e.status===401){dispose();onSessionEnded();return;}
+  if([403,404].includes(e.status)||e.code==='SOURCE_CHANGED'){dispose();onAccessLost();return;}
+  status.textContent=e.status===412?'This record changed. Reopen it before deciding.':e.code==='POLICY_NOT_APPROVED'?'Verification is unavailable under the current approved settings.':e.code==='EVIDENCE_REVIEW_REQUIRED'?'Download and review the checked evidence before deciding.':needsFreshReview(e)?'The evidence or review requirements changed. Refresh the evidence before continuing.':fallback;
+ }
  async function load(){
   if(busy||attempt||!current())return;
   busy=true;refresh.disabled=true;download.disabled=submit.disabled=true;
-  selected=null;reviewed=false;list.replaceChildren();evidenceState.replaceChildren();
+  selected=null;resetReview();list.replaceChildren();evidenceState.replaceChildren();
   status.textContent='';
   try{
    const data=await client.guardianEvidence(tenantId,ownerId,{signal:controller.signal});
@@ -79,10 +140,28 @@ export function mountGuardianReview({root,client,tenantId,ownerId,ownerVersion,i
     status.textContent='No checked evidence is available for this review.';
     evidenceState.append(emptyState({title:'No checked evidence',description:'Checked evidence will appear here when it is ready for independent review.',level:5}));
    }
-  }catch(e){failure(e);}finally{if(current()){busy=false;refresh.disabled=false;}}
+  }catch(e){failure(e,'Evidence could not be loaded. Refresh to try again.');}finally{if(current()){busy=false;refresh.disabled=false;}}
  }
- list.addEventListener('change',()=>{if(attempt)return;selected=list.value||null;reviewed=false;submit.disabled=true;download.disabled=!selected;});refresh.addEventListener('click',load);
- download.addEventListener('click',async()=>{if(busy||attempt||!current()||!selected)return;busy=true;download.disabled=true;list.disabled=true;refresh.disabled=true;try{const id=selected,link=await client.objectDownload(tenantId,id,{signal:controller.signal});if(!current())return;const blob=await client.objectBytes(tenantId,id,link.authorized_url,{signal:controller.signal});if(!current())return;const url=URL.createObjectURL(blob),a=make('a',null,{href:url,download:'evidence.'+({'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg'}[blob.type]||'bin')});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);reviewed=true;submit.disabled=false;status.textContent='Review the downloaded evidence before recording your verification.';}catch(e){failure(e);}finally{if(current()){busy=false;download.disabled=false;list.disabled=refresh.disabled=false;}}});
+ list.addEventListener('change',()=>{
+  if(busy||attempt||!current())return;
+  selected=list.value||null;resetReview();download.disabled=!selected;
+  status.textContent='Download and review the evidence, then record your decision.';
+ });
+ refresh.addEventListener('click',load);
+ download.addEventListener('click',async()=>{
+  if(busy||attempt||!current()||!selected)return;
+  busy=true;download.disabled=list.disabled=refresh.disabled=submit.disabled=true;
+  try{
+   await downloadEvidence(client,tenantId,selected,controller.signal,current);
+   if(!current())return;
+   reviewed=true;submit.disabled=false;
+   if(identityConfirm)identityConfirm.disabled=false;
+   status.textContent='Review the downloaded evidence before recording your verification.';
+  }catch(e){
+   if(current())resetReview();
+   failure(e,'The evidence could not be downloaded. Try downloading it again.');
+  }finally{if(current()){busy=false;download.disabled=list.disabled=refresh.disabled=false;}}
+ });
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(busy||!current()||!reviewed||!selected||!form.reportValidity())return;
   const cleanedReason=reason.value.trim().replace(/[\r\n\t]+/g,' ');
@@ -99,7 +178,12 @@ export function mountGuardianReview({root,client,tenantId,ownerId,ownerVersion,i
    failure(e);
    if(current()){
     submit.disabled=false;
-    if([400,422].includes(e.status)){
+    if(needsFreshReview(e)){
+     attempt=null;resetReview();submit.textContent=originalLabel;
+     if(e.status===412)return;
+     refresh.disabled=list.disabled=reason.disabled=false;
+     download.disabled=e.code!=='EVIDENCE_REVIEW_REQUIRED';
+    }else if([400,422].includes(e.status)){
      attempt=null;list.disabled=reason.disabled=download.disabled=refresh.disabled=false;if(identityConfirm)identityConfirm.disabled=false;
      status.textContent='Check the verification reason and try again.';submit.textContent=originalLabel;
     }else submit.textContent='Retry the same verification';
@@ -129,11 +213,15 @@ export function mountLinkLifecycle({root,client,tenantId,record,actions,isCurren
   }catch(e){
    if(!current())return;
    if(e.status===401){dispose();onSessionEnded();return;}
-   if([403,404].includes(e.status)){dispose();onAccessLost();return;}
+   if([403,404].includes(e.status)||e.code==='SOURCE_CHANGED'){dispose();onAccessLost();return;}
    if([400,422].includes(e.status)){
     attempt=null;select.disabled=reason.disabled=false;status.textContent='Check the decision reason and try again.';submit.textContent='Record decision';
+   }else if(needsFreshReview(e)){
+    attempt=null;reason.value='';submit.textContent='Record decision';
+    status.textContent='This link or its review requirements changed. Reopen the record before deciding.';
+    return;
    }else{
-    status.textContent=e.status===412?'This link changed. Reopen it before deciding.':['SOURCE_CHANGED','EVIDENCE_NOT_CLEAN','PREREQUISITES_NOT_MET'].includes(e.code)?'The current link proof or approved prerequisites do not permit this decision. Reopen the record for review.':e.code==='POLICY_NOT_APPROVED'?'This decision is unavailable under the current approved settings.':'The result could not be confirmed. Retry the same decision to confirm it.';
+    status.textContent='The result could not be confirmed. Retry the same decision to confirm it.';
     submit.textContent='Retry the same decision';
    }
    submit.disabled=false;

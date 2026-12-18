@@ -28,7 +28,7 @@ export function mountSchoolOperations({root,client,tenantId,membershipId,school,
  const recoveryScope=canRecover&&crypto.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([tenantId,membershipId,school.id])))
   .then(value=>'myschool.payment-recovery.'+Array.from(new Uint8Array(value),byte=>byte.toString(16).padStart(2,'0')).join('')+'.',()=>null):Promise.resolve(null);
  const recoveryNotice='A payment needs confirmation before you record another one.';
- const today=()=>calendarToday(school.calendar_timezone||'UTC');
+ const today=()=>calendarToday(school.timezone||school.calendar_timezone||'UTC');
 
  /** Create a select with a placeholder and value/label options. */
  function choose(label,items,{required=true,value=''}={}){const s=make('select',null,{required,'aria-label':label});s.append(make('option','Choose '+label.toLowerCase(),{value:''}));for(const i of items)s.append(make('option',i.label,{value:i.value}));s.value=value;return s;}
@@ -90,12 +90,19 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  /** Attach the browser navigation warning only while a write is unresolved. */
  function setAttempt(next){
   attempt=next;
+  // The retry control is outside the roster. Keep it reachable while the original batch is frozen.
+  if(tab==='attendance')view.inert=!!attempt;
   if(attempt&&!attempt.preview)window.addEventListener('beforeunload',beforeUnload);
   else window.removeEventListener('beforeunload',beforeUnload);
  }
  /** Keep the original write and its retry controls in the current school until it is resolved. */
  function canLeave(){
   if(recovering)return false;
+  if(!attempt&&view.querySelector('[data-unsaved-attendance]')){
+   if(!window.confirm('Discard unsaved attendance changes and leave this register?'))return false;
+   // The route handler checks the same navigation again when the history event fires.
+   for(const draft of view.querySelectorAll('[data-unsaved-attendance]'))draft.removeAttribute('data-unsaved-attendance');
+  }
   if(!attempt||attempt.preview)return true;
   status.textContent=busy?'Wait for this change to finish before leaving.':'Confirm the unconfirmed change before leaving this work area.';
   if(!busy){retry.hidden=false;retry.focus();}
@@ -280,7 +287,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   * Refresh stale data when the window regains focus. Skipped while the user is inside the panel or a
   * write is pending, so a re-render never detaches a control mid-click or wipes a half-filled form.
   */
- function onFocus(){if(!tab||busy||recovering||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement))return;show();}
+ function onFocus(){if(!tab||busy||recovering||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement)||view.querySelector('[data-unsaved-attendance]'))return;show();}
  back.addEventListener('click',showHub);
  window.addEventListener('focus',onFocus);
 
@@ -391,7 +398,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
 
  /* ---------- attendance ---------- */
  /** Share workspace request guards while the attendance component owns its daily workflow. */
- async function renderAttendance(){const stamp=generation;return renderSchoolAttendance({root:view,client,tenantId,school,permissions,read,write,choose,isCurrent:()=>current(stamp),today});}
+ async function renderAttendance(){const stamp=generation;return renderSchoolAttendance({root:view,client,tenantId,school,permissions,read,write,choose,canLeave,isCurrent:()=>current(stamp),today});}
 
  /* ---------- assessments ---------- */
  async function renderAssessments(){

@@ -91,12 +91,22 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  }
  /** Refresh only after authorization succeeds; clear stale private labels first. */
  async function load(){
-  if(disposed||!isCurrent()||busy)return;const stamp=++generation;busy=true;open.disabled=true;reload.hidden=true;content.replaceChildren();data=null;status.textContent='';
+  if(disposed||!isCurrent()||busy)return;const stamp=++generation;busy=true;open.disabled=true;reload.hidden=true;retry.hidden=true;content.replaceChildren();data=null;status.textContent='';
   try{
    const fresh=await client.employeeManagement(tenantId,school.id,{signal:controller.signal,query:{q:tableState.query,memberQuery:tableState.memberQuery,role:tableState.role,sort:tableState.sort,order:tableState.order,limit:tableState.pageSize,offset:(tableState.page-1)*tableState.pageSize}});if(!current(stamp))return;
+   const allowed={selection:fresh.can_configure,assign:fresh.can_grant,revoke:fresh.can_revoke};
+   if(attempt&&!allowed[attempt.action]){denied({status:403});return;}
    if(tableState.page>1&&(tableState.page-1)*tableState.pageSize>=fresh.total){tableState.page=Math.max(1,Math.ceil(fresh.total/tableState.pageSize));busy=false;return load();}
-   data=fresh;loaded=true;render();status.textContent='School access is current.';reload.hidden=false;return true;
-  }catch(error){if(current(stamp))denied(error);}
+   data=fresh;loaded=true;render();retry.hidden=!attempt;reload.hidden=false;
+   status.textContent=attempt?'A previous staff access change is unconfirmed. Retry the same request.':'School access is current.';
+   return true;
+  }catch(error){
+   if(!current(stamp))return;
+   if(attempt&&(!error.status||error.status===429||error.status>=500)){
+    reload.hidden=false;status.textContent='The previous change is unconfirmed. Reload to check access before retrying.';return;
+   }
+   denied(error);
+  }
   finally{if(current(stamp)){busy=false;open.disabled=false;lock();}}
  }
  /** Reauthorize on focus before redisplaying private staff labels. */
@@ -112,7 +122,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
   }catch(error){
    if(!current(stamp))return;
    if([401,403,404].includes(error.status)){denied(error);return;}
-   if([400,409,412,422].includes(error.status)){attempt=null;data=null;content.replaceChildren();reload.hidden=false;status.textContent='The request was rejected or access versions changed. Reload before making another change.';return;}
+   if([400,409,412,422].includes(error.status)&&error.code!=='RETRY_REQUIRED'){attempt=null;data=null;content.replaceChildren();reload.hidden=false;status.textContent='The request was rejected or access versions changed. Reload before making another change.';return;}
    retry.hidden=false;status.textContent='The change could not be confirmed. Retry the same request to confirm its outcome.';
   }finally{if(current(stamp)){busy=false;lock();}}
  }
