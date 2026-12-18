@@ -188,7 +188,7 @@ async function check(forceProbe=true){
  try{
   if(logoutKey&&client){showPendingLogout();return;}
   if(forceProbe||!client||!authStatusLoaded){
-   const config=await fetch('/config.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!config.ok)throw Error();const runtime=await config.json();if(current!==epoch)return;baseUrl=runtime.backendUrl;familyPortalEnabled=runtime.familyPortalEnabled===true;client=apiClient(baseUrl);
+   const config=await fetch('/config.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!config.ok)throw Error();const runtime=await config.json();if(current!==epoch)return;baseUrl=runtime.backendUrl===''?window.location.origin:runtime.backendUrl;familyPortalEnabled=runtime.familyPortalEnabled===true;client=apiClient(baseUrl);
    if(logoutKey){showPendingLogout();return;}
    const ready=await fetch(baseUrl+'/health/ready',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(current!==epoch)return;if(!ready.ok){account.textContent='';unavailable();return;}
    account.textContent='';

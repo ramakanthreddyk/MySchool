@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Prepared Vercel static output with a shared allowlist, same-origin API routes, Railway API and optional worker configurations. Build completed with a placeholder origin. Fresh staging PostgreSQL provisioned and accepting connections. No tests, application migrations or app deployments ran.
+
 **Attendance review (2026-12-18).** Daily attendance reads all register pages and includes classes without registers at the 200-row boundary. Invalid dates clear previous actions, and failed register reads offer a retry. Pending saves freeze the roster while preserving the original retry. Reverting edits restores submission eligibility, and validation reveals late-minute errors on hidden pages. Focus refresh skips drafts. In-app navigation asks before discarding edits. Changing the student clears a previous correction reason. Automated and browser tests were not requested or run.
 
 **Academic rollover and enrolment review (2026-12-18).** Confirmed rollover writes clear the editable plan before loading the receipt. A failed receipt read offers a read-only retry. Unconfirmed applies retain the original request and key. Access loss clears the roster, and session expiry invokes the setup session handler. Student searches persist across decision edits and reset with year changes. Rollover and school operations use the school time zone supplied by the workspace. Enrolment actions require a reload after a version conflict and retain the original attempt during temporary failures. Syntax checks passed for the four edited JavaScript files. Automated and browser tests were not requested or run.
@@ -684,6 +686,8 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 </details>
 
 ## Next
+
+- Connect the staging projects, set the public origins and provision separate database roles before API startup. Verify readiness, sign-in, deep links and session persistence before release.
 
 - When requested, check days with 200 and 201 registers, hidden late-minute errors, reverting edits, switching students during a correction, and retrying interrupted multi-batch attendance saves.
 

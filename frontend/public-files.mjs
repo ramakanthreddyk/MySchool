@@ -1,0 +1,28 @@
+// Shared public allowlist for the local server and the Vercel build.
+const files={'/':'index.html','/login':'index.html','/logout':'index.html','/session':'index.html','/select-tenant':'index.html','/app.js':'app.js','/family-portal.js':'family-portal.js','/guardian-purposes.js':'guardian-purposes.js','/api-client.js':'api-client.js','/api-routes.js':'api-routes.js','/setup.js':'setup.js','/guardian-contacts.js':'guardian-contacts.js','/evidence.js':'evidence.js','/account-invitations.js':'account-invitations.js','/setup-routing.js':'setup-routing.js','/setup-fields.js':'setup-fields.js','/setup-meta.js':'setup-meta.js','/style.css':'style.css','/school-dashboard.js':'school-dashboard.js','/school-dashboard-data.js':'school-dashboard-data.js','/school-dashboard-permissions.js':'school-dashboard-permissions.js','/school-dashboard-state.js':'school-dashboard-state.js'};
+Object.assign(files,{'/onboarding.js':'onboarding.js','/platform/onboarding':'index.html'});
+files['/employee-access.js']='employee-access.js';
+files['/employee-direct-role.js']='employee-direct-role.js';
+files['/user-access.js']='user-access.js';
+files['/school-readiness.js']='school-readiness.js';
+files['/employee-invitations.js']='employee-invitations.js';
+files['/school-operations.js']='school-operations.js';
+files['/timetable-admin.js']='timetable-admin.js';
+files['/school-attendance.js']='school-attendance.js';
+files['/analysis-results.js']='analysis-results.js';
+files['/shared/grade-points.js']='../shared/grade-points.js';
+files['/student-report.js']='student-report.js';
+files['/school-staff-logins.js']='school-staff-logins.js';
+files['/parent-login.js']='parent-login.js';
+files['/admin-parent-relationship.js']='admin-parent-relationship.js';
+files['/family-routing.js']='family-routing.js';
+files['/enrolment-lifecycle.js']='enrolment-lifecycle.js';
+files['/academic-rollover.js']='academic-rollover.js';
+files['/local-identity.js']='local-identity.js';
+files['/workspace.js']='workspace.js';
+files['/workspace-routing.js']='workspace-routing.js';
+files['/ui.js']='ui.js';
+files['/ui-feedback.js']='ui-feedback.js';
+files['/components.css']='components.css';
+for(const name of ['identity','employee','guardian','evidence','school','session'])files['/api/'+name+'-client.js']='api/'+name+'-client.js';
+export {files};
