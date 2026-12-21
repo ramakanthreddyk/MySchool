@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {fixture,tenantA} from './helpers/auth-fixture.mjs';
-import {assignModuleProfile,seedSchoolCoreCatalogue,seedSetup} from './helpers/setup-fixture.mjs';
+import {assignModuleProfile,seedSetup} from './helpers/setup-fixture.mjs';
 import {prepareOnboarding} from './helpers/onboarding-fixture.mjs';
 
 const now=()=>Math.floor(Date.now()/1000);
@@ -62,7 +62,9 @@ test('Platform school-plan assignment enforces two-school limit without changing
     const profile=await assignProfile(f,operator,targetTenant,'core',0,'plan-profile-key-001');
     assert.equal(profile.status,200,JSON.stringify(profile.data));
   await seedSchoolPolicy(f,targetTenant,f.user);
-  await seedSchoolCoreCatalogue(f);
+  // Default onboarding must work using the migrated catalogue alone.
+  const currency=await f.admin(db=>db.query("SELECT minor_units FROM app.currencies WHERE code='INR' AND active"));
+  assert.equal(currency.rows[0]?.minor_units,2);
 
   await f.admin(db=>db.query("UPDATE app.sessions SET issued_at=now()-interval '11 minutes' WHERE token_hash=sha256(convert_to($1,'UTF8'))",[operator.split('=')[1]]));
   const listed=await listPlans(f,operator);

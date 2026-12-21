@@ -52,7 +52,7 @@ test('Connected manual school: owner MFA, student, reviewed staff handoff, revoc
   const staffFixture=await seedManualStaff(fixture,{setup,registry});
   await setupBinding(fixture,{keys:['tenant_memberships.create','tenant_memberships.view']});
   await fixture.admin(async db=>{
-   await db.query("INSERT INTO app.currencies(code,name,minor_units,active) VALUES ('INR','Indian rupee',2,true)");
+   await db.query("INSERT INTO app.currencies(code,name,minor_units,active) VALUES ('INR','Indian rupee',2,true) ON CONFLICT (code) DO NOTHING");
    await db.query("UPDATE app.organisations SET name='MySchool Demo',region='IN',timezone='Asia/Kolkata',data_residency_region='IN',default_currency='INR' WHERE id=$1",[tenantA]);
    await db.query("INSERT INTO app.tenant_access_profiles(tenant_id,profile_key,assigned_by_user_id,command_hash,request_hash) VALUES ($1,'core',$2,$3,$4) ON CONFLICT (tenant_id) DO UPDATE SET profile_key='core',assigned_by_user_id=EXCLUDED.assigned_by_user_id,command_hash=EXCLUDED.command_hash,request_hash=EXCLUDED.request_hash",[tenantA,fixture.user,crypto.randomBytes(32),crypto.randomBytes(32)]);
    await db.query("INSERT INTO app.policy_bindings(tenant_id,policy_version_id,scope_id,effective_from) VALUES ($1,$2,$3,now()-interval '1 day')",[tenantA,setup.policy,setup.scope]);
