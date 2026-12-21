@@ -16,7 +16,7 @@ export async function seedCalendar(f){
    await db.query('UPDATE app.policy_versions SET workflow_id=$2 WHERE id=$1',[id,workflow]);policies[table]=id;
   }
   for(const table of calendarTables)for(const action of ['list','view','create','edit']){
-   const id=(await db.query('INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,$2,$3,false,$4) RETURNING id',[capabilityKey(table,action),setupDescriptors[table].module,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+   const id=(await db.query('INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,$2,$3,false,$4) ON CONFLICT (key) DO UPDATE SET module=EXCLUDED.module RETURNING id',[capabilityKey(table,action),setupDescriptors[table].module,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,seed.item,id,{schema_version:1,kind:'manifest',entries:[]}]);
   }
   const schools={};for(const tenant of [tenantA,tenantB])schools[tenant]=(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES ($1,'Calendar school','CAL','draft','en','UTC') RETURNING id",[tenant])).rows[0].id;

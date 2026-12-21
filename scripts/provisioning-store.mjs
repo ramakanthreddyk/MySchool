@@ -83,9 +83,9 @@ export async function ensureCapabilityDefinitions(client,entries){
  return created;
 }
 
-/** Preserve the module codes used by the bootstrap and multi-school fixture commands. */
+/** Use the same calendar module as the API when provisioning a school. */
 export async function ensureSetupCapabilityDefinitions(client){
- const entries=setupCapabilityEntries({academic_years:'F02',terms:'F02',campus_accounting_assignments:'F02'});
+ const entries=setupCapabilityEntries({campus_accounting_assignments:'F02'});
  const created=await ensureCapabilityDefinitions(client,entries);
  return{created,keys:entries.map(entry=>entry.key)};
 }

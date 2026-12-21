@@ -19,7 +19,7 @@ export async function seedStudents(f,{personal=true,setup=null,schools={}}={}){
   await db.query('UPDATE app.policy_versions SET workflow_id=$2 WHERE id=$1',[policy,workflow]);
   await db.query("INSERT INTO app.policy_bindings(tenant_id,policy_version_id,scope_id,effective_from) VALUES ($1,$2,$3,now()-interval '1 day')",[tenantA,policy,binding.scope]);
   for(const action of ['list','view','create','edit']){
-   const cap=(await db.query('INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,\'F03\',$2,false,$3) RETURNING id',['students.students.'+action,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
+   const cap=(await db.query('INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES ($1,\'F03\',$2,false,$3) ON CONFLICT (key) DO UPDATE SET module=EXCLUDED.module RETURNING id',['students.students.'+action,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;
    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES ($1,$2,$3,now()-interval '1 day','active',$4,1)",[tenantA,base.item,cap,{schema_version:1,kind:'manifest',entries:[]}]);
   }
   return{...base,...binding,schools,policy,rules,profile};

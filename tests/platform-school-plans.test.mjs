@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {fixture,tenantA} from './helpers/auth-fixture.mjs';
-import {assignModuleProfile,seedSchoolCoreCatalogue,seedSetup} from './helpers/setup-fixture.mjs';
+import {assignModuleProfile,seedSetup} from './helpers/setup-fixture.mjs';
 import {prepareOnboarding} from './helpers/onboarding-fixture.mjs';
 
 const now=()=>Math.floor(Date.now()/1000);
@@ -62,7 +62,9 @@ test('Platform school-plan assignment enforces two-school limit without changing
     const profile=await assignProfile(f,operator,targetTenant,'core',0,'plan-profile-key-001');
     assert.equal(profile.status,200,JSON.stringify(profile.data));
   await seedSchoolPolicy(f,targetTenant,f.user);
-  await seedSchoolCoreCatalogue(f);
+  // Default onboarding must work using the migrated catalogue alone.
+  const currency=await f.admin(db=>db.query("SELECT minor_units FROM app.currencies WHERE code='INR' AND active"));
+  assert.equal(currency.rows[0]?.minor_units,2);
 
   await f.admin(db=>db.query("UPDATE app.sessions SET issued_at=now()-interval '11 minutes' WHERE token_hash=sha256(convert_to($1,'UTF8'))",[operator.split('=')[1]]));
   const listed=await listPlans(f,operator);
@@ -90,12 +92,14 @@ test('Platform school-plan assignment enforces two-school limit without changing
   assert.equal(complete.status,200,JSON.stringify(complete.data));
   const reconcile=await assignPlan(f,freshOperator,targetTenant,{plan_version_id:schoolCore.id,school_limit:2},assign.data.assignment_version,'plan-reconcile-key-001');
   assert.equal(reconcile.status,200,JSON.stringify(reconcile.data));
+  for(const key of ['guardians.list','guardians.view','guardian_links.list','guardian_links.view','guardians.create','guardians.edit','guardian_links.create','guardian_links.edit'])assert.ok(!provisioned.owner.includes(key),'core profile retains previous guardian boundaries');
   const completeProvisioned=await f.admin(async db=>({
    grants:(await db.query("SELECT d.key FROM app.entitlement_grants g JOIN app.capability_definitions d ON d.id=g.capability_id WHERE g.tenant_id=$1 AND g.state='active'",[targetTenant])).rows.map(row=>row.key),
    owner:(await db.query("SELECT p.key FROM app.roles r JOIN app.role_permissions rp ON rp.tenant_id=r.tenant_id AND rp.role_id=r.id JOIN app.permissions p ON p.id=rp.permission_id WHERE r.tenant_id=$1 AND r.name='Initial bounded owner' AND rp.effect='allow'",[targetTenant])).rows.map(row=>row.key),
    finance:(await db.query("SELECT p.key FROM app.roles r JOIN app.role_permissions rp ON rp.tenant_id=r.tenant_id AND rp.role_id=r.id JOIN app.permissions p ON p.id=rp.permission_id WHERE r.tenant_id=$1 AND r.name='School Finance Admin' AND r.template_key='finance_admin' AND rp.effect='allow'",[targetTenant])).rows.map(row=>row.key),
    parent:(await db.query("SELECT permission_ceiling FROM app.roles WHERE tenant_id=$1 AND name='School Parent' AND template_key='guardian'",[targetTenant])).rows
   }));
+  for(const key of ['guardians.list','guardians.view','guardian_links.list','guardian_links.view','guardians.create','guardians.edit','guardian_links.create','guardian_links.edit'])assert.ok(completeProvisioned.owner.includes(key),key);
   for(const key of ['assessment.assessments.review','assessment.assessments.publish','fees.fee_items.create','fees.fee_assignments.create','payments.fee_payments.record'])assert.ok(completeProvisioned.grants.includes(key),key);
   for(const key of ['fee_items.create','fee_assignments.create','fee_payments.record'])assert.ok(completeProvisioned.finance.includes(key),key);
   for(const key of ['fee_items.create','fee_assignments.create','fee_payments.record'])assert.ok(!completeProvisioned.owner.includes(key),key);
@@ -125,4 +129,22 @@ test('Platform school-plan assignment enforces two-school limit without changing
   assert.equal(afterTarget.used_school_count,2);
   assert.equal(afterTarget.plan_version_id,schoolCore.id);
  }finally{await f.close();}
+});
+
+test('School setup provisioning emits all nine calendar capabilities with the API module',async()=>{
+ const {ensureSetupCapabilityDefinitions}=await import('../scripts/provisioning-store.mjs');
+ const {readySetupGrants}=await import('../backend/setup/capabilities.mjs');
+ const entries=[];
+ const empty={schema_version:1,kind:'manifest',entries:[]};
+ await ensureSetupCapabilityDefinitions({query:async(sql,values)=>{
+  if(sql.startsWith('INSERT INTO app.capability_definitions')){
+   const [key,module,action,manifest]=values;
+   if(/^academic-structure\.(academic_years|terms)\./.test(key))
+    entries.push({key,module,action,dependency_manifest:JSON.parse(manifest),limits:empty});
+  }
+  return{rows:[]};
+ }});
+ assert.equal(entries.length,9);
+ assert.equal(readySetupGrants(entries).length,9);
+ assert.ok(entries.every(entry=>entry.module==='F04'));
 });

@@ -7,6 +7,7 @@
     "node": ">=22.20.0 <23"
   },
   "scripts": {
+    "build:vercel": "node scripts/build-vercel.mjs",
     "plan:audit": "node scripts/audit-feature-gaps.mjs",
     "worker": "node --env-file=.env.runtime backend/jobs/start.mjs",
     "db:grant-worker": "node --env-file=.env.runtime database/grant-worker.mjs",
@@ -20,7 +21,7 @@
     "audit:org-scope": "node --env-file=.env.runtime scripts/audit-org-scope.mjs",
     "audit:integration": "node --env-file=.env.runtime scripts/audit-platform-school-integration.mjs",
     "deploy:check": "node --env-file=.env.runtime scripts/deploy-readiness.mjs",
-    "start": "node --env-file=.env.runtime backend/start.mjs",
+    "start": "node --env-file-if-exists=.env.runtime backend/start.mjs",
     "auth:configure": "node --env-file=.env.runtime scripts/local-auth-config.mjs",
     "auth:setup": "node --env-file=.env.runtime scripts/local-auth-setup.mjs",
     "auth:prepare-operator": "node --env-file=.env.runtime scripts/platform-candidate-setup.mjs",
