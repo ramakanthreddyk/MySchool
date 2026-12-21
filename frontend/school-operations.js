@@ -299,7 +299,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
  /* ---------- attendance ---------- */
  async function renderSchedule(){
   const canManageTeaching=can('assessments.create')&&can('attendance_sessions.generate');
-  const referenceStamp=generation,r=canManageTeaching||can('sections.list')?await references():null;if(!current(referenceStamp)||r===undefined)return;
+  const referenceStamp=generation,r=can('sections.list')?await references():null;if(!current(referenceStamp)||r===undefined)return;
   const from=make('input',null,{type:'date',required:true}),to=make('input',null,{type:'date',required:true});
   from.value=today();
   to.value=shiftCalendarDate(from.value,7);
@@ -576,14 +576,19 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const stamp=generation,revision=++reportRevision;
    sections={};
    body.replaceChildren();
-   const r=await references();if(!current(stamp)||revision!==reportRevision||r===undefined)return;
-   const canTeachers=['assessments.list','assessments.view','attendance_sessions.list','attendance_sessions.view'].every(can);
    const canAssignments=can('assessments.list')&&can('attendance_sessions.list');
-   const [teachers,attendance,assessments,teachingAssignments]=await Promise.all([
+   const teachingAssignments=canAssignments?await readSchedulePages('teaching_assignments'):null;
+   if(!current(stamp)||revision!==reportRevision||canAssignments&&!teachingAssignments)return;
+   // Teachers receive only their assigned classes. Do not load the school directory.
+   const schoolScope=teachingAssignments?.assignment_scope==='school';
+   const r=schoolScope&&can('sections.list')?await references():{};
+   if(!current(stamp)||revision!==reportRevision||!r)return;
+   const canTeachers=schoolScope&&can('assessments.view')&&can('attendance_sessions.view');
+   const [teachers,attendance,assessments]=await Promise.all([
     canTeachers?read(signal=>client.phase1List(tenantId,'teacher_candidates',{schoolId:school.id},{signal})):null,
     can('attendance_sessions.list')?read(signal=>reportRows('attendance_sessions',dates,signal)):null,
     can('assessments.list')?read(signal=>reportRows('assessments',{...dates,status:'published'},signal)):null,
-     canAssignments?readSchedulePages('teaching_assignments'):null
+
    ]);
    if(!current(stamp)||revision!==reportRevision)return;
    const scored=(assessments??[]).filter(a=>(a.result_count??0)>0);
