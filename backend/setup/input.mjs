@@ -11,6 +11,11 @@ export function setupInput(resource,action,body){
  const schema=api.components.schemas[resource+(action==='create'?'Create':'Update')];
  if(!body||typeof body!=='object'||Array.isArray(body)||![Object.prototype,null].includes(Object.getPrototypeOf(body)))fail();
  const keys=Object.keys(body);
+ // Never combine a lifecycle change with edits to the reviewed record.
+ if(action==='edit'&&['terms','sections'].includes(resource)&&Object.hasOwn(body,'activate')){
+  if(keys.length!==1||body.activate!==true)fail();
+  return {status:'active'};
+ }
  if(!keys.length||keys.some(k=>!Object.hasOwn(schema.properties,k))||(schema.required||[]).some(k=>!Object.hasOwn(body,k)))fail();
  return Object.fromEntries(keys.map(key=>[key,authorValue(schema.properties[key],body[key],key)]));
 }

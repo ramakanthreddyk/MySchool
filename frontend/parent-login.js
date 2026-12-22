@@ -10,7 +10,7 @@ export function mountParentLogin({root,client,tenantId,guardian,schools,isCurren
  configureUsernameField(username);
  const submit=make('button','Create Parent login',{type:'submit'}),retry=make('button','Retry the same Parent login',{type:'button'});retry.hidden=true;
  form.append(formField('School',school),formField('Parent username',username),temporary.field,submit,status);
- root.append(pageHeader({title:'Parent login',description:'Create a temporary login for this guardian. The Parent changes the password on first sign-in. Family access starts only after the guardian account and child relationship are verified.',level:4}),form,retry);
+ root.append(pageHeader({title:'Parent login',description:'Create a temporary login for this guardian. The Parent changes the password on first sign-in. Confirm each child separately in Guardian links.',level:4}),form,retry);
  /** Keep an uncertain request immutable until its original result is known. */
  function lock(){school.disabled=busy||!!attempt;username.disabled=busy||!!attempt;temporary.input.disabled=busy||!!attempt;submit.disabled=busy||!!attempt;retry.disabled=busy;}
  /** Clear password and private request state when this view closes. */
@@ -18,7 +18,7 @@ export function mountParentLogin({root,client,tenantId,guardian,schools,isCurren
  /** Issue through the generated client; child visibility still needs verified source authority. */
  async function run(){if(disposed||!isCurrent()||busy||!attempt)return;busy=true;lock();retry.hidden=true;
   try{await client.issueParentLocalAccount(tenantId,attempt.schoolId,attempt.body,{key:attempt.key,signal:controller.signal});if(disposed||!isCurrent())return;
-   attempt.body.temporary_password='';attempt=null;temporary.input.value='';username.value='';status.textContent='Parent login created. Complete account binding and the verified child relationship before Family access is available.';notify('Parent login created.');
+   attempt.body.temporary_password='';attempt=null;temporary.input.value='';username.value='';status.textContent='Parent login created. Open the matching guardian link to confirm the Parent account for each child.';notify('Parent login created.');
   }catch(error){if(disposed||!isCurrent())return;
    if(error.status===401){clear();onSessionEnded();return;}if(error.status===403){clear();onAccessLost();return;}
    if([404,409,422].includes(error.status)){attempt.body.temporary_password='';attempt=null;temporary.input.value='';status.textContent='The Parent login could not be created. Check the school, guardian and username.';}

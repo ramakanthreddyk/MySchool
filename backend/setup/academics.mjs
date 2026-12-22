@@ -43,6 +43,7 @@ async function relations(c,state,tenant,table,row,approved){
   if(!Number.isInteger(row.capacity)||row.capacity<1||row.capacity>approved.max_section_capacity)fail('CAPACITY_EXCEEDED',409);
  }
  const s=(await c.query('SELECT id,status FROM app.schools WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenant,school])).rows[0];
+ if(table==='sections'&&row.status==='active'&&s?.status!=='active')fail('PREREQUISITES_NOT_MET',409);
  if(!s||!approved.school_states.includes(s.status))fail('INVALID_TRANSITION',409);
  return{...row,school_id:school};
 }
@@ -91,6 +92,7 @@ export async function academicSetupWrite(c,who,settings,{token,tenant,table,acti
  let proposed={...row,...body};
  if(table==='sections'&&!row){const p=await parent(c,state,tenant,'programmes',body.programme_id,{write:true});proposed.school_id=p.school_id;}
  if(!setupCan(state,table,action,resource(tenant,proposed))||!setupCan(state,table,'view',resource(tenant,proposed)))fail('NOT_FOUND',404);
+ if(table==='sections'&&body.status==='active'&&(state.who.organisation_status!=='active'||!setupCan(state,'academic_years','activate',{tenant_id:tenant,school_id:proposed.school_id})))fail('FORBIDDEN',403);
  const approved=await policy(c,state,tenant,proposed.school_id);
  if(previous){await relations(c,state,tenant,table,row,approved.profile);return decodeReceipt(previous,table,row);}
  if(row&&row.version!==version)fail('VERSION_MISMATCH',412);

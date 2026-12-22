@@ -57,6 +57,6 @@ export async function grantSchoolDataAccess(client,q){
  await client.query('GRANT EXECUTE ON FUNCTION app.guardian_portal_results_page(uuid,uuid,uuid,date,uuid,integer) TO '+q);
  await client.query('REVOKE EXECUTE ON FUNCTION app.guardian_portal_child_overview(uuid,uuid,uuid) FROM '+q);
  await client.query('GRANT INSERT (tenant_id,school_id,label,starts_on,ends_on,status), UPDATE (label,starts_on,ends_on,updated_at,version) ON app.academic_years TO '+q);
- await client.query('GRANT INSERT (tenant_id,academic_year_id,name,sequence,starts_on,ends_on,status), UPDATE (name,sequence,starts_on,ends_on,updated_at,version) ON app.terms TO '+q);
+ await client.query('GRANT INSERT (tenant_id,academic_year_id,name,sequence,starts_on,ends_on,status), UPDATE (name,sequence,starts_on,ends_on,status,updated_at,version) ON app.terms TO '+q);
  await client.query('GRANT INSERT (tenant_id,campus_id,accounting_entity_id,charge_category,effective_from,effective_to), UPDATE (effective_from,effective_to,updated_at,version) ON app.campus_accounting_assignments TO '+q);
 }

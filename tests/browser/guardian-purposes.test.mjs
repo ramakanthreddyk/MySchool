@@ -18,7 +18,9 @@ test('Desktop/phone staff family access uses real owner commands, stable retry, 
    const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
    const path='/tenants/'+tenantA+'/schools/'+s.schools[tenantA][0]+'/guardian-links/'+s.link;
-   await page.goto(origin+path);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
+   const signedIn=await f.login({overrides:{acr:'fixture-mfa',auth_time:Math.floor(Date.now()/1000)}});
+   await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
+   await page.goto(origin+path);
    const controls=page.getByRole('region',{name:'Guardian family access',exact:true});await controls.getByLabel('Verified family account',{exact:true}).waitFor();
    await controls.getByLabel('Verified family account',{exact:true}).selectOption(s.account);await controls.getByLabel('Academic information',{exact:true}).check();await controls.getByLabel('Family access reason',{exact:true}).fill('Synthetic '+label+' access review');
    if(label==='desktop'){

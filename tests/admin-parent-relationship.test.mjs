@@ -5,7 +5,7 @@ import {chromium} from 'playwright-core';
 import {fixture,tenantA,tenantB} from './helpers/auth-fixture.mjs';
 import {seedGuardianLinks,linkParents} from './helpers/guardian-link-fixture.mjs';
 import {browserSetupPrerequisites} from './helpers/browser-setup-prerequisites.mjs';
-import {assignModuleProfile} from './helpers/setup-fixture.mjs';
+import {setupBinding,assignModuleProfile} from './helpers/setup-fixture.mjs';
 import {freePort,waitForWeb} from './helpers/web-fixture.mjs';
 
 /** Exercise Admin confirmation, scoped Parent reads and immediate revocation in an isolated tenant. */
@@ -20,6 +20,7 @@ test('Organisation Admin confirms one issued Parent relationship and revocation 
    const studentView=(await db.query("SELECT id FROM app.capability_definitions WHERE key='students.students.view'")).rows[0];
    if(studentView)await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) VALUES($1,$2,$3,now()-interval '1 day','active',$4,1) ON CONFLICT DO NOTHING",[tenantA,seed.item,studentView.id,{schema_version:1,kind:'manifest',entries:[]}]);
   });
+  await setupBinding(f,{keys:['notices.create']});
   const admin=(await f.login()).session;
   const create=await fetch(f.base+`/api/v1/tenants/${tenantA}/guardian-links`,{method:'POST',headers:{Cookie:admin,Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':'mvp-link-create-key-001'},body:JSON.stringify(parents)});
   assert.equal(create.status,201,await create.clone().text());const created=await create.json(),link=created.record?.id||created.id;
@@ -50,8 +51,7 @@ test('Organisation Admin confirms one issued Parent relationship and revocation 
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
-  await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+  await page.context().addCookies([{name:'myschool_session',value:admin.split('=')[1],url:origin}]);
   await page.goto(`${origin}/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/guardian-links/${link}`);
 
   const confirm=page.getByRole('form',{name:'Confirm Parent–Student relationship',exact:true});
@@ -84,6 +84,12 @@ test('Organisation Admin confirms one issued Parent relationship and revocation 
   assert.equal(approval.status,'active');assert.equal(approval.id,originalApproval.id);assert.equal(approval.parent_membership_id,member);
   assert.equal(originalApproval.student_id,parents.student_id);assert.equal(originalApproval.guardian_id,parents.guardian_id);
   assert.equal((await post('confirm',confirmBody,etag,'mvp-parent-confirm-002')).status,409);
+  const notice=await fetch(f.base+`/api/v1/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/student-notices`,{
+   method:'POST',headers:{Cookie:admin,Origin:origin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':'parent-notice-approved-001'},
+   body:JSON.stringify({student_id:parents.student_id,purpose:'academic',title:'Test update',body:'Test report ready'})
+  });
+  assert.equal(notice.status,201,await notice.clone().text());
+  assert.equal((await notice.json()).recipient_count,1);
   const visible=await fetch(children,{headers:{Cookie:parentLogin.session}});assert.equal(visible.status,200,await visible.clone().text());assert.deepEqual((await visible.json()).items.map(x=>x.id),[parents.student_id]);
   const portalPath=id=>f.base+`/api/v1/tenants/${tenantA}/portal/child-overview?studentId=${id}`;
   assert.equal((await fetch(portalPath(parents.student_id),{headers:{Cookie:parentLogin.session}})).status,200);

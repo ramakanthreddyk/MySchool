@@ -88,7 +88,8 @@ async function relation(c,tenant,table,row,{original=null,validate=true}={}){
   const year=(await c.query('SELECT to_jsonb(y) AS record FROM app.academic_years y WHERE tenant_id=$1 AND id=$2 FOR UPDATE',[tenant,row.academic_year_id])).rows[0]?.record;
   if(!year)throw new AuthError('NOT_FOUND',404);
   school=year.school_id;if(validate&&(row.starts_on<year.starts_on||row.ends_on>year.ends_on))throw new AuthError('VALIDATION_FAILED',422);
-  if(validate&&year.status!=='draft')throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);
+  if(validate&&row.status==='active'&&year.status!=='active')throw new AuthError('PREREQUISITES_NOT_MET',409);
+  if(validate&&row.status!=='active'&&year.status!=='draft')throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);
  }
  if(table==='campus_accounting_assignments'){
   const campus=(await c.query("SELECT id,school_id,status,((clock_timestamp()+interval '30 seconds') AT TIME ZONE timezone)::date::text AS today FROM app.campuses WHERE tenant_id=$1 AND id=$2 FOR UPDATE",[tenant,row.campus_id])).rows[0];
@@ -98,6 +99,7 @@ async function relation(c,tenant,table,row,{original=null,validate=true}={}){
  }
  if(['academic_years','terms','campus_accounting_assignments'].includes(table)){
   const parent=(await c.query('SELECT id,status FROM app.schools WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenant,school])).rows[0];
+  if(validate&&table==='terms'&&row.status==='active'&&parent?.status!=='active')throw new AuthError('PREREQUISITES_NOT_MET',409);
   if(!parent||validate&&!['draft','active'].includes(parent.status))throw new AuthError('NOT_FOUND',404);
  }
  if(validate&&(row.starts_on&&row.ends_on<row.starts_on||row.effective_to&&row.effective_to<row.effective_from))throw new AuthError('VALIDATION_FAILED',422);
@@ -142,6 +144,7 @@ export async function setupWrite(c,who,settings,{token,tenant,table,action,id,bo
  const descriptor=setupDescriptors[table];
  const resource=row?resourceFor(tenant,table,row):await relation(c,tenant,table,body,{validate:false});
  if(!can(state,table,action,resource)||!can(state,table,'view',resource))throw new AuthError(['academic_years','terms','campus_accounting_assignments'].includes(table)?'NOT_FOUND':'FORBIDDEN',['academic_years','terms','campus_accounting_assignments'].includes(table)?404:403);
+ if(table==='terms'&&body.status==='active'&&(state.who.organisation_status!=='active'||!can(state,'academic_years','activate',resource)))throw new AuthError('FORBIDDEN',403);
  if(!await setupPolicy(c,tenant,table))throw new AuthError('FORBIDDEN',403);
  if(previous){const receipt=decodeReceipt(previous,table,row);return table==='enrolments'?project(row):receipt;}
  if(action==='edit'&&row.version!==version)throw new AuthError('VERSION_MISMATCH',412);

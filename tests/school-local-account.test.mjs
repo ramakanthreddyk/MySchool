@@ -82,7 +82,7 @@ test('reviewed first school administrator issues a staff login without school ro
   await page.getByLabel('Parent username',{exact:true}).fill('reviewed.parent.browser');
   await page.getByLabel('Temporary password',{exact:true}).fill('Fixture-browser-parent-password-2026!');
   await page.getByRole('button',{name:'Create Parent login',exact:true}).click();
-  await page.getByText('Parent login created. Complete account binding and the verified child relationship before Family access is available.',{exact:true}).waitFor();
+  await page.getByText('Parent login created. Open the matching guardian link to confirm the Parent account for each child.',{exact:true}).waitFor();
   assert.equal((await f.admin(async db=>(await db.query("SELECT count(*)::int AS n FROM app.local_credentials WHERE username='reviewed.parent.browser'")).rows[0].n)),1);
   assert.deepEqual(errors,[]);
   await browserContext.close();

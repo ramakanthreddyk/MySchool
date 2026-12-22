@@ -133,3 +133,27 @@ test('Calendar retry preserves and accepts the unchanged approved parent context
   await f.admin(async db=>assert.equal((await db.query('SELECT status FROM app.academic_years WHERE id=$1',[s.year])).rows[0].status,'active'));
  }finally{await f.close();}
 });
+
+test('Term activation needs an active year and rejects mixed edits and stale versions',async()=>{
+ const f=await fixture();
+ try{
+  const s=await seedActivation(f);
+  const {setupBinding}=await import('./helpers/setup-fixture.mjs');
+  await setupBinding(f,{keys:['terms.edit','terms.view'],template:'academic_head'});
+  const {session}=await f.login();
+  await f.admin(db=>db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) SELECT $1,$2,id,now()-interval '1 day','active',$3,1 FROM app.capability_definitions WHERE key IN ('academic-structure.terms.edit','academic-structure.terms.view','academic-structure.terms.list')",[tenantA,s.item,{schema_version:1,kind:'manifest',entries:[]}]));
+  const id=await f.admin(async db=>(await db.query('SELECT id FROM app.terms WHERE academic_year_id=$1',[s.year])).rows[0].id);
+  /** Exercise the actual versioned edit route with a fresh key for each command. */
+  const patch=(body,version=1,key=crypto.randomUUID())=>fetch(f.base+'/api/v1/tenants/'+tenantA+'/terms/'+id,{method:'PATCH',headers:{Cookie:session,Origin:f.settings.webOrigin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':key,'If-Match':'"'+version+'"'},body:JSON.stringify(body)});
+  assert.equal((await patch({activate:true,name:'changed'})).status,422);
+  assert.equal((await patch({activate:true})).status,409);
+  assert.equal((await request(f,session,'schools',s.school)).status,200);
+  assert.equal((await request(f,session,'academic_years',s.year)).status,200);
+  const key=crypto.randomUUID(),response=await patch({activate:true},1,key);
+  assert.equal(response.status,200,await response.clone().text());
+  assert.equal((await response.json()).status,'active');
+  assert.equal((await patch({activate:true},1,key)).status,200);
+  assert.equal((await patch({activate:true})).status,412);
+  assert.equal((await patch({activate:true},2)).status,409);
+ }finally{await f.close();}
+});
