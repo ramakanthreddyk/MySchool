@@ -1,3 +1,4 @@
+import {passwordOnly} from './staging-mode.mjs';
 import {randomToken,hash} from './crypto.mjs';
 import {cookie,cookieName,readCookie} from './cookies.mjs';
 import {AuthError} from './store.mjs';
@@ -14,7 +15,7 @@ export function authHttp({store,provider=null,settings,evidence=null,local=null}
   const path=requestUrl.pathname;
   if(!['/auth/login','/auth/callback','/auth/status','/api/v1/me','/api/v1/me/memberships','/api/v1/me/logout','/api/v1/platform/organisations/onboard','/api/v1/platform/local-accounts'].includes(path)&&!/^\/api\/v1\/tenants\/[^/]+\/access-context$/.test(path))return false;
   const fail=(code,status)=>send(status,{code,message:code==='ACCOUNT_NOT_LINKED'?'Your identity needs verified account linking. Contact the administrator.':'Request could not be authorized.',correlation_id:headers['X-Correlation-ID']});
-  if(path==='/auth/status'){if(req.method!=='GET')send(405,{code:'METHOD_NOT_ALLOWED'});else send(200,{enabled:true,local_enabled:!!settings.localEnabled,oidc_enabled:!!provider});return true;}
+  if(path==='/auth/status'){if(req.method!=='GET')send(405,{code:'METHOD_NOT_ALLOWED'});else send(200,{enabled:true,local_enabled:!!settings.localEnabled,oidc_enabled:!!provider,...(passwordOnly(settings)?{password_only:true}:{})});return true;}
   try{
    if(path==='/auth/login'){
     if(!provider)throw new AuthError('UNAVAILABLE',503);

@@ -1,3 +1,4 @@
+import {passwordOnly} from './staging-mode.mjs';
 import {AuthError} from './store.mjs';
 import {cookie,cookieName,readCookie} from './cookies.mjs';
 import {requesterAddress} from './request-address.mjs';
@@ -16,6 +17,10 @@ export function localAuthHttp({settings,local}){
    if(mfa){
     const token=readCookie(req.headers.cookie,cookieName(settings,'session'));
     if(!token)throw new AuthError('UNAUTHENTICATED');
+    if(passwordOnly(settings)){
+     if(mfa!=='status')throw new AuthError('UNAVAILABLE',503);
+     send(200,{status:'disabled'});return true;
+    }
     const keys=mfa==='status'?[]:mfa==='begin'?['current_password']:['code'];
     if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).length!==keys.length||keys.some(k=>typeof body[k]!=='string'))throw new AuthError('VALIDATION_FAILED',422);
     const common={token,requester:requesterAddress(req,settings),correlationId:headers['X-Correlation-ID']};

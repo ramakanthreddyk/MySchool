@@ -73,6 +73,7 @@ export function mountLocalIdentity({root,client,onSignedIn,onSessionChanged=()=>
   const current=()=>alive&&n===generation;
   try{
    const state=await client().localMfaStatus();if(!current())return;
+   if(state.status==='disabled'){panel.remove();return;}
    if(state.status==='active'){
     const form=make('form',null,{'aria-label':'Confirm authenticator'}),code=make('input',null,{type:'text',required:'required',inputMode:'numeric',pattern:'[0-9]{6}',maxLength:'6',autocomplete:'one-time-code'});
     form.append(formField('Six-digit authenticator code',code),make('button','Confirm authenticator',{type:'submit'}));panel.append(form);
