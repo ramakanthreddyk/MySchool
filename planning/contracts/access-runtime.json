@@ -383,7 +383,13 @@
     "0127_platform_read_session_types.sql",
     "0128_school_staff_candidate_search.sql",
     "0129_exclude_parent_staff_candidates.sql",
-    "0130_owner_staff_role_revoke.sql"
+    "0130_owner_staff_role_revoke.sql",
+    "0131_platform_admin_retention.sql",
+    "0132_school_calendar_guardian_access.sql",
+    "0133_school_core_reference_data.sql",
+    "0134_complete_owner_guardian_writes.sql",
+    "0135_confirmed_parent_notices.sql",
+    "0136_complete_owner_portal_notices.sql"
   ],
   "onboarding_review_table": "onboarding_reviews",
   "strong_auth": "Trusted basic-session writer cannot INSERT/UPDATE auth_level; reviewed provider mapping deferred, fixture strong evidence only",

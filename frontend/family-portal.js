@@ -103,6 +103,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    status.textContent=pendingAttendance||pendingResults?'That child is not available for your current family access.':count?count===1?'1 child shared with you.':count+' children shared with you.':'';
    status.classList.toggle('ui-family-count',!pendingAttendance&&!pendingResults);
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
+   noticeBox.hidden=false;
    loadNotices(n);
   }catch(error){
    if(accessLost(error,n))return;
@@ -134,14 +135,16 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  }
  /** Read notices for this child through the same relationship-scoped portal endpoint. */
  async function childNotices(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);box.replaceChildren();return;}
+  if(button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);noticeBox.hidden=false;box.replaceChildren();return;}
   setExpanded(button,true);button.disabled=true;box.setAttribute('aria-busy','true');
   try{
    const result=await client.portalNotices(tenantId,{studentId:child.id,limit:50},{signal:controller.signal});
    if(!current(n)||button.getAttribute('aria-expanded')!=='true')return;
+   // Keep the combined feed available when it also covers siblings.
+   noticeBox.hidden=list.childElementCount===1;
    box.replaceChildren(pageHeader({title:'School notices',level:5}));
    if(!result.items.length)box.append(make('p','No school notices to show.',{class:'note'}));
-   for(const notice of result.items){const card=recordCard({title:notice.title||'School notice'});card.body.append(make('p',notice.body||''));box.append(card.element);}
+   for(const notice of result.items){const card=recordCard({title:notice.title||'School notice'});card.body.append(make('p',notice.body||''));if(notice.sent_at)card.footer.append(make('time',new Date(notice.sent_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),{datetime:notice.sent_at}));box.append(card.element);}
   }catch(error){
    if(accessLost(error,n))return;
    setExpanded(button,false);

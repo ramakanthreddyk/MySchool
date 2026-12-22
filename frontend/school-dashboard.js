@@ -219,7 +219,16 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   const {stamp,signal}=requests.begin();
   status.textContent='Loading school activity…';status.className='dashboard-load-status';retry.hidden=true;metrics.replaceChildren();quickActions.replaceChildren();classSection.replaceChildren();schoolSection.replaceChildren();detailPanels.replaceChildren();overviewEmpty.replaceChildren();quickActions.hidden=!selectedSchoolId;classSection.hidden=true;detailPanels.hidden=!selectedSchoolId;root.setAttribute('aria-busy','true');
   const selected=safeSchools.filter(school=>!selectedSchoolId||school.id===selectedSchoolId);
-  if(!selected.length){schoolSection.hidden=true;status.textContent='No schools are available in this organisation.';classSection.hidden=false;classSection.append(emptyState({title:'No schools available',description:'Ask an organisation administrator to review school access.'}));root.removeAttribute('aria-busy');return;}
+  if(!selected.length){
+   schoolSection.hidden=true;classSection.hidden=false;status.textContent='';
+   const canCreate=setupAllowed(context,'schools','create');
+   classSection.append(emptyState({
+    title:'No schools available',
+    description:canCreate?'Open school setup to add a school to this organisation.':'Ask an organisation administrator to review school access.',
+    action:canCreate?{label:'Open school setup',variant:'primary',onClick:()=>location.assign(setupPath('schools',tenantId))}:undefined
+   }));
+   root.removeAttribute('aria-busy');return;
+  }
   if(selectedSchoolId){
    metrics.append(metricCard({title:'Students',value:'—',description:'Loading school records',iconName:'Students',tone:'blue'}),metricCard({title:'Classes',value:'—',description:'Loading school records',iconName:'Classes',tone:'violet'}));
    renderQuickActions({school:selected[0]});

@@ -733,6 +733,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const eligibleYears=r?.years?.filter(y=>['active','draft'].includes(y.status));
     const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',eligibleYears),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}]);
     const grade=picker('Grade',r?.grades,{required:false}),section=picker('Section',r?.sections,{required:false}),student=picker('Student',r?.students,{required:false}),period=make('input',null,{required:true,maxlength:60,placeholder:'e.g. Term 1'}),due=make('input',null,{type:'date',required:true});
+    kind.options[0].textContent='Choose who to charge';
     const currentFeeYears=eligibleYears?.filter(y=>y.status==='active'&&y.starts_on<=today()&&today()<=y.ends_on);
     if(currentFeeYears?.length===1)year.value=currentFeeYears[0].value;
     if(active.length===1)item.value=active[0].id;

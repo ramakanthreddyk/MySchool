@@ -73,6 +73,13 @@ test('Family overview and report use only current linked-child access',async()=>
     assert.equal(await opener.evaluate(button=>button===document.activeElement),true);
    }
    await page.getByRole('region',{name:'School notices',exact:true}).getByText(noticeTitle,{exact:true}).waitFor();
+   const notices=page.getByRole('button',{name:'View school notices',exact:true});
+   await notices.first().click();
+   await page.getByRole('button',{name:'Hide school notices',exact:true}).waitFor();
+   await page.locator('[id^="family-notices-"]').getByText(noticeTitle,{exact:true}).waitFor();
+   if(await page.locator('[aria-label^="My Child: "]').count()===1)assert.equal(await page.getByText(noticeTitle,{exact:true}).filter({visible:true}).count(),1);
+   await page.getByRole('button',{name:'Hide school notices',exact:true}).click();
+   await page.getByRole('region',{name:'School notices',exact:true}).getByText(noticeTitle,{exact:true}).waitFor();
    const statuses=await page.evaluate(async({base,tenant,student})=>{
     const [children,attendance,results,overview]=await Promise.all([
      fetch(base+`/api/v1/tenants/${tenant}/portal/children`,{credentials:'include'}),
