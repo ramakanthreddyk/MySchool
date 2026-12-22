@@ -224053,6 +224053,7 @@
         "additionalProperties": false,
         "minProperties": 1,
         "properties": {
+          "activate": {"type":"boolean","const":true,"description":"Send alone to activate a draft in an active school year."},
           "academic_year_id": {
             "type": "string",
             "format": "uuid",
@@ -224552,6 +224553,7 @@
         "additionalProperties": false,
         "minProperties": 1,
         "properties": {
+          "activate": {"type":"boolean","const":true,"description":"Send alone to activate a draft in an active school year."},
           "academic_year_id": {
             "type": "string",
             "format": "uuid",
