@@ -49,8 +49,9 @@ test('Academic rollover previews multiple classes and applies each exception onc
 test('Organisation Admin browser completes year rollover and reloads the saved result',async()=>{const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let web,browser;try{const seed=await seedRollover(f);await browserSetupPrerequisites(f);
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
-  await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();await page.goto(`${origin}/tenants/${tenantA}/schools/${seed.school}/academic-years`);
+  const signedIn=await f.login();
+  await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
+  await page.goto(`${origin}/tenants/${tenantA}/schools/${seed.school}/academic-years`);
   await page.getByRole('button',{name:'Promote students from Current fixture'}).click();await page.getByRole('heading',{name:'Promote students to the next year',exact:true}).waitFor();
   const targetYear=page.getByRole('combobox',{name:'Target academic year'});
   await targetYear.getByRole('option',{name:'Next fixture',exact:true}).waitFor({state:'attached'});

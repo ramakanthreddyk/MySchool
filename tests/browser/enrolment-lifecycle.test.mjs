@@ -33,8 +33,9 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    /** Obtain a real signed browser session per independent registrar identity. */
    async function signedPage(subject){
     const context=await browser.newContext({viewport}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:subject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
-    await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();return page;
+    const signedIn=await f.login({overrides:{sub:subject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}});
+    await context.addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
+    await page.goto(origin);return page;
    }
    const author=await signedPage('registrar-only'),reviewer=await signedPage('placement-reviewer');
    const api=`/api/v1/tenants/${tenantA}`;

@@ -9,7 +9,7 @@ const client=new pg.Client({...postgresConnectionOptions(owner),connectionTimeou
 const role='myschool_runtime';
 let wroteCredentials=false,committed=false;
 try{
- await client.connect();await migrate(client);
+ await client.connect();
  const exists=await client.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role]);
  if(exists.rows.length)throw Error('Existing runtime role: configure its credentials; do not overwrite');
  const password=crypto.randomBytes(32).toString('hex');
@@ -19,6 +19,9 @@ try{
  await client.query('BEGIN');
  try{
   await client.query('CREATE ROLE '+pg.escapeIdentifier(role)+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '+pg.escapeLiteral(password));
+  // Published migrations grant privileges to this role. A failed bootstrap
+  // must roll back both the role and the schema so the next run can retry.
+  await migrate(client,{bootstrap:true});
   await grantReadiness(client,role);
   const target='.env.runtime',existing=await fs.readFile(target,'utf8').catch(error=>error.code==='ENOENT'?'':Promise.reject(error));
   if(existing&&!process.env.ALLOW_EXISTING_RUNTIME_ENV)throw Error('Existing runtime environment file');

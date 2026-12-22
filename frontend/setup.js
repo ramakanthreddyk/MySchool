@@ -239,7 +239,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table==='sections'){choices.grade_id=await collect('grades',{school_id:schoolId});choices.academic_year_id=await collect('academic_years',{school_id:schoolId});choices.campus_id=await collect('campuses',{school_id:schoolId});}
    if(table==='enrolments'){
     const [students,placement]=await Promise.all([collect('students',{school_id:schoolId}),client.enrolmentPlacementOptions(tenantId,schoolId)]);
-    choices.student_id=students;choices.academic_year_id=placement.years;choices.programme_id=placement.programmes;choices.grade_id=placement.grades;choices.section_id=placement.sections;
+    choices.student_id=students;choices.academic_year_id=placement.years;choices.programme_id=placement.programmes;choices.grade_id=placement.grades;choices.section_id=placement.sections.filter(section=>section.status==='active');
    }
    if(table==='guardian_links'){
     choices.student_id=await collect('students',{school_id:schoolId});
@@ -251,13 +251,14 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   loadingForm.remove();
   if(!row){
    /** Match create-form prerequisites to the relationship states accepted by the backend. */
-   const usable=(field,choice)=>field==='academic_year_id'?table==='terms'?choice.status==='draft':table==='enrolments'?choice.status==='active':['draft','active'].includes(choice.status):table==='guardian_links'?choice.legal_name!==undefined&&(field==='student_id'?choice.status!=='merged':choice.status==='active'):table==='enrolments'&&field==='student_id'?['prospect','active','inactive'].includes(choice.status)&&!choice.merged_into_id:table==='enrolments'&&field==='section_id'?['draft','active'].includes(choice.status):choice.status==='active';
+   const usable=(field,choice)=>field==='academic_year_id'?table==='terms'?choice.status==='draft':table==='enrolments'?choice.status==='active':['draft','active'].includes(choice.status):table==='guardian_links'?choice.legal_name!==undefined&&(field==='student_id'?choice.status!=='merged':choice.status==='active'):table==='enrolments'&&field==='student_id'?['prospect','active','inactive'].includes(choice.status)&&!choice.merged_into_id:choice.status==='active';
    const required={terms:['academic_year_id'],grades:['programme_id'],sections:['academic_year_id','programme_id','grade_id','campus_id'],enrolments:['student_id','programme_id','academic_year_id','section_id'],campus_accounting_assignments:['campus_id','accounting_entity_id'],guardian_links:['student_id','guardian_id']}[table]||[];
    const missing=required.filter(field=>{const selectedYear=table==='terms'&&field==='academic_year_id'?selectedAcademicYear():null;return !choices[field]?.some(choice=>usable(field,choice)&&(!selectedYear||choice.id===selectedYear));});
    if(missing.length){
     const target={academic_year_id:'academic_years',programme_id:'programmes',grade_id:'grades',campus_id:'campuses',student_id:'students',section_id:'sections',accounting_entity_id:'accounting_entities',guardian_id:'guardians'};
     const guardianReview=table==='guardian_links'&&context.auth_level==='basic'&&missing.includes('guardian_id');
     content.append(pageHeader({title:guardianReview?'Confirm account access first':'Set up related records first',description:guardianReview?'A guardian without a verified link to this school needs an authenticator-confirmed session before the first relationship can be created. Open Account settings and confirm your authenticator, then return here.':table==='terms'&&selectedAcademicYear()?'The selected academic year is not available as a draft. Terms can only be added to a draft year.':'Required before you can create this '+singular[table]+': '+missing.map(field=>labels[field]).join(', ')+'. Add the missing records, then return here.',level:3}));
+    if(table==='enrolments'&&missing.includes('section_id'))content.append(element('p','Open Classes & sections, choose View sections and activate a section for the academic year before enrolling a student.'));
     if(guardianReview)content.append(button('Open Account settings',()=>document.querySelector('#account-link')?.click()));
     for(const field of missing){if(guardianReview&&field==='guardian_id')continue;const related=target[field],parent=related==='accounting_entities'?null:schoolId;if(canList(related,parent))content.append(button('Open '+names[related],()=>open(related,parent)));}
     content.append(button('Back to '+names[table],()=>load(table,schoolId)));
@@ -324,7 +325,6 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      if(table==='guardian_links')return choice.legal_name!==undefined&&(field.name==='student_id'?choice.status!=='merged':choice.status==='active');
      if(row&&choice.id===row[field.name])return true;
      if(table==='enrolments'&&field.name==='student_id')return ['prospect','active'].includes(choice.status)&&!choice.merged_into_id;
-     if(table==='enrolments'&&field.name==='section_id')return ['draft','active'].includes(choice.status);
      if(field.name==='academic_year_id')return table==='sections'?['draft','active'].includes(choice.status):table==='enrolments'?choice.status==='active':choice.status==='draft';
      return choice.status==='active';
     };
