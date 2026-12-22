@@ -389,7 +389,8 @@
     "0133_school_core_reference_data.sql",
     "0134_complete_owner_guardian_writes.sql",
     "0135_confirmed_parent_notices.sql",
-    "0136_complete_owner_portal_notices.sql"
+    "0136_complete_owner_portal_notices.sql",
+    "0137_staff_reviews.sql"
   ],
   "onboarding_review_table": "onboarding_reviews",
   "strong_auth": "Trusted basic-session writer cannot INSERT/UPDATE auth_level; reviewed provider mapping deferred, fixture strong evidence only",
@@ -665,6 +666,7 @@
     "remaining": "Prior-proof invitation-to-evidence integration and full isolated runtime/browser acceptance"
   },
   "additional_runtime_tables": [
+    "staff_reviews",
     "academic_rollover_batches",
     "academic_rollover_items",
     "guardian_admin_approvals",

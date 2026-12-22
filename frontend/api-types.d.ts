@@ -210,3 +210,13 @@ export type AdminParentApproval = { id:string; version:number; status:"active"|"
 export type AdminParentContext = { candidates:Array<{membership_id:string;account_label:string}>; approval:AdminParentApproval|null };
 export interface ApiClient { adminParentContext(tenantId:string,id:string,options?:{signal?:AbortSignal}):Promise<AdminParentContext>; decideAdminParent(tenantId:string,id:string,decision:"confirm"|"revoke",body:{parent_membership_id?:string;confirm:true;reason:string},options:{etag:string;key:string;signal?:AbortSignal}):Promise<AdminParentApproval>; }
 export interface ApiClient { studentNotice(tenantId:string,schoolId:string,body:SchoolStudentNoticeInput,options:{key:string}):Promise<SchoolStudentNoticeResult>; }
+export type ReviewOption = {id:string;label:string;version:number}
+export type StaffProposal = {members:ReviewOption[];roles:(ReviewOption & {digest:string;permissions:string[]})[]}
+export type StaffReviewAction = {note:string} & ({action:'submit';members:string[];roles:string[];prior:string|null}|{action:'approved'|'rejected'|'withdrawn';id:string})
+export interface ApiClient {
+ staffReviews(tenant:string,school:string,signal?:AbortSignal):Promise<StaffProposal & {
+  request:boolean;review:boolean;current:null|{id?:string;review_on:string;members?:string[];roles?:string[]};
+  items:{id:string;status:'pending'|'approved'|'rejected'|'withdrawn';proposal:StaffProposal;reason:string;decision_note:string|null;created_at:string;decided_at:string|null;mine:boolean;can_decide:boolean}[]
+ }>
+ saveStaffReview(tenant:string,school:string,body:StaffReviewAction,key:string,signal?:AbortSignal):Promise<{id:string}>
+}

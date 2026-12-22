@@ -3,7 +3,17 @@
 export function employeeClient({routes,request,deadline}){
  /** Resolve the directory and decision routes through the generated contract. */
  function accessRoute(platform,write){return routes[(platform?'platform':'tenant')+'_user_access_'+(write?'set':'list')];}
+ /** Keep both operations under the selected school's employee access route. */
+ function reviewPath(tenant,school){
+  return routes.employee_access_context.path.replace('{tenantId}',encodeURIComponent(tenant)).replace('{schoolId}',encodeURIComponent(school))+'/reviews';
+ }
  return{
+  /** Load the current policy and review queue. */
+  staffReviews:async(tenant,school,signal)=>(await request(reviewPath(tenant,school),{signal:deadline(signal,10000)})).data,
+  /** Replay only unchanged requests with the same key. */
+  saveStaffReview:async(tenant,school,body,key,signal)=>(await request(reviewPath(tenant,school),{
+   method:'POST',signal:deadline(signal,15000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)
+  })).data,
   /** Read one server-paged directory within the selected administration scope. */
   userAccess:async(tenantId,{platform=false,schoolId=null,q='',offset=0,signal}={})=>{
    const r=accessRoute(platform,false),params=new URLSearchParams({q,offset});if(schoolId)params.set('school_id',schoolId);

@@ -17,7 +17,7 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,verif
  function denied(error){
   access=null;items=[];attempt=null;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
-  status.textContent=[403,404].includes(error.status)?'Staff invitation access changed. Private details have been cleared.':school&&error.code==='POLICY_NOT_APPROVED'?'Staff invitations require an independently reviewed school staff access policy. The review workflow is not yet available here.':'Staff invitations could not be loaded. Reload to check current access.';
+  status.textContent=[403,404].includes(error.status)?'Staff invitation access changed. Private details have been cleared.':school&&error.code==='POLICY_NOT_APPROVED'?'Staff invitations require an independently reviewed school staff access policy. Open Staff review to request approval.':'Staff invitations could not be loaded. Reload to check current access.';
   reload.hidden=[403,404].includes(error.status);
  }
  /** Keep each visible control programmatically labelled and inside its native form. */
@@ -25,7 +25,7 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,verif
  /** Render exact reviewed accounts and source versions; no typed account/provider identifiers. */
  function render(){
   content.replaceChildren(pageHeader({title:school?'Staff invitations — '+school.name:'Invitations for your account',level:3}),make('p','Acceptance creates a staff record for this exact signed-in account. It does not grant a role. An administrator must assign the reviewed school role separately.'+(school?' For school-issued logins, use Direct school roles; this invitation path is limited to accounts covered by an independently reviewed school policy.':''),{class:'note'}));
-  if(school&&access.can_grant&&(!access.members.length||!access.roles.length))content.append(emptyState({title:'No reviewed staff available to invite',description:'To assign a school-issued login, use Direct school roles. This invitation path only lists accounts and roles included in an independently reviewed school access policy; policy review is not available in this workspace.',level:4}));
+  if(school&&access.can_grant&&(!access.members.length||!access.roles.length))content.append(emptyState({title:'No reviewed staff available to invite',description:'To assign a school-issued login, use Direct school roles. This invitation path only lists accounts and roles included in an independently reviewed school access policy. Open Staff review to request approval.',level:4}));
   // Acceptance rechecks the issuing session. Keep pending withdrawals available at basic assurance.
   if(school&&access.can_grant&&access.members.length&&access.roles.length&&!verifiedIssuer){
    content.append(emptyState({title:'Verify your sign-in before inviting staff',description:'Confirm your authenticator in account settings, then return here. Stay signed in until the staff member accepts.',action:{label:'Open account settings',onClick:onOpenAccount},level:4}));
