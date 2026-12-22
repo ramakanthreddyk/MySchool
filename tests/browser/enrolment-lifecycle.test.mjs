@@ -16,6 +16,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
   const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,mfaAcrValues:['fixture:mfa']});let web,browser;
   try{
    const seed=await prepareEnrolment(f);await browserSetupPrerequisites(f);
+   const emptyYear=await f.admin(async db=>(await db.query("INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status) VALUES ($1,$2,'No sections yet',current_date+301,current_date+665,'active') RETURNING id",[tenantA,seed.school])).rows[0].id);
    const registrarKeys=['enrolments.list','enrolments.view','enrolments.create','enrolments.apply','enrolments.end','students.list','students.view','students.view.personal'];
    const registrar=await schoolRoleIdentity(f,'registrar-only',{template:'registrar',keys:registrarKeys,school:seed.school});
    const otherSchool=await f.admin(async db=>{
@@ -56,11 +57,20 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const placement=author.getByRole('form',{name:'Create enrolment',exact:true});
    try{await placement.getByLabel('Academic year',{exact:true}).selectOption(seed.year,{timeout:10000});}
    catch(error){throw new Error('Registrar placement form unavailable: '+(await author.locator('body').innerText()).slice(-1800),{cause:error});}
-   await placement.getByLabel('Section',{exact:true}).selectOption(seed.section);
+   assert.equal(await placement.getByLabel('Section',{exact:true}).inputValue(),seed.section);
+   await placement.getByText(/include this enrolment in fee assignments/).waitFor();
+   assert.ok(await placement.getByLabel('Starts on',{exact:true}).getAttribute('min'));
    await placement.getByLabel('Starts on',{exact:true}).fill(seed.body.effective_from);
+   await placement.getByLabel('Academic year',{exact:true}).selectOption(emptyYear);
+   await placement.getByText(/No active sections for this year/).waitFor();
+   assert.equal(await placement.getByLabel('Section',{exact:true}).isDisabled(),true);
+   assert.equal(await placement.getByLabel('Starts on',{exact:true}).inputValue(),seed.body.effective_from);
+   await placement.getByLabel('Academic year',{exact:true}).selectOption(seed.year);
+   assert.equal(await placement.getByLabel('Section',{exact:true}).inputValue(),seed.section);
    const created=await browserWrite(author,placement.getByRole('button',{name:'Save',exact:true}),api+'/enrolments');
    assert.equal(created.student_id,seed.student);
    const url=origin+enrolments+'/'+created.id;
+   await author.waitForURL(url);
    await reviewer.goto(url);
    const approval=reviewer.getByRole('form',{name:'Approve enrolment',exact:true});
    try{await approval.waitFor({timeout:10000});}catch(error){throw new Error('Placement detail: '+(await reviewer.locator('body').innerText()).slice(0,3000),{cause:error});}
