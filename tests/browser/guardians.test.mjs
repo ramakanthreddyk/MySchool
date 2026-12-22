@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {test} from 'node:test';
@@ -14,7 +15,7 @@ test('Desktop/phone guardian collection: contacts, lost response, conflict, guar
   try{
    await waitForWeb(web,origin,f.base);
    browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});const page=await browser.newPage({viewport,hasTouch:label==='phone'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+   await routeFixtureLogin(page,f,()=>({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}}));
    await page.route('https://fixture.example.test/issuer/logout*',route=>route.fulfill({status:302,headers:{Location:origin+'/'},body:''}));
    const signedIn=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
    await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);

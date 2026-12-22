@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -32,7 +33,7 @@ test('Organisation admin directly manages school roles from the staff settings p
    browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
    const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[],httpFailures=[],teachingReads=[];
    page.on('pageerror',error=>errors.push(error.message));page.on('response',response=>{if(response.status()>=400)httpFailures.push(`${response.status()} ${response.url()}`);if(/\/(teacher-subjects|teaching-assignments|timetable-slots)$/.test(new URL(response.url()).pathname))teachingReads.push(response.status());});
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+   await routeFixtureLogin(page,f,()=>({overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}}));
    await page.goto(origin);
    try{await page.locator('#login').waitFor({state:'visible',timeout:8000});}
    catch(error){throw new Error(`${error.message}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
@@ -144,7 +145,7 @@ test('Staff table searches beyond the first page within the permitted school',as
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage();
-  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+  await routeFixtureLogin(page,f,()=>({overrides:{acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}}));
   await page.goto(origin);await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();await page.getByLabel('Active school').selectOption({label:'Fixture school'});await page.locator('#workspace-sidebar').getByRole('button',{name:'Staff directory',exact:true}).click();
   const access=page.getByRole('region',{name:'Staff directory for Fixture school',exact:true});
   const nav=access.getByRole('navigation',{name:'Active staff roles pages'});assert.equal(await nav.getByRole('button',{name:'Previous'}).isDisabled(),true);await nav.getByRole('button',{name:'Next'}).click();await access.getByText('Paged staff fixture 12',{exact:true}).waitFor();assert.equal(await nav.getByRole('button',{name:'Next'}).isDisabled(),true);await nav.getByRole('button',{name:'Previous'}).click();await access.getByText('Paged staff fixture 01',{exact:true}).waitFor();

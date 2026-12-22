@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,7 @@ test('Desktop and phone browser: managed login, tenant display, revocation and l
   fs.mkdirSync('planning/brain/evidence',{recursive:true});
   for(const [label,viewport,hasTouch] of [['desktop',{width:1280,height:900},false],['phone',{width:360,height:800},true]]){
    const context=await browser.newContext({viewport,hasTouch});const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
+   await routeFixtureLogin(page,f);
    await page.route('https://fixture.example.test/issuer/logout*',route=>route.fulfill({status:302,headers:{Location:origin+'/'},body:''}));
    await page.route('**/health/ready',route=>route.fulfill({status:503,body:'{}'}));
    await page.goto(origin+'/select-tenant');await page.locator('#retry').waitFor({state:'visible'});

@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +36,7 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
   await waitForWeb(web,origin,f.base);browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
    const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
+   await routeFixtureLogin(page,f);
    await page.goto(origin+'/select-tenant');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
    await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
    try{await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor({timeout:8000});}catch(error){const state=await page.evaluate(()=>({selection:document.querySelector('#selection')?.outerHTML,hidden:document.querySelector('#selection')?.hidden,account:document.querySelector('#account')?.textContent}));throw new Error('Workspace did not render. Page errors: '+errors.join(' | ')+'; state: '+JSON.stringify(state)+'; content: '+(await page.locator('body').innerText()).slice(0,1000),{cause:error});}await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Tenant A',{exact:true}).waitFor();
@@ -43,11 +44,13 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
    try{await page.locator('.dashboard-schools-section').getByRole('heading',{name:'Your schools',exact:true}).waitFor({timeout:5000});}catch(error){throw new Error('Initial dashboard: '+(await page.locator('body').innerText()).slice(0,1200),{cause:error});}
    await schoolPicker.selectOption(emptySchool);await page.waitForURL(new RegExp('school='+emptySchool));
    await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Other school',{exact:true}).waitFor();
+   await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').filter({hasText:/^0$/}).waitFor();
    assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'0');
    await schoolPicker.selectOption(seed.schools[tenantA][0]);await page.waitForURL(new RegExp('school='+seed.schools[tenantA][0]));
    if(label==='phone')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
    const studentNav=page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'Students'});
    await studentNav.waitFor();
+   await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').filter({hasText:/^1$/}).waitFor();
    assert.equal(await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-value').innerText(),'1');
    if(label==='desktop')await page.screenshot({path:'planning/brain/evidence/dashboard-selected-desktop.png',fullPage:true});
    await studentNav.click();await page.waitForURL(new RegExp('/tenants/'+tenantA+'/schools/'+seed.schools[tenantA][0]+'/students$'));

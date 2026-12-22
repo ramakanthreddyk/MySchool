@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {test} from 'node:test';
@@ -86,7 +87,7 @@ test('Admin hierarchy enforces school boundaries, versioned changes and higher-t
   /** Sign in through the standard browser entry point with the selected fixture identity. */
   async function signIn(subject,path,width){
    const page=await browser.newPage({viewport:{width,height:900}});page.on('pageerror',error=>errors.push(error.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:subject,acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+   await routeFixtureLogin(page,f,()=>({overrides:{sub:subject,acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}}));
    await page.goto(origin+path);await page.locator('#login').click();
    await page.locator('#account-link').waitFor({state:'visible'});
    return page;

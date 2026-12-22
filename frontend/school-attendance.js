@@ -156,7 +156,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   const hint=make('p',statusMsg,{class:'note note--status'});list.append(hint);
   let submit;
   if(s.allowed_actions.mark){
-   const form=make('form',null,{'aria-label':'Mark attendance',class:'attendance-mark-form'}),inputs=[],all=actionButton({label:'Mark all present',iconName:'Check',variant:'secondary',onClick:()=>{for(const item of inputs){item.code.value='present';item.late.value='';item.late.disabled=true;}changed();}});
+   const form=make('form',null,{'aria-label':'Mark attendance',class:'attendance-mark-form'}),inputs=[],all=actionButton({label:'Mark all present',iconName:'Check',variant:'secondary',onClick:()=>{for(const {code} of inputs)if(!code.value)code.value='present';changed();}});
    // A late-minutes error can be on a different page or hidden by the roster search.
    form.noValidate=true;
    form.addEventListener('keydown',event=>{
@@ -171,6 +171,13 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    for(const {row,code} of inputs){
     if(row.entry&&row.entry.code!=='unknown')code.options[0].disabled=true;
    }
+   /** Never overwrite individual marks, including those outside the current page. */
+   function updateBulkAction(){
+    const remaining=inputs.filter(item=>!item.code.value).length;
+    all.disabled=remaining===0;
+    all.querySelector('span').textContent=remaining===0?'Everyone marked':remaining===inputs.length?'Mark all present':'Mark remaining '+remaining+' present';
+   }
+   updateBulkAction();
    /** Compare the same fields used for a partial save so reverting an edit restores Submit. */
    function hasChange({row,code,late}){
     const original=row.entry?.code==='unknown'?'':row.entry?.code||'';
@@ -179,6 +186,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    }
    /** Avoid refreshing a draft when a teacher returns to the tab. */
    function changed(){
+    updateBulkAction();
     const dirty=inputs.some(hasChange);
     form.toggleAttribute('data-unsaved-attendance',dirty);
     summary.replaceChildren(totals(inputs.map(item=>item.code.value)));

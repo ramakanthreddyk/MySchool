@@ -28,6 +28,12 @@ export function mountSchoolOperations({root,client,tenantId,membershipId,school,
  const recoveryScope=canRecover&&crypto.subtle?crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([tenantId,membershipId,school.id])))
   .then(value=>'myschool.payment-recovery.'+Array.from(new Uint8Array(value),byte=>byte.toString(16).padStart(2,'0')).join('')+'.',()=>null):Promise.resolve(null);
  const recoveryNotice='A payment needs confirmation before you record another one.';
+ /** Future years can be active before today's classes finish. */
+ function currentAcademicYear(years=[],day=today()){
+  const active=(years||[]).filter(y=>y.status==='active');
+  return active.find(y=>y.starts_on<=day&&day<=y.ends_on)
+   ||active.sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on)))[0];
+ }
  const today=()=>calendarToday(school.timezone||school.calendar_timezone||'UTC');
 
  /** Create a select with a placeholder and value/label options. */
@@ -432,8 +438,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const referenceStamp=generation,r=teacherScope?null:await references();if(!current(referenceStamp)||requestRevision!==listRevision||r===undefined)return;
     const classLabelFor=id=>r?.sections?.find(s=>s.value===id)?.class_label;
     const assignedSections=[...new Map(assigned.filter(a=>a.status==='active').map(a=>[a.section_id,{value:a.section_id,label:a.grade_name?schoolClassLabel(a.grade_name,a.section_name):classLabelFor(a.section_id)||a.section_name}])).values()];
-    // Offer only the latest active year so an older year's "Class 6 / Section B" does not appear beside the current one.
-    const latestActive=(r?.years||[]).filter(y=>y.status==='active').sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on)))[0];
+    const latestActive=currentAcademicYear(r?.years);
     // Closed sections are rejected by the create API, so they are not offered.
     const sectionOptions=r?.sections?.filter(s=>['active','draft'].includes(s.status)&&(!latestActive||s.academic_year_id===latestActive.value)).map(s=>({value:s.value,label:s.label}));
     const section=teacherScope?choose('Class / section',assignedSections):picker('Section',sectionOptions);
@@ -596,12 +601,12 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(!current(stamp)||revision!==reportRevision)return;
    const entries=(views??[]).filter(Boolean).flatMap(response=>{const assessment=response.record||response;return (assessment.roster||[]).filter(x=>x.result).map(x=>({assessment:assessment.id,student:x.display_name,sectionId:assessment.section_id,subjectId:assessment.subject_id,section:tidyClassLabel(assessment.class_label||(assessment.grade_name?assessment.grade_name+' / Section '+assessment.section_name:assessment.section_name)),subject:assessment.subject_name||'Whole class',title:assessment.title,date:assessment.assessed_on,max:Number(assessment.max_mark),result:x.result}));}).filter(e=>e.max>0);
    const teacherCount=teachers?responseItems(teachers).length:null,currentDay=today();
-   const activeYears=(r.years||[]).filter(year=>year.status==='active'),currentYear=activeYears.find(year=>year.starts_on<=currentDay&&year.ends_on>=currentDay)||activeYears.sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on)))[0];
+   const currentYear=currentAcademicYear(r.years,currentDay);
    const currentClassCount=new Set((r.sections||[]).filter(section=>section.status==='active'&&(!currentYear||section.academic_year_id===currentYear.value)).map(section=>section.value)).size;
    const headcount=table('Headcount',['Measure','Count'],[['Students',String(r.students?.length??'—')],['Classes (current year)',String(currentClassCount||'—')],['Teachers',String(teacherCount??'—')],['Non-teaching staff','Not available: no staff directory yet']]);
    const attendanceNodes=[];
    if(attendance){
-    const currentYears=(r.years||[]).filter(year=>year.status==='active').sort((a,b)=>String(b.starts_on).localeCompare(String(a.starts_on))),currentYearId=currentYears[0]?.value;
+    const currentYearId=currentYear?.value;
     // Every current-year class is listed, including those with no registers yet, so gaps are visible without historical duplicates.
     const byClass=new Map((r.sections||[]).filter(s=>s.status==='active'&&(!currentYearId||s.academic_year_id===currentYearId)).map(s=>[s.value,{name:s.class_label,present:0,roster:0,registers:0}]));
     for(const s of attendance.filter(isCompletedDaily)){const row=byClass.get(s.section_id)??{name:s.class_label||s.section_name,present:0,roster:0,registers:0};row.present+=s.present_count??0;row.roster+=s.roster_count??0;row.registers++;byClass.set(s.section_id,row);}
@@ -726,8 +731,12 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(rowsOnly!==true&&data.allowed_actions.create&&active){
     if(!r?.years||!r?.grades||!r?.sections||!r?.students)maps.append(refHelp());
     const eligibleYears=r?.years?.filter(y=>['active','draft'].includes(y.status));
-    const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',eligibleYears),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}],{value:'academic_year'});
+    const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',eligibleYears),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}]);
     const grade=picker('Grade',r?.grades,{required:false}),section=picker('Section',r?.sections,{required:false}),student=picker('Student',r?.students,{required:false}),period=make('input',null,{required:true,maxlength:60,placeholder:'e.g. Term 1'}),due=make('input',null,{type:'date',required:true});
+    kind.options[0].textContent='Choose who to charge';
+    const currentFeeYears=eligibleYears?.filter(y=>y.status==='active'&&y.starts_on<=today()&&today()<=y.ends_on);
+    if(currentFeeYears?.length===1)year.value=currentFeeYears[0].value;
+    if(active.length===1)item.value=active[0].id;
     const targetFields={grade:field('Grade',grade),section:field('Section',section),student:field('Student',student)};
     const preview=make('button','Preview students',{type:'button'}),out=make('div',null,{'aria-live':'polite'});
     /** Match the due date window and section choices to the selected fee year. */
@@ -750,7 +759,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const resetPreview=()=>out.replaceChildren();
     form.addEventListener('input',resetPreview);form.addEventListener('change',resetPreview);
     const prerequisiteMessage='Choose an active fee item, an active or draft academic year, and a target in this school and year. The due date can be up to 90 days before the year starts and must fall on or before the year ends.';
-    preview.addEventListener('click',()=>{if(!form.reportValidity())return;const proposal=body();resetPreview();write({preview:true,body:proposal,prerequisiteMessage},p=>{if(out.isConnected&&JSON.stringify(proposal)===JSON.stringify(body()))out.replaceChildren(make('p',p.student_count+(p.student_count===1?' student':' students')+' will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
+    preview.addEventListener('click',()=>{if(!form.reportValidity())return;const proposal=body();resetPreview();write({preview:true,body:proposal,prerequisiteMessage},p=>{if(out.isConnected&&JSON.stringify(proposal)===JSON.stringify(body()))out.replaceChildren(make('p',p.student_count===0?'No billable students match. Check the academic year, placement and Billable setting before creating charges.':p.student_count+(p.student_count===1?' student':' students')+' will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
     form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_assignments',action:'create',body:body(),prerequisiteMessage,done:'Fee mapped; charges created for placed students.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
    }
    mappingRows.replaceChildren(table('Fee mappings',['Fee','Year','Applies to','Period','Due','Charges','Status','Actions'],data.data.map(a=>{const cell=make('div',null,{class:'row-actions'}),etag='"'+a.version+'"';

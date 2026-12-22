@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ test('Organisation Admin creates and reloads a school subject',async()=>{
   await setupBinding(f,{keys:['subjects.list','subjects.view','subjects.create','subjects.edit'],kind:'school',school});
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:String(port),WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});const page=await browser.newPage();
-  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+  await routeFixtureLogin(page,f,()=>({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}}));
   await page.goto(origin+'/tenants/'+tenantA+'/schools/'+school+'/subjects');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
   await page.getByRole('button',{name:'Create subject',exact:true}).click({timeout:15000});await page.getByLabel('Name',{exact:true}).fill('Fixture mathematics');await page.getByRole('button',{name:'Save',exact:true}).click();
   await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).waitFor();
@@ -39,7 +40,7 @@ test('Desktop/phone setup forms: lost-response retry, draft/version conflict, mo
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});fs.mkdirSync('planning/brain/evidence',{recursive:true});
   for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
    const context=await browser.newContext({viewport,hasTouch:label==='phone'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+   await routeFixtureLogin(page,f,()=>({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}}));
    await page.route('https://fixture.example.test/issuer/logout*',route=>route.fulfill({status:302,headers:{Location:origin+'/'},body:''}));
    await page.goto(origin+'/tenants/'+tenantA+'/admin/schools');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.getByRole('button',{name:'Schools',exact:true}).waitFor();await page.getByRole('button',{name:'Schools',exact:true}).click();
    try{await page.getByRole('button',{name:'Create school',exact:true}).waitFor({timeout:5000});}catch(error){throw Error('School setup unavailable: '+await page.locator('#setup').innerText()+'; page errors: '+errors.join('; '),{cause:error});}

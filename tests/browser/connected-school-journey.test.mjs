@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -76,7 +77,7 @@ test('Connected school journey from platform onboarding to school setup', {timeo
   const errors=[];
   for(const page of [platform,owner])page.on('pageerror',error=>errors.push(error.message));
 
-  await owner.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:'connected-owner-subject',acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+  await routeFixtureLogin(owner,f,()=>({overrides:{sub:'connected-owner-subject',acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}}));
 
   await localSignInAndEnrollMfa(platform,origin,f.login,f.temporary);
 
@@ -243,7 +244,7 @@ test('Connected school journey from platform onboarding to school setup', {timeo
     const unauthorizedContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
     const unauthorized=await unauthorizedContext.newPage();
     unauthorized.on('pageerror',error=>errors.push(error.message));
-    await unauthorized.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:prerequisites.reviewerSubject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+    await routeFixtureLogin(unauthorized,f,()=>({overrides:{sub:prerequisites.reviewerSubject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}}));
     await oidcSignIn(unauthorized,origin);
     await unauthorized.getByRole('button',{name:prep.body.name,exact:true}).click();
     assert.equal(await unauthorized.getByRole('button',{name:'School setup',exact:true}).count(),0,'Unauthorized reviewer must not get school setup navigation');

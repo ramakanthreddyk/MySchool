@@ -1,3 +1,4 @@
+import {passwordOnly} from '../auth/staging-mode.mjs';
 import {AuthError} from '../auth/store.mjs';
 import {cookieName,readCookie} from '../auth/cookies.mjs';
 import {setupError} from '../setup/service.mjs';
@@ -12,7 +13,7 @@ export function employeeInvitationHttp({store,settings}){
   try{
    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,token=readCookie(req.headers.cookie,cookieName(settings,'session'));
    if(!token||req.headers.authorization)throw new AuthError('UNAUTHENTICATED',401);
-   const args={token,tenant:own?.[1]||m[1],school:m?.[2],id:m?.[3],action:m?.[4],correlationId:headers['X-Correlation-ID']};
+   const args={token,passwordOnly:passwordOnly(settings),tenant:own?.[1]||m[1],school:m?.[2],id:m?.[3],action:m?.[4],correlationId:headers['X-Correlation-ID']};
    if([args.tenant,args.school,args.id].some(v=>v!==undefined&&!uuid.test(v))||url.search)throw new AuthError('VALIDATION_FAILED',422);
    if(req.method==='GET'&&!args.action)send(200,await store.withActor(token,c=>own?employeeOwnInvitations(c,args):employeeInvitationList(c,args),{serializable:true}));
    else{

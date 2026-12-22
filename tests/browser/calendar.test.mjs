@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
 import {test} from 'node:test';
@@ -16,7 +17,7 @@ test('Calendar desktop/phone: parent selectors, typed forms, validation/conflict
   for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
    const startYear=label==='desktop'?2090:2092,yearLabel=String(startYear)+'–'+String(startYear+1);
    const context=await browser.newContext({viewport,hasTouch:label==='phone'}),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+   await routeFixtureLogin(page,f,()=>({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}}));
    await page.route('https://fixture.example.test/issuer/logout*',route=>route.fulfill({status:302,headers:{Location:origin+'/'},body:''}));
    await page.goto(origin+'/select-tenant');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();try{await page.locator('#tenants button').waitFor();}catch(error){throw Error('Calendar fixture login: '+await page.locator('body').innerText(),{cause:error});}await page.locator('#tenants button').click();
    await page.goto(origin+'/tenants/'+tenantA+'/schools/'+seed.schools[tenantA]+'/academic-years');await page.getByRole('button',{name:'Create academic year',exact:true}).click();

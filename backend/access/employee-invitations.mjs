@@ -1,3 +1,4 @@
+import {passwordOnly} from '../auth/staging-mode.mjs';
 import {AuthError} from '../auth/store.mjs';
 import {canonical,hash} from '../auth/crypto.mjs';
 import {employeeSource,employeeInput,employeeRoleDigest} from './employees.mjs';
@@ -18,7 +19,8 @@ export function employeeInvitationInput(action,body){
 function project(row){return{id:row.id,version:row.version,school_id:row.school_id,school_name:row.school_name,role_name:row.role_name,legal_name:row.legal_name,staff_reference:row.staff_reference,status:row.status,expires_at:new Date(row.expires_at).toISOString()};}
 /** Recheck the original issuer, independent review, exact roles and candidate allowlist at acceptance. */
 async function issuerSource(c,args,row){
- const issuer=(await c.query('SELECT app.lock_invitation_issuer($1,$2,$3) AS actor',[args.tenant,row.issued_by_membership_id,row.issuer_session_hash])).rows[0].actor;
+ const lookup=args.passwordOnly?'SELECT app.staging_employee_issuer($1,$2,$3) AS actor':'SELECT app.lock_invitation_issuer($1,$2,$3) AS actor';
+ const issuer=(await c.query(lookup,[args.tenant,row.issued_by_membership_id,row.issuer_session_hash])).rows[0].actor;
  const s=await employeeSource(c,{...args,school:row.school_id,action:'create',issuer});
  if(s.policy.id!==row.policy_id||s.policy.version!==row.policy_version||s.policy.binding_id!==row.policy_binding_id||s.policy.digest!==Buffer.from(row.policy_digest).toString('hex'))throw new AuthError('POLICY_CHANGED',409);
  const role=s.roles.find(r=>r.id===row.role_id);
@@ -27,7 +29,7 @@ async function issuerSource(c,args,row){
 }
 /** List only this signed account's pending requests; issuer/policy loss hides stale private labels. */
 export async function employeeOwnInvitations(c,args){
- const actor=(await c.query('SELECT app.employee_invitation_actor($1,$2) AS actor',[args.token,args.tenant])).rows[0].actor;
+ const actor=(await c.query(args.passwordOnly?'SELECT app.staging_employee_invitation_actor($1,$2) AS actor':'SELECT app.employee_invitation_actor($1,$2) AS actor',[args.token,args.tenant])).rows[0].actor;
  const rows=(await c.query("SELECT i.*,s.name AS school_name,r.name AS role_name FROM app.employee_access_invitations i JOIN app.schools s ON s.tenant_id=i.tenant_id AND s.id=i.school_id JOIN app.roles r ON r.tenant_id=i.tenant_id AND r.id=i.role_id WHERE i.tenant_id=$1 AND i.membership_id=$2 AND i.status='pending' AND i.expires_at>clock_timestamp()+interval '30 seconds' ORDER BY i.id LIMIT 101",[args.tenant,actor.membership_id])).rows;
  if(rows.length>100)throw new AuthError('CAPACITY_EXCEEDED',409);
  const items=[];for(const row of rows){await issuerSource(c,args,row);items.push(project(row));}
@@ -52,8 +54,9 @@ export async function employeeInvitationWrite(c,who,settings,args){
  if(previous&&!Buffer.from(previous.request_hash).equals(digest))throw new AuthError('CONFLICT',409);
  const target=previous?.result_resource_id||id;
  let actor,s,row;
- if(action==='accept')actor=(await c.query('SELECT app.employee_invitation_actor($1,$2) AS actor',[token,tenant])).rows[0].actor;
+ if(action==='accept')actor=(await c.query(args.passwordOnly?'SELECT app.staging_employee_invitation_actor($1,$2) AS actor':'SELECT app.employee_invitation_actor($1,$2) AS actor',[token,tenant])).rows[0].actor;
  else{s=await employeeSource(c,{...args,action:action==='invite'?'create':'revoke'});actor=s.state.who;}
+ if(action==='invite'&&!passwordOnly(settings)&&!['mfa','strong'].includes(actor.auth_level))throw new AuthError('FORBIDDEN',403);
  if(actor.user_id!==who.user_id)throw new AuthError('NOT_FOUND',404);
  if(target){
   row=(await c.query('SELECT * FROM app.employee_access_invitations WHERE tenant_id=$1 AND id=$2 AND school_id=$3',[tenant,target,school])).rows[0];
@@ -73,7 +76,7 @@ export async function employeeInvitationWrite(c,who,settings,args){
   else if(!s.policy.profile.membership_ids.includes(row.membership_id)||!s.policy.profile.roles.some(r=>r.id===row.role_id))throw new AuthError('NOT_FOUND',404);
   if(previous){
    if(row.status!==(action==='accept'?'accepted':'revoked'))throw new AuthError('NOT_FOUND',404);
-   if(action==='accept'&&!(await c.query('SELECT app.employee_invitation_staff_current($1,$2,$3) AS valid',[token,tenant,row.id])).rows[0].valid)throw new AuthError('NOT_FOUND',404);
+   if(action==='accept'&&!(await c.query(args.passwordOnly?'SELECT app.staging_employee_invitation_staff_current($1,$2,$3) AS valid':'SELECT app.employee_invitation_staff_current($1,$2,$3) AS valid',[token,tenant,row.id])).rows[0].valid)throw new AuthError('NOT_FOUND',404);
    return decodeReceipt(previous,table,row);
   }
   if(row.version!==version)throw new AuthError('VERSION_MISMATCH',412);
@@ -84,7 +87,7 @@ export async function employeeInvitationWrite(c,who,settings,args){
  if(action==='invite'){
   const role=s.roles.find(r=>r.id===body.role_id);
   row=(await c.query("INSERT INTO app.employee_access_invitations(tenant_id,school_id,membership_id,membership_version,role_id,role_version,role_digest,policy_id,policy_version,policy_digest,policy_binding_id,issued_by_membership_id,issuer_session_hash,staff_reference,legal_name,status,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'pending',clock_timestamp()+interval '23 hours 59 minutes') RETURNING *",[tenant,school,body.membership_id,body.membership_version,body.role_id,body.role_version,Buffer.from(employeeRoleDigest(role),'hex'),s.policy.id,s.policy.version,Buffer.from(s.policy.digest,'hex'),s.policy.binding_id,actor.membership_id,hash(token),body.staff_reference,body.legal_name])).rows[0];
- }else row=(await c.query('SELECT app.employee_invitation_transition($1,$2,$3,$4,$5,$6) AS record',[token,tenant,school,id,version,action])).rows[0].record;
+ }else row=(await c.query(args.passwordOnly?'SELECT app.staging_employee_invitation_transition($1,$2,$3,$4,$5,$6) AS record':'SELECT app.employee_invitation_transition($1,$2,$3,$4,$5,$6) AS record',[token,tenant,school,id,version,action])).rows[0].record;
  await setupHistory(c,settings,{tenant,user:who.user_id,table,action,row,before,fields:['staff_association'],correlationId,resource:{tenant_id:tenant,school_id:school},descriptor:{module:'F02',owner:'authorisation'}});
  if(action==='accept'){
   for(const [resource,resourceId,change]of [['staff_profiles',row.staff_id,'create'],['staff_user_bindings',row.staff_binding_id,'bind']])await setupHistory(c,settings,{tenant,user:who.user_id,table:resource,action:change,row:{id:resourceId,version:1},before:0,fields:['staff_association'],correlationId,resource:{tenant_id:tenant,school_id:school},descriptor:{module:'F05',owner:'workforce'}});
