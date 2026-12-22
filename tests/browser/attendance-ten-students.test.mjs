@@ -50,8 +50,9 @@ test('Ten synthetic students can be marked, saved and submitted in a class atten
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',error=>errors.push(error.message));
-  await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())})},body:''}));
-  await page.goto(origin);await page.locator('#login').waitFor();await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+  const signIn=await f.login();
+  await page.context().addCookies([{name:'myschool_session',value:signIn.session.split('=')[1],url:origin}]);
+  await page.goto(origin);await page.getByRole('button',{name:/Tenant A/}).first().click();
   await page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'School tools'}).click();
   const root=page.getByRole('region',{name:'School operations for Placement school',exact:true});
   await root.getByRole('button',{name:/^Attendance/}).click();
@@ -61,7 +62,13 @@ test('Ten synthetic students can be marked, saved and submitted in a class atten
   const roster=register.getByRole('table',{name:'Mark attendance',exact:true});
   assert.equal(await roster.getByRole('row').count(),11,'ten students plus the header row should be visible');
   for(const name of names)await register.getByRole('combobox',{name:new RegExp(name,'i')}).waitFor();
-  await register.getByRole('button',{name:'Mark all present',exact:true}).click();
+  const late=register.getByRole('combobox',{name:new RegExp(names[7],'i')});
+  const minutes=register.getByLabel('Minutes late for '+names[7],{exact:true});
+  await late.selectOption('late');await minutes.fill('5');
+  await register.getByRole('button',{name:'Mark remaining 9 present',exact:true}).click();
+  assert.equal(await late.inputValue(),'late');
+  assert.equal(await minutes.inputValue(),'5');
+  assert.equal(await register.getByRole('button',{name:'Everyone marked'}).isDisabled(),true);
   const codes=['present','present','present','present','present','absent','absent','late','late','authorised_leave'];
   for(const [index,name]of names.entries()){
    await register.getByRole('combobox',{name:new RegExp(name,'i')}).selectOption(codes[index]);

@@ -168,7 +168,8 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   const busFee=savedFees.find(row=>row.name==='Bus term 1').id;
   await staff.root.getByRole('tab',{name:'Assign fees',exact:true}).click();await staff.root.getByText('Map a fee item to students',{exact:true}).click();const mapping=staff.root.getByRole('form',{name:'Map a fee item to students',exact:true});await mapping.getByLabel('Fee item',{exact:true}).selectOption(busFee);
   const mappingYear=mapping.getByLabel('Academic year',{exact:true});if(await mappingYear.evaluate(element=>element.tagName==='SELECT'))await mappingYear.selectOption(seed.year);else await mappingYear.fill(seed.year);await mapping.getByLabel('Period',{exact:true}).fill('Term 1');await mapping.getByLabel('Due date',{exact:true}).fill(seed.today);
-  await mapping.getByRole('button',{name:'Preview students',exact:true}).click();await staff.root.getByText(/1 students will be charged/).waitFor();
+  const scope=mapping.getByLabel('Applies to',{exact:true});assert.equal(await scope.inputValue(),'');await scope.selectOption('academic_year');
+  await mapping.getByRole('button',{name:'Preview students',exact:true}).click();await staff.root.getByText(/1 student will be charged/).waitFor();
   await mapping.getByRole('button',{name:'Create mapping and charges',exact:true}).click();await staff.page.getByRole('region',{name:'Notifications'}).getByText('Fee mapped; charges created for placed students.',{exact:true}).waitFor({timeout:7000});await staff.root.getByRole('table',{name:'Fee mappings',exact:true}).getByText('Bus term 1',{exact:true}).waitFor();
 
   await f.admin(async db=>{

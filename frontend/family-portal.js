@@ -28,10 +28,16 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
  function clearAccessViews(){++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ /** Keep each child's visible action in sync with its own accessible state. */
+ function setExpanded(button,open){
+  button.setAttribute('aria-expanded',String(open));
+  const label=button.querySelector('span');
+  label.textContent=label.textContent.replace(/^(View|Hide) /,open?'Hide ':'View ');
+ }
  /** Closing a different child's panel must leave the active history link intact. */
  function bindHistory(button,path,toggle){
   let returnPath=familyRoute(location.pathname)?familyHomePath(tenantId):location.pathname;
-  button.type='button';button.setAttribute('aria-expanded','false');
+  button.type='button';setExpanded(button,false);
   button.addEventListener('click',()=>{
    if(button.getAttribute('aria-expanded')==='true'){
     if(location.pathname===path)history.replaceState(null,'',returnPath);
@@ -106,8 +112,8 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  }
  /** Build a printable report from the current linked-child projection and published results only. */
  async function childReport(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
-  button.setAttribute('aria-expanded','true');button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
+  if(button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);box.replaceChildren();return;}
+  setExpanded(button,true);button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
   try{
    const overview=await client.portalChildOverview(tenantId,child.id,{signal:controller.signal});
    if(!current(n))return;
@@ -122,14 +128,14 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    box.append(print);
   }catch(error){
    if(accessLost(error,n))return;
-   button.setAttribute('aria-expanded','false');
+   setExpanded(button,false);
    box.replaceChildren(make('p','The child report could not be loaded. Select View child report to try again.'));
   }finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
  /** Read notices for this child through the same relationship-scoped portal endpoint. */
  async function childNotices(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
-  button.setAttribute('aria-expanded','true');button.disabled=true;box.setAttribute('aria-busy','true');
+  if(button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);box.replaceChildren();return;}
+  setExpanded(button,true);button.disabled=true;box.setAttribute('aria-busy','true');
   try{
    const result=await client.portalNotices(tenantId,{studentId:child.id,limit:50},{signal:controller.signal});
    if(!current(n)||button.getAttribute('aria-expanded')!=='true')return;
@@ -138,7 +144,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    for(const notice of result.items){const card=recordCard({title:notice.title||'School notice'});card.body.append(make('p',notice.body||''));box.append(card.element);}
   }catch(error){
    if(accessLost(error,n))return;
-   button.setAttribute('aria-expanded','false');
+   setExpanded(button,false);
    box.replaceChildren(make('p','School notices could not be loaded. Select View school notices to try again.'));
   }finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
@@ -164,8 +170,8 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  const words=s=>s?String(s).replaceAll('_',' '):'—';
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
  async function feeStatement(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){button.setAttribute('aria-expanded','false');box.replaceChildren();return;}
-  button.setAttribute('aria-expanded','true');button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
+  if(button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);box.replaceChildren();return;}
+  setExpanded(button,true);button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
   try{
    const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal});
    if(!current(n))return;
@@ -184,7 +190,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    })),receiptBox);
   }catch(error){
    if(accessLost(error,n))return;
-   button.setAttribute('aria-expanded','false');
+   setExpanded(button,false);
    box.replaceChildren(make('p','Financial details could not be loaded. Select View fees and payments to try again.'));
   }
   finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
@@ -211,9 +217,9 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  async function openHistory(child,button,box,n,{fetchPage,title,tableName,columns,formatRow,emptyTitle,emptyDescription,label}){
   /** Ignore responses after the user closes this history. */
   const expanded=()=>button.getAttribute('aria-expanded')==='true';
-  if(expanded()){requests.delete(box);button.setAttribute('aria-expanded','false');box.removeAttribute('aria-busy');box.replaceChildren();return;}
+  if(expanded()){requests.delete(box);setExpanded(button,false);box.removeAttribute('aria-busy');box.replaceChildren();return;}
   const selected=beginPanelRead(box,n);
-  button.setAttribute('aria-expanded','true');
+  setExpanded(button,true);
   button.disabled=true;
   box.replaceChildren();
   const pageSize=50,rows=[];
@@ -222,7 +228,7 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
   function failed(error){
    if(accessLost(error,n)||!selected())return;
    box.replaceChildren();
-   button.setAttribute('aria-expanded','false');
+   setExpanded(button,false);
    box.append(make('p',label+' could not be loaded. Select the history again to retry.'));
   }
   /** Request each page through the signed client so access is checked for every read. */

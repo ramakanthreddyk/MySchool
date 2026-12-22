@@ -47,7 +47,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    const attendance=page.getByRole('table',{name:'Attendance for Synthetic family child',exact:true});
    await attendance.getByText('late',{exact:true}).waitFor();
    assert.equal(await attendance.getByText('absent',{exact:true}).count(),1);
-   await attendanceToggle.click();
+   await page.getByRole('button',{name:'Hide attendance history',exact:true}).click();
    await attendanceToggle.click();
    await page.evaluate(()=>{window.familyMode='history-denied';});
    await attendanceNext.click();
