@@ -64,7 +64,7 @@ try{
   const target=(await migration.query('SELECT current_user AS role, current_database() AS database, inet_server_addr()::text AS address, inet_server_port() AS port')).rows[0];
   requireMatchingTarget(role,target);migrationRole=target.role;
   startupStage='running migrations';
-  await migrate(migration);
+  const migrations=await migrate(migration,{report:true});
   startupStage='applying runtime grants';
   if(settings)await grantAccess(migration,role.role);else await grantReadiness(migration,role.role);
   if(settings?.localEnabled)await grantLocalIdentity(migration,role.role);
@@ -72,6 +72,7 @@ try{
   expectedHistory=await migrationHistory(migration);
   startupStage='verifying runtime migration history';
   requireMatchingHistory(expectedHistory,await migrationHistory(pool));
+  console.log(`Database migrations verified. Applied ${migrations.applied} pending, ${migrations.total} total.`);
  }finally{await migration.end();}
  let evidence=null;const evidenceCredential=evidenceRole(process.env);
  if(evidenceCredential){

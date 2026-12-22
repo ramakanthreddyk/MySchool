@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 // Only database/setup.mjs owns a transaction around the entire bootstrap.
 // Normal deploys still commit each migration and retain the session lock.
-export async function migrate(client,{lock=true,bootstrap=false}={}){
+export async function migrate(client,{lock=true,bootstrap=false,report=false}={}){
  let locked=false;
  try{
   const version=await client.query('SHOW server_version_num');
@@ -25,6 +25,6 @@ export async function migrate(client,{lock=true,bootstrap=false}={}){
    try{await client.query("SET LOCAL lock_timeout = '10s'");if(client.exec)await client.exec(sql);else await client.query(sql);await client.query('INSERT INTO app_meta.migrations(name,checksum) VALUES ($1,$2)',[name,checksum]);if(!bootstrap)await client.query('COMMIT');}
    catch(error){if(!bootstrap)await client.query('ROLLBACK');throw error;}
   }
-  return files.length;
+  return report?{total:files.length,applied:files.length-applied.length}:files.length;
  }finally{if(locked)await client.query('SELECT pg_advisory_unlock(187442,1)');}
 }
