@@ -1,3 +1,4 @@
+import {staffReviewRead,staffReviewWrite} from './staff-reviews.mjs';
 import {AuthError} from '../auth/store.mjs';
 import {cookieName,readCookie} from '../auth/cookies.mjs';
 import {setupError} from '../setup/service.mjs';
@@ -6,12 +7,12 @@ import {employeeContext,employeeWrite,employeeManagementContext,employeeRoleSele
 /** Route bounded employee-role commands through cookie auth, CSRF and serializable owner transactions. */
 export function employeeHttp({store,settings}){
  return async(req,res,url,headers,send)=>{
-  const m=/^\/api\/v1\/tenants\/([0-9a-f-]{36})\/schools\/([0-9a-f-]{36})\/employee-access(?:\/management|\/role-options|\/direct-grants(?:\/([0-9a-f-]{36})\/revoke)?|\/grants(?:\/([0-9a-f-]{36})\/revoke)?)?$/.exec(url.pathname);
+  const m=/^\/api\/v1\/tenants\/([0-9a-f-]{36})\/schools\/([0-9a-f-]{36})\/employee-access(?:\/reviews|\/management|\/role-options|\/direct-grants(?:\/([0-9a-f-]{36})\/revoke)?|\/grants(?:\/([0-9a-f-]{36})\/revoke)?)?$/.exec(url.pathname);
   if(!m)return false;
   try{
    const token=readCookie(req.headers.cookie,cookieName(settings,'session')),uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
    if(!token||req.headers.authorization)throw new AuthError('UNAUTHENTICATED',401);
-   const direct=url.pathname.includes('/direct-grants'),selection=url.pathname.endsWith('/role-options'),management=url.pathname.endsWith('/management'),id=direct?m[3]:m[4];
+   const reviews=url.pathname.endsWith("/reviews"),direct=url.pathname.includes('/direct-grants'),selection=url.pathname.endsWith('/role-options'),management=url.pathname.endsWith('/management'),id=direct?m[3]:m[4];
    if(!uuid.test(m[1])||!uuid.test(m[2])||id&&!uuid.test(id)||url.search&&!management)throw new AuthError('VALIDATION_FAILED',422);
    let page;
    if(management&&url.search){
@@ -23,16 +24,16 @@ export function employeeHttp({store,settings}){
      !role.isWellFormed()||role.length>200||/[\u0000-\u001f]/.test(role)||!['name','role'].includes(sort)||!['asc','desc'].includes(order)||!['10','25','50'].includes(limit)||!/^\d{1,7}$/.test(offset))throw new AuthError('VALIDATION_FAILED',422);
     page={q,memberQuery,role,sort,order,limit:Number(limit),offset:Number(offset)};
    }
-   const args={token,tenant:m[1],school:m[2],id,page,correlationId:headers['X-Correlation-ID']},read=management||!direct&&!url.pathname.includes('/grants')&&!selection;
+   const args={token,tenant:m[1],school:m[2],id,page,correlationId:headers['X-Correlation-ID']},read=reviews?req.method==="GET":management||!direct&&!url.pathname.includes('/grants')&&!selection;
    if(req.method!==(read?'GET':'POST'))throw new AuthError('METHOD_NOT_ALLOWED',405);
-   if(read)send(200,await store.withActor(token,c=>management?employeeManagementContext(c,args):employeeContext(c,args),{serializable:true}));
+   if(read)send(200,await store.withActor(token,c=>reviews?staffReviewRead(c,args):management?employeeManagementContext(c,args):employeeContext(c,args),{serializable:true}));
    else{
     if(req.headers.origin!==settings.webOrigin||req.headers['x-requested-with']!=='MySchool')throw new AuthError('FORBIDDEN',403);
     const key=req.headers['idempotency-key'],etag=req.headers['if-match'];
     if(typeof key!=='string'||!/^[\x21-\x7e]{16,100}$/.test(key)||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')||id&&(!/^"[1-9][0-9]{0,9}"$/.test(etag||'')||Number(etag.slice(1,-1))>2147483647))throw new AuthError('VALIDATION_FAILED',422);
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>8192)throw new AuthError('VALIDATION_FAILED',422);chunks.push(chunk);}
     let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));}catch{throw new AuthError('VALIDATION_FAILED',422);}
-    send(200,await store.withActor(token,(c,who)=>selection?employeeRoleSelectionWrite(c,who,settings,{...args,body,key}):direct?employeeDirectRoleWrite(c,who,settings,{...args,action:id?'revoke':'create',body,key,version:id?Number(etag.slice(1,-1)):undefined}):employeeWrite(c,who,settings,{...args,action:id?'revoke':'create',body,key,version:id?Number(etag.slice(1,-1)):undefined}),{serializable:true}));
+    send(200,await store.withActor(token,(c,who)=>reviews?staffReviewWrite(c,who,settings,{...args,body,key}):selection?employeeRoleSelectionWrite(c,who,settings,{...args,body,key}):direct?employeeDirectRoleWrite(c,who,settings,{...args,action:id?'revoke':'create',body,key,version:id?Number(etag.slice(1,-1)):undefined}):employeeWrite(c,who,settings,{...args,action:id?'revoke':'create',body,key,version:id?Number(etag.slice(1,-1)):undefined}),{serializable:true}));
    }
   }catch(error){const e=setupError(error);send(e.status,{code:e.code,message:'School access could not be confirmed. Check current access and reload before making changes.',correlation_id:headers['X-Correlation-ID']});}
   return true;

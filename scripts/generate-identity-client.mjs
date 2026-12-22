@@ -101,3 +101,14 @@ const screens=JSON.parse(fs.readFileSync(new URL('../planning/contracts/modules-
 const meta=Object.fromEntries(setupResources.map(t=>[t,{owner:setupDescriptors[t].owner,immutable:setupDescriptors[t].immutable,route:screens.find(s=>s.id===setupDescriptors[t].module+'.'+t).route,readFields:Object.keys(api.components.schemas[t+'Read'].properties),statuses:api.components.schemas[t+'Read'].properties.status?.enum||[]}]));
 fs.writeFileSync(new URL('../frontend/setup-meta.js',import.meta.url),'// Generated released module routing and field guards.\nexport const setupMeta = '+JSON.stringify(meta,null,2)+';\n');
 console.log('Identity DTO types and routes generated from OpenAPI.');
+fs.appendFileSync(new URL('../frontend/api-types.d.ts',import.meta.url),`export type ReviewOption = {id:string;label:string;version:number}
+export type StaffProposal = {members:ReviewOption[];roles:(ReviewOption & {digest:string;permissions:string[]})[]}
+export type StaffReviewAction = {note:string} & ({action:'submit';members:string[];roles:string[];prior:string|null}|{action:'approved'|'rejected'|'withdrawn';id:string})
+export interface ApiClient {
+ staffReviews(tenant:string,school:string,signal?:AbortSignal):Promise<StaffProposal & {
+  request:boolean;review:boolean;current:null|{id?:string;review_on:string;members?:string[];roles?:string[]};
+  items:{id:string;status:'pending'|'approved'|'rejected'|'withdrawn';proposal:StaffProposal;reason:string;decision_note:string|null;created_at:string;decided_at:string|null;mine:boolean;can_decide:boolean}[]
+ }>
+ saveStaffReview(tenant:string,school:string,body:StaffReviewAction,key:string,signal?:AbortSignal):Promise<{id:string}>
+}
+`);

@@ -22,7 +22,7 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
   const hadData=loaded;
   busy=false;open.disabled=false;data=null;attempt=null;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
-  status.textContent=error.status===409&&error.code==='POLICY_NOT_APPROVED'?'Independent staff-role review has not been configured for this school. Use Staff & roles for school-issued logins, or ask a setup owner to approve a reviewed role policy.':[403,404].includes(error.status)?(hadData?'School access changed. Current staff details have been cleared. Ask an authorised administrator to review your access.':'Reviewed staff access is not available for this school with your current access. Ask an administrator to review your access.'):'School access is unavailable. Reload to check your current permissions.';
+  status.textContent=error.status===409&&error.code==='POLICY_NOT_APPROVED'?'Independent staff-role review has not been configured for this school. Use Staff & roles for school-issued logins, or open Staff review to request approval.':[403,404].includes(error.status)?(hadData?'School access changed. Current staff details have been cleared. Ask an authorised administrator to review your access.':'Reviewed staff access is not available for this school with your current access. Ask an administrator to review your access.'):'School access is unavailable. Reload to check your current permissions.';
   reload.hidden=[403,404].includes(error.status)||error.status===409&&error.code==='POLICY_NOT_APPROVED';
  }
  /** Render only members and roles supplied by the active reviewed policy. */
@@ -119,4 +119,112 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
  /** Ensure stale labels are cleared on logout and cross-context navigation. */
  window.addEventListener('focus',focus);
  return dispose;
+}
+
+/** Review one school's proposed account and role list without changing staff access. */
+export function mountStaffReviews({root,client,tenantId,school,verified,onOpenAccount,isCurrent,onSessionEnded}){
+ const controller=new AbortController(),signal=controller.signal;
+ const reload=make('button','Refresh reviews',{type:'button'}),status=make('p',null,{role:'status'}),content=make('div');
+ root.classList.add('staff-review');
+ root.append(make('h3','Staff review — '+school.name),reload,status,content);
+ let attempt;
+ /** Display the exact proposed scope, including each role's permissions. */
+ function describe(parent,proposal){
+  parent.append(make('p','Staff: '+proposal.members.map(m=>m.label).join(', ')));
+  for(const role of proposal.roles){
+   const detail=make('details'),list=make('ul');
+   for(const key of role.permissions)list.append(make('li',key));
+   detail.append(make('summary',role.label+' · '+role.permissions.length+' permissions'),list);
+   parent.append(detail);
+  }
+ }
+ /** Preselect only options in the existing binding. */
+ function options(form,title,rows,current){
+  const group=make('fieldset');
+  group.append(make('legend',title));
+  for(const row of rows){
+   const label=make('label'),input=make('input',null,{type:'checkbox',value:row.id,checked:current?.includes(row.id)});
+   label.append(input,row.label);group.append(label);
+  }
+  form.append(group);
+  return ()=>Array.from(group.querySelectorAll(':checked'),el=>el.value);
+ }
+ /** Collect one reason for the transition selected by the user. */
+ function actions(form,buttons,payload){
+  const note=make('input',null,{required:true,maxlength:500}),row=make('div',null,{class:'review-buttons'});
+  for(const [value,label] of buttons)row.append(make('button',label,{type:'submit',value}));
+  form.append(formField('Reason',note),row);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!e.submitter||!note.value.trim()){note.focus();return;}
+   const body=payload();
+   if(body.members&&(!body.members.length||!body.roles.length)){
+    status.textContent='Select at least one staff account and one role.';return;
+   }
+   load({...body,action:e.submitter.value,note:note.value.trim()});
+  };
+  content.append(form);
+ }
+ /** Keep the live policy separate from the one awaiting a decision. */
+ function render(data){
+  const pending=data.items.find(item=>item.status==='pending'),current=data.current;
+  content.replaceChildren(make('h4',current?'Current policy · review due '+current.review_on:'No current staff policy'));
+  if(current&&data.request){
+   for(const key of ['members','roles']){
+    const labels=current[key].map(id=>data[key].find(row=>row.id===id)?.label||'No longer eligible');
+    content.append(make('p',(key==='members'?'Staff: ':'Roles: ')+labels.join(', ')));
+   }
+  }
+  content.append(make('p','Approval replaces the policy for this school for one year. Each listed role can be assigned to any listed account. Existing assignments stay in place. Invitations and role changes are separate steps.'));
+  if(pending){
+   content.append(make('h4','Awaiting independent review'),make('p',pending.reason));
+   describe(content,pending.proposal);
+   if(pending.mine)content.append(make('p','A different authorised reviewer must decide your request.'));
+  }
+  if(!verified){
+   const account=make('button','Open account to verify',{type:'button'});
+   account.onclick=()=>onOpenAccount();content.append(account);
+  }else if(pending){
+   const buttons=pending.mine&&data.request?[['withdrawn','Withdraw request']]:pending.can_decide?[['rejected','Reject request'],['approved','Approve policy']]:[];
+   if(buttons.length)actions(make('form',null,{'aria-label':'Review decision'}),buttons,()=>({id:pending.id}));
+  }else if(data.request&&data.members.length&&data.roles.length){
+   const form=make('form',null,{'aria-label':'Request staff review'});
+   form.append(make('h4','Propose a policy'));
+   const members=options(form,'Staff accounts',data.members,current?.members);
+   const roles=options(form,'School roles',data.roles,current?.roles);
+   actions(form,[['submit','Submit for review']],()=>({members:members(),roles:roles(),prior:current?.id??null}));
+  }else content.append(make('p',!data.request?'No requests awaiting your review.':!data.members.length?'Create a staff login and have the staff member replace their temporary password first.':'No eligible school roles are available.'));
+  if(current&&data.request)content.append(make('p','Open Reviewed access & invitations to invite staff or manage roles.'));
+  for(const item of data.items.filter(item=>item!==pending)){
+   const details=make('details');
+   details.append(make('summary',item.status+' · '+new Date(item.decided_at).toLocaleString()),make('p','Request: '+item.reason),make('p','Decision: '+item.decision_note));
+   describe(details,item.proposal);content.append(details);
+  }
+ }
+ /** Refresh after every transition and preserve the retry key on network failure. */
+ async function load(body){
+  if(reload.disabled||signal.aborted||!isCurrent())return;
+  reload.disabled=true;content.inert=true;
+  status.textContent=body?'Saving…':'Loading reviews…';
+  let saved=false;
+  try{
+   if(body){
+    const signature=JSON.stringify(body);
+    if(attempt?.signature!==signature)attempt={signature,key:crypto.randomUUID()};
+    await client.saveStaffReview(tenantId,school.id,body,attempt.key,signal);
+    saved=true;attempt=null;content.replaceChildren();
+   }
+   const data=await client.staffReviews(tenantId,school.id,signal);
+   if(signal.aborted||!isCurrent())return;
+   render(data);
+   status.textContent=saved?({submit:'Submitted for review.',approved:'Policy approved.',rejected:'Request rejected.',withdrawn:'Request withdrawn.'})[body.action]:'';
+  }catch(error){
+   if(signal.aborted||!isCurrent())return;
+   if(error.status===401)return onSessionEnded();
+   if([403,404].includes(error.status))content.replaceChildren();
+   status.textContent=saved?'Saved. Refresh reviews to see the result.':[403,404].includes(error.status)?'Check your school access and account verification.':error.status===412?'The policy, accounts or roles changed. Refresh reviews and submit a new request.':error.status===409?'Check pending invitations and other review requests, then refresh reviews.':'Could not confirm this operation. Refresh reviews before retrying.';
+  }finally{reload.disabled=false;content.inert=false;}
+ }
+ reload.onclick=()=>load();load();
+ return ()=>{controller.abort();root.replaceChildren();};
 }

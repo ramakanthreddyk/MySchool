@@ -3,7 +3,7 @@ import {mountSetup} from './setup.js';
 import {mountAccountClaim} from './account-invitations.js';
 import {mountFamilyPortal} from './family-portal.js';
 import {familyRoute} from './family-routing.js';
-import {mountEmployeeAccess} from './employee-access.js';
+import {mountEmployeeAccess,mountStaffReviews} from './employee-access.js';
 import {mountEmployeeDirectRole} from './employee-direct-role.js';
 import {mountEmployeeInvitations} from './employee-invitations.js';
 import {mountSchoolStaffLogins} from './school-staff-logins.js';
@@ -163,10 +163,11 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
    const loginKeys=['tenant_memberships.create','tenant_memberships.view'];
    const issue=!denied.some(b=>loginKeys.some(key=>b.permission_keys.includes(key)))&&(context.bindings||[]).some(b=>b.scope_kind==='organisation'&&loginKeys.every(key=>b.permission_keys.includes(key)));
    const roles=!denied.some(b=>b.permission_keys.includes('role_bindings.view'))&&(context.bindings||[]).some(b=>matches(b)&&b.permission_keys.includes('role_bindings.view'));
-   return{issue,roles};
+   const has=key=>!denied.some(b=>b.permission_keys.includes(key))&&(context.bindings||[]).some(b=>matches(b)&&b.permission_keys.includes(key));
+   return{issue,roles,reviews:has('policy_versions.approve')||(roles&&has('role_bindings.create'))};
   };
   /** Show the management link only when at least one staff control is available. */
-  const canManageStaff=school=>{const access=staffManagementAccess(school);return access.issue||access.roles;};
+  const canManageStaff=school=>{const access=staffManagementAccess(school);return access.issue||access.roles||access.reviews;};
   /** Use the same Staff authority for navigation and the management panel. */
   const staffAllowed=school=>canManageStaff(school)||(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===school.id)&&phase1Keys.some(k=>b.permission_keys.includes(k)));
   const organisationAccess=(context.bindings||[]).some(b=>b.role_key==='owner'&&b.scope_kind==='organisation');
@@ -375,15 +376,15 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
     const setupReady=workspaceSetupAvailable(context,visibleSchools,school.id);
     const studentsReady=canOpen('students','list',{school_id:school.id});
     const guardiansReady=canListSchool('guardians');
-    const {issue:staffCredentialsReady,roles:staffAccessReady}=staffManagementAccess(school);
+
     if(currentView==='staff'&&!focusedPanel){
      journeyLinks.append(studentsReady?quickButton('Students',studentsPath):disabledQuickButton('Students','Students list is not available with current permissions.'));
      journeyLinks.append(setupReady&&schoolSetupRoute?quickButton('Open school setup',schoolSetupRoute,{variant:'quiet'}):disabledQuickButton('Open school setup','School setup access is not available with current permissions.',{variant:'quiet'}));
-    journeyLinks.append(staffCredentialsReady||staffAccessReady?quickButton('Manage staff',`/tenants/${member.tenant_id}/workspace/staff/${school.id}/users`,{variant:'quiet'}):disabledQuickButton('Manage staff','Staff account and role management is not available with your current permissions.',{variant:'quiet'}));
+    journeyLinks.append(canManageStaff(school)?quickButton('Manage staff',`/tenants/${member.tenant_id}/workspace/staff/${school.id}/users`,{variant:'quiet'}):disabledQuickButton('Manage staff','Staff account and role management is not available with your current permissions.',{variant:'quiet'}));
      journeyLinks.append(guardiansReady?quickButton('Parents and guardians',guardiansPath,{variant:'quiet'}):disabledQuickButton('Parents and guardians','Guardian and family records are not available with current permissions.',{variant:'quiet'}));
      if(journeyLinks.childElementCount)schoolShell.append(journeyLinks);
     }
-    const management=staffManagementAccess(school),mayManage=management.issue||management.roles;
+    const management=staffManagementAccess(school),mayManage=management.issue||management.roles||management.reviews;
     if(currentView==='users'?!mayManage:!staffAllowed(school)){
      schoolShell.append(emptyState({title:'School tools unavailable',description:'Your current access does not include staff or school operations tools for this school.',level:4}));
     }
@@ -403,6 +404,14 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
       if(loginRoot.childElementCount)return;
       const stamp=getEpoch();employeeDisposers.push(mountSchoolStaffLogins({root:loginRoot,client,tenantId:member.tenant_id,school,canResetPassword:['mfa','strong'].includes(context.auth_level),isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.'),onAccessLost:()=>accessLost(stamp)}));
      }});
+     if(management.reviews){
+      const root=document.createElement('section');
+      root.setAttribute('aria-label','Staff policy review');
+      groups.push({label:'Staff review',iconName:'Staff',nodes:[root],load:()=>{
+       const stamp=getEpoch();
+       employeeDisposers.push(mountStaffReviews({root,client,tenantId:member.tenant_id,school,verified:passwordOnly()||['mfa','strong'].includes(context.auth_level),onOpenAccount,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+      }});
+     }
      if(roleAvailable)groups.push({label:'Reviewed access & invitations',iconName:'Settings',nodes:[advancedRoot],load:()=>{
       if(advancedRoot.childElementCount)return;
       const stamp=getEpoch(),accessRoot=document.createElement('section'),inviteRoot=document.createElement('section');
