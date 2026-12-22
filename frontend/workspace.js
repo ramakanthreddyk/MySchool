@@ -410,7 +410,7 @@ export function createWorkspace({root,setupRoot,getClient,getEpoch,onSessionEnde
       inviteRoot.setAttribute('aria-label','School staff invitations');
       advancedRoot.append(accessRoot,inviteRoot);
       employeeDisposers.push(mountEmployeeAccess({root:accessRoot,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
-      employeeDisposers.push(mountEmployeeInvitations({root:inviteRoot,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
+      employeeDisposers.push(mountEmployeeInvitations({root:inviteRoot,client,tenantId:member.tenant_id,school,verifiedIssuer:['mfa','strong'].includes(context.auth_level),onOpenAccount,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
       for(const open of advancedRoot.querySelectorAll(':scope section > button:first-child')){open.hidden=true;open.click();}
      }});
      const tabs=viewPanels(groups,{label:'Staff management views'});
