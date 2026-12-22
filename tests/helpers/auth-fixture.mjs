@@ -45,3 +45,16 @@ export async function fixture({webOrigin='http://localhost:5173',mfaAcrValues=[]
  async function admin(work){await db.exec('RESET ROLE');try{return await work(db);}finally{await db.exec('SET ROLE identity_runtime');}}
  return{db,pool,settings,store,provider,server,base,user,member,begin,callbackUrl,login,admin,exchanges:()=>exchanges,close:async()=>{await new Promise(r=>server.close(r));await db.close();}};
 }
+
+/** Playwright routes only the first request in a redirect chain. Keep the real
+ * login cookie and state, substituting the local issuer callback before DNS. */
+export async function routeFixtureLogin(page,fixture,claims=()=>({})){
+ await page.route('**/auth/login*',async route=>{
+  const response=await route.fetch({maxRedirects:0});
+  if(response.status()!==302)return route.fulfill({response});
+  const headers=response.headers(),authorization=new URL(headers.location);
+  if(authorization.origin!=='https://fixture.example.test'||authorization.pathname!=='/issuer/authorize')throw Error('Unexpected test issuer');
+  headers.location=fixture.callbackUrl({authorization},claims());
+  await route.fulfill({response,headers});
+ });
+}

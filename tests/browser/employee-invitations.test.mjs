@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -20,7 +21,7 @@ test('Employee accepts reviewed staff association before a separate school role 
    /** Sign in each independent browser account through the actual verified provider callback. */
    async function signedPage(context,subject){
     const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('console',message=>{if(message.type()==='error'&&/Invalid regular expression|Pattern attribute value/.test(message.text()))errors.push(message.text());});
-    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:subject,acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+    await routeFixtureLogin(page,f,()=>({overrides:{sub:subject,acr:'urn:fixture:mfa',auth_time:Math.floor(Date.now()/1000)}}));
     await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();return page;
    }
    const manager=await signedPage(managerContext,'subject-one'),employee=await signedPage(employeeContext,'employee-subject');

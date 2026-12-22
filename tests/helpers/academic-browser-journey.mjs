@@ -1,3 +1,4 @@
+import {routeFixtureLogin} from './auth-fixture.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {mkdtemp} from 'node:fs/promises';
@@ -37,7 +38,7 @@ export function academicBrowserJourney({browser,fixture,origin}){
   /** Sign in through the fixture identity provider once and keep that tab for all subsequent handoffs. */
   async signIn(session,subject,destination='/'){
    const {page}=session;
-   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:fixture.callbackUrl({authorization:new URL(route.request().url())},{overrides:{sub:subject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
+   await routeFixtureLogin(page,fixture,()=>({overrides:{sub:subject,acr:'fixture:mfa',auth_time:Math.floor(Date.now()/1000)}}));
    await page.goto(origin+destination);
    await page.getByRole('button',{name:'Sign in with your organisation',exact:true}).click();
    if(!destination.startsWith('/platform/'))await page.getByRole('button',{name:'Tenant A',exact:true}).click();
