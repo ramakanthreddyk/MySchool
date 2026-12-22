@@ -2,7 +2,7 @@
 /** Build local, school-account, and platform-account API methods. */
 export function identityClient({routes,request,deadline}){
  return{
-  localLogin:async(body,{signal}={})=>{const r=routes.local_password_login;return(await request(r.path,{method:r.method,signal:deadline(signal,10000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool'},body:JSON.stringify(body)})).data;},
+  localLogin:async(body,{signal}={})=>{const r=routes.local_password_login;return(await request(r.path,{method:r.method,signal:deadline(signal,30000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool'},body:JSON.stringify(body)})).data;},
   changeTemporaryPassword:async(body,{signal}={})=>{const r=routes.local_password_change;return(await request(r.path,{method:r.method,signal:deadline(signal,10000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool'},body:JSON.stringify(body)})).data;},
   changeOwnPassword:async(body,{signal}={})=>{const r=routes.own_password_change;return(await request(r.path,{method:r.method,signal:deadline(signal,10000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool'},body:JSON.stringify(body)})).data;},
   localMfaStatus:async({signal}={})=>{const r=routes.local_mfa_status;return(await request(r.path,{method:r.method,signal:deadline(signal,8000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool'},body:'{}'})).data;},

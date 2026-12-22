@@ -9,10 +9,10 @@ export function employeeClient({routes,request,deadline}){
  }
  return{
   /** Load the current policy and review queue. */
-  staffReviews:async(tenant,school,signal)=>(await request(reviewPath(tenant,school),{signal:deadline(signal,10000)})).data,
+  staffReviews:async(tenant,school,signal)=>(await request(reviewPath(tenant,school),{signal:deadline(signal,30000)})).data,
   /** Replay only unchanged requests with the same key. */
   saveStaffReview:async(tenant,school,body,key,signal)=>(await request(reviewPath(tenant,school),{
-   method:'POST',signal:deadline(signal,15000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)
+   method:'POST',signal:deadline(signal,30000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)
   })).data,
   /** Read one server-paged directory within the selected administration scope. */
   userAccess:async(tenantId,{platform=false,schoolId=null,q='',offset=0,signal}={})=>{
