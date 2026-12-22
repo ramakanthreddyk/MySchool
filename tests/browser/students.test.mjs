@@ -18,7 +18,8 @@ test('Student creation explains the next enrolment step',async()=>{
   await waitForWeb(web,origin,f.base);browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   const page=await browser.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})}}));
-  await page.goto(origin);await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+   const signedIn=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+   await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
   await page.goto(origin+`/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/students/new`);
   const form=page.getByRole('form',{name:'Create student',exact:true});await form.getByLabel('Roll / student number',{exact:true}).fill('GUIDANCE-TEST');await form.getByLabel('Full name',{exact:true}).fill('Guidance TEST Student');await form.getByRole('button',{name:'Save',exact:true}).click();
   await page.getByRole('region',{name:'Notifications'}).getByText('Student added as a Prospect. Choose Enrol to place them in a class.',{exact:true}).waitFor();
@@ -106,7 +107,8 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});const page=await browser.newPage({viewport,hasTouch:label==='phone'}),errors=[],profileResponses=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',response=>{if(/student-journeys|fee-statements/.test(response.url()))profileResponses.push([response.status(),new URL(response.url()).pathname]);});
    await page.route('https://fixture.example.test/issuer/authorize*',route=>route.fulfill({status:302,headers:{Location:f.callbackUrl({authorization:new URL(route.request().url())},{overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}})},body:''}));
    await page.route('https://fixture.example.test/issuer/logout*',route=>route.fulfill({status:302,headers:{Location:origin+'/'},body:''}));
-   await page.goto(origin+'/select-tenant');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();await page.locator('#tenants button').waitFor();await page.locator('#tenants button').click();
+   const signedIn=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+   await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
    const list='/tenants/'+tenantA+'/schools/'+seed.schools[tenantA][0]+'/students';
    await page.goto(origin+list);await page.getByRole('button',{name:'Create student',exact:true}).click();
    await page.getByLabel('Full name',{exact:true}).waitFor();assert.equal(new URL(page.url()).pathname,list+'/new');

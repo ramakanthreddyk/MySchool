@@ -722,7 +722,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(!data||!current(referenceStamp)||revision!==mappingRead)return;
    const active=rowsOnly!==true&&data.allowed_actions.create&&can('fee_items.list')?await activeFeeItems():null;
    if(!current(referenceStamp)||revision!==mappingRead)return;
-   if(rowsOnly!==true)maps.replaceChildren(make('p','An assignment creates an individual, fixed charge for every placed student in the selected year, grade, section or student target. Existing charges keep their original amount if the structure later changes.',{class:'note'}));
+   if(rowsOnly!==true)maps.replaceChildren(make('p','An assignment creates an individual, fixed charge for every billable student enrolled in the selected year, grade, section or student target. Existing charges keep their original amount if the structure later changes.',{class:'note'}));
    if(rowsOnly!==true&&data.allowed_actions.create&&active){
     if(!r?.years||!r?.grades||!r?.sections||!r?.students)maps.append(refHelp());
     const eligibleYears=r?.years?.filter(y=>['active','draft'].includes(y.status));
@@ -750,7 +750,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const resetPreview=()=>out.replaceChildren();
     form.addEventListener('input',resetPreview);form.addEventListener('change',resetPreview);
     const prerequisiteMessage='Choose an active fee item, an active or draft academic year, and a target in this school and year. The due date can be up to 90 days before the year starts and must fall on or before the year ends.';
-    preview.addEventListener('click',()=>{if(!form.reportValidity())return;const proposal=body();resetPreview();write({preview:true,body:proposal,prerequisiteMessage},p=>{if(out.isConnected&&JSON.stringify(proposal)===JSON.stringify(body()))out.replaceChildren(make('p',p.student_count+' students will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
+    preview.addEventListener('click',()=>{if(!form.reportValidity())return;const proposal=body();resetPreview();write({preview:true,body:proposal,prerequisiteMessage},p=>{if(out.isConnected&&JSON.stringify(proposal)===JSON.stringify(body()))out.replaceChildren(make('p',p.student_count+(p.student_count===1?' student':' students')+' will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
     form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_assignments',action:'create',body:body(),prerequisiteMessage,done:'Fee mapped; charges created for placed students.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
    }
    mappingRows.replaceChildren(table('Fee mappings',['Fee','Year','Applies to','Period','Due','Charges','Status','Actions'],data.data.map(a=>{const cell=make('div',null,{class:'row-actions'}),etag='"'+a.version+'"';
