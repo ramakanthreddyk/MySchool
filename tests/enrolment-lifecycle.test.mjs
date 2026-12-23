@@ -144,3 +144,30 @@ test('Enrolment command input is closed and bounded at exactly 1000 code points'
  assert.equal(enrolmentInput({reason,effective_on:'2028-02-29'}).reason,reason);
  for(const body of [null,[],{}, {reason:' '},{reason:reason+'x'},{reason:'bad\u0000'},{reason:'bad\ud800'},{reason:'Valid',effective_on:'2026-02-29'},{reason:'Valid',effective_on:'0000-01-01'},{reason:'Valid',approved:true},{reason:'Valid',evidence_object_id:crypto.randomUUID()}])assert.throws(()=>enrolmentInput(body),e=>e.code==='VALIDATION_FAILED');
 });
+
+test('Active enrolment billing changes once without changing placement or creating charges',async()=>{
+ const f=await fixture();
+ try{
+  const seed=await prepareEnrolment(f),send=transport(f,(await f.login()).session);
+  const {data:{id}}=await send({body:{...seed.body,billable:false}});
+  const body={reason:'Confirm placement'};
+  const patch={id,method:'PATCH',body:{billable:true},key:crypto.randomUUID(),version:3};
+  assert.equal((await send({id,action:'approve',body,version:1})).status,200);
+  assert.equal((await send({...patch,version:2})).status,409);
+  const active=await send({id,action:'apply',body,version:2});
+  assert.equal(active.status,200);
+  assert.equal((await send({...patch,body:{billable:true,effective_to:seed.today}})).status,409);
+  const saved=await send(patch);
+  assert.equal(saved.status,200,JSON.stringify(saved.data));
+  assert.equal(saved.data.billable,true);
+  assert.equal(saved.data.version,4);
+  for(const key of ['id','student_id','school_id','section_id','academic_year_id','status','effective_from','effective_to'])assert.equal(saved.data[key],active.data[key]);
+  assert.deepEqual(await send(patch),saved);
+  assert.equal((await send({...patch,key:crypto.randomUUID()})).status,412);
+  assert.equal((await send({...patch,key:crypto.randomUUID(),version:4,body:{billable:false}})).status,409);
+  await f.admin(async db=>{
+   assert.equal((await db.query('SELECT 1 FROM app.student_charges WHERE student_id=$1',[seed.student])).rowCount,0);
+   assert.equal((await db.query("SELECT 1 FROM app.audit_records WHERE action='enrolments.edit' AND resource_id=$1",[id])).rowCount,1);
+  });
+ }finally{await f.close();}
+});

@@ -17,7 +17,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
   try{
    const seed=await prepareEnrolment(f);await browserSetupPrerequisites(f);
    const emptyYear=await f.admin(async db=>(await db.query("INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status) VALUES ($1,$2,'No sections yet',current_date+301,current_date+665,'active') RETURNING id",[tenantA,seed.school])).rows[0].id);
-   const registrarKeys=['enrolments.list','enrolments.view','enrolments.create','enrolments.apply','enrolments.end','students.list','students.view','students.view.personal'];
+   const registrarKeys=['enrolments.list','enrolments.view','enrolments.create','enrolments.edit','enrolments.apply','enrolments.end','students.list','students.view','students.view.personal'];
    const registrar=await schoolRoleIdentity(f,'registrar-only',{template:'registrar',keys:registrarKeys,school:seed.school});
    const otherSchool=await f.admin(async db=>{
     await db.query(`INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest)
@@ -95,6 +95,13 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    }
    const ending=author.getByRole('form',{name:'End enrolment',exact:true});await ending.waitFor();
    if(label==='desktop'){assert.equal(attempts.length,2);assert.deepEqual(attempts[0],attempts[1]);}
+   const billing=author.getByRole('region',{name:'Enrolment billing'});
+   await billing.getByRole('button',{name:'Make billable'}).click({timeout:8000});
+   await billing.getByRole('button',{name:'Cancel'}).click();
+   await billing.getByRole('button',{name:'Make billable'}).click();
+   await billing.getByRole('button',{name:'Confirm billing'}).click();
+   await author.getByText('Yes',{exact:true}).waitFor({timeout:8000});
+   assert.equal(await billing.count(),0);
    await ending.getByLabel('End enrolment reason',{exact:true}).fill('Finish current placement');
    await ending.getByLabel('First day no longer enrolled',{exact:true}).fill(seed.today);
    await ending.getByRole('button',{name:'End enrolment',exact:true}).click();

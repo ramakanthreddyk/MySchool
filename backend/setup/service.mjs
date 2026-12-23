@@ -148,7 +148,17 @@ export async function setupWrite(c,who,settings,{token,tenant,table,action,id,bo
  if(!await setupPolicy(c,tenant,table))throw new AuthError('FORBIDDEN',403);
  if(previous){const receipt=decodeReceipt(previous,table,row);return table==='enrolments'?project(row):receipt;}
  if(action==='edit'&&row.version!==version)throw new AuthError('VERSION_MISMATCH',412);
- if(row&&descriptor.hasStatus&&(!['draft','active'].includes(row.status)||['academic_years','terms','enrolments'].includes(table)&&row.status!=='draft'))throw new AuthError('CONFLICT',409);
+ // Editors of drafts alone must not change an applied placement. Only opt-in is allowed.
+ const enableBilling=table==='enrolments'&&action==='edit'&&row.status==='active'&&row.billable===false&&
+  Object.keys(body).length===1&&body.billable===true;
+ if(enableBilling){
+  if(state.who.organisation_status!=='active'||!can(state,table,'apply',resource))throw new AuthError('FORBIDDEN',403);
+  const eligible=await c.query(`SELECT 1 FROM app.schools s JOIN app.students st ON st.tenant_id=s.tenant_id AND st.school_id=s.id
+   WHERE s.tenant_id=$1 AND s.id=$2 AND st.id=$3 AND s.status='active' AND st.status='active' AND st.merged_into_id IS NULL
+   FOR SHARE OF s,st`,[tenant,row.school_id,row.student_id]);
+  if(!eligible.rows.length)throw new AuthError('PREREQUISITES_NOT_MET',409);
+ }
+ if(!enableBilling&&row&&descriptor.hasStatus&&(!['draft','active'].includes(row.status)||['academic_years','terms','enrolments'].includes(table)&&row.status!=='draft'))throw new AuthError('CONFLICT',409);
  if(row)for(const field of descriptor.immutable){if(Object.hasOwn(body,field)&&body[field]!==row[field])throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);delete body[field];}
  if(['academic_years','terms','campus_accounting_assignments','enrolments'].includes(table))await relation(c,tenant,table,{...row,...body},{original:row});
  if(action==='create'){
@@ -197,6 +207,7 @@ export async function setupWrite(c,who,settings,{token,tenant,table,action,id,bo
  }
  if(changed)await history(c,settings,{tenant,user:who.user_id,table,action,row,before,fields,correlationId,resource});
  state=await authority(c,token,tenant);
+ if(enableBilling&&(state.who.organisation_status!=='active'||!can(state,table,'apply',resource)))throw new AuthError('FORBIDDEN',403);
  if(state.who.organisation_status==='restricted'||!can(state,table,action,resource)||!can(state,table,'view',{...resource,id:row.id,school_id:table==='schools'?row.id:resource.school_id,entity_id:table==='accounting_entities'?row.id:resource.entity_id})||!await setupPolicy(c,tenant,table))throw new AuthError('FORBIDDEN',403);
  row=project(row);
  await c.query("UPDATE app.command_requests SET status='completed',result_resource_type=$3,result_resource_id=$4,safe_result=$5,completed_at=clock_timestamp(),updated_at=clock_timestamp(),version=version+1 WHERE tenant_id=$1 AND id=$2",[tenant,command,table,row.id,encodeReceipt(table,table==='enrolments'?{id:row.id,version:row.version}:row)]);

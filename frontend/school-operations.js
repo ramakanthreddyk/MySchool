@@ -1,3 +1,4 @@
+import {setupPath} from './setup-routing.js';
 import {renderSchoolAttendance,rosterBatches} from './school-attendance.js';
 import {notify} from './ui-feedback.js';
 import {calendarToday,shiftCalendarDate,printReport,dom as make,formField as field,searchableTable as table,dataTable,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge,schoolClassLabel,tidyClassLabel} from './ui.js';
@@ -759,7 +760,19 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const resetPreview=()=>out.replaceChildren();
     form.addEventListener('input',resetPreview);form.addEventListener('change',resetPreview);
     const prerequisiteMessage='Choose an active fee item, an active or draft academic year, and a target in this school and year. The due date can be up to 90 days before the year starts and must fall on or before the year ends.';
-    preview.addEventListener('click',()=>{if(!form.reportValidity())return;const proposal=body();resetPreview();write({preview:true,body:proposal,prerequisiteMessage},p=>{if(out.isConnected&&JSON.stringify(proposal)===JSON.stringify(body()))out.replaceChildren(make('p',p.student_count===0?'No billable students match. Check the academic year, placement and Billable setting before creating charges.':p.student_count+(p.student_count===1?' student':' students')+' will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));});});
+    preview.addEventListener('click',()=>{
+     if(!form.reportValidity())return;
+     const proposal=body();resetPreview();
+     write({preview:true,body:proposal,prerequisiteMessage},p=>{
+      if(!out.isConnected||JSON.stringify(proposal)!==JSON.stringify(body()))return;
+      if(!p.student_count){
+       out.replaceChildren(make('p','No billable students match. Check the academic year and active enrolment before creating charges.'));
+       if(can('enrolments.list'))out.append(make('a','Check enrolment billing',{href:setupPath('enrolments',tenantId,{schoolId:school.id}),class:'ui-action ui-action--quiet'}));
+       return;
+      }
+      out.replaceChildren(make('p',p.student_count+(p.student_count===1?' student':' students')+' will be charged '+money(p.currency,p.amount)+' each (total '+money(p.currency,p.total)+').'),make('p',p.students.slice(0,20).map(s=>s.display_name).join(', ')+(p.student_count>20?'…':'')));
+     });
+    });
     form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_assignments',action:'create',body:body(),prerequisiteMessage,done:'Fee mapped; charges created for placed students.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
    }
    mappingRows.replaceChildren(table('Fee mappings',['Fee','Year','Applies to','Period','Due','Charges','Status','Actions'],data.data.map(a=>{const cell=make('div',null,{class:'row-actions'}),etag='"'+a.version+'"';

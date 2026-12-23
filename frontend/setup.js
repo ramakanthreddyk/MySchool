@@ -477,7 +477,45 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    finally{if(current(n)){busy=false;editor.removeAttribute('aria-busy');save.disabled=false;cancel.disabled=false;reload.disabled=false;if(back)back.disabled=false;}}
   });
  }
- async function detail(table,id){
+ /** Mirror the active placement permission check without enabling general edits. */
+ function canEnableBilling(row){
+  const scope=resourceFor('enrolments',row,row.school_id);
+  return row.status==='active'&&row.billable===false&&allowed('enrolments','edit',scope)&&allowed('enrolments','apply',scope);
+ }
+ /** Confirm the exact enrolment before making it eligible for future charges. */
+ function billingControl(row,etag,resolved,n,expanded){
+  const box=element('section',null,{'aria-label':'Enrolment billing'});
+  const confirmation=element('div'),key=crypto.randomUUID();
+  const openButton=button('Make billable',()=>{confirmation.hidden=false;openButton.hidden=true;confirm.focus();});
+  const cancel=button('Cancel',()=>{confirmation.hidden=true;openButton.hidden=false;openButton.focus();});
+  const confirm=button('Confirm billing',async()=>{
+   if(!current(n)||confirm.disabled)return;
+   confirm.disabled=cancel.disabled=true;
+   try{
+    if(!await refreshContext(n))return;
+    if(!canEnableBilling(row))throw {status:403};
+    const saved=await client.setupWrite(tenantId,'enrolments','edit',{billable:true},{id:row.id,etag,key});
+    if(!current(n))return;
+    if(saved.record.billable!==true||saved.record.status!=='active')throw {status:412};
+    notify('Enrolment is billable. No fees were charged.');
+    await detail('enrolments',row.id);
+   }catch(error){
+    if(!current(n))return;
+    if([401,403,404].includes(error.status)){clearLifecycle();content.replaceChildren();showError(error);return;}
+    if([409,412,422].includes(error.status)){
+     box.replaceChildren(element('p','The placement changed or is no longer eligible. Check the current enrolment before trying again.'),
+      button('Reload current enrolment',()=>detail('enrolments',row.id)));
+     return;
+    }
+    showError(error,{saving:true});confirm.disabled=cancel.disabled=false;
+   }
+  });
+  confirmation.append(element('p','Make '+resolved.student_id+(resolved.studentNumber?' ('+resolved.studentNumber+')':'')+' billable at '+resolved.school_id+' for '+resolved.academic_year_id+'? This enables fee assignments without creating charges or changing the class.'),confirm,cancel);
+  openButton.hidden=expanded;confirmation.hidden=!expanded;
+  box.append(openButton,confirmation);content.append(box);
+ }
+ /** Load the latest record before showing any action selected from a list. */
+ async function detail(table,id,confirmBilling=false){
   clearLifecycle();
   filterToolbar=null;
   const n=++revision;content.replaceChildren();content.setAttribute('aria-busy','true');message.textContent='';
@@ -498,6 +536,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      const parent=reference.record;if(schoolId&&['academic_year_id','campus_id'].includes(field)&&parent.school_id!==schoolId)throw{status:404};
      if(table==='guardian_links'&&['student_id','guardian_id'].includes(field)&&parent.legal_name===undefined)throw{status:403};
      resolved[field]=parent.preferred_name||parent.legal_name||parent.name||parent.label||'Restricted or unavailable';
+     if(table==='enrolments'&&field==='student_id'&&parent.local_reference)resolved.studentNumber=parent.local_reference;
     }catch(error){if(error.status===401||table==='guardian_links'&&['student_id','guardian_id'].includes(field)&&[403,404].includes(error.status))throw error;if(schoolId&&['academic_year_id','campus_id'].includes(field)&&!(table==='enrolments'&&[403,404].includes(error.status)))throw error;resolved[field]='Restricted or unavailable';}
    }
    if(!current(n))return;
@@ -525,6 +564,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table==='students')await appendStudentProfile(row,n,values,recordInfo);
    if(table==='academic_years'&&canList('terms',row.school_id))content.append(actionButton({label:'View terms for this year',onClick:()=>open('terms',row.school_id,{yearId:row.id})}));
    if(table==='enrolments'){
+    if(canEnableBilling(row)&&resolved.student_id&&resolved.student_id!=='Restricted or unavailable')billingControl(row,fresh.etag,resolved,n,confirmBilling);
     const actions=['approve','apply','end'].filter(a=>(a==='approve'?row.status==='draft':a==='apply'?row.status==='approved':['scheduled','active'].includes(row.status))&&setupAllowed(context,table,a,r));
     if(actions.length){
      const controls=element('section',null,{'aria-label':'Enrolment lifecycle'});content.append(controls);
@@ -909,6 +949,9 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     const actionsCell=element('td',null,{class:'setup-row-actions'}),actions=[];
     const card={addAction:options=>{actions.push(options);}};
     if(allowed(table,'view',resourceFor(table,row,parent)))card.addAction({label:'View',ariaLabel:'View '+rowLabel,className:table==='schools'?'school-view-action':'',onClick:()=>{activeTable=table;schoolId=parent||null;history.pushState({},'',routeFor(table,parent)+'/'+row.id+listContextQuery(table));detail(table,row.id);}});
+    if(table==='enrolments'&&canEnableBilling(row))card.addAction({label:'Make billable',ariaLabel:'Make '+rowLabel+' billable',onClick:()=>{
+     activeTable=table;schoolId=parent;history.pushState({},'',routeFor(table,parent)+'/'+row.id+listContextQuery(table));detail(table,row.id,true);
+    }});
     if(row.status==='draft'&&canActivate(table,resourceFor(table,row,parent)))card.addAction({label:'Activate',ariaLabel:'Activate '+rowLabel,onClick:async()=>{const clickedRevision=revision;try{const fresh=await client.setupView(tenantId,table,row.id);if(current(clickedRevision))activationForm(table,fresh.record,fresh.etag);}catch(e){if(current(clickedRevision))showError(e);}}});
     if(table==='academic_years'&&academicYearState(row)==='active'&&allowed('enrolments','view',{school_id:row.school_id})&&allowed('enrolments','create',{school_id:row.school_id}))card.addAction({label:'Promote to next year',ariaLabel:'Promote students from '+rowLabel,onClick:()=>{history.pushState({},'',routeFor('academic_years',parent)+`?rolloverSchool=${encodeURIComponent(row.school_id)}&sourceYear=${encodeURIComponent(row.id)}`);load('academic_years',parent);}});
     if(editable(table,row)&&allowed(table,'edit',resourceFor(table,row,parent)))card.addAction({label:'Edit',ariaLabel:'Edit '+rowLabel,onClick:()=>edit(table,row.id)});    if(table==='programmes'&&allowed('grades','create',{school_id:parent}))card.addAction({label:'Add class',ariaLabel:'Add class to '+rowLabel,onClick:()=>{activeTable='grades';entries=renderNav();history.pushState({},'',routeFor('grades',parent)+'/new?programme_id='+encodeURIComponent(row.id));form('grades',undefined,undefined,{programme_id:row.id});}});
