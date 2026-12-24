@@ -1,7 +1,7 @@
 import {setupPath} from './setup-routing.js';
 import {renderSchoolAttendance,rosterBatches} from './school-attendance.js';
 import {notify} from './ui-feedback.js';
-import {calendarToday,shiftCalendarDate,printReport,dom as make,formField as field,searchableTable as table,dataTable,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge,schoolClassLabel,tidyClassLabel} from './ui.js';
+import {listMemory,TABLE_PAGE_SIZES,tableRange,calendarToday,shiftCalendarDate,printReport,dom as make,formField as field,searchableTable as table,dataTable,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge,schoolClassLabel,tidyClassLabel} from './ui.js';
 import {readPagedSchoolRows,readScheduleRows,responseItems} from './school-dashboard-data.js';
 import {renderTimetableAdmin} from './timetable-admin.js';
 import {summariseResults} from './analysis-results.js';
@@ -62,12 +62,14 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  const resultMark=(markValue,absent)=>absent?'Absent':(markValue??'—');
  const resultGrade=gradeLabel=>gradeLabel??'—';
 
+ /** Finance collections require both list and view access in the same school. */
+ const financeReadable=resource=>can(resource+'.list')&&can(resource+'.view');
  const areas=[
   ['schedule','Schedule and workload',can('attendance_sessions.list')||can('assessments.list'),renderSchedule],
   ['attendance','Attendance',can('attendance_sessions.list'),renderAttendance],
   ['assessments','Assessments and results',can('assessments.list'),renderAssessments],
-  ['fees','Fees and dues',can('fee_items.list')||can('fee_assignments.list')||can('student_charges.list'),renderFees],
-  ['payments','Payments and receipts',can('fee_payments.list')||can('fee_payments.record'),renderPayments],
+  ['fees','Fees and dues',financeReadable('fee_items')||financeReadable('fee_assignments')||financeReadable('student_charges'),renderFees],
+  ['payments','Payments and receipts',financeReadable('fee_payments')||can('fee_payments.record')&&can('fee_payments.view'),renderPayments],
   ['analysis','Analysis',can('assessments.list')||can('attendance_sessions.list'),renderAnalysis]
  ].filter(a=>a[2]);
  const status=make('p',null,{role:'status','aria-live':'polite'}),retry=make('button','Retry the same request',{type:'button',hidden:true});
@@ -90,21 +92,35 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  if(!areas.length){root.replaceChildren();return()=>{};}
 
  /** Drop every private record and stop in-flight requests; idempotent. */
- function dispose(){if(disposed)return;disposed=true;++generation;controller.abort();window.removeEventListener('focus',onFocus);window.removeEventListener('storage',refreshRecovery);setAttempt(null);refs=null;recoveredReceipt=null;root.replaceChildren();}
+ function dispose(){if(disposed)return;disposed=true;++generation;controller.abort();window.removeEventListener('focus',onFocus);draftObserver.disconnect();window.removeEventListener('storage',refreshRecovery);setAttempt(null);refs=null;recoveredReceipt=null;root.replaceChildren();}
  const current=stamp=>!disposed&&isCurrent()&&stamp===generation;
- /** Give the operator a chance to keep the tab open when a write has no confirmed outcome. */
- function beforeUnload(event){if(attempt&&!attempt.preview){event.preventDefault();event.returnValue=true;}}
- /** Attach the browser navigation warning only while a write is unresolved. */
+ /** Avoid storing personal draft data while allowing the browser to warn on a reload. */
+ function needsWarning(){
+  return !disposed&&((attempt&&!attempt.preview)||view.querySelector('[data-unsaved-results],[data-unsaved-attendance]'));
+ }
+ /** Check again at navigation time because a form may already have been replaced. */
+ function beforeUnload(event){if(needsWarning()){event.preventDefault();event.returnValue=true;}}
+ /** Keep the warning active across failed writes and release it after saving or reverting. */
+ function syncWarning(){
+  if(needsWarning())window.addEventListener('beforeunload',beforeUnload);
+  else window.removeEventListener('beforeunload',beforeUnload);
+ }
+ const draftObserver=new MutationObserver(syncWarning);
+ draftObserver.observe(view,{subtree:true,childList:true,attributeFilter:['data-unsaved-results','data-unsaved-attendance']});
+ /** A pending write must stay recoverable even after its form is removed. */
  function setAttempt(next){
   attempt=next;
   // The retry control is outside the roster. Keep it reachable while the original batch is frozen.
   if(tab==='attendance')view.inert=!!attempt;
-  if(attempt&&!attempt.preview)window.addEventListener('beforeunload',beforeUnload);
-  else window.removeEventListener('beforeunload',beforeUnload);
+  syncWarning();
  }
  /** Keep the original write and its retry controls in the current school until it is resolved. */
  function canLeave(){
   if(recovering)return false;
+  if(!attempt&&view.querySelector('[data-unsaved-results]')){
+   if(!window.confirm('Discard unsaved marks and remarks?'))return false;
+   view.querySelector('[data-unsaved-results]').removeAttribute('data-unsaved-results');
+  }
   if(!attempt&&view.querySelector('[data-unsaved-attendance]')){
    if(!window.confirm('Discard unsaved attendance changes and leave this register?'))return false;
    // The route handler checks the same navigation again when the history event fires.
@@ -280,11 +296,22 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  function picker(text,items,opts){if(items)return choose(text,items,opts);const i=make('input',null,{required:opts?.required!==false,pattern:'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}','aria-describedby':'ref-help-'+school.id});i.value=opts?.value||'';return i;}
  const refHelp=()=>make('p','Some school lists are not available to your role; ask an administrator for the reference.',{class:'note',id:'ref-help-'+school.id});
 
- /** Open one area; the hub is hidden so only the active area's controls are on screen. */
- // A work area opened from the sidebar is its own page; the sidebar and breadcrumb replace the hub's back button.
- function open(id){if(disposed)return;++generation;setAttempt(null);retry.hidden=true;tab=id;hub.hidden=true;back.hidden=initialArea===id;show();}
+ const memory=listMemory([tenantId,membershipId,school.id,[...permissions].sort()]);
+ const lastArea=memory.read('area',{id:''}).id;
+ const balanceState=memory.read('balances',{page:1,pageSize:25,query:'',sort:'',order:'asc',timing:''});
+ let followUp=null,resumeBalances=initialArea==='fees'&&location.hash==='#balances';
+ /** Restore list areas without reopening individual statements. */
+ function open(id){
+  if(disposed)return;
+  ++generation;setAttempt(null);retry.hidden=true;tab=id;
+  memory.save('area',{id:!followUp&&['fees','payments','assessments'].includes(id)?id:''});
+  hub.hidden=true;back.hidden=initialArea===id;show();
+ }
  /** Return to the area hub, clear the area's records from view and restore focus to its card. */
- function showHub(){if(disposed||busy||!canLeave())return;const was=tab;++generation;renderPending=false;readsPending=0;setAttempt(null);retry.hidden=true;tab=null;refs=null;view.replaceChildren();view.removeAttribute('aria-busy');status.textContent='';hub.hidden=false;back.hidden=true;hub.querySelector(`[data-area="${was}"]`)?.focus();}
+ function showHub(){if(disposed||busy||!canLeave())return;const was=tab;
+  if(was==='fees')memory.save('feeTab',{label:''});
+  if(was==='payments')memory.save('paymentTab',{label:''});
+  ++generation;renderPending=false;readsPending=0;setAttempt(null);retry.hidden=true;tab=null;memory.save('area',{id:''});refs=null;view.replaceChildren();view.removeAttribute('aria-busy');status.textContent='';hub.hidden=false;back.hidden=true;hub.querySelector(`[data-area="${was}"]`)?.focus();}
  /**
  * Render the active area. Bumping the generation cancels any earlier in-flight render so only the
  * newest one writes to the view and updates its state.
@@ -294,7 +321,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   * Refresh stale data when the window regains focus. Skipped while the user is inside the panel or a
   * write is pending, so a re-render never detaches a control mid-click or wipes a half-filled form.
   */
- function onFocus(){if(!tab||busy||recovering||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement)||view.querySelector('[data-unsaved-attendance]'))return;show();}
+ function onFocus(){if(!tab||busy||recovering||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement)||view.querySelector('[data-unsaved-attendance],[data-unsaved-results]'))return;show();}
  back.addEventListener('click',showHub);
  window.addEventListener('focus',onFocus);
 
@@ -409,19 +436,18 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
 
  /* ---------- assessments ---------- */
  async function renderAssessments(){
-  const tableState={query:'',page:1,pageSize:10,sort:'date',order:'desc'};
+  const tableState=memory.read('assessments',{query:'',page:1,pageSize:10,sort:'date',order:'desc',status:''});
   let listRevision=0;
-  const state=choose('Status',[{value:'draft',label:'Draft'},{value:'reviewed',label:'Reviewed'},{value:'published',label:'Published'}],{required:false});
-  const filter=make('form',null,{class:'inline assessment-filter','aria-label':'Filter assessments'});filter.append(field('Status',state),make('button','Show assessments',{type:'submit'}));
   const headerActions=make('div',null,{class:'op-header-actions'});
   const head=make('div',null,{class:'op-page-head'});head.append(pageHeader({title:'Assessments and results',description:'Create an assessment, enter marks, and follow its review status here.',level:4}),headerActions);
-  const list=make('div',null,{class:'assessment-list'});view.append(head,filter,list);
+  const list=make('div',null,{class:'assessment-list'});view.append(head,list);
   async function load(){
+   memory.save('assessments',tableState);
    const requestRevision=++listRevision;
-   const data=await read(signal=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:String(tableState.pageSize),offset:String((tableState.page-1)*tableState.pageSize),q:tableState.query,sort:tableState.sort,order:tableState.order,...(state.value?{status:state.value}:{})},{signal}));if(!data)return;
+   const data=await read(signal=>client.phase1List(tenantId,'assessments',{schoolId:school.id,limit:String(tableState.pageSize),offset:String((tableState.page-1)*tableState.pageSize),q:tableState.query,sort:tableState.sort,order:tableState.order,...(tableState.status?{status:tableState.status}:{})},{signal}));if(!data)return;
    if(requestRevision!==listRevision)return;
    if(tableState.page>1&&(tableState.page-1)*tableState.pageSize>=data.total){tableState.page=Math.max(1,Math.ceil(data.total/tableState.pageSize));return load();}
-   head.hidden=filter.hidden=false;
+   head.hidden=false;
    list.replaceChildren();headerActions.replaceChildren();
 
    const classLabel=a=>tidyClassLabel(a.class_label||a.section_name);
@@ -473,7 +499,9 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    }else if(data.allowed_actions.create&&teacherScope){
     list.append(emptyState({title:'No active teaching assignments',description:'Ask a school administrator to assign your classes and subjects before creating assessments.',level:5}));
    }
-   const assessmentsTable=serverTable('Assessments',['Assessment','Date','Class','Subject','Status','Results entered','Action'],data.data.map(a=>{const b=make('button','Open',{type:'button','aria-label':'Open '+a.title+' for '+classLabel(a)});b.addEventListener('click',()=>detail(a.id));return[a.title,a.assessed_on,classLabel(a),a.subject_name||'Whole class',statusBadge(a.status),String(a.result_count??0),b];}),{rowHeader:true,state:tableState,total:data.total,onChange:load,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'subject',label:'Subject'},{value:'title',label:'Title'},{value:'status',label:'Status'},{value:'results',label:'Results entered'}]});assessmentsTable.querySelector('table').classList.add('assessment-list-table');list.append(assessmentsTable);
+   const state=choose('Status',[{value:'draft',label:'Draft'},{value:'reviewed',label:'Reviewed'},{value:'published',label:'Published'}],{required:false,value:tableState.status||''});
+   state.options[0].textContent='All statuses';
+   const assessmentsTable=serverTable('Assessments',['Assessment','Date','Class','Subject','Status','Results entered','Action'],data.data.map(a=>{const b=make('button','Open',{type:'button','aria-label':'Open '+a.title+' for '+classLabel(a)});b.addEventListener('click',()=>detail(a.id));return[a.title,a.assessed_on,classLabel(a),a.subject_name||'Whole class',statusBadge(a.status),String(a.result_count??0),b];}),{rowHeader:true,state:tableState,total:data.total,onChange:load,defaultOrder:'desc',filters:[{key:'status',label:'Status',control:state}],sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'subject',label:'Subject'},{value:'title',label:'Title'},{value:'status',label:'Status'},{value:'results',label:'Results entered'}]});assessmentsTable.querySelector('table').classList.add('assessment-list-table');list.append(assessmentsTable);
    if(!data.data.length)list.append(emptyState({title:'No assessments match this filter',description:data.allowed_actions.create?'Choose another status or create a new assessment.':'Choose another status.',level:5}));
    status.textContent='Assessments are current.';
   }
@@ -483,20 +511,100 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const a=got.record,etag=got.etag||'"'+a.version+'"',acts=a.allowed_actions,reload=()=>detail(id);
    // Own status line so save and validation messages appear in this view, not on window.status.
    const status=make('p',null,{role:'status'});
-   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link','aria-label':'Back to assessments'});back.addEventListener('click',load);
+   const back=make('button','Back to assessments',{type:'button',class:'operations-back ui-back-link','aria-label':'Back to assessments'});back.addEventListener('click',()=>{if(canLeave())load();});
    const detailHead=make('div',null,{class:'assessment-detail-head'}),detailTitle=make('div',null,{class:'assessment-detail-title'});detailTitle.append(make('h5',a.title),make('p',tidyClassLabel(a.class_label||a.section_name)+' · '+(a.subject_name||'Whole class')+' · '+a.assessed_on+' · Maximum '+a.max_mark));detailHead.append(detailTitle,statusBadge(a.status));
-   head.hidden=filter.hidden=true;
+   head.hidden=true;
    list.replaceChildren(back,detailHead,status);
    if(acts['enter-results']&&!a.roster.length)list.append(emptyState({title:'No students on this assessment date',description:'Students need an active enrolment in this class on the assessment date before marks can be entered.',level:5}));
    else if(acts['enter-results']){
     const rows=[],form=make('form',null,{'aria-label':'Enter results',class:'assessment-results-form'}),resultStatus=make('p',null,{class:'op-dialog-status',role:'alert'});
     // Admission number tells apart students who share a display name; the API keys saves on student_id.
     const marksTable=table('Results',['Student','Mark (max '+a.max_mark+')','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who+' (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}),{rowHeader:true});marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(make('p','Enter a mark or grade, or mark the student absent. Save results when you are ready for review.',{class:'note'}),marksTable);
+    // Validate the complete paste before touching any row, even on another page.
+    const bulk=make('details'),paste=make('textarea',null,{rows:4,autocomplete:'off',spellcheck:'false'});
+    const apply=make('button','Fill blank marks',{type:'button'}),feedback=make('p',null,{role:'status'});
+    bulk.append(make('summary','Paste marks from a spreadsheet'),field('Student numbers and marks',paste,{hint:'Copy two columns without headers. Put the student number first and the mark second. Only blank marks will be filled.'}),apply,feedback);
+    form.prepend(bulk);
+    const progress=make('p',null,{'aria-live':'polite'});
+    /** Keep grade-only and absent entries out of the unfinished queue. */
+    const missing=row=>!row.absent.checked&&!row.mark.value&&!row.grade.value;
+    const nextBlank=actionButton({label:'Next unmarked student',onClick:()=>{
+     const row=rows.find(missing);
+     if(row){marksTable.revealRow(row.mark);row.mark.focus();}
+    }});
+    marksTable.before(progress,nextBlank);
+    const initial=rows.map(({mark,grade,absent,remark})=>[mark.value,grade.value,absent.checked,remark.value]);
+    /** A reverted field or a roster search should not trigger a discard warning. */
+    function trackChanges(){
+     const changed=paste.value.trim()||rows.some(({mark,grade,absent,remark},i)=>
+      mark.value!==initial[i][0]||grade.value!==initial[i][1]||absent.checked!==initial[i][2]||remark.value!==initial[i][3]);
+     form.toggleAttribute('data-unsaved-results',Boolean(changed));
+    }
+    form.addEventListener('input',trackChanges);
+    form.addEventListener('change',trackChanges);
+    /** Count the entire roster, including filtered or paginated rows. */
+    function refreshCount(){
+     const count=rows.filter(x=>x.absent.checked||x.mark.value!==''||x.grade.value).length;
+     nextBlank.disabled=count===rows.length;
+     progress.textContent=count+' of '+rows.length+' students marked · '+(rows.length-count)+' remaining';
+    }
+    for(const row of rows){
+     const sync=()=>{row.mark.disabled=row.absent.checked;refreshCount();};
+     row.mark.disabled=row.absent.checked;
+     row.absent.addEventListener('change',sync);
+     row.mark.addEventListener('input',refreshCount);
+     row.grade.addEventListener('change',refreshCount);
+     row.mark.addEventListener('keydown',event=>{
+      if(event.key!=='Enter'||event.isComposing)return;
+      event.preventDefault();
+      const visible=Array.from(marksTable.querySelectorAll('tr:not([hidden]) input[inputmode="decimal"]:enabled'));
+      const next=visible[visible.indexOf(row.mark)+1];
+      if(next){next.focus();return;}
+      // At the page boundary, continue with missing marks instead of jumping straight to Save.
+      const pending=rows.find(item=>item!==row&&missing(item));
+      if(pending){marksTable.revealRow(pending.mark);pending.mark.focus();}
+      else form.querySelector('button[type="submit"]').focus();
+     });
+    }
+    refreshCount();
+    apply.addEventListener('click',()=>{
+     const pending=new Map(),lookup=new Map();
+     for(const row of rows){
+      const key=row.r.local_reference;
+      if(key)lookup.set(key,lookup.has(key)?null:row);
+     }
+     const lines=paste.value.split(/\r?\n/);
+     for(const [index,line] of lines.entries()){
+      if(!line.trim())continue;
+      const parts=line.split('\t').map(x=>x.trim()),row=lookup.get(parts[0]);
+      const fail=reason=>{feedback.textContent='Row '+(index+1)+' — '+reason+' No marks were filled.';};
+      if(parts.length!==2)return fail('Copy exactly two columns.');
+      if(!row)return fail('Check the student number against this class.');
+      if(pending.has(row))return fail('Duplicate student number.');
+      if(row.absent.checked||row.mark.value!==''||row.r.result?.mark!=null)return fail('This student is absent or already has a mark.');
+      if(!/^[0-9]{1,5}(\.[0-9]{1,2})?$/.test(parts[1])||Number(parts[1])>Number(a.max_mark))return fail('Enter a mark from 0 to '+a.max_mark+'.');
+      pending.set(row,parts[1]);
+     }
+     if(!pending.size){feedback.textContent='Paste the two columns first.';return;}
+     for(const [row,value] of pending)row.mark.value=value;
+     paste.value='';refreshCount();trackChanges();
+     feedback.textContent='Filled '+pending.size+' blank marks. Review them and select Save results.';
+    });
+    // Native validation cannot focus a mark hidden on another roster page.
+    form.noValidate=true;
     form.append(resultStatus,make('button','Save results',{type:'submit'}));list.append(form);
     form.addEventListener('submit',e=>{
      e.preventDefault();
+     if(paste.value.trim()){
+      bulk.open=true;feedback.textContent='Fill the blank marks or clear the pasted rows before saving.';paste.focus();return;
+     }
      const invalid=rows.find(x=>!x.absent.checked&&x.mark.value!==''&&(!x.mark.validity.valid||Number(x.mark.value)>Number(a.max_mark)));
-     if(invalid){resultStatus.textContent=`${invalid.r.display_name}: mark must be between 0 and ${a.max_mark}, with up to two decimal places.`;invalid.mark.focus();return;}
+     if(invalid){resultStatus.textContent=`${invalid.r.display_name}: mark must be between 0 and ${a.max_mark}, with up to two decimal places.`;marksTable.revealRow(invalid.mark);invalid.mark.focus();return;}
+     const incomplete=rows.find(row=>missing(row)&&(row.r.result||row.remark.value.trim()));
+     if(incomplete){
+      resultStatus.textContent=incomplete.r.display_name+': enter a mark or grade, or mark absent. A blank row cannot replace a saved result or save a remark.';
+      marksTable.revealRow(incomplete.mark);incomplete.mark.focus();return;
+     }
      const results=rows.flatMap(({r,mark,absent,grade,remark})=>{
       const next={student_id:r.student_id,absent:absent.checked,mark:absent.checked||mark.value===''?null:mark.value,grade_label:grade.value||null,remark:remark.value.trim()||null};
       if(!next.absent&&next.mark===null&&next.grade_label===null)return[];
@@ -510,7 +618,12 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      write({resource:'assessments',action:'enter-results',id:a.id,etag,body,remaining,done:'Results saved.',reload,onError:message=>{resultStatus.textContent=message||'Could not save results. Review the marks and try again.';}},reload);
     });
    }   else list.append(table('Results',['Student','Mark','Grade / GPA','Remark'],a.roster.map(r=>[r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name,r.result?resultMark(r.result.mark,r.result.absent):'—',r.result?resultGrade(r.result.grade_label):'—',r.result?.remark??'—'])));
-   for(const [action,text,done]of [['review','Mark as reviewed','Assessment reviewed.'],['publish','Publish results to families','Results published.']])if(acts[action]){const b=make('button',text,{type:'button'});b.addEventListener('click',()=>write({resource:'assessments',action,id:a.id,etag,body:{},done,reload,conflictMessage:action==='publish'?'Publication could not proceed. Review the refreshed roster and save any missing results before reviewing again.':undefined},reload));list.append(b);}
+   /** Prevent an edit or approval from reloading over unsaved marks. */
+   function resultsPending(){
+    if(!list.querySelector('[data-unsaved-results]'))return false;
+    status.textContent='Save results before continuing.';return true;
+   }
+   for(const [action,text,done]of [['review','Mark as reviewed','Assessment reviewed.'],['publish','Publish results to families','Results published.']])if(acts[action]){const b=make('button',text,{type:'button'});b.addEventListener('click',()=>!resultsPending()&&write({resource:'assessments',action,id:a.id,etag,body:{},done,reload,conflictMessage:action==='publish'?'Publication could not proceed. Review the refreshed roster and save any missing results before reviewing again.':undefined},reload));list.append(b);}
    if(a.status==='reviewed'&&(!a.roster.length||a.roster.some(row=>!row.result)))list.append(make('p','Publication is blocked. Save a result for every student on the current roster, then review again.',{class:'note'}));
    if(acts.edit){
     // Draft details only: the API rejects edits once results are reviewed or published.
@@ -519,7 +632,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     const editForm=make('form',null,{class:'ops-form','aria-label':'Edit assessment',novalidate:''});
     editForm.append(field('Assessment title',editTitle),field('Date',editOn),field('Maximum mark',editMax),editStatus,make('button','Save changes',{type:'submit'}));
     const editDialog=formDialog('Edit assessment',editForm);
-    const openEdit=make('button','Edit assessment',{type:'button'});openEdit.addEventListener('click',()=>editDialog.showModal());
+    const openEdit=make('button','Edit assessment',{type:'button'});openEdit.addEventListener('click',()=>{if(!resultsPending())editDialog.showModal();});
     list.append(openEdit,editDialog);
     editForm.addEventListener('submit',e=>{e.preventDefault();
      if(!editTitle.value.trim()){editStatus.textContent='Enter an assessment title.';return;}
@@ -553,9 +666,6 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    if(a.corrections.length)list.append(table('Correction history',['Changed','Previous mark','Previous Grade / GPA','New mark','New Grade / GPA','Reason'],a.corrections.map(k=>[new Date(k.created_at).toLocaleString(),resultMark(k.previous_mark,k.previous_absent),resultGrade(k.previous_grade_label),resultMark(k.new_mark,k.new_absent),resultGrade(k.new_grade_label),k.reason])));
    status.textContent='Assessment is current.';
   }
-  filter.addEventListener('submit',e=>{e.preventDefault();tableState.page=1;load();});
-  // Choosing a status is the whole intent, so apply it immediately; the button remains for keyboard users.
-  state.addEventListener('change',()=>load());
   await load();
  }
 
@@ -657,33 +767,112 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
 
 /* ---------- fees: items, mappings and dues ---------- */
  const categories=['tuition','bus','books','sports','uniform','activity','exam','other'].map(c=>({value:c,label:c==='other'?'Other (library, meals, etc.)':label(c)}));
+ const financeOrder=new Intl.Collator('en',{numeric:true,sensitivity:'base'});
+ /** The roster is already loaded for class selection and bulk printing. */
+ function sortRoster(rows,key,order){
+  if(!key)return;
+  rows.sort((a,b)=>(order==='desc'?-1:1)*financeOrder.compare(a[key]??'',b[key]??'')||financeOrder.compare(a.value,b.value));
+ }
+ /** Request just the displayed page. Recover if another admin removed the last match. */
+ async function financePage(resource,state,filters,valid){
+  const {pageSize,sort,order,query}=state;
+  const fetchPage=page=>read(signal=>client.phase1List(tenantId,resource,{
+   schoolId:school.id,...filters,q:query,sort,order:sort?order:undefined,limit:String(pageSize),offset:String((page-1)*pageSize)
+  },{signal}));
+  const result=await fetchPage(state.page);
+  if(!valid()||!result)return null;
+  const last=Math.max(1,Math.ceil(result.total/pageSize));
+  if(!Number.isFinite(last)||state.page<=last)return result;
+  state.page=last;
+  return fetchPage(last);
+ }
+ /** Build consistent sort controls for custom payment forms. */
+ function financeSelect(title,options,value){
+  const select=make('select',null,{'aria-label':title});
+  for(const [key,name] of Object.entries(options))select.append(make('option',name,{value:key}));
+  select.value=value;
+  return select;
+ }
+ /** Keep fee inventory controls independent of the assignment form. */
  async function renderFees(){
   const loading=make('p','Loading fees…',{role:'status'});view.append(loading);
   const referenceStamp=generation,r=await references();loading.remove();
   if(!current(referenceStamp)||r===undefined)return;
   const items=make('section',null,{'aria-label':'Fee structure'}),maps=make('section',null,{'aria-label':'Assigned fees'}),dues=make('section',null,{'aria-label':'Student balances'});
   const itemRows=make('div'),mappingRows=make('div'),pageSize=50;
-  let itemPage=1,mappingPage=1,itemRead=0,mappingRead=0;
+  const itemState=memory.read('itemState',{page:1,pageSize,sort:'',order:'asc',query:'',status:'',category:''});
+  const mapState=memory.read('mapState',{page:1,pageSize,sort:'',order:'asc',query:'',status:'',academicYearId:''});
+  let itemRead=0,mappingRead=0;
   /** Keep each inventory read within its authorised school and page. */
-  function readFeePage(resource,page,filters={}){
-   return read(signal=>client.phase1List(tenantId,resource,{schoolId:school.id,limit:String(pageSize),offset:String((page-1)*pageSize),...filters},{signal}));
+  function readFeePage(resource,page,filters={},limit=pageSize){
+   return read(signal=>client.phase1List(tenantId,resource,{schoolId:school.id,limit:String(limit),offset:String((page-1)*limit),...filters},{signal}));
   }
-  /** Load active items separately so a retired item cannot displace an assignment option. */
-  async function activeFeeItems(){
-   const active=[];
-   for(let page=1;current(referenceStamp);page++){
-    const result=await readFeePage('fee_items',page,{status:'active'});
-    if(!result)return null;
-    active.push(...result.data);
-    if(!result.has_more)return active;
+  /** Keep large catalogues searchable without mounting thousands of options. */
+  function activeFeePicker(holder,first){
+   const item=choose('Fee item',[]);
+   const finder=make('form',null,{class:'inline','aria-label':'Find an active fee item'});
+   const search=make('input',null,{type:'search',maxlength:100,placeholder:'Name, code or category'});
+   const results=make('div'),message=make('p',null,{role:'status'});
+   let revision=0,term='';
+   /** Clear the previous choice and preview before switching the available fees. */
+   async function load(page){
+    const stamp=++revision;
+    item.value='';item.dispatchEvent(new Event('change',{bubbles:true}));
+    item.replaceChildren(make('option','Choose fee item',{value:''}));
+    message.textContent='Loading fee items…';
+    const data=await readFeePage('fee_items',page,{status:'active',q:term,sort:'name'});
+    if(stamp!==revision||!current(referenceStamp)||!maps.contains(holder))return;
+    if(!data){message.textContent='Could not load fees. Search again.';return;}
+    show(data,page);
    }
-   return null;
+   /** A single matching fee remains explicit when a search changes the selection. */
+   function show(data,page){
+    item.replaceChildren(make('option','Choose fee item',{value:''}));
+    for(const row of data.data)item.append(make('option',row.name+' — '+money(row.currency,row.amount),{value:row.id}));
+    message.textContent=data.total?tableRange(page,pageSize,data.data.length,data.total):'No active fee items match. Try another name or code.';
+    results.replaceChildren(message);
+    if(page>1||data.has_more)results.append(pagination({label:'Active fee items',page,pages:Math.ceil(data.total/pageSize),hasPrevious:page>1,hasNext:data.has_more,
+     onPrevious:()=>load(page-1),onNext:()=>load(page+1),onPage:load}));
+   }
+   show(first,1);
+   if(first.total===1)item.value=first.data[0].id;
+   if(first.has_more){
+    finder.append(field('Find an active fee item',search),submitAction('Find fee','Search'));
+    finder.addEventListener('submit',event=>{event.preventDefault();term=search.value.trim();load(1);});
+    holder.append(finder,results);
+   }
+   return item;
   }
-  /** Offer another page only when the server found additional matching records. */
-  function feePager(target,label,page,hasMore,go){
-   if(page>1||hasMore)target.append(pagination({label,page,hasPrevious:page>1,hasNext:hasMore,onPrevious:()=>go(page-1),onNext:()=>go(page+1)}));
+  /** Combine the current school filters and search in a single request. */
+  function inventory(resource,state,valid){
+   memory.save(state===itemState?'itemState':'mapState',state);
+   const {status,category,academicYearId}=state;
+   return financePage(resource,state,{status,category,academicYearId},()=>valid()&&current(referenceStamp));
   }
-  const fees=viewPanels([{label:'Fee structure',iconName:'Fees',nodes:[items],load:()=>loadItems()},{label:'Assign fees',iconName:'Classes',nodes:[maps],load:()=>loadMaps()},{label:'Student balances',iconName:'Payments',nodes:[dues],load:()=>loadDues()}],{label:'Fee views'});
+  /** Keep the two fee tables independently filtered and sorted. */
+  function inventoryControls(state,data,refresh){
+   const items=state===itemState;
+   const options=items?['active','retired']:['active','cancelled'];
+   const status=choose('Status',options.map(value=>({value,label:value[0].toUpperCase()+value.slice(1)})),{required:false,value:state.status});
+   status.options[0].textContent='All statuses';
+   const filters=[{key:'status',label:'Status',control:status}];
+   if(items||r?.years?.length){
+    const key=items?'category':'academicYearId',caption=items?'Fee category':'Academic year';
+    const control=choose(caption,items?categories:r.years,{required:false,value:state[key]});
+    control.options[0].textContent=items?'All categories':'All years';
+    filters.push({key,label:caption,control});
+   }
+   const columns=items?{name:'Name',category:'Category',amount:'Amount by currency',status:'Status'}:{fee_item_name:'Fee',academic_year_label:'Year',period_label:'Period',due_on:'Due date',charge_count:'Charge count',status:'Status'};
+   const sortOptions=Object.entries({'':'Default order',...columns}).map(([value,label])=>({value,label}));
+   return {state,filters,sortOptions,total:data.total??null,hasMore:data.has_more,pagerLabel:items?'Fee catalogue':'Fee assignments',onChange:()=>refresh(true)};
+  }
+  const feeTabs=[
+   financeReadable('fee_items')&&{label:'Fee structure',iconName:'Fees',nodes:[items],load:()=>loadItems()},
+   financeReadable('fee_assignments')&&{label:'Assign fees',iconName:'Classes',nodes:[maps],load:()=>loadMaps()},
+   financeReadable('student_charges')&&{label:'Student balances',iconName:'Payments',nodes:[dues],load:()=>loadDues()}
+  ].filter(Boolean);
+  const savedFee=memory.read('feeTab',{label:''}).label;
+  const fees=viewPanels(feeTabs,{label:'Fee views',onSelect:label=>memory.save('feeTab',{label})});
   const guide=make('div',null,{class:'fee-flow-guide','aria-label':'How school fees work'});
   for(const [number,title,copy]of [
    ['1','Define the school structure','Create reusable charges such as Tuition, Books, Bus, Library or Activities. This is the catalogue, not a student bill.'],
@@ -696,8 +885,8 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   view.append(pageHeader({title:'School fees',description:'Define the school fee structure, assign charges to students, and follow every student’s balance and payments.',level:4,className:'ui-visually-hidden'}),guideBox,...fees.nodes);
   /** Refresh the structure form after a write and leave it alone during table paging. */
   async function loadItems(rowsOnly=false){
-   if(!can('fee_items.list'))return;
-   const revision=++itemRead,page=itemPage,data=await readFeePage('fee_items',page);
+   if(!financeReadable('fee_items'))return;
+   const revision=++itemRead,data=await inventory('fee_items',itemState,()=>revision===itemRead);
    if(!data||!current(referenceStamp)||revision!==itemRead)return;
    if(rowsOnly!==true)items.replaceChildren(make('p','The structure is the reusable list of school charges. Creating an item here does not charge any student.',{class:'note'}));
    if(rowsOnly!==true&&data.allowed_actions.create){
@@ -714,30 +903,27 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    // Generated by GitHub Copilot - Nov-14-2026
    // Omit the Actions column when the role cannot edit or retire items, so it never shows as an empty column.
    const canManageItems=can('fee_items.edit')||can('fee_items.retire');
-   itemRows.replaceChildren(table('Fee items',['Name','Category','Amount','Status',...(canManageItems?['Actions']:[])],data.data.map(i=>{const cell=make('div',null,{class:'row-actions'});
+   itemRows.replaceChildren(serverTable('Fee items',['Name','Category','Amount','Status',...(canManageItems?['Actions']:[])],data.data.map(i=>{const cell=make('div',null,{class:'row-actions'});
     if(i.status==='active'&&can('fee_items.edit')){const amt=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?',required:true,'aria-label':'New amount for '+i.name});amt.value=i.amount;const f=make('form',null,{class:'inline','aria-label':'Change amount for '+i.name});f.append(amt,make('button','Update amount',{type:'submit'}));f.addEventListener('submit',async e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_items',action:'edit',id:i.id,etag:'"'+i.version+'"',body:{amount:amt.value},done:'Fee item updated. Existing charges keep their original amount.',reload:loadItems},loadItems);});cell.append(f);}
     if(i.status==='active'&&can('fee_items.retire')){const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to retire '+i.name});const f=make('form',null,{class:'inline','aria-label':'Retire '+i.name});f.append(reason,make('button','Retire',{type:'submit'}));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_items',action:'retire',id:i.id,etag:'"'+i.version+'"',body:{reason:reason.value},done:'Fee item retired.',reload:loadItems},async()=>{await loadItems();await loadMaps();});});cell.append(f);}
-    const row=[i.name,label(i.category),money(i.currency,i.amount),label(i.status)];if(canManageItems)row.push(collapseRowActions(i.name,cell));return row;})));
-   feePager(itemRows,'Fee catalogue',page,data.has_more,next=>{itemPage=next;loadItems(true);});
+    const row=[i.name,label(i.category),money(i.currency,i.amount),label(i.status)];if(canManageItems)row.push(collapseRowActions(i.name,cell));return row;}),inventoryControls(itemState,data,loadItems)));
    items.append(itemRows);
   }
-  /** Refresh assignment options after catalogue changes while allowing independent mapping paging. */
-  async function loadMaps(rowsOnly=false){
-   if(!can('fee_assignments.list'))return;
-   const revision=++mappingRead,page=mappingPage,data=await readFeePage('fee_assignments',page);
-   if(!data||!current(referenceStamp)||revision!==mappingRead)return;
-   const active=rowsOnly!==true&&data.allowed_actions.create&&can('fee_items.list')?await activeFeeItems():null;
-   if(!current(referenceStamp)||revision!==mappingRead)return;
-   if(rowsOnly!==true)maps.replaceChildren(make('p','An assignment creates an individual, fixed charge for every billable student enrolled in the selected year, grade, section or student target. Existing charges keep their original amount if the structure later changes.',{class:'note'}));
-   if(rowsOnly!==true&&data.allowed_actions.create&&active){
-    if(!r?.years||!r?.grades||!r?.sections||!r?.students)maps.append(refHelp());
+  /** Build assignment controls only on demand, independently of the history page. */
+  function buildMappingForm(holder,active){
+   if(active.total===0){
+    const structure=make('button','Open fee structure',{type:'button'});
+    structure.onclick=()=>fees.open(0);
+    holder.append(make('p','No active fee items. Add a fee item before assigning charges.'),structure);
+   }
+   if(active.total){
+    if(!r?.years||!r?.grades||!r?.sections||!r?.students)holder.append(refHelp());
     const eligibleYears=r?.years?.filter(y=>['active','draft'].includes(y.status));
-    const item=choose('Fee item',active.map(i=>({value:i.id,label:i.name+' — '+money(i.currency,i.amount)}))),year=picker('Academic year',eligibleYears),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}]);
+    const item=activeFeePicker(holder,active),year=picker('Academic year',eligibleYears),kind=choose('Applies to',[{value:'academic_year',label:'Whole school year'},{value:'grade',label:'One grade'},{value:'section',label:'One section'},{value:'student',label:'One student'}]);
     const grade=picker('Grade',r?.grades,{required:false}),section=picker('Section',r?.sections,{required:false}),student=picker('Student',r?.students,{required:false}),period=make('input',null,{required:true,maxlength:60,placeholder:'e.g. Term 1'}),due=make('input',null,{type:'date',required:true});
     kind.options[0].textContent='Choose who to charge';
     const currentFeeYears=eligibleYears?.filter(y=>y.status==='active'&&y.starts_on<=today()&&today()<=y.ends_on);
     if(currentFeeYears?.length===1)year.value=currentFeeYears[0].value;
-    if(active.length===1)item.value=active[0].id;
     const targetFields={grade:field('Grade',grade),section:field('Section',section),student:field('Student',student)};
     const preview=make('button','Preview students',{type:'button'}),out=make('div',null,{'aria-live':'polite'});
     /** Match the due date window and section choices to the selected fee year. */
@@ -755,7 +941,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      }
     }
     kind.addEventListener('change',sync);year.addEventListener('change',sync);sync();
-    const form=make('form',null,{class:'inline','aria-label':'Map a fee item to students'});form.append(field('Fee item',item),field('Academic year',year),field('Applies to',kind),...Object.values(targetFields),field('Period',period),field('Due date',due),preview,make('button','Create mapping and charges',{type:'submit'}));maps.append(disclose('Map a fee item to students',form),out);
+    const form=make('form',null,{class:'inline','aria-label':'Map a fee item to students'});form.append(field('Fee item',item),field('Academic year',year),field('Applies to',kind),...Object.values(targetFields),field('Period',period),field('Due date',due),preview,make('button','Create mapping and charges',{type:'submit'}));holder.append(form,out);
     const body=()=>({fee_item_id:item.value,academic_year_id:year.value,target_kind:kind.value,...(kind.value!=='academic_year'?{[kind.value+'_id']:{grade,section,student}[kind.value].value}:{}),period_label:period.value,due_on:due.value});
     const resetPreview=()=>out.replaceChildren();
     form.addEventListener('input',resetPreview);form.addEventListener('change',resetPreview);
@@ -775,7 +961,33 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     });
     form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;write({resource:'fee_assignments',action:'create',body:body(),prerequisiteMessage,done:'Fee mapped; charges created for placed students.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
    }
-   mappingRows.replaceChildren(table('Fee mappings',['Fee','Year','Applies to','Period','Due','Charges','Status','Actions'],data.data.map(a=>{const cell=make('div',null,{class:'row-actions'}),etag='"'+a.version+'"';
+  }
+  /** Refresh assignment options after catalogue changes while allowing independent mapping paging. */
+  async function loadMaps(rowsOnly=false){
+   if(!financeReadable('fee_assignments'))return;
+   const revision=++mappingRead,data=await inventory('fee_assignments',mapState,()=>revision===mappingRead);
+   if(!data||!current(referenceStamp)||revision!==mappingRead)return;
+   if(rowsOnly!==true)maps.replaceChildren(make('p','An assignment creates an individual, fixed charge for every billable student enrolled in the selected year, grade, section or student target. Existing charges keep their original amount if the structure later changes.',{class:'note'}));
+   if(rowsOnly!==true&&data.allowed_actions.create&&financeReadable('fee_items')){
+    const holder=make('div'),panel=disclose('Map a fee item to students',holder);
+    // Preserve the first-time setup shortcut without preloading the whole catalogue.
+    const first=data.total===0?await readFeePage('fee_items',1,{status:'active'},1):null;
+    if(!current(referenceStamp)||revision!==mappingRead)return;
+    if(first?.total===0)buildMappingForm(maps,first);
+    else maps.append(panel);
+    let started=false;
+    panel.addEventListener('toggle',async()=>{
+     if(!panel.open||started)return;
+     started=true;
+     holder.replaceChildren(make('p','Loading active fee items…',{role:'status'}));
+     const active=await readFeePage('fee_items',1,{status:'active',sort:'name'});
+     if(!current(referenceStamp)||!maps.contains(panel))return;
+     holder.replaceChildren();
+     if(!active){started=false;holder.append(make('p','Close and reopen to retry loading fee items.'));return;}
+     buildMappingForm(holder,active);
+    });
+   }
+   mappingRows.replaceChildren(serverTable('Fee mappings',['Fee','Year','Applies to','Period','Due','Charges','Status','Actions'],data.data.map(a=>{const cell=make('div',null,{class:'row-actions'}),etag='"'+a.version+'"';
     if(a.status==='active'&&can('fee_assignments.generate')){const b=make('button','Charge newly placed students',{type:'button'});b.addEventListener('click',()=>write({resource:'fee_assignments',action:'generate',id:a.id,etag,body:{},done:'Charges brought up to date.',reload:loadMaps},async()=>{await loadMaps();await loadDues();}));cell.append(b);}
     if(a.status==='active'&&can('fee_assignments.cancel')){
      const paymentMessage='This mapping has recorded payments and cannot be cancelled.';
@@ -789,49 +1001,38 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      }
     }
     const target=a.target_kind==='academic_year'?'Whole year':a.grade_name||a.section_name||a.student_name||label(a.target_kind);
-    return[a.fee_item_name,a.academic_year_label,target,a.period_label,a.due_on,a.charge_count+' ('+money(a.currency,a.charged_total)+')',label(a.status),collapseRowActions(a.fee_item_name,cell)];})));
-   feePager(mappingRows,'Fee assignments',page,data.has_more,next=>{mappingPage=next;loadMaps(true);});
+    return[a.fee_item_name,a.academic_year_label,target,a.period_label,a.due_on,a.charge_count+' ('+money(a.currency,a.charged_total)+')',label(a.status),collapseRowActions(a.fee_item_name,cell)];}),inventoryControls(mapState,data,loadMaps)));
    maps.append(mappingRows);
   }
-  // Generated by GitHub Copilot - Nov-14-2026
-  /**
-   * Reads every outstanding student charge for the school, following cursors so the
-   * banner total and the dues table cover the same rows.
-   * Security: uses the scoped phase1List client; the server enforces school access.
-   * @returns {Promise<Array|null>} charges, or null when the read was stale or failed.
-   */
-  async function readAllOutstandingCharges(){
-   const rows=[];let cursor=null;
-   do{
-    const data=await read(signal=>client.phase1List(tenantId,'student_charges',{schoolId:school.id,outstanding:'true',limit:'200',...(cursor?{cursor}:{})},{signal}));
-    if(!data)return null;
-    rows.push(...(data.data||[]));cursor=data.next_cursor;
-   }while(cursor);
-   return rows;
-  }
-  /**
-   * Builds the school-level fee status sentence from outstanding charges.
-   * Totals are summed in integer cents per currency so the banner matches the dues rows.
-   * @param {Array} charges outstanding student charges.
-   * @returns {string} the status sentence shown above the fee tabs.
-   */
-  function feeStatusText(charges){
-   if(!charges.length)return 'No outstanding dues.';
-   const totals=new Map();
-   for(const c of charges){const cur=c.currency||'';totals.set(cur,(totals.get(cur)||0n)+toCents(c.outstanding||'0.00'));}
-   const parts=[...totals].map(([cur,cents])=>(cur?cur+' ':'')+formatCents(cents));
-   return 'Outstanding dues: '+parts.join('; ')+' across '+charges.length+(charges.length===1?' charge.':' charges.');
-  }
+  /** Separate school-wide totals from the current page of unpaid charges. */
+
+  let balanceRevision=0;
   async function loadDues(){
-   if(!can('student_charges.list')){status.textContent='Outstanding dues are not available to your role.';return;}
-   const charges=await readAllOutstandingCharges();if(!charges)return;
-   const paymentsPath=`/tenants/${tenantId}/workspace/staff/${school.id}?panel=payments`;
-   const openPayments=actionButton({label:'Open Payments and receipts',iconName:'Payments',variant:'secondary',onClick:()=>openRoute(paymentsPath)});
-   dues.replaceChildren(make('p','This is the live, student-level balance. Open Payments to record any partial amount or split one receipt across the student’s open charges.',{class:'note'}),openPayments,table('Student balances',['Student','Fee','Period','Due','Charged','Paid','Outstanding','State'],charges.map(c=>[c.student_name,c.description,c.period_label,c.due_on,money(c.currency,c.amount),money(c.currency,c.paid),money(c.currency,c.outstanding),label(c.state)])));
-   if(!charges.length)dues.append(emptyState({title:'No outstanding dues',description:'Outstanding charges will appear here after approved fee mappings are applied.',level:5}));
-   status.textContent=feeStatusText(charges);
+   if(!financeReadable('student_charges'))return;
+   memory.save('balances',balanceState);
+   const revision=++balanceRevision,valid=()=>revision===balanceRevision&&current(referenceStamp);
+   const page=await financePage('student_charges',balanceState,{view:'balances',timing:balanceState.timing||undefined},valid);
+   if(!valid())return;
+   if(!page){dues.replaceChildren(actionButton({label:'Retry loading balances',onClick:loadDues}));return;}
+   const {summary}=page;
+   const message=summary?'School outstanding: '+Object.entries(summary.amounts).sort().map(([cur,amount])=>money(cur,amount)).join(' · ')+
+    ' across '+summary.count+(summary.count===1?' charge.':' charges.'):balanceState.query||balanceState.timing?'No matching outstanding charges.':'No outstanding dues.';
+   dues.replaceChildren(make('p',message,{role:'status'}));
+   if(financeReadable('fee_payments')&&can('student_charges.view')){
+    const path=`/tenants/${tenantId}/workspace/staff/${school.id}?panel=payments`;
+    dues.append(actionButton({label:'Open Payments and receipts',iconName:'Payments',variant:'secondary',onClick:()=>openRoute(path)}));
+   }
+   const sortOptions=Object.entries({'':'Earliest due first',student_name:'Student',description:'Fee',period_label:'Period',due_on:'Due date',outstanding:'Outstanding by currency'}).map(([value,label])=>({value,label}));
+   const timing=financeSelect('Due status',{'':'All unpaid',overdue:'Overdue',today:'Due today',upcoming:'Upcoming'},balanceState.timing);
+   const statements=financeReadable('fee_payments')&&can('student_charges.view');
+   dues.append(serverTable('Student balances',['Student','Fee','Period','Due','Charged','Paid','Outstanding','State',...(statements?['Action']:[])],
+    page.data.map(c=>[c.student_name+(c.student_reference?' ('+c.student_reference+')':''),c.description,c.period_label,c.due_on,money(c.currency,c.amount),money(c.currency,c.paid),money(c.currency,c.outstanding),label(c.state),
+     ...(statements?[actionButton({label:'Open statement',onClick:()=>{if(!busy&&canLeave()){followUp={id:c.student_id,name:c.student_name};open('payments');}}})]:[])]),
+    {state:balanceState,filters:[{key:'timing',label:'Due status',control:timing}],total:page.total,sortOptions,onChange:loadDues}));
   }
-  await Promise.all([fees.open(0),loadDues()]);
+  const index=resumeBalances&&!savedFee?feeTabs.findIndex(tab=>tab.nodes.includes(dues)):feeTabs.findIndex(tab=>tab.label===savedFee);
+  resumeBalances=false;
+  await fees.open(Math.max(0,index));
  }
 
  /* ---------- payments and receipts ---------- */
@@ -873,7 +1074,9 @@ function withIcon(heading,iconName){
 }
 
  async function renderPayments(){
-  const canSeeDues=can('student_charges.list')&&can('student_charges.view'),canSeeStatement=can('student_charges.view');
+  const target=followUp;
+  followUp=null;
+  const canSeeDues=financeReadable('student_charges'),canSeeStatement=can('student_charges.view');
   const canSeeRoster=canSeeStatement||can('attendance_sessions.list')||can('assessments.list');
   const referenceStamp=generation,r=canSeeRoster?await references():null;if(!current(referenceStamp)||r===undefined)return;
   const rosterBox=make('section',null,{'aria-label':'Students by class for payments and reports'}),queueBox=make('section',null,{'aria-label':'Bulk print queue'}),packetBox=make('section',null,{'aria-label':'Class packet summary'}),reportBox=make('section',null,{'aria-label':'Student attendance and progress report'}),statementBox=make('section',null,{'aria-label':'Student fee statement'}),listBox=make('section',null,{'aria-label':'Recent payments'}),receiptBox=make('section',null,{'aria-label':'Receipt',class:'receipt'});
@@ -887,18 +1090,41 @@ function withIcon(heading,iconName){
   const todayIso=today();
   to.value=todayIso;
   from.value=shiftCalendarDate(todayIso,-30);
-  const filter=make('form',null,{class:'inline','aria-label':'Filter students by class'});
+  const filter=make('form',null,{class:'roster-filters','aria-label':'Filter students by class'});
+  const size=make('select',null,{'aria-label':'Rows per page'});
+  for(const value of TABLE_PAGE_SIZES)size.append(make('option',String(value),{value:String(value)}));
+  size.value='25';
+  const balance=make('select',null,{'aria-label':'Balance'});
+  balance.append(make('option','All balances',{value:''}),make('option','Outstanding only',{value:'outstanding'}),make('option','No outstanding dues',{value:'clear'}));
+  const rosterSort=financeSelect('Sort students',{'':'Default order',display_name:'Student',local_reference:'Reference',className:'Class / section',...(canSeeDues&&{dues:'Outstanding by currency'})},'');
+  const rosterOrder=financeSelect('Sort direction',{asc:'Ascending',desc:'Descending'},'asc');
+  const rosterFields={search,section,size,balance,rosterSort,rosterOrder,from,to};
+  for(const [key,control] of Object.entries(rosterFields)){
+   const saved=memory.read('roster',{[key]:control.value})[key];
+   if(!control.options||Array.from(control.options).some(option=>option.value===saved))control.value=saved;
+  }
+  rosterOrder.disabled=!rosterSort.value;
+  const resetRoster=actionButton({label:'Clear filters',onClick:()=>{
+   rosterSort.value='';rosterOrder.value='asc';rosterOrder.disabled=true;section.value=search.value=balance.value='';from.value=shiftCalendarDate(todayIso,-30);to.value=todayIso;
+   renderRoster();search.focus();
+  }});
   if(r?.sections?.length&&r?.enrolments)filter.append(field('Class / section',section));
-  filter.append(field('Search',search),field('Report from',from),field('Report to',to),submitAction('Show students','Search'));
+  filter.prepend(field('Search',search));
+  if(canSeeDues&&r?.students)filter.append(field('Balance',balance));
+  const rosterActions=make('div',null,{class:'roster-actions'});
+  rosterActions.append(submitAction('Search','Search'),resetRoster);
+  filter.append(field('Sort by',rosterSort),field('Order',rosterOrder),field('Report from',from),field('Report to',to),field('Rows per page',size),rosterActions);
+  const recent=financeReadable('fee_payments')&&memory.read('paymentTab',{label:''}).label==='Recent payments';
   const paymentViews=canSeeRoster?viewPanels([
-   {label:'Students',iconName:'Students',nodes:[filter,rosterBox,queueBox,packetBox]},
+   {label:'Students',iconName:'Students',nodes:[filter,rosterBox,queueBox,packetBox],load:target||recent?()=>renderRoster():undefined},
    {label:'Statement and reports',iconName:'Fees',nodes:[...(canSeeStatement?[pick,statementBox]:[]),reportBox,receiptBox]},
-   {label:'Recent payments',iconName:'Payments',nodes:[listBox]}
-  ],{label:'Payment views'}):null;
+   financeReadable('fee_payments')&&{label:'Recent payments',iconName:'Payments',nodes:[listBox]}
+  ].filter(Boolean),{label:'Payment views',onSelect:label=>memory.save('paymentTab',{label})}):null;
   view.append(pageHeader({title:'Payments and receipts',level:4,className:'ui-visually-hidden'}),...(canSeeStatement&&!canSeeDues&&!r?.students?[refHelp()]:[]),...(paymentViews?.nodes??[listBox,receiptBox]));
 
   const sectionNames=new Map((r?.sections||[]).map(s=>[s.value,s.label]));
   const selectedStudents=new Set();
+  const selectionSummary=make('p',null,{class:'roster-selection',role:'status'});
   let packetRevision=0,rosterRevision=0;
   const rosterChecks=new Map();
   /** Selection and date changes invalidate both displayed reports and unfinished exports. */
@@ -946,30 +1172,44 @@ function withIcon(heading,iconName){
   function placedOn(placements,date){
    return placements?.some(entry=>(!entry.effective_from||entry.effective_from<=date)&&(!entry.effective_to||entry.effective_to>=date));
   }
-  let duesByStudent=null;
+  let duesByStudent=null,duesRead=null,duesRevision=0,rosterPage=1;
+  /** Refresh the current roster after a payment, reversal or cancellation. */
+  async function refreshBalances(){
+   ++duesRevision;duesRead=null;duesByStudent=null;
+   if(canSeeRoster&&canSeeDues&&current(referenceStamp)){
+    rosterBox.replaceChildren();queueBox.replaceChildren();
+    return renderRoster(rosterPage);
+   }
+  }
   let studentsWithDues=[];
   let paymentSelection=0;
-  let paymentHistoryRevision=0,paymentHistoryPage=1,paymentHistoryStudent=null,paymentHistoryNumber='';
+  let paymentHistoryRevision=0,paymentHistoryStudent=null;
+  let {page:paymentHistoryPage,number:paymentHistoryNumber,query:receiptSearch,sort:receiptSort,order:receiptOrder,from:receiptFrom,to:receiptTo,pageSize:receiptSize}=
+   memory.read('receipts',{page:1,number:'',query:'',sort:'',order:'asc',from:'',to:'',pageSize:25});
 
-  // Generated by GitHub Copilot - Oct-31-2026
-  async function loadOutstandingDuesByStudent(){
+  /** Share an in-flight summary read across rapid filter changes. */
+  function loadOutstandingDuesByStudent(){
    if(duesByStudent)return duesByStudent;
-   const map=new Map();
-   if(!canSeeDues)return map;
-   const names=new Map();
-    let cursor=null;
-    do{
-     const data=await read(signal=>client.phase1List(tenantId,'student_charges',{schoolId:school.id,outstanding:'true',limit:'200',...(cursor?{cursor}:{})},{signal}));
-     if(!data)return null;
-     for(const charge of data.data||[]){
-      if(!charge.student_id)continue;
-      if(!r?.students&&charge.student_name)names.set(charge.student_id,{value:charge.student_id,display_name:charge.student_name,local_reference:charge.student_reference});
-      const totals=map.get(charge.student_id)||new Map();
-      totals.set(charge.currency,(totals.get(charge.currency)||0n)+toCents(charge.outstanding||'0.00'));
-      map.set(charge.student_id,totals);
-     }
-     cursor=data.next_cursor;
-    }while(cursor);
+   if(!canSeeDues)return new Map();
+   if(!duesRead){
+    const revision=duesRevision;
+    duesRead=collectBalances(revision).finally(()=>{if(revision===duesRevision)duesRead=null;});
+   }
+   return duesRead;
+  }
+  /** Student and currency aggregates are sufficient for sorting and bulk exports. */
+  async function collectBalances(revision){
+   const map=new Map(),names=new Map();
+   let afterStudent;
+   do{
+    const data=await read(signal=>client.phase1List(tenantId,'student_charges',{schoolId:school.id,view:'roster',limit:'200',afterStudent},{signal}));
+    if(!data||revision!==duesRevision||!current(referenceStamp))return null;
+    for(const row of data.data){
+     if(!r?.students&&row.student_name)names.set(row.student_id,{value:row.student_id,display_name:row.student_name,local_reference:row.student_reference});
+     map.set(row.student_id,new Map(Object.entries(row.amounts).map(([currency,value])=>[currency,toCents(value)])));
+    }
+    afterStudent=data.next_student;
+   }while(afterStudent);
    studentsWithDues=[...names.values()].sort((a,b)=>a.display_name.localeCompare(b.display_name));
    if(!r?.students){
     const selected=student.value;
@@ -982,6 +1222,7 @@ function withIcon(heading,iconName){
 
   /** Render the same currency-specific dues in tables, print queues and CSVs. */
   function studentDues(dueMap,id){
+   if(!canSeeDues)return 'Unavailable';
    const totals=dueMap.get(id);
    if(!totals?.size)return '0.00';
    return [...totals].sort(([left],[right])=>left.localeCompare(right))
@@ -1023,6 +1264,8 @@ function withIcon(heading,iconName){
   /** Render a printable queue of selected students for class-level batch reports. */
   function renderBulkQueue(students,dueMap){
    const chosen=students.filter(st=>selectedStudents.has(st.value));
+   const hidden=selectedStudents.size-chosen.length;
+   selectionSummary.textContent=chosen.length+' selected in these results'+(hidden?' · '+hidden+' outside the filters and excluded from this queue':'');
    queueBox.replaceChildren(make('h5','Bulk print queue'));
    if(!chosen.length){
     queueBox.append(emptyState({title:'No students selected',description:'Select students from the class table to build a print queue.',level:5}));
@@ -1179,11 +1422,11 @@ function withIcon(heading,iconName){
    renderStudentReport(reportBox,got.record,{summaryOnly:true,studentName:st.display_name||st.label});
   }
 
-  let shownCount=300;
+
   /** Keep a slower dues response from replacing the latest roster and selection. */
-  async function renderRoster(){
+  async function renderRoster(requestedPage=1,paging=false){
    const revision=++rosterRevision;
-   invalidatePacket();
+   if(!paging)invalidatePacket();
    const dateError='From date must be on or before To date.';
    if(from.value&&to.value&&from.value>to.value){
     status.textContent=dateError;
@@ -1191,14 +1434,35 @@ function withIcon(heading,iconName){
     return false;
    }
    if(status.textContent===dateError)status.textContent='';
+   memory.save('roster',Object.fromEntries(Object.entries(rosterFields).map(([key,control])=>[key,control.value])));
    const dueMap=await loadOutstandingDuesByStudent();
-   if(!dueMap||!current(referenceStamp)||revision!==rosterRevision)return false;
-   const students=filteredStudents();
-  const shown=students.slice(0,shownCount);
+   if(!current(referenceStamp)||revision!==rosterRevision)return false;
+   if(!dueMap){
+    rosterBox.replaceChildren(actionButton({label:'Retry loading balances',onClick:()=>renderRoster(requestedPage)}));
+    return false;
+   }
+   const students=filteredStudents().filter(st=>!balance.value||dueMap.has(st.value)===(balance.value==='outstanding'));
+   if(rosterSort.value==='dues'&&canSeeDues){
+    const currencies=[...new Set(students.flatMap(st=>[...(dueMap.get(st.value)?.keys()||[])]))].sort();
+    students.sort((a,b)=>{
+     for(const currency of currencies){
+      const delta=(dueMap.get(a.value)?.get(currency)||0n)-(dueMap.get(b.value)?.get(currency)||0n);
+      if(delta)return (delta<0n?-1:1)*(rosterOrder.value==='desc'?-1:1);
+     }
+     return financeOrder.compare(a.value,b.value);
+    });
+   }else if(rosterSort.value==='className'){
+    const placement=st=>sectionNames.get(enrolmentByStudent.get(st.value)?.section_id)||'Unplaced/hidden';
+    students.sort((a,b)=>(rosterOrder.value==='desc'?-1:1)*financeOrder.compare(placement(a),placement(b))||financeOrder.compare(a.value,b.value));
+   }else sortRoster(students,rosterSort.value,rosterOrder.value);
+   const pageSize=Number(size.value),pages=Math.max(1,Math.ceil(students.length/pageSize)),page=Math.min(requestedPage,pages);
+   rosterPage=page;
+   const start=(page-1)*pageSize,shown=students.slice(start,start+pageSize);
+   resetRoster.hidden=!(rosterSort.value||section.value||search.value||balance.value||from.value!==shiftCalendarDate(todayIso,-30)||to.value!==todayIso);
    rosterBox.replaceChildren(make('h5',r?.students?'Students by class':'Students with outstanding fees'));
    const tools=make('div',null,{class:'quick-links'});
    rosterChecks.clear();
-   const selectVisible=iconButton('Select visible','Check');
+   const selectVisible=iconButton('Select this page','Check');
    selectVisible.addEventListener('click',()=>{
     for(const [id,checkbox] of rosterChecks){
      if(checkbox.closest('tr')?.hidden!==false)continue;
@@ -1228,7 +1492,8 @@ function withIcon(heading,iconName){
   });
   const canBuildAcademicPacket=can('attendance_sessions.list')&&can('assessments.list');
   tools.append(selectVisible,clearSelected,exportCurrent,buildQueue,...(canBuildAcademicPacket?[buildPacket,buildAll]:[]));
-   rosterBox.append(tools);
+   const count=make('p',tableRange(page,pageSize,shown.length,students.length),{class:'table-count',role:'status',tabindex:'-1'});
+   rosterBox.append(tools,count,selectionSummary);
    const rows=shown.map(st=>{
     const placement=enrolmentByStudent.get(st.value),classLabel=sectionNames.get(placement?.section_id)||'Unplaced/hidden';
     const dueText=studentDues(dueMap,st.value);
@@ -1245,9 +1510,15 @@ function withIcon(heading,iconName){
     if(can('assessments.list')){const journey=iconButton('Student journey','Students');journey.addEventListener('click',()=>{paymentViews.open(1);journeyReport(st);});actions.append(journey);}
     return[chosen,st.display_name||st.label,st.local_reference||'—',classLabel,dueText,actions];
    });
-     rosterBox.append(table('Students',['Select','Student','Reference','Class/section','Outstanding dues','Actions'],rows));
-  if(students.length>shown.length){rosterBox.append(pagination({page:Math.ceil(shown.length/300),hasNext:true,onNext:()=>{shownCount=Math.min(shownCount+300,students.length);renderRoster();},label:'Student roster'}));}
-   if(!students.length)rosterBox.append(emptyState({title:'No students for this filter',description:'Try a different search term.',level:5,iconName:'Search'}));
+   const scroll=make('div',null,{class:'table-scroll'});
+   scroll.append(dataTable('Students',['Select','Student','Reference','Class/section','Outstanding dues','Actions'],rows));
+   rosterBox.append(scroll);
+   /** Paging preserves both the queue and the report already built for the selection. */
+   const go=value=>renderRoster(value,true);
+   if(pages>1)rosterBox.append(pagination({page,pages,label:'Student roster',hasPrevious:page>1,hasNext:page<pages,
+    onPrevious:()=>go(page-1),onNext:()=>go(page+1),onPage:go}));
+   if(!students.length)rosterBox.append(emptyState({title:'No students for this filter',description:'Change the search or clear the filters.',level:5,iconName:'Search'}));
+   if(paging){count.focus({preventScroll:true});count.scrollIntoView({block:'start'});}
      renderBulkQueue(students,dueMap);
     return true;
   }
@@ -1299,8 +1570,8 @@ function withIcon(heading,iconName){
       const selectionAtSubmit=paymentSelection;
       /** Refresh only if the cashier has stayed with this selection. */
       const refresh=()=>selectionAtSubmit===paymentSelection?statement(id):undefined;
-      write({resource:'student_charges',action:'cancel',id:c.id,etag:'"'+c.version+'"',body:{reason:reason.value},done:'Charge cancelled.',reload:refresh},()=>{
-       duesByStudent=null;return refresh();
+      write({resource:'student_charges',action:'cancel',id:c.id,etag:'"'+c.version+'"',body:{reason:reason.value},done:'Charge cancelled.',reload:refresh},async()=>{
+       await refreshBalances();return refresh();
       });
      });
      row[6]=make('div',null,{class:'row-actions'});row[6].append(make('span',label(c.state)),form);
@@ -1365,16 +1636,16 @@ function withIcon(heading,iconName){
      const lines=selected.map(({c,pay})=>({charge_id:c.id,amount:formatCents(toCents(pay.value))}));
      const selectedAtSubmit=paymentSelection;
      write({resource:'fee_payments',action:'record',body:{student_id:s.student.id,method:method.value,amount:formatCents(cents),received_on:on.value,reference:reference||null,note:paymentNote||null,allocations:lines},done:'Payment recorded.',reload:()=>selectedAtSubmit===paymentSelection?statement(id):undefined},async p=>{
-      duesByStudent=null;
+      await refreshBalances();
       if(selectedAtSubmit===paymentSelection&&await statement(id))await receipt(p.id,id);
       await loadList();
      });
     });
    }
    if(s.payments)statementBox.append(table('Payments',['Receipt','Date','Method','Amount','Status','View'],s.payments.map(p=>{const b=iconButton('View receipt','Receipt',{ariaLabel:'View receipt '+p.receipt_number});b.addEventListener('click',()=>receipt(p.id,id));return[p.receipt_number,p.received_on,label(p.method),money(p.currency,p.amount),label(p.status),b];})));
-   if(can('fee_payments.list')){
+   if(financeReadable('fee_payments')){
     statementBox.append(actionButton({label:'Browse all receipts for this student',onClick:()=>{
-     paymentHistoryStudent={id,name:s.student.display_name};paymentHistoryPage=1;paymentHistoryNumber='';
+     paymentHistoryStudent={id,name:s.student.display_name};paymentHistoryPage=1;receiptSearch=receiptSort='';receiptOrder='asc';paymentHistoryNumber=receiptFrom=receiptTo='';
      paymentViews.open(2);loadList();
     }}));
    }
@@ -1398,7 +1669,7 @@ function withIcon(heading,iconName){
     f.addEventListener('submit',e=>{
      e.preventDefault();if(!f.reportValidity())return;
      write({resource:'fee_payments',action:'reverse',id:p.id,etag:got.etag||'"'+p.version+'"',body:{reason:reason.value},done:'Payment reversed.',reload:()=>selection===paymentSelection?receipt(id,statementStudent):undefined},async()=>{
-      duesByStudent=null;
+      await refreshBalances();
       if(selection===paymentSelection&&(!statementStudent||await statement(statementStudent)))await receipt(id,statementStudent);
       await loadList();
      });
@@ -1408,13 +1679,39 @@ function withIcon(heading,iconName){
   }
   /** Browse the full school receipt history or narrow it to one student or receipt number. */
   async function loadList(){
-   if(!can('fee_payments.list'))return;
-   const revision=++paymentHistoryRevision,page=paymentHistoryPage,pageSize=50;
+   if(!financeReadable('fee_payments'))return;
+   const revision=++paymentHistoryRevision,pageSize=receiptSize;let page=paymentHistoryPage;
    const number=make('input',null,{type:'search',maxlength:40,value:paymentHistoryNumber,autocomplete:'off'});
-   const historyFilter=make('form',null,{class:'inline','aria-label':'Find a receipt'});
-   historyFilter.append(field('Receipt number',number),submitAction('Find receipt','Search'));
+   const search=make('input',null,{type:'search',maxlength:100,value:receiptSearch,autocomplete:'off',placeholder:'Student, receipt or method'});
+   const historyFilter=make('form',null,{class:'roster-filters','aria-label':'Find a receipt'});
+   const start=make('input',null,{type:'date',value:receiptFrom}),end=make('input',null,{type:'date',value:receiptTo});
+   const rows=make('select',null,{'aria-label':'Rows per page'});
+   for(const value of TABLE_PAGE_SIZES)rows.append(make('option',String(value),{value:String(value)}));
+   rows.value=String(receiptSize);
+   const sort=financeSelect('Sort receipts',{'':'Newest first',receipt_number:'Receipt',received_on:'Date',student_name:'Student',method:'Method',amount:'Amount by currency',status:'Status'},receiptSort);
+   const order=financeSelect('Sort direction',{asc:'Ascending',desc:'Descending'},receiptOrder);
+   order.disabled=!receiptSort;
+   sort.addEventListener('change',()=>{if(!sort.value)order.value='asc';historyFilter.requestSubmit();});
+   order.addEventListener('change',()=>historyFilter.requestSubmit());
+   const clear=actionButton({label:'Clear filters',onClick:()=>{
+    receiptSearch=receiptSort='';receiptOrder='asc';paymentHistoryNumber=receiptFrom=receiptTo='';paymentHistoryStudent=null;paymentHistoryPage=1;loadList();
+   }});
+   const actions=make('div',null,{class:'roster-actions'});
+   actions.append(submitAction('Find receipt','Search'),clear);
+   historyFilter.append(field('Search payments',search),field('Receipt number',number),field('From',start),field('To',end),field('Sort by',sort),field('Order',order),field('Rows per page',rows),actions);
+   /** Preserve reset when the user clears the input but the previous search is still applied. */
+   function showReset(){
+    clear.hidden=!(receiptSearch||search.value||receiptSort||paymentHistoryStudent||paymentHistoryNumber||receiptFrom||receiptTo||number.value||start.value||end.value);
+   }
+   showReset();historyFilter.addEventListener('input',showReset);
+   rows.addEventListener('change',()=>historyFilter.requestSubmit());
    historyFilter.addEventListener('submit',event=>{
-    event.preventDefault();paymentHistoryNumber=number.value.trim();paymentHistoryPage=1;loadList();
+    event.preventDefault();
+    if(start.value&&end.value&&start.value>end.value){
+     end.setCustomValidity('End date must not precede start date.');end.reportValidity();end.setCustomValidity('');return;
+    }
+    receiptSearch=search.value.trim();receiptSort=sort.value;receiptOrder=order.value;receiptFrom=start.value;receiptTo=end.value;receiptSize=Number(rows.value);
+    paymentHistoryNumber=number.value.trim();paymentHistoryPage=1;loadList();
    });
    const results=make('div');results.append(make('p','Loading receipts…',{role:'status'}));
    listBox.replaceChildren(historyFilter);
@@ -1422,18 +1719,21 @@ function withIcon(heading,iconName){
     paymentHistoryStudent=null;paymentHistoryPage=1;loadList();
    }}));
    listBox.append(results);
-   const data=await read(signal=>client.phase1List(tenantId,'fee_payments',{
-    schoolId:school.id,studentId:paymentHistoryStudent?.id,receiptNumber:paymentHistoryNumber,limit:String(pageSize),offset:String((page-1)*pageSize)
-   },{signal}));
+   const history={page,pageSize,query:receiptSearch,sort:receiptSort,order:receiptOrder};
+   memory.save('receipts',paymentHistoryStudent?{}:{...history,number:paymentHistoryNumber,from:receiptFrom,to:receiptTo});
+   const data=await financePage('fee_payments',history,{
+    studentId:paymentHistoryStudent?.id,receiptNumber:paymentHistoryNumber,from:receiptFrom,to:receiptTo
+   },()=>revision===paymentHistoryRevision&&current(referenceStamp));
    if(revision!==paymentHistoryRevision||!current(referenceStamp))return;
    if(!data){results.replaceChildren(actionButton({label:'Retry loading receipts',onClick:loadList}));return;}
    results.replaceChildren();
-   if(data.data.length)results.append(dataTable('Payment history',['Receipt','Date','Student','Method','Amount','Status','View'],data.data.map(p=>{
+   page=paymentHistoryPage=history.page;
+   if(data.data.length)results.append(make('p',tableRange(page,pageSize,data.data.length,data.total??(data.has_more?null:(page-1)*pageSize+data.data.length)),{class:'table-count',role:'status'}),dataTable('Payment history',['Receipt','Date','Student','Method','Amount','Status','View'],data.data.map(p=>{
     const button=iconButton('View','Receipt',{ariaLabel:'View receipt '+p.receipt_number});button.addEventListener('click',()=>receipt(p.id));
     return[p.receipt_number,p.received_on,p.student_name,label(p.method),money(p.currency,p.amount),label(p.status),button];
    })));
-   else results.append(emptyState({title:'No matching receipts',description:'Check the receipt number or clear the filters.',level:5,iconName:'Payments'}));
-   if(page>1||data.has_more)results.append(pagination({label:'Payment history',page,hasPrevious:page>1,hasNext:data.has_more,
+   else results.append(emptyState({title:'No matching receipts',description:'Check the search, receipt number and date range, or clear the filters.',level:5,iconName:'Payments'}));
+   if(page>1||data.has_more)results.append(pagination({label:'Payment history',page,pages:data.total?Math.ceil(data.total/pageSize):null,onPage:value=>{paymentHistoryPage=value;loadList();},hasPrevious:page>1,hasNext:data.has_more,
     onPrevious:()=>{paymentHistoryPage=page-1;loadList();},onNext:()=>{paymentHistoryPage=page+1;loadList();}
    }));
   }
@@ -1442,14 +1742,28 @@ function withIcon(heading,iconName){
   pick.addEventListener('submit',e=>{e.preventDefault();if(pick.reportValidity()){paymentViews.open(1);receiptBox.replaceChildren();statement(student.value);}});
   filter.addEventListener('submit',e=>{e.preventDefault();renderRoster();});
   search.addEventListener('input',()=>renderRoster());
+  rosterSort.addEventListener('change',()=>{rosterOrder.disabled=!rosterSort.value;if(!rosterSort.value)rosterOrder.value='asc';renderRoster();});
+  rosterOrder.addEventListener('change',()=>renderRoster());
+  size.addEventListener('change',()=>renderRoster());
+  balance.addEventListener('change',()=>renderRoster());
   section.addEventListener('change',()=>renderRoster());
   from.addEventListener('change',()=>renderRoster());
   to.addEventListener('change',()=>renderRoster());
   if(recoveredReceipt&&current(referenceStamp)){const id=recoveredReceipt;recoveredReceipt=null;await receipt(id);}
-  const rosterLoaded=canSeeRoster&&await renderRoster();
+  if(target&&canSeeStatement){
+   view.prepend(actionButton({label:'Back to student balances',onClick:()=>{if(!busy&&canLeave()){resumeBalances=true;open('fees');}}}));
+   paymentViews.open(1);
+   if(!r?.students)student.append(make('option',target.name,{value:target.id}));
+   student.value=target.id;
+   await statement(target.id);
+   if(!current(referenceStamp))return;
+  }
+  if(!target&&recent)paymentViews?.open(2);
+  const rosterLoaded=!target&&!recent&&canSeeRoster&&await renderRoster();
   await loadList();
-  if(current(referenceStamp)&&rosterLoaded)status.textContent=r?.students?'Search students to manage statements, reports, and receipts.':'Search students with outstanding fees to open their statements.';
+  if(current(referenceStamp)&&rosterLoaded&&!target)status.textContent=r?.students?'Search students to manage statements, reports, and receipts.':'Search students with outstanding fees to open their statements.';
  }
- if(areas.some(area=>area[0]===initialArea))open(initialArea);
+ const startArea=initialArea||lastArea;
+ if(areas.some(area=>area[0]===startArea))open(startArea);
  return dispose;
 }

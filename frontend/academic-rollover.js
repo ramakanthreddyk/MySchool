@@ -1,10 +1,10 @@
 import {notify} from './ui-feedback.js';
-import {calendarToday,dom,formField,pageHeader,dataTable,actionButton} from './ui.js';
+import {pagination,tableRange,TABLE_PAGE_SIZES,calendarToday,dom,formField,pageHeader,dataTable,actionButton} from './ui.js';
 
 /** Render the existing school's bulk year transition inside Academic years. */
 export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearId=null,batchId=null,calendarTimezone='UTC',onSessionEnded,onBack}){
  let disposed=false,working=false,preview=null,loaded=null,years=[],sections=[],page=0,attempt=null;
- let studentQuery='';
+ let studentQuery='',classId='',filter='all',size=25;
  const mappings=new Map(),exceptions=new Map(),status=dom('p',null,{role:'status','aria-live':'polite'}),main=dom('div',null,{class:'setup-rollover'});
  const workflow=dom('div');
  workflow.append(pageHeader({title:'Promote students to the next year',description:'MySchool creates active placements for the target year after you review class mappings, repeaters, transfers and capacity. Existing placements stay in the old year.',level:3}),actionButton({label:'Back to academic years',onClick:onBack}),dom('p','Automatic mapping matches the same section letter/name to the next grade, for example 6 A to 7 A. Review every suggestion before confirming.',{class:'note'}),status,main);
@@ -19,7 +19,7 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
  function input(){return{source_year_id:source.value,target_year_id:target.value,mappings:[...mappings].filter(([,value])=>value).map(([source_section_id,target_section_id])=>({source_section_id,target_section_id})),exceptions:[...exceptions].map(([student_id,value])=>({student_id,...value}))};}
  /** Release student decisions and prevent reapplying a confirmed or inaccessible plan. */
  function clearPlan(){
-  preview=loaded=attempt=null;sections=[];years=[];studentQuery='';page=0;
+  preview=loaded=attempt=null;sections=[];years=[];studentQuery=classId='';filter='all';page=0;
   mappings.clear();exceptions.clear();confirm.checked=false;
   source.replaceChildren();target.replaceChildren();
   main.replaceChildren();
@@ -49,7 +49,7 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   const choices=followingYears();
   target.replaceChildren(dom('option','Choose target year',{value:''}));
   for(const year of choices)target.append(dom('option',year.label+(year.status==='draft'?' · Activate first':''),{value:year.id}));
-  target.value=choices[0]?.id||'';
+  target.value=choices.find(y=>y.status==='active')?.id||choices[0]?.id||'';
  }
  /** Keep incomplete decisions local because the API requires a target section for each override. */
  function missingOverride(){
@@ -75,10 +75,11 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   setWorking(true);preview=null;confirm.checked=false;status.textContent='Loading class roster…';
   try{
    const data=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;
-   loaded=data;sections=data.target_sections;page=0;
+   loaded=preview=data;sections=data.target_sections;page=0;
    const suggested=data.classes.filter(item=>item.suggested_target_section_id&&!mappings.has(item.source_section_id));
    for(const item of suggested)mappings.set(item.source_section_id,item.suggested_target_section_id);
    if(suggested.length){
+    preview=null;
     status.textContent='Checking capacity for the suggested class mappings…';
     const checked=await client.rolloverPreview(tenantId,schoolId,input());if(disposed)return;
     loaded=preview=checked;sections=checked.target_sections;
@@ -142,41 +143,68 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
   if(source.value&&!followingYears().length)main.append(dom('p','Set up an academic year that starts after the source year ends.',{class:'note'}));
   if(targetYear&&!targetReady){main.append(pageHeader({title:'Prepare the next academic year',description:targetYear.label+' is Draft. Activate it and create at least one active section in each target class before promoting Students.',level:4}),actionButton({label:'Open '+targetYear.label+' setup',onClick:onBack}));return;}
   const data=preview||loaded;if(!data)return;
-  const targetOptions=[{value:'',label:'Choose target class'},...sections.filter(s=>s.status==='active').map(s=>({value:s.id,label:`${s.label} (${s.occupied+s.proposed}/${s.capacity})`}))];
+  if(!data.total){status.textContent='No active placements cover the last day of the source year. Check enrolment dates.';return;}
+  if(!sections.length)main.append(dom('p','Activate target sections, grades and programmes before mapping classes.',{class:'note'}));
+  const targetOptions=[{value:'',label:'Choose target class'},...sections.filter(s=>s.status==='active').map(s=>({value:s.id,label:`${s.label} (${s.occupied+(preview?s.proposed:0)}/${s.capacity})`}))];
   const mappingRows=data.classes.map(c=>[c.label,String(c.students),picker('New year class for '+c.label,targetOptions,mappings.get(c.source_section_id),value=>{mappings.set(c.source_section_id,value);changed();}),c.suggested_target_section_id===mappings.get(c.source_section_id)?'Suggested next class':'Review']);
   main.append(pageHeader({title:'Map classes',description:'Suggested mappings use the same section name and the next Grade. Change any mapping that does not match your school.',level:4}),dataTable('Class mappings',['Current class','Students','New year class','Suggestion'],mappingRows));
-  const search=dom('input',null,{type:'search',placeholder:'Find a student','aria-label':'Find a student'}),students=dom('div');search.addEventListener('input',()=>{page=0;renderStudents(search.value,students);});main.append(pageHeader({title:'Review exceptions',description:'Repeaters and transfers need a target class. Leave, graduate and hold create no new placement.',level:4}),formField('Find a student',search),students);
+  const search=dom('input',null,{type:'search',placeholder:'Find a student','aria-label':'Find a student'}),students=dom('div');
+  /** Keep decisions when changing the visible subset. */
+  function refresh(){page=0;renderStudents(search.value,students);}
+  search.addEventListener('input',refresh);
+  const classes=picker('Filter by current class',[{value:'',label:'All classes'},...data.classes.map(c=>({value:c.source_section_id,label:c.label}))],classId,v=>{classId=v;refresh();});
+  const checks=picker('Review status',[{value:'all',label:'All students'},{value:'issues',label:'Issues at last preview'},{value:'exceptions',label:'Exceptions'},{value:'unfinished',label:'Missing override class'}],filter,v=>{filter=v;refresh();});
+  const sizes=picker('Rows per page for rollover',TABLE_PAGE_SIZES.map(n=>({value:String(n),label:String(n)})),String(size),v=>{size=Number(v);refresh();});
+  const controls=dom('div',null,{class:'setup-form-actions'});
+  controls.append(formField('Find a student',search),formField('Filter by current class',classes),formField('Review status',checks),formField('Rows per page',sizes),actionButton({label:'Clear filters',onClick:()=>{classId=classes.value=search.value='';checks.value=filter='all';refresh();}}));
+  main.append(pageHeader({title:'Review exceptions',description:'Repeaters and transfers need a target class. Leave, graduate and hold create no new placement. Confirmation applies to every class, including hidden rows.',level:4}),controls,students);
+  const grades=new Map(data.classes.map(c=>[c.source_section_id,c.grade_id]));
+  const sectionGrades=new Map(sections.map(s=>[s.id,s.grade_id]));
   /** Rebuild only the visible student page while retaining every choice. */
   function renderStudents(query,host){
-   const list=data.rows.filter(r=>r.student_name.toLowerCase().includes(query.toLowerCase()));
+   const term=query.trim().toLowerCase();
+   const list=data.rows.filter(r=>{
+    if((classId&&r.source_section_id!==classId)||!r.student_name.toLowerCase().includes(term))return false;
+    const choice=exceptions.get(r.student_id);
+    if(filter==='issues')return r.errors.length;
+    if(filter==='exceptions')return Boolean(choice);
+    if(filter==='unfinished')return ['repeat','transfer'].includes(choice?.decision)&&!choice.target_section_id;
+    return true;
+   });
    studentQuery=query;
-   page=Math.min(page,Math.max(0,Math.ceil(list.length/50)-1));
-   const slice=list.slice(page*50,(page+1)*50);
+   const pages=Math.max(1,Math.ceil(list.length/size));
+   page=Math.min(page,pages-1);
+   const slice=list.slice(page*size,(page+1)*size);
    const rows=slice.map(r=>{
     const studentLabel=`${r.student_name} (${r.source_label})`;
     const choice=exceptions.get(r.student_id)||{decision:'promote'};
     const decisions=['promote','repeat','transfer','leave','graduate','hold'].map(value=>({value,label:value[0].toUpperCase()+value.slice(1)}));
     const decision=picker('Decision for '+studentLabel,decisions,choice.decision,value=>{
-     const prior=exceptions.get(r.student_id)||{};
-     exceptions.set(r.student_id,{...prior,decision:value});
-     if(value==='promote'||['leave','graduate','hold'].includes(value))exceptions.set(r.student_id,{decision:value});
+     if(value==='promote')exceptions.delete(r.student_id);
+     else exceptions.set(r.student_id,{decision:value});
      changed();
     });
-    const section=picker('Override class for '+studentLabel,targetOptions,choice.target_section_id||'',value=>{
+    const options=choice.decision==='transfer'?targetOptions:choice.decision==='repeat'
+     ?targetOptions.filter(o=>!o.value||sectionGrades.get(o.value)===grades.get(r.source_section_id))
+     :[{value:'',label:choice.decision==='promote'?'Uses class mapping':'No placement'}];
+    const section=picker('Override class for '+studentLabel,options,choice.target_section_id||'',value=>{
      exceptions.set(r.student_id,{decision:choice.decision,target_section_id:value});changed();
     });
     section.dataset.unavailable=String(!['repeat','transfer'].includes(choice.decision));
     return[r.student_name,r.source_label,decision,section,preview?r.errors.join('; ')||'Ready':section.dataset.unavailable==='false'&&!choice.target_section_id?'Choose a target class':'Preview again'];
    });
    host.replaceChildren(dataTable('Student rollover decisions',['Student','Current class','Decision','Override class','Preview check'],rows));
-   const nav=dom('div',null,{class:'setup-form-actions'}),previous=actionButton({label:'Previous students',onClick:()=>{page--;renderStudents(query,host);}}),next=actionButton({label:'Next students',onClick:()=>{page++;renderStudents(query,host);}});
-   previous.disabled=page===0;next.disabled=(page+1)*50>=list.length;
-   nav.append(dom('span',`${list.length? page*50+1:0}–${Math.min((page+1)*50,list.length)} of ${list.length}`),previous,next);host.append(nav);
+   const go=n=>{page=n-1;renderStudents(query,host);};
+   host.prepend(dom('p',list.length?tableRange(page+1,size,slice.length,list.length):'No students match these filters.',{role:'status'}));
+   if(pages>1)host.append(pagination({label:'Rollover students',page:page+1,pages,onPage:go,hasPrevious:page>0,hasNext:page+1<pages,onPrevious:()=>go(page),onNext:()=>go(page+2)}));
    syncControls();
   }
   search.value=studentQuery;
   renderStudents(studentQuery,students);
-  main.append(pageHeader({title:'Preview',description:preview?`${preview.total} students · ${preview.rows.filter(r=>r.errors.length).length} needing attention`:'Choices changed. Preview again.',level:4}),dataTable('Target class capacity',['Target class','Existing','Proposed','Capacity'],sections.map(s=>[s.label,s.occupied,s.proposed,s.capacity])));
+  main.append(pageHeader({title:'Preview',description:preview?`${preview.total} students · ${preview.rows.filter(r=>r.errors.length).length} needing attention`:'Choices changed. Preview again.',level:4}),dataTable('Target class capacity',['Target class','Existing','Proposed','Capacity','Space after rollover'],sections.map(s=>{
+   const free=s.capacity-s.occupied-s.proposed;
+   return[s.label,s.occupied,preview?s.proposed:'—',s.capacity,preview?(free<0?(-free)+' over capacity':free+' available'):'Preview again'];
+  })));
   const confirmation=formField('I have reviewed the proposed placements and exceptions',confirm);confirm.checked=false;main.append(confirmation,apply);syncControls();
  }
  /** Initialise year choices or restore an applied result from the URL. */
@@ -192,7 +220,7 @@ export function mountAcademicRollover({root,client,tenantId,schoolId,sourceYearI
    source.value=activeYears.find(year=>year.id===sourceYearId)?.id||currentYear?.id||'';
    refreshTargets();
    for(const control of [source,target])control.addEventListener('change',()=>{
-    preview=null;loaded=null;sections=[];page=0;studentQuery='';mappings.clear();exceptions.clear();status.textContent='';
+    preview=null;loaded=null;sections=[];page=0;studentQuery=classId='';filter='all';mappings.clear();exceptions.clear();status.textContent='';
     if(control===source)refreshTargets();
     render();
    });

@@ -113,25 +113,75 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
  }
  /** Build a printable report from the current linked-child projection and published results only. */
  async function childReport(child,button,box,n){
-  if(button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);box.replaceChildren();return;}
-  setExpanded(button,true);button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
-  try{
-   const overview=await client.portalChildOverview(tenantId,child.id,{signal:controller.signal});
-   if(!current(n))return;
-   const rows=[];let cursor=null;
-   do{const page=await client.portalResults(tenantId,child.id,{limit:100,...(cursor?{cursor}:{})},{signal:controller.signal});if(!current(n))return;rows.push(...page.items);cursor=page.next_cursor;}while(cursor&&rows.length<1000);
-   const linked=overview.child;
-   box.append(pageHeader({title:'Report for '+linked.display_name,description:[linked.school_name,linked.class_name,linked.section_name&&'Section '+linked.section_name].filter(Boolean).join(' · '),level:5}));
-   box.append(rows.length?table('Published results for '+linked.display_name,['Date','Subject','Assessment','Mark','Grade'],rows.map(row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':row.mark==null?'—':row.mark+' / '+row.max_mark,row.grade_label??'—'])):emptyState({title:'No published results',description:'A report will show results after the school publishes them.',level:5}));
-   if(cursor)box.append(make('p','This report shows the first 1,000 published results. Contact the school for older results.',{class:'note'}));
-   const print=make('button','Print or save as PDF',{type:'button'});
-   print.addEventListener('click',()=>printReport(box));
-   box.append(print);
-  }catch(error){
-   if(accessLost(error,n))return;
-   setExpanded(button,false);
-   box.replaceChildren(make('p','The child report could not be loaded. Select View child report to try again.'));
-  }finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
+  if(button.getAttribute('aria-expanded')==='true'){
+   requests.delete(box);setExpanded(button,false);box.removeAttribute('aria-busy');box.replaceChildren();return;
+  }
+  const selected=beginPanelRead(box,n);
+  setExpanded(button,true);
+  const rows=[],seen=new Set(),progress=make('p',null,{role:'status'});
+  let linked,cursor=null,paused=false,loading=false;
+  const pause=actionButton({label:'Pause report',onClick:()=>{paused=true;pause.disabled=true;}});
+  const resume=actionButton({label:'Resume report',onClick:loadReport});
+  box.replaceChildren(progress,pause,resume);
+  /** A partial download must never be offered as a complete printable record. */
+  async function loadReport(){
+   if(loading||!selected())return;
+   loading=true;paused=false;pause.disabled=false;pause.hidden=false;resume.hidden=true;
+   box.setAttribute('aria-busy','true');progress.textContent='Preparing report…';
+   try{
+    const overview=await client.portalChildOverview(tenantId,child.id,{signal:controller.signal});
+    if(!selected())return;
+    linked=overview.child;
+    do{
+     const result=await client.portalResults(tenantId,child.id,{limit:100,...(cursor?{cursor}:{})},{signal:controller.signal});
+     if(!selected())return;
+     if(result.next_cursor&&seen.has(result.next_cursor))throw Error('Repeated report cursor');
+     if(result.next_cursor)seen.add(result.next_cursor);
+     rows.push(...result.items);cursor=result.next_cursor;
+     progress.textContent=rows.length+' results loaded…';
+     if(paused&&cursor){progress.textContent='Paused after '+rows.length+' results.';return;}
+    }while(cursor);
+    renderReport();
+   }catch(error){
+    if(accessLost(error,n)||!selected())return;
+    progress.textContent='Loading stopped after '+rows.length+' results. Resume to retry or close the report to start over.';
+   }finally{
+    loading=false;
+    if(selected()){pause.hidden=true;resume.hidden=false;box.removeAttribute('aria-busy');}
+   }
+  }
+  /** Use identical columns and values for the screen preview and complete printed document. */
+  function resultTable(items,preview){
+   return table('Published results for '+linked.display_name,['Date','Subject','Assessment','Mark','Grade'],
+    items.map(row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':row.mark==null?'—':row.mark+' / '+row.max_mark,row.grade_label??'—']),{mobileCards:preview});
+  }
+  /** Only materialize the full table for the print dialog and discard it on cancellation too. */
+  function printAll(){
+   if(!selected())return;
+   const sheet=make('section',null,{class:'family-print-sheet'});
+   sheet.append(make('h2','Report for '+linked.display_name),make('p',identity()),make('p',rows.length+' published results'),resultTable(rows,false));
+   box.append(sheet);
+   /** Drop the temporary print tree when the browser returns to the preview. */
+   function cleanup(){window.removeEventListener('afterprint',cleanup);sheet.remove();}
+   window.addEventListener('afterprint',cleanup);
+   try{printReport(sheet);}catch(error){cleanup();throw error;}
+  }
+  /** Use the current school and class returned by the linked-child endpoint. */
+  function identity(){return [linked.school_name,linked.class_name,linked.section_name&&'Section '+linked.section_name].filter(Boolean).join(' · ');}
+  /** Keep only one screen page in the DOM even for a multi-year report. */
+  function renderReport(){
+   box.replaceChildren(pageHeader({title:'Report for '+linked.display_name,description:identity(),level:5}));
+   if(!rows.length){box.append(emptyState({title:'No published results',description:'A report will show results after the school publishes them.',level:5}));return;}
+   const preview=make('div'),jump=make('select',null,{'aria-label':'Report page'});
+   box.append(make('p',rows.length+' published results · Printing includes every page.'),actionButton({label:'Print or save as PDF',onClick:printAll}));
+   if(rows.length>20){
+    for(let i=0;i<rows.length;i+=20)jump.append(make('option','Page '+(i/20+1)+' · '+rows[i].assessed_on,{value:String(i)}));
+    jump.addEventListener('change',()=>preview.replaceChildren(resultTable(rows.slice(Number(jump.value),Number(jump.value)+20),true)));
+    box.append(jump);
+   }
+   preview.append(resultTable(rows.slice(0,20),true));box.append(preview);
+  }
+  await loadReport();
  }
  /** Read notices for this child through the same relationship-scoped portal endpoint. */
  async function childNotices(child,button,box,n){
@@ -184,9 +234,10 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    }
    if(!statement.currency_totals.length)box.append(make('p','No charges on the current balance.'));
    if(statement.charges_truncated)box.append(make('p','Showing up to 500 charges, with outstanding charges prioritised. Balances include all charges.',{class:'note'}));
-   box.append(table('Fees for '+(child.display_name||'your child'),['Fee','Period','Due','Assigned','Paid','Outstanding'],statement.charges.map(row=>[row.description,row.period_label,row.due_on,row.currency+' '+row.amount,row.currency+' '+row.paid,row.currency+' '+row.outstanding])));
+   if(statement.charges.length)box.append(table('Fees for '+(child.display_name||'your child'),['Fee','Period','Due','Assigned','Paid','Outstanding'],statement.charges.map(row=>[row.description,row.period_label,row.due_on,row.currency+' '+row.amount,row.currency+' '+row.paid,row.currency+' '+row.outstanding])));
    const receiptBox=make('section',null,{'aria-label':'Family payment receipt',class:'family-fee-receipt'});
-   box.append(table('Payments for '+(child.display_name||'your child'),['Receipt','Date','Amount','Status','View'],(statement.payments||[]).map(payment=>{
+   if(!statement.payments?.length)box.append(make('p','No payments recorded yet.'));
+   else box.append(table('Payments for '+(child.display_name||'your child'),['Receipt','Date','Amount','Status','View'],(statement.payments||[]).map(payment=>{
     const view=make('button','View receipt',{type:'button','aria-label':'View receipt '+payment.receipt_number});
     view.addEventListener('click',()=>feeReceipt(payment,view,receiptBox,n));
     return[payment.receipt_number,payment.received_on,payment.currency+' '+payment.amount,words(payment.status),view];
@@ -207,7 +258,11 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
    const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:controller.signal});
    if(!selected())return;
    box.replaceChildren(pageHeader({title:'Receipt '+record.receipt_number,level:5}),make('p',(record.school_name||'School')+' · '+record.student_name+' · '+record.received_on+' · '+words(record.method)),
-    table('Receipt lines',['Fee','Period','Amount'],record.allocations.map(line=>[line.description,line.period_label,record.currency+' '+line.amount])),make('p','Total received: '+record.currency+' '+record.amount));
+    make('p','Payment status: '+words(record.status)),
+    table('Receipt lines',['Fee','Period','Amount'],record.allocations.map(line=>[line.description,line.period_label,record.currency+' '+line.amount])),make('p',(record.status==='reversed'?'Reversed amount: ':'Total received: ')+record.currency+' '+record.amount));
+   const print=make('button','Print or save as PDF',{type:'button'});
+   print.addEventListener('click',()=>printReport(box));
+   box.append(print);
   }catch(error){
    if(accessLost(error,n)||!selected())return;
    box.replaceChildren(make('p','The receipt could not be loaded. Select View receipt to try again.'));
@@ -225,35 +280,115 @@ export function mountFamilyPortal({root,client,tenantId,permissions=new Set(),in
   setExpanded(button,true);
   button.disabled=true;
   box.replaceChildren();
-  const pageSize=50,rows=[];
-  let cursor=null;
+  const pageSize=50,rows=[],seenCursors=new Set();
+  const daily=label==='Attendance',filterLabel=daily?'Attendance status':'Subject';
+  const choice=make('select',null,{'aria-label':filterLabel});
+  const output=make('div'),coverage=make('p',null,{class:'note',role:'status'});
+  const from=make('input',null,{type:'date'}),to=make('input',null,{type:'date'});
+  const filters=make('div',null,{class:'student-report-filters'});
+  for(const [caption,control] of [[filterLabel,choice],[label+' from',from],[label+' to',to]]){
+   const field=make('label',caption);field.append(control);filters.append(field);
+  }
+  const reset=actionButton({label:'Reset '+label.toLowerCase()+' filters',onClick:()=>{
+   choice.value=from.value=to.value='';renderRows();
+  }});
+  filters.append(reset);
+  let cursor=null,loading=false,currentPage=0;
+  const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
+  const dateKey=daily?'local_date':'assessed_on';
+  const findDates=actionButton({label:'Search older dates',onClick:()=>page(Infinity,from.value).catch(failed)});
+  let stop=false;
+  const cancel=actionButton({label:'Stop loading',onClick:()=>{stop=true;cancel.disabled=true;}});
+  /** Read past the boundary because several assessments can share a date. */
+  function dateCovered(){
+   return !cursor||Boolean(from.value&&rows.at(-1)?.[dateKey]<from.value);
+  }
+  /** Keep the coverage message tied to the current date range, even after a reset. */
+  function updateCoverage(){
+   const invalid=from.value&&to.value&&from.value>to.value;
+   findDates.hidden=!from.value||dateCovered()||Boolean(invalid)||loading;
+   older.hidden=!cursor||loading;
+   cancel.hidden=!loading;
+   if(!loading)coverage.textContent=!cursor?'All available records loaded.':dateCovered()&&!invalid?
+    'All records for these dates are loaded.':'Older records are available. Filters cover loaded records only.';
+  }
+  /** Bound the rendered table even when a parent needs several years of history. */
+  function renderRows(index=0,focusPager=false){
+   currentPage=index;updateCoverage();
+   if(from.value&&to.value&&from.value>to.value){
+    output.replaceChildren(make('p','Choose a start date on or before the end date.',{role:'alert'}));return;
+   }
+   const visible=rows.filter(row=>{
+    const date=daily?row.local_date:row.assessed_on;
+    return (!choice.value||(daily?row.code:row.subject)===choice.value)&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);
+   });
+   const summary=make('p',visible.length+' of '+rows.length+' loaded · '+visible.filter(row=>daily?row.code==='absent':row.absent).length+' absent',{role:'status'});
+   const start=index*20,chunk=visible.slice(start,start+20);
+   output.replaceChildren(summary,chunk.length?table(tableName+(child.display_name||'your child'),columns,chunk.map(formatRow)):
+    make('p',!dateCovered()?'No matches yet. Load older records or change the filters.':'No records match these filters.'));
+   if(visible.length>20){
+    const pager=pagination({page:index+1,hasPrevious:index>0,hasNext:start+20<visible.length,label,
+     onPrevious:()=>renderRows(index-1,true),onNext:()=>renderRows(index+1,true)});
+    pager.querySelector('.ui-pagination-status').textContent='Page '+(index+1)+' of '+Math.ceil(visible.length/20);
+    output.prepend(pager);
+    if(visible.length>60){
+     const jump=make('select',null,{'aria-label':label+' page'});
+     for(let i=0;i<visible.length;i+=20)jump.append(make('option','Page '+(i/20+1)+' · '+visible[i][dateKey],{value:String(i/20)}));
+     jump.value=String(index);
+     jump.addEventListener('change',()=>renderRows(Number(jump.value),true));
+     output.prepend(jump);
+    }
+    if(focusPager){
+     const position=pager.querySelector('.ui-pagination-status');
+     position.tabIndex=-1;position.focus();
+    }
+   }
+  }
+  filters.addEventListener('change',()=>renderRows());
   /** Recheck the current view before applying an error from an older request. */
   function failed(error){
    if(accessLost(error,n)||!selected())return;
+   if(coverage.isConnected){
+    coverage.textContent='Older records could not be loaded. Your filters are kept. Try again.';
+    older.disabled=false;return;
+   }
    box.replaceChildren();
    setExpanded(button,false);
    box.append(make('p',label+' could not be loaded. Select the history again to retry.'));
   }
   /** Request each page through the signed client so access is checked for every read. */
-  async function page(){
-   box.setAttribute('aria-busy','true');
+  async function page(maxPages=1,until=null){
+   if(loading)return;
+   loading=true;stop=false;cancel.disabled=false;updateCoverage();older.disabled=true;box.setAttribute('aria-busy','true');
+   coverage.textContent='Loading older records…';
    try{
-    const result=await fetchPage(tenantId,child.id,{limit:pageSize,...(cursor?{cursor}:{})},{signal:controller.signal});
-    if(!selected())return;
-    rows.push(...result.items);
-    cursor=result.next_cursor;
-    const name=child.display_name||'your child';
-    box.replaceChildren(pageHeader({title,level:5}),rows.length?
-     table(tableName+name,columns,rows.map(formatRow)):
-     emptyState({title:emptyTitle,description:emptyDescription,level:5}));
-    if(cursor){
-     const more=pagination({page:Math.ceil(rows.length/pageSize),hasNext:true,onNext:async event=>{
-      event.currentTarget.disabled=true;
-      try{await page();}catch(error){failed(error);}
-     },label});
-     box.append(more);
+    // Commit a batch together so retrying a failed page cannot duplicate earlier rows.
+    const batch=[],seen=new Set();let next=cursor;
+    for(let i=0;i<maxPages;i++){
+     if(next&&seen.has(next))throw Error('Repeated history cursor');
+     seen.add(next);
+     const result=await fetchPage(tenantId,child.id,{limit:until?100:pageSize,...(next?{cursor:next}:{})},{signal:controller.signal});
+     if(!selected())return;
+     next=result.next_cursor;
+     if(next&&(seen.has(next)||seenCursors.has(next)))throw Error('Repeated history cursor');
+     batch.push(...result.items);
+     if(!next||stop||(until&&batch.at(-1)?.[dateKey]<until))break;
+     coverage.textContent='Loading older records… '+batch.length+' received';
     }
-   }finally{if(selected())box.removeAttribute('aria-busy');}
+    for(const token of seen)seenCursors.add(token);
+    for(const row of batch)rows.push(row);cursor=next;
+    box.replaceChildren(pageHeader({title,level:5}));
+    if(!rows.length&&!cursor){box.append(emptyState({title:emptyTitle,description:emptyDescription,level:5}));return;}
+    const previous=choice.value,options=new Set(rows.map(row=>daily?row.code:row.subject).filter(Boolean));
+    choice.replaceChildren(make('option',daily?'All statuses':'All subjects',{value:''}));
+    for(const value of [...options].sort())choice.append(make('option',daily?words(value):value,{value}));
+    choice.value=previous;
+    box.append(filters,coverage,findDates,older,cancel);
+    box.append(output);renderRows(currentPage);
+   }finally{
+    loading=false;older.disabled=false;updateCoverage();
+    if(selected())box.removeAttribute('aria-busy');
+   }
   }
   try{await page();}catch(error){failed(error);}finally{if(selected())button.disabled=false;}
  }

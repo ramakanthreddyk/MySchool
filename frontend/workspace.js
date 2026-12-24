@@ -399,6 +399,12 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
       if(directoryRoot.childElementCount||!roleAvailable)return;
       const stamp=getEpoch();employeeDisposers.push(mountEmployeeDirectRole({root:directoryRoot,client,tenantId:member.tenant_id,school,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended.')}));
       const open=directoryRoot.querySelector('button');if(open){open.hidden=true;open.click();}
+      const tip=document.createElement('p'),reviewed=document.createElement('button');
+      tip.className='note';
+      tip.append('This list shows directly assigned roles. For invited staff, open reviewed roles. ');
+      reviewed.type='button';reviewed.textContent='View reviewed roles';
+      reviewed.addEventListener('click',()=>tabs.open(groups.findIndex(group=>group.nodes.includes(advancedRoot))));
+      tip.append(reviewed);directoryRoot.before(tip);
      }});
      if(loginAvailable)groups.push({label:'Add or reset login',iconName:'Add',nodes:[loginRoot],load:()=>{
       if(loginRoot.childElementCount)return;

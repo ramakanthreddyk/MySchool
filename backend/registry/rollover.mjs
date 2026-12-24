@@ -31,7 +31,7 @@ async function sources(c,tenant,school,input){
  const source=years.find(y=>y.id===input.source_year_id),target=years.find(y=>y.id===input.target_year_id);
  if(!source||!target||source.school_id!==school||target.school_id!==school)problem('NOT_FOUND',404);
  if(source.status!=='active'||target.status!=='active'||!source.starts_on||!source.ends_on||!target.starts_on||!target.ends_on||source.ends_on>=target.starts_on||target.starts_on>target.ends_on)problem('PREREQUISITES_NOT_MET',409);
- const sections=(await c.query(`SELECT x.id,x.academic_year_id,x.programme_id,x.grade_id,x.name,x.capacity,x.status,g.name AS grade_name,g.progression_sequence,p.status AS programme_status
+ const sections=(await c.query(`SELECT x.id,x.academic_year_id,x.programme_id,x.grade_id,x.name,x.capacity,x.status,g.status AS grade_status,g.name AS grade_name,g.progression_sequence,p.status AS programme_status
   FROM app.sections x JOIN app.programmes p ON p.tenant_id=x.tenant_id AND p.id=x.programme_id JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id
   WHERE x.tenant_id=$1 AND p.school_id=$2 AND x.academic_year_id=ANY($3::uuid[]) ORDER BY x.id`,[tenant,school,[source.id,target.id]])).rows;
  const roster=(await c.query(`SELECT e.id,e.version,e.student_id,e.section_id,e.programme_id,e.effective_from::text,e.effective_to::text,e.billable,s.legal_name,s.preferred_name,s.status AS student_status,s.merged_into_id
@@ -61,7 +61,7 @@ export async function rolloverPreview(c,who,{token,tenant,school,body}){
   if((existingByStudent.get(e.student_id)||[]).some(x=>x.id!==e.id))errors.push('Duplicate or overlapping enrolment');
   if(!['leave','graduate','hold'].includes(decision)){
    if(!targetId)errors.push('Missing class mapping');
-   else if(!targetSection||targetSection.academic_year_id!==data.target.id||targetSection.status!=='active'||targetSection.programme_status!=='active')errors.push('Invalid target section');
+   else if(!targetSection||targetSection.academic_year_id!==data.target.id||targetSection.status!=='active'||targetSection.grade_status!=='active'||targetSection.programme_status!=='active')errors.push('Invalid target section');
    else{
     if(decision==='repeat'&&targetSection.grade_id!==sourceSection?.grade_id)errors.push('Repeater must stay in the same grade');
     if(decision==='promote'&&Number(targetSection.progression_sequence)<=Number(sourceSection?.progression_sequence))errors.push('Promotion must advance a grade');
@@ -71,14 +71,37 @@ export async function rolloverPreview(c,who,{token,tenant,school,body}){
   rows.push({student_id:e.student_id,student_name:e.preferred_name||e.legal_name,source_enrolment_id:e.id,source_section_id:e.section_id,source_label:sourceSection?`${sourceSection.grade_name} / Section ${sourceSection.name}`:'Unavailable',decision,target_section_id:['leave','graduate','hold'].includes(decision)?null:targetId,target_label:targetSection?`${targetSection.grade_name} / Section ${targetSection.name}`:null,errors});
  }
  for(const row of rows)if(row.target_section_id){const s=bySection.get(row.target_section_id);if(s&&(targetExisting.get(s.id)||0)+(counts.get(s.id)||0)>s.capacity)row.errors.push('Target class capacity exceeded');}
- const classes=[...new Set(data.roster.map(e=>e.section_id))].map(id=>{
-  const source=bySection.get(id),sameName=data.sections.filter(s=>s.academic_year_id===data.target.id&&s.programme_id===source?.programme_id&&s.status==='active'&&s.name===source?.name&&Number(s.progression_sequence)>Number(source?.progression_sequence));
-  const nextProgression=Math.min(...sameName.map(s=>Number(s.progression_sequence))),next=sameName.filter(s=>Number(s.progression_sequence)===nextProgression),suggestion=next.length===1?next[0].id:null;
-  return{source_section_id:id,label:rows.find(r=>r.source_section_id===id)?.source_label||'Unavailable',section_name:source?.name||null,grade_id:source?.grade_id||null,progression_sequence:source?.progression_sequence??null,students:rows.filter(r=>r.source_section_id===id).length,target_section_id:mapped.get(id)||null,suggested_target_section_id:suggestion};
+ // Group once for large rosters. Never skip a grade just to match a section name.
+ const groups=new Map(),seen=new Map();
+ for(const row of rows){
+  const group=groups.get(row.source_section_id)||{label:row.source_label,students:0};
+  group.students++;groups.set(row.source_section_id,group);
+  const previous=seen.get(row.student_id);
+  if(previous){
+   const message='Multiple source placements';
+   if(!previous.errors.includes(message))previous.errors.push(message);
+   row.errors.push(message);
+  }
+  seen.set(row.student_id,row);
+ }
+ const targets=data.sections.filter(s=>s.academic_year_id===data.target.id&&s.status==='active'&&s.grade_status==='active'&&s.programme_status==='active');
+ const programmes=new Map();
+ for(const section of targets){
+  const grades=programmes.get(section.programme_id)||new Map(),sequence=Number(section.progression_sequence);
+  const names=grades.get(sequence)||new Map(),name=section.name.trim().toLowerCase();
+  names.set(name,names.has(name)?null:section.id);
+  grades.set(sequence,names);programmes.set(section.programme_id,grades);
+ }
+ const classes=[...groups].map(([id,{label,students}])=>{
+  const source=bySection.get(id),grades=programmes.get(source?.programme_id);
+  let next=Infinity;
+  for(const sequence of grades?.keys()||[])if(sequence>Number(source.progression_sequence)&&sequence<next)next=sequence;
+  const suggestion=grades?.get(next)?.get(source.name.trim().toLowerCase())||null;
+  return{source_section_id:id,label,section_name:source?.name||null,grade_id:source?.grade_id||null,progression_sequence:source?.progression_sequence??null,students,target_section_id:mapped.get(id)||null,suggested_target_section_id:suggestion};
  });
- const target_sections=data.sections.filter(s=>s.academic_year_id===data.target.id).map(s=>({id:s.id,label:`${s.grade_name} / Section ${s.name}`,section_name:s.name,grade_id:s.grade_id,progression_sequence:s.progression_sequence,capacity:s.capacity,occupied:targetExisting.get(s.id)||0,proposed:counts.get(s.id)||0,status:s.status}));
+ const target_sections=targets.map(s=>({id:s.id,label:`${s.grade_name} / Section ${s.name}`,section_name:s.name,grade_id:s.grade_id,progression_sequence:s.progression_sequence,capacity:s.capacity,occupied:targetExisting.get(s.id)||0,proposed:counts.get(s.id)||0,status:s.status}));
  const digest=hash(canonical({input,source:data.source,target:data.target,sections:data.sections,roster:data.roster,existing:data.existing})).toString('hex');
- return{school_id:school,source_year:data.source,target_year:data.target,classes,target_sections,rows,total:rows.length,ready:rows.every(r=>!r.errors.length),digest};
+ return{school_id:school,source_year:data.source,target_year:data.target,classes,target_sections,rows,total:rows.length,ready:rows.length>0&&rows.every(r=>!r.errors.length),digest};
 }
 
 /** Apply a preview in one transaction, retaining idempotent batch and item receipts. */
@@ -88,8 +111,8 @@ export async function rolloverApply(c,who,settings,{token,tenant,school,body,key
  await c.query("SET LOCAL statement_timeout='15min'");await c.query("SET LOCAL lock_timeout='5s'");
  await authority(c,who,token,tenant,school,true);
  await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,187442))',[`rollover:${tenant}:${school}:${input.target_year_id}`]);
- const prior=(await c.query('SELECT id,request_hash,summary FROM app.academic_rollover_batches WHERE tenant_id=$1 AND actor_user_id=$2 AND request_key=$3',[tenant,who.user_id,key])).rows[0];
- if(prior){if(!Buffer.from(prior.request_hash).equals(requestHash))problem('CONFLICT',409);return{id:prior.id,...prior.summary,replayed:true};}
+ const prior=(await c.query('SELECT id,school_id,request_hash,summary FROM app.academic_rollover_batches WHERE tenant_id=$1 AND actor_user_id=$2 AND request_key=$3',[tenant,who.user_id,key])).rows[0];
+ if(prior){if(prior.school_id!==school)problem('NOT_FOUND',404);if(!Buffer.from(prior.request_hash).equals(requestHash))problem('CONFLICT',409);return{id:prior.id,...prior.summary,replayed:true};}
  const preview=await rolloverPreview(c,who,{token,tenant,school,body:input});
  if(preview.digest!==body.digest)problem('VERSION_MISMATCH',412);
  if(!preview.ready)problem('PREREQUISITES_NOT_MET',409);

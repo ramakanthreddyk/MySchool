@@ -58,13 +58,19 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   if(historyState.page>1&&(historyState.page-1)*historyState.pageSize>=data.total){historyState.page=Math.max(1,Math.ceil(data.total/historyState.pageSize));return loadHistory();}
   list.replaceChildren();
   const historyClasses=(data.history_classes||[]).map(item=>({value:item.id,label:tidyClassLabel(item.label)}));
-  const filters=make('form',null,{class:'inline','aria-label':'Filter register history'}),from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',historyClasses,{required:false,value:historyState.section}),status=choose('Register status',[{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
+  const from=make('input',null,{type:'date','aria-label':'From date'}),to=make('input',null,{type:'date','aria-label':'To date'}),section=choose('Class / section',historyClasses,{required:false,value:historyState.section}),status=choose('Register status',[{value:'open',label:'Open'},{value:'submitted',label:'Submitted'},{value:'locked',label:'Locked'},{value:'draft',label:'Draft'},{value:'cancelled',label:'Cancelled'}],{required:false,value:historyState.status});
   section.options[0].textContent='All classes';status.options[0].textContent='All statuses';
-  from.value=historyState.from;to.value=historyState.to;filters.append(field('From',from),field('To',to),field('Class / section',section),field('Status',status),make('button','Apply filters',{type:'submit'}));
-  filters.addEventListener('submit',event=>{event.preventDefault();if(from.value&&to.value&&from.value>to.value){to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return;}Object.assign(historyState,{from:from.value,to:to.value,section:section.value,status:status.value,page:1});loadHistory();});
-  list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}),filters);
+  from.value=historyState.from;to.value=historyState.to;
+  const filters=[{key:'section',label:'Class / section',control:section},{key:'status',label:'Status',control:status},
+   {key:'from',label:'From',control:from},{key:'to',label:'To',control:to}];
+  /** Validate dates before applying any search, status or sort change. */
+  function validate(){
+   if(!from.value||!to.value||from.value<=to.value)return true;
+   to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return false;
+  }
+  list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}));
   if(data.history_classes_truncated)list.append(make('p','Some classes are not listed in the filter. Search by class name to find their registers.',{class:'note note--warning'}));
-  list.append(serverTable('Attendance registers',['Class','Date','Status','Students','Action'],data.data.map(row=>[tidyClassLabel(row.class_label),row.local_date,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{rowHeader:true,state:historyState,total:data.total,onChange:loadHistory,sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
+  list.append(serverTable('Attendance registers',['Class','Date','Status','Students','Action'],data.data.map(row=>[tidyClassLabel(row.class_label),row.local_date,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{rowHeader:true,state:historyState,total:data.total,onChange:loadHistory,filters,validate,defaultOrder:'desc',sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
  }
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
@@ -171,10 +177,27 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    for(const {row,code} of inputs){
     if(row.entry&&row.entry.code!=='unknown')code.options[0].disabled=true;
    }
+   const nextBlank=actionButton({label:'Next unmarked student',onClick:()=>{
+    const item=inputs.find(item=>!item.code.value);
+    if(item){rosterTable.revealRow(item.code);item.code.focus();}
+   }});
+   const progress=make('p',null,{'aria-live':'polite'});
+   all.after(nextBlank,progress);
+   // Enter on a status or minutes field must not submit a partially marked register.
+   form.addEventListener('keydown',event=>{
+    if(event.key!=='Enter'||event.isComposing)return;
+    const item=inputs.find(entry=>entry.code===event.target||entry.late===event.target);
+    if(!item)return;
+    event.preventDefault();
+    if(item.code.value==='late'&&!item.late.value){item.late.focus();return;}
+    if(!nextBlank.disabled)nextBlank.click();
+    else save.focus();
+   });
    /** Never overwrite individual marks, including those outside the current page. */
    function updateBulkAction(){
     const remaining=inputs.filter(item=>!item.code.value).length;
-    all.disabled=remaining===0;
+    progress.textContent=(inputs.length-remaining)+' of '+inputs.length+' students marked · '+remaining+' remaining';
+    nextBlank.disabled=all.disabled=remaining===0;
     all.querySelector('span').textContent=remaining===0?'Everyone marked':remaining===inputs.length?'Mark all present':'Mark remaining '+remaining+' present';
    }
    updateBulkAction();

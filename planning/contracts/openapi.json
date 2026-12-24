@@ -109,6 +109,133 @@
     }
   ],
   "paths": {
+    "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/submit": {
+      "post": {
+        "operationId": "enrolment_batches_submit",
+        "tags": [
+          "F03"
+        ],
+        "summary": "School enrolment batch submit",
+        "description": "Submit up to ten reviewed rows from an owned school approval plan using zero-based indices. Require current directory and enrolment permissions. Each row commits separately in request order. Retry the same indices and reason on interrupted responses.",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schoolId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalChunk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResults"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "enrolments.approve",
+        "x-capability": "students.enrolments.approve",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY"
+        ]
+      }
+    },
     "/api/v1/tenants/{tenantId}/user-access": {
       "get": {
         "operationId": "tenant_user_access_list",
@@ -1777,6 +1904,16 @@
               "x-classification": "internal",
               "x-retention": "school_records"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -2563,6 +2700,16 @@
               "format": "uuid"
             },
             "description": "Restrict the current authorized projection to one school; does not grant access"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -3333,6 +3480,16 @@
               "x-classification": "internal",
               "x-retention": "school_records"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -4096,6 +4253,16 @@
               "format": "uuid"
             },
             "description": "Restrict the current authorized projection to one school; does not grant access"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -15936,6 +16103,33 @@
               "x-classification": "internal",
               "x-retention": "school_records"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based page for a school directory. Requires school_id and excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Up to 50 distinct IDs for authorised lookups. Only school_id and limit may accompany ids. Enrolments require school_id.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
           }
         ],
         "responses": {
@@ -16629,6 +16823,33 @@
               ],
               "x-classification": "internal",
               "x-retention": "school_records"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Up to 50 distinct IDs for authorised lookups. Only school_id and limit may accompany ids. Enrolments require school_id.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
             }
           }
         ],
@@ -17330,6 +17551,16 @@
               ],
               "x-classification": "internal",
               "x-retention": "school_records"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
             }
           }
         ],
@@ -19086,6 +19317,33 @@
               "x-classification": "internal",
               "x-retention": "school_records"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Up to 50 distinct IDs for authorised lookups. Only school_id and limit may accompany ids. Enrolments require school_id.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
           }
         ],
         "responses": {
@@ -19418,6 +19676,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "effective_from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -21652,6 +21919,16 @@
               "format": "uuid"
             },
             "description": "Restrict the current authorized projection to one school; does not grant access"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -22450,6 +22727,16 @@
               "format": "uuid"
             },
             "description": "Current authorized parent calendar filter"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -23225,6 +23512,16 @@
               ],
               "x-classification": "internal",
               "x-retention": "school_records"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
             }
           }
         ],
@@ -24018,6 +24315,16 @@
               "format": "uuid"
             },
             "description": "Current authorized source filter; no scope grant"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -24827,6 +25134,16 @@
               "format": "uuid"
             },
             "description": "Current authorized source filter; no scope grant"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            }
           }
         ],
         "responses": {
@@ -25605,6 +25922,16 @@
               ],
               "x-classification": "internal",
               "x-retention": "school_records"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based directory page after access and filters. Excludes cursor.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
             }
           }
         ],
@@ -217167,6 +217494,537 @@
         ],
         "summary": "Issue a Parent login with a guardian portal role"
       }
+    },
+    "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches": {
+      "get": {
+        "operationId": "enrolment_batches_list",
+        "tags": [
+          "F03"
+        ],
+        "summary": "School enrolment batch list",
+        "description": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schoolId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                10,
+                25,
+                50
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "import",
+                "place",
+                "approve",
+                "apply"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Batch metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolmentBatchHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "students.list",
+        "x-capability": "students.students.list",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY"
+        ]
+      },
+      "post": {
+        "operationId": "enrolment_batches_save",
+        "tags": [
+          "F03"
+        ],
+        "summary": "School enrolment batch save",
+        "description": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schoolId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrolmentBatchPlan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Batch metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolmentBatchSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "students.list",
+        "x-capability": "students.students.list",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/{batchId}": {
+      "get": {
+        "operationId": "enrolment_batches_view",
+        "tags": [
+          "F03"
+        ],
+        "summary": "School enrolment batch view",
+        "description": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schoolId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "batchId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Batch metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolmentBatchHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "students.list",
+        "x-capability": "students.students.list",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY"
+        ]
+      }
+    },
+    "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/check": {
+      "post": {
+        "operationId": "enrolment_batches_check",
+        "tags": [
+          "F03"
+        ],
+        "summary": "School enrolment batch check",
+        "description": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "schoolId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentImportCheck"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentImportAvailability"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "students.list",
+        "x-capability": "students.students.list",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY"
+        ]
+      }
     }
   },
   "components": {
@@ -217183,6 +218041,98 @@
       }
     },
     "schemas": {
+      "ApprovalChunk": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "reason",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "index",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "ApprovalResults": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "index",
+                "status",
+                "code"
+              ],
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 999
+                },
+                "status": {
+                  "type": "integer",
+                  "enum": [
+                    200,
+                    400,
+                    409,
+                    412,
+                    422
+                  ]
+                },
+                "code": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
       "UserAccessMember": {
         "type": "object",
         "additionalProperties": false,
@@ -222963,7 +223913,8 @@
               "required": [
                 "id",
                 "name",
-                "programme_id"
+                "programme_id",
+                "status"
               ],
               "properties": {
                 "id": {
@@ -222976,6 +223927,9 @@
                 "programme_id": {
                   "type": "string",
                   "format": "uuid"
+                },
+                "status": {
+                  "type": "string"
                 }
               }
             }
@@ -222992,7 +223946,9 @@
                 "academic_year_id",
                 "grade_id",
                 "programme_id",
-                "status"
+                "status",
+                "capacity",
+                "available"
               ],
               "properties": {
                 "id": {
@@ -223016,6 +223972,14 @@
                 },
                 "status": {
                   "type": "string"
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "available": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -312252,6 +313216,240 @@
           },
           "status": {
             "const": "temporary_parent_password_issued"
+          }
+        }
+      },
+      "EnrolmentBatchPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "import",
+              "place",
+              "approve",
+              "apply"
+            ]
+          },
+          "file_hash": {
+            "type": "string"
+          },
+          "year": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "billable": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "section": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "programme": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "EnrolmentBatchHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "items",
+          "more"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "created_at",
+                "total",
+                "completed",
+                "changed",
+                "plan",
+                "receipts"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "import",
+                    "place",
+                    "approve",
+                    "apply"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "completed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "changed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "plan": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EnrolmentBatchPlan"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "receipts": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "student",
+                      "enrolment"
+                    ],
+                    "properties": {
+                      "student": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "enrolment": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnrolmentBatchSaved": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "StudentImportCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "references"
+        ],
+        "properties": {
+          "references": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        }
+      },
+      "StudentImportAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "existing",
+          "remaining"
+        ],
+        "properties": {
+          "existing": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

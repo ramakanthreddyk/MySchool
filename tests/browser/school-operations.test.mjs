@@ -1,3 +1,4 @@
+import {workspacePath} from '../../frontend/workspace-routing.js';
 import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -82,7 +83,17 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   assert.equal(await attendance.root.getByLabel('Class / section',{exact:true}).count(),0);
   await attendance.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await attendance.page.unroute(registerRoute);
   await attendance.root.getByRole('button',{name:/^Attendance/}).click();
+  await attendance.root.getByRole('button',{name:'View register history'}).click();
+  const registerFilter=attendance.root.getByRole('form',{name:'Filter Attendance registers'});
+  await registerFilter.getByLabel('From date').fill('2026-10-02');
+  await registerFilter.getByLabel('To date').fill('2026-10-01');
+  await registerFilter.getByRole('button',{name:'Search',exact:true}).click();
+  assert.ok(await registerFilter.getByLabel('To date').evaluate(el=>el===document.activeElement));
+  await registerFilter.getByRole('button',{name:'Clear filters'}).click();
+  await attendance.root.getByRole('button',{name:'Back to daily attendance'}).click();
   await attendance.root.getByRole('button',{name:'Take attendance for Grade / Section Section',exact:true}).click();
+  await attendance.root.getByRole('button',{name:'Next unmarked student'}).click();
+  assert.ok(await attendance.root.getByLabel('Attendance for Placement fixture',{exact:true}).evaluate(el=>el===document.activeElement));
   await attendance.root.getByLabel('Attendance for Placement fixture',{exact:true}).selectOption('present');await attendance.root.getByRole('button',{name:/Save attendance$/}).click();
   await attendance.root.getByRole('button',{name:/Submit register$/}).click();await attendance.root.getByText('Submitted. This register is read-only.',{exact:true}).waitFor();
 
@@ -109,6 +120,29 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   await assessment.getByLabel('Subject',{exact:true}).selectOption({label:'Mathematics'});
   await assessment.getByLabel('Assessment title (optional)',{exact:true}).fill('Unit test 1');await assessment.getByLabel('Date',{exact:true}).fill(seed.today);assert.deepEqual(await assessment.evaluate(form=>[...form.elements].filter(input=>!input.validity.valid).map(input=>({name:input.getAttribute('aria-label')||input.name||input.type,value:input.value,message:input.validationMessage}))),[]);await assessment.getByRole('button',{name:'Create assessment',exact:true}).click();
   try{await staff.root.getByLabel(/Mark for Placement fixture/).waitFor({timeout:5000});}catch(error){throw new Error('Assessment create UI: '+await staff.root.getByRole('status').innerText()+'; view: '+(await staff.root.innerText()).slice(-1200),{cause:error});}
+  const score=staff.root.getByLabel(/Mark for Placement fixture/);
+  await staff.root.getByRole('button',{name:'Next unmarked student'}).click();
+  assert.ok(await score.evaluate(el=>el===document.activeElement));
+  const remark=staff.root.getByLabel(/Remark for Placement fixture/);
+  await remark.fill('Keep this draft');
+  assert.equal(await staff.page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),false);
+  await staff.root.getByRole('button',{name:'Save results'}).click();
+  await staff.root.getByText(/A blank row cannot replace/).waitFor();
+  staff.page.once('dialog',dialog=>dialog.dismiss());
+  await staff.root.getByRole('button',{name:'Back to assessments'}).click();
+  assert.equal(await remark.inputValue(),'Keep this draft');
+  await remark.fill('');
+  assert.equal(await staff.page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+  const number=(await score.getAttribute('aria-label')).match(/\(([^()]+)\) \(maximum/)[1];
+  await staff.root.getByText('Paste marks from a spreadsheet').click();
+  const paste=staff.root.locator('details textarea');
+  const fillMarks=staff.root.getByRole('button',{name:'Fill blank marks'});
+  for(const value of ['101','-1','12.001','87\nunknown\t77','53\n'+number+'\t24']){
+   await paste.fill(number+'\t'+value);await fillMarks.click();assert.equal(await score.inputValue(),'');
+  }
+  await paste.fill(number+'\t0');await fillMarks.click();assert.equal(await score.inputValue(),'0');
+  await paste.fill(number+'\t60');await fillMarks.click();assert.equal(await score.inputValue(),'0');
+  await paste.fill('');await score.fill('');
   await staff.root.getByLabel(/Grade\/GPA for Placement fixture/).selectOption('A');
     const refreshedAssessment=staff.page.waitForResponse(response=>response.request().method()==='GET'&&/\/assessments\/[0-9a-f-]{36}$/.test(new URL(response.url()).pathname)&&response.status()===200);
     await staff.root.getByRole('button',{name:'Save results',exact:true}).click();
@@ -121,6 +155,15 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   const saved=(await f.admin(db=>db.query('SELECT mark,grade_label FROM app.assessment_results WHERE assessment_id=$1',[assessmentId]))).rows;
   if(!saved.length||saved[0].mark!==null||saved[0].grade_label!=='A')throw new Error('Results entry UI did not persist grade-only input. '+await staff.root.getByRole('status').innerText()+' · '+(await staff.root.innerText()).slice(-1000));
   await reviewer.root.getByRole('button',{name:/^Assessments and results/}).click();
+  const exams=reviewer.root.getByRole('form',{name:'Filter Assessments'});
+  await exams.getByLabel('Search assessments').fill('Unit test');
+  await exams.getByLabel('Status',{exact:true}).selectOption('published');
+  await reviewer.root.getByText('No assessments match this filter',{exact:true}).waitFor();
+  await reviewer.page.reload();
+  await reviewer.root.getByText('No assessments match this filter',{exact:true}).waitFor();
+  assert.equal(await exams.getByLabel('Status',{exact:true}).inputValue(),'published');
+  assert.equal(await exams.getByLabel('Search assessments').inputValue(),'Unit test');
+  await exams.getByRole('button',{name:'Clear filters'}).click();
   await reviewer.root.getByRole('button',{name:/Open Unit test 1 for /}).click();await reviewer.root.getByRole('button',{name:'Mark as reviewed',exact:true}).click();
   await reviewer.root.getByRole('button',{name:'Publish results to families',exact:true}).click();await reviewer.root.getByText('Published',{exact:true}).last().waitFor();
   // Generated by GitHub Copilot - Oct-31-2026
@@ -147,7 +190,7 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   assert.equal(corrections[0]?.new_grade_label,'B');
 
   await staff.root.getByRole('button',{name:'Back to all work areas',exact:true}).click();await staff.root.getByRole('button',{name:/^Fees and dues/}).click();
-  await staff.root.getByRole('tab',{name:'Assign fees',exact:true}).click();await staff.root.getByText('Map a fee item to students',{exact:true}).waitFor();
+  await staff.root.getByRole('tab',{name:'Assign fees',exact:true}).click();await staff.root.getByRole('button',{name:'Open fee structure'}).click();
   await staff.root.getByRole('tab',{name:'Fee structure',exact:true}).click();await staff.root.getByText('Add a fee item',{exact:true}).click();const fee=staff.root.getByRole('form',{name:'Add a fee item',exact:true});
   const feeCurrency=fee.getByLabel('Currency (3-letter code)',{exact:true});
   assert.equal(await feeCurrency.inputValue(),'');
@@ -189,13 +232,38 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   await feeItemsPager.getByRole('button',{name:'Next',exact:true}).click();
   await catalogue.getByText('Bus term 1',{exact:true}).waitFor();
   await feeItemsPager.getByRole('button',{name:'Previous',exact:true}).click();
-  await feeItemsPager.getByText('Page 1',{exact:true}).waitFor();
+  await feeItemsPager.getByText('Page 1 of 3',{exact:true}).waitFor();
+  const itemFilters=staff.root.getByRole('form',{name:'Filter Fee items'});
+  await itemFilters.getByLabel('Sort Fee items').selectOption('name');
+  await catalogue.locator('tbody tr').first().getByText('Bus term 1',{exact:true}).waitFor();
+  await itemFilters.getByRole('searchbox').fill('Paged item 51');
+  await itemFilters.getByRole('button',{name:'Search',exact:true}).click();
+  await catalogue.getByText('Paged item 51',{exact:true}).waitFor();
+  await staff.page.reload();
+  await catalogue.getByText('Paged item 51',{exact:true}).waitFor();
+  assert.equal(await itemFilters.getByRole('searchbox').inputValue(),'Paged item 51');
+  assert.equal(await catalogue.locator('tbody tr').count(),1);
+  await itemFilters.getByRole('button',{name:'Clear filters'}).click();
+  await feeItemsPager.waitFor();
   await staff.root.getByRole('tab',{name:'Assign fees',exact:true}).click();
   const feeMappingsPager=staff.root.getByRole('navigation',{name:'Fee assignments pages',exact:true});
   await feeMappingsPager.getByRole('button',{name:'Next',exact:true}).click();
   await staff.root.getByRole('table',{name:'Fee mappings',exact:true}).getByText('Paged mapping 051',{exact:true}).waitFor();
+  const mapFilters=staff.root.getByRole('form',{name:'Filter Fee mappings'});
+  await mapFilters.getByLabel('Sort Fee mappings').selectOption('period_label');
+  await feeMappingsPager.getByText(/Page 1 of/).waitFor();
+  await mapFilters.getByLabel('Sort direction').selectOption('desc');
+  await staff.root.getByRole('table',{name:'Fee mappings'}).locator('tbody tr').nth(1).getByText('Paged mapping 051',{exact:true}).waitFor();
+  await mapFilters.getByRole('searchbox').fill('Paged mapping 001');
+  await mapFilters.getByRole('button',{name:'Search',exact:true}).click();
+  await staff.root.getByRole('table',{name:'Fee mappings'}).getByText('Paged mapping 001',{exact:true}).waitFor();
+  await mapFilters.getByRole('button',{name:'Clear filters'}).click();
+  await feeMappingsPager.waitFor();
   await staff.root.getByText('Map a fee item to students',{exact:true}).click();
   const feeOptions=mapping.getByLabel('Fee item',{exact:true});
+  const finder=staff.root.getByRole('form',{name:'Find an active fee item'});
+  await finder.getByRole('searchbox').fill('Paged item 51');
+  await finder.getByRole('button',{name:'Find fee'}).click();
   await feeOptions.selectOption({label:'Paged item 51 — USD 1.00'});
   assert.equal(await feeOptions.locator('option').filter({hasText:/^Retired item /}).count(),0);
 
@@ -278,6 +346,24 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   reconciler.page.on('request',request=>{if(new URL(request.url()).pathname.includes('/student-charges'))unexpectedReads.push(request.url());});
   await reconciler.root.getByRole('button',{name:/^Payments and receipts/}).click();
   const paymentHistory=reconciler.root.getByRole('table',{name:'Payment history',exact:true});
+  const receiptSearch=reconciler.root.getByRole('form',{name:'Find a receipt'});
+  await paymentHistory.waitFor();
+  await receiptSearch.getByLabel('Sort receipts').selectOption('amount');
+  await paymentHistory.waitFor();
+  await receiptSearch.getByLabel('Sort direction').selectOption('desc');
+  await paymentHistory.waitFor();
+  await receiptSearch.getByRole('button',{name:'Clear filters'}).click();
+  await paymentHistory.getByText(issuedReceipt,{exact:true}).waitFor();
+  assert.equal(await receiptSearch.getByLabel('Sort receipts').inputValue(),'');
+  assert.ok(await receiptSearch.getByLabel('Sort direction').isDisabled());
+  await receiptSearch.getByLabel('Receipt number').fill('NO-SUCH-RECEIPT');
+  await receiptSearch.getByRole('button',{name:'Find receipt'}).click();
+  await reconciler.root.getByText('No matching receipts',{exact:true}).waitFor();
+  await receiptSearch.getByRole('button',{name:'Clear filters'}).click();
+  await paymentHistory.waitFor();
+  await receiptSearch.getByLabel('From',{exact:true}).fill(seed.today);
+  await receiptSearch.getByLabel('To',{exact:true}).fill(seed.today);
+  await receiptSearch.getByRole('button',{name:'Find receipt'}).click();
   await paymentHistory.getByRole('button',{name:'View receipt '+issuedReceipt,exact:true}).click();
   const reconcilerReceipt=reconciler.root.getByRole('region',{name:'Receipt',exact:true});
   await reconcilerReceipt.getByText('Total received: USD 25.00',{exact:true}).waitFor();
@@ -491,10 +577,40 @@ test('School operations filters realistic student rosters by class first',async(
   await table.getByText('Placement fixture',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),2);
   await classSelect.selectOption(reporting.overflowSection);await search.fill('RPT-1002');
   await table.getByText('Report Student 1002',{exact:true}).waitFor();assert.equal(await table.getByRole('row').count(),2);
-  await classSelect.selectOption(reporting.section);await search.fill('');await table.getByText('Report Student 0002',{exact:true}).waitFor();assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),300);assert.equal(await table.getByRole('row').count(),11);
-  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 0601',{exact:true}).waitFor({state:'attached'});assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),600);assert.equal(await table.getByRole('row').count(),11);
-  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 0901',{exact:true}).waitFor({state:'attached'});assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),900);assert.equal(await table.getByRole('row').count(),11);
-  await roster.getByRole('navigation',{name:'Student roster pages',exact:true}).getByRole('button',{name:'Next',exact:true}).click();await table.getByText('Report Student 1001',{exact:true}).waitFor({state:'attached'});assert.equal(await table.locator('tbody tr:not(.table-no-match-row)').count(),1000);assert.equal(await table.getByRole('row').count(),11);
+  await classSelect.selectOption(reporting.section);await search.fill('');
+  await table.getByText('Report Student 0002',{exact:true}).waitFor();
+  assert.equal(await table.locator('tbody tr').count(),25);
+  assert.equal(await roster.getByRole('searchbox').count(),0);
+  const pager=roster.getByRole('navigation',{name:'Student roster pages',exact:true});
+  await pager.getByText('Page 1 of 40').waitFor();
+  await filter.getByLabel('Sort students').selectOption('local_reference');
+  await filter.getByLabel('Sort direction').selectOption('desc');
+  await table.locator('tbody tr').first().getByText('Report Student 1001',{exact:true}).waitFor();
+  await pager.getByLabel('Go to page for Student roster').selectOption('40');
+  await table.locator('tbody tr').last().getByText('Report Student 0002',{exact:true}).waitFor();
+  await filter.getByLabel('Sort students').selectOption('');
+  await pager.getByText('Page 1 of 40').waitFor();
+  await table.getByRole('checkbox').first().check();
+  await pager.getByRole('button',{name:'Next',exact:true}).click();
+  await roster.getByText('Showing 26–50 of 1000').waitFor();
+  await pager.getByRole('button',{name:'Previous',exact:true}).click();
+  assert.ok(await table.getByRole('checkbox').first().isChecked());
+  await filter.getByLabel('Rows per page').selectOption('50');
+  await pager.getByLabel('Go to page for Student roster').selectOption('20');
+  await table.getByText('Report Student 1001',{exact:true}).waitFor();
+  assert.equal(await table.locator('tbody tr').count(),50);
+  await table.getByRole('checkbox').last().check();
+  await roster.getByText('2 selected in these results').waitFor();
+  await search.fill('RPT-1001');
+  await roster.getByText(/1 outside the filters/).waitFor();
+  assert.equal(await pager.count(),0);
+  await filter.getByRole('button',{name:'Clear filters'}).click();
+  await pager.getByText('Page 1 of 21').waitFor();
+  assert.equal(await filter.getByLabel('Rows per page').inputValue(),'50');
+  await filter.getByLabel('Balance',{exact:true}).selectOption('outstanding');
+  await roster.getByText('No students for this filter').waitFor();
+  await filter.getByRole('button',{name:'Clear filters'}).click();
+  await pager.waitFor();
   await root.getByRole('tab',{name:'Statement and reports',exact:true}).click();
   const statementForm=root.getByRole('form',{name:'Find a student statement',exact:true});
   await statementForm.getByLabel('Student',{exact:true}).selectOption({label:'Report Student 1002 (RPT-1002)'});
@@ -505,3 +621,188 @@ test('School operations filters realistic student rosters by class first',async(
 });
 
 /** Verify the minimum school-admin-to-teacher workflow with isolated synthetic school records. */
+
+test('Finance history across North and South returns one sorted page per search',{timeout:240000},async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,mfaAcrValues:['fixture:mfa']});
+ let browser,web;
+ try{
+  const seed=await prepareEnrolment(f);
+  await browserSetupPrerequisites(f,{profile:'complete'});
+  const keys=['student_charges.list','student_charges.view','fee_items.list','fee_items.view','fee_assignments.list','fee_assignments.view','fee_assignments.create','fee_payments.list','fee_payments.view'];
+  const schools=await f.admin(async db=>{
+   const capabilities=keys.map(key=>capabilityKey(...key.split('.')));
+   await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) SELECT $1,$2,id,now()-interval '1 day','active',$3,1 FROM app.capability_definitions WHERE key=ANY($4)",[tenantA,seed.item,{schema_version:1,kind:'manifest',entries:[]},capabilities]);
+   const result=[];
+   for(const name of ['North','South']){
+    const school=(await db.query("INSERT INTO app.schools(tenant_id,name,code,status,primary_language,calendar_timezone) VALUES($1,$2,$3,'active','en','UTC') RETURNING id",[tenantA,name,name.toUpperCase()])).rows[0].id;
+    const year=(await db.query("INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status) VALUES ($1,$2,'Current year',current_date-30,current_date+300,'active') RETURNING id",[tenantA,school])).rows[0].id;
+    const student=(await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name,status) VALUES($1,$2,'LOCAL-1',$3,'active') RETURNING id",[tenantA,school,name+' learner'])).rows[0].id;
+    await db.query(`INSERT INTO app.fee_items(tenant_id,school_id,code,name,category,currency,amount)
+     SELECT $1,$2,'F-'||n,$3::text||' fee '||n,'books','USD',n FROM generate_series(1,3101) n`,[tenantA,school,name]);
+    await db.query(`INSERT INTO app.fee_assignments(tenant_id,school_id,fee_item_id,academic_year_id,target_kind,period_label,due_on,currency,amount)
+     SELECT tenant_id,school_id,id,$3,'academic_year','Period '||amount::int,current_date,currency,amount FROM app.fee_items WHERE tenant_id=$1 AND school_id=$2`,[tenantA,school,year]);
+    await db.query(`INSERT INTO app.student_charges(tenant_id,school_id,student_id,fee_item_id,assignment_id,category,description,period_label,currency,amount,due_on)
+     SELECT tenant_id,school_id,$3,fee_item_id,id,'books','Books',period_label,currency,amount,due_on FROM app.fee_assignments WHERE tenant_id=$1 AND school_id=$2`,[tenantA,school,student]);
+    await db.exec('BEGIN');
+    try{
+     await db.query(`INSERT INTO app.fee_payments(tenant_id,school_id,student_id,receipt_number,method,currency,amount,received_on,recorded_by_user_id)
+     SELECT $1,$2,$3,'RC-'||n,'cash','USD',n,current_date,$4 FROM generate_series(1,3101) n`,[tenantA,school,student,f.user]);
+     await db.query(`INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount)
+      SELECT p.tenant_id,p.id,ch.id,p.amount FROM app.fee_payments p JOIN app.student_charges ch
+      ON ch.tenant_id=p.tenant_id AND ch.school_id=p.school_id AND ch.student_id=p.student_id AND ch.amount=p.amount
+      WHERE p.tenant_id=$1 AND p.school_id=$2`,[tenantA,school]);
+     await db.exec('COMMIT');
+    }catch(error){await db.exec('ROLLBACK');throw error;}
+    // Eight unpaid charges per student, plus the fully settled account above.
+    await db.query(`WITH roster AS (
+     INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name,status)
+     SELECT $1,$2,'DUE-'||n,$3::text||' learner '||n,'active' FROM generate_series(1,1001) n RETURNING id
+    )
+    INSERT INTO app.student_charges(tenant_id,school_id,student_id,fee_item_id,assignment_id,category,description,period_label,currency,amount,due_on)
+    SELECT a.tenant_id,a.school_id,r.id,a.fee_item_id,a.id,'books','Books',a.period_label,a.currency,a.amount,a.due_on
+    FROM roster r CROSS JOIN app.fee_assignments a WHERE a.tenant_id=$1 AND a.school_id=$2 AND a.amount<=8`,[tenantA,school,name]);
+    result.push({name,school});
+   }
+   return result;
+  });
+  for(const {name,school} of schools)await schoolRoleIdentity(f,name,{template:'finance_admin',keys,school});
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+  for(const {name,school} of schools){
+   const page=await browser.newPage({viewport:{width:1280,height:900}});
+   page.setDefaultTimeout(12000);
+   const requests=[],errors=[],balanceReads=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   page.on('request',request=>{
+    const url=new URL(request.url());
+    if(url.pathname.endsWith('/student-charges'))balanceReads.push(url.searchParams.get('view'));
+    if(/\/fee-(items|assignments|payments)$/.test(url.pathname))requests.push(url.searchParams);
+   });
+   await routeFixtureLogin(page,f,()=>({overrides:{sub:name}}));
+   await page.goto(origin);await page.locator('#login').click();
+   await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+   await page.goto(origin+workspacePath(tenantA,{view:'staff',schoolId:school}));
+   const root=page.getByRole('region',{name:'School operations for '+name,exact:true});
+   await root.getByRole('button',{name:/^Fees and dues/}).click();
+   for(const [caption,sort,pager,term] of [['Fee items','name','Fee catalogue',name+' fee 3101'],['Fee mappings','period_label','Fee assignments','Period 3101']]){
+    if(sort==='period_label')await root.getByRole('tab',{name:'Assign fees'}).click();
+    const form=root.getByRole('form',{name:'Filter '+caption}),table=root.getByRole('table',{name:caption,exact:true});
+    const nav=root.getByRole('navigation',{name:pager+' pages'});
+    await nav.getByText('Page 1 of 63').waitFor();
+    const before=requests.length;
+    await form.getByLabel('Sort '+caption).selectOption(sort);
+    await table.locator('tbody tr').nth(1).getByText(term.replace('3101','2'),{exact:true}).waitFor();
+    await nav.getByLabel('Go to page for '+pager).selectOption('63');
+    await table.getByText(term,{exact:true}).waitFor();
+    assert.equal(await table.locator('tbody tr').count(),1);
+    await form.getByRole('searchbox').fill(term.toUpperCase());
+    await form.getByRole('button',{name:'Search',exact:true}).click();
+    await root.getByRole('tabpanel').getByText('Showing 1–1 of 1',{exact:true}).waitFor();
+    assert.deepEqual(requests.slice(before).map(r=>r.get('offset')),['0','3100','0']);
+    assert.equal(requests.at(-1).get('q'),term.toUpperCase());
+   }
+   await root.getByText('Map a fee item to students',{exact:true}).click();
+   const finder=root.getByRole('form',{name:'Find an active fee item'});
+   const choice=root.getByLabel('Fee item',{exact:true});
+   await finder.getByRole('searchbox').fill('F-3101');
+   await finder.getByRole('button',{name:'Find fee'}).click();
+   await choice.selectOption({label:name+' fee 3101 — USD 3101.00'});
+   assert.equal(requests.at(-1).get('status'),'active');
+   assert.equal(requests.at(-1).get('q'),'F-3101');
+   assert.equal(await choice.locator('option').count(),2);
+   await root.getByRole('tab',{name:'Student balances'}).click();
+   const balances=root.getByRole('table',{name:'Student balances',exact:true});
+   await root.getByText('School outstanding: USD 36036.00 across 8008 charges.',{exact:true}).waitFor();
+   assert.equal(await balances.locator('tbody tr').count(),25);
+   const balanceFilter=root.getByRole('form',{name:'Filter Student balances'});
+   await balanceFilter.getByRole('searchbox').fill('DUE-1001');
+   await balanceFilter.getByRole('button',{name:'Search',exact:true}).click();
+   await root.getByText('Showing 1–8 of 8',{exact:true}).waitFor();
+   await balanceFilter.getByLabel('Sort Student balances').selectOption('outstanding');
+   await balances.locator('tbody tr').first().locator('td').nth(6).getByText('USD 1.00').waitFor();
+   await balanceFilter.getByLabel('Sort direction').selectOption('desc');
+   await balances.locator('tbody tr').first().locator('td').nth(6).getByText('USD 8.00').waitFor();
+   assert.deepEqual(balanceReads,Array(4).fill('balances'));
+   await balanceFilter.getByLabel('Due status').selectOption('overdue');
+   await root.getByText('No matching outstanding charges.').waitFor();
+   await balanceFilter.getByLabel('Due status').selectOption('today');
+   await balances.getByText('Open statement').first().click();
+   await root.getByText('Fee statement — '+name+' learner 1001',{exact:true}).waitFor();
+   await root.getByText('Back to student balances').click();
+   await balances.locator('tbody tr').first().locator('td').nth(6).getByText('USD 8.00').waitFor();
+   assert.equal(await balanceFilter.getByRole('searchbox').inputValue(),'DUE-1001');
+   assert.equal(await balanceFilter.getByLabel('Due status').inputValue(),'today');
+   assert.deepEqual(balanceReads,Array(7).fill('balances'));
+   await page.reload();
+   await balances.locator('tbody tr').first().locator('td').nth(6).getByText('USD 8.00').waitFor();
+   assert.equal(await balanceFilter.getByRole('searchbox').inputValue(),'DUE-1001');
+   assert.equal(await balanceFilter.getByLabel('Due status').inputValue(),'today');
+   assert.ok(!page.url().includes('DUE-1001'));
+   balanceReads.length=0;
+   await root.getByRole('button',{name:'Back to all work areas',exact:true}).click();
+   await root.getByRole('button',{name:/^Payments and receipts/}).click();
+   const roster=root.getByRole('table',{name:'Students',exact:true});
+   await root.getByText('Showing 1–25 of 1001',{exact:true}).waitFor();
+   const search=root.getByRole('form',{name:'Filter students by class'}).getByRole('searchbox');
+   await search.fill('DUE-1001');
+   await roster.getByText(name+' learner 1001',{exact:true}).waitFor();
+   await roster.getByText('USD 36.00',{exact:true}).waitFor();
+   assert.equal(await roster.locator('tbody tr').count(),1);
+   assert.deepEqual(balanceReads,Array(6).fill('roster'));
+   await root.getByRole('tab',{name:'Recent payments'}).click();
+   const history=root.getByRole('table',{name:'Payment history',exact:true});
+   const filter=root.getByRole('form',{name:'Find a receipt'});
+   const nav=root.getByRole('navigation',{name:'Payment history pages'});
+   await nav.getByText('Page 1 of 125').waitFor();
+   const before=requests.length;
+   await filter.getByLabel('Sort receipts').selectOption('amount');
+   await history.locator('tbody tr').first().getByText('RC-1',{exact:true}).waitFor();
+   await filter.getByLabel('Sort direction').selectOption('desc');
+   await history.locator('tbody tr').first().getByText('RC-3101',{exact:true}).waitFor();
+   await nav.getByLabel('Go to page for Payment history').selectOption('125');
+   await history.getByText('RC-1',{exact:true}).waitFor();
+   assert.equal(await history.locator('tbody tr').count(),1);
+   await filter.getByLabel('Search payments').fill(name==='North'?'South learner':'North learner');
+   await filter.getByRole('button',{name:'Find receipt'}).click();
+   await root.getByText('No matching receipts',{exact:true}).waitFor();
+   await filter.getByLabel('Search payments').fill(name+' learner');
+   await filter.getByLabel('Receipt number').fill('rc-3101');
+   await filter.getByRole('button',{name:'Find receipt'}).click();
+   await history.getByText('RC-3101',{exact:true}).waitFor();
+   assert.deepEqual(requests.slice(before).map(r=>r.get('offset')),['0','0','3100','0','0']);
+   assert.ok(requests.every(r=>r.get('schoolId')===school&&Number(r.get('limit'))<=50));
+   balanceReads.length=0;
+   await page.reload();
+   await history.getByText('RC-3101',{exact:true}).waitFor();
+   assert.equal(await filter.getByLabel('Search payments').inputValue(),name+' learner');
+   assert.equal(await filter.getByLabel('Receipt number').inputValue(),'rc-3101');
+   assert.deepEqual(balanceReads,[]);
+   await root.getByRole('tab',{name:'Students',exact:true}).click();
+   await roster.getByText(name+' learner 1001',{exact:true}).waitFor();
+   assert.equal(await search.inputValue(),'DUE-1001');
+   const other=schools.find(row=>row.school!==school);
+   for(const view of ['roster','balances']){
+    const blocked=await page.request.get(f.base+'/api/v1/tenants/'+tenantA+'/student-charges?schoolId='+other.school+'&view='+view);
+    assert.equal(blocked.status(),404);
+   }
+   for(const path of ['fee-items','fee-assignments','fee-payments']){
+    const blocked=await page.request.get(f.base+'/api/v1/tenants/'+tenantA+'/'+path+'?schoolId='+other.school+'&q=3101&sort=status');
+    assert.equal(blocked.status(),404);
+   }
+   await page.setViewportSize({width:390,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.goto(origin+workspacePath(tenantA,{view:'dashboard',schoolId:school}));
+   await page.getByRole('link',{name:'Outstanding fees',exact:true}).click();
+   await balances.waitFor();
+   assert.equal(await balanceFilter.getByRole('searchbox').inputValue(),'');
+   await balanceFilter.getByLabel('Due status').selectOption('upcoming');
+   await root.getByText('No matching outstanding charges.').waitFor();
+   await balanceFilter.getByRole('button',{name:'Clear filters'}).click();
+   await root.getByText('School outstanding: USD 36036.00 across 8008 charges.',{exact:true}).waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.deepEqual(errors,[]);
+   await page.close();
+  }
+ }finally{await browser?.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
+});

@@ -59,6 +59,8 @@ test('Guardian school reads require a live verified actual student link; pending
   const s=await seedGuardians(f,{kind:'school'}),{session}=await f.login();
   const pending=await guardianRelation(f,s,{status:'pending',verifier:null}),live=await guardianRelation(f,s),expired=await guardianRelation(f,s,{to:'2020-01-02'}),other=await guardianRelation(f,s,{school:s.schools[tenantA][1]});
   const page=await(await call(f,session)).json();assert.deepEqual(page.items.map(r=>r.id),[live.guardian]);assert.equal(page.items[0].legal_name,'Linked guardian');
+  const subset=await(await call(f,session,'?ids='+[live,pending,expired,other].map(r=>r.guardian).join(','))).json();
+  assert.deepEqual(subset.items,page.items);
   for(const id of [pending.guardian,expired.guardian,other.guardian])assert.equal((await call(f,session,'/'+id)).status,404);
   assert.equal((await call(f,session,'',{method:'POST',body:input()})).status,404);
   assert.equal((await call(f,session,'/'+live.guardian,{method:'PATCH',body:{preferred_language:'de'},etag:'"1"'})).status,404);

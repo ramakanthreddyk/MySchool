@@ -4,6 +4,7 @@ MySchool is a school operations application. This README is the short setup guid
 
 ## Start here
 
+- [Staging deployment](DEPLOYMENT.md) — Vercel, Railway, PostgreSQL migrations and rollback.
 - [STATUS.md](STATUS.md) — current state, test database truth, next work and documentation index.
 - [AGENTS.md](AGENTS.md) — repository workflow, database and security rules.
 - [Documentation map](planning/README.md) — useful references grouped by application area, runbooks, generated contracts and archived history.

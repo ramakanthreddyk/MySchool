@@ -29,6 +29,25 @@ test('Organisation Admin creates and reloads a school subject',async()=>{
   await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).waitFor();await page.reload();await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).waitFor();
   await page.getByRole('button',{name:'Edit Fixture mathematics',exact:true}).click();await page.getByLabel('Name',{exact:true}).fill('Fixture maths');await page.getByLabel('Status',{exact:true}).selectOption('retired');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Edit Fixture maths',exact:true}).waitFor();
   await page.getByRole('button',{name:'Edit Fixture maths',exact:true}).click();await page.getByLabel('Status',{exact:true}).selectOption('active');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Edit Fixture maths',exact:true}).waitFor();
+  await f.admin(db=>db.query(`INSERT INTO app.subjects(tenant_id,school_id,code,name,status)
+   SELECT $1,$2,'ART-'||n,'Art course '||n,'active' FROM generate_series(1,28) n`,[tenantA,school]));
+  const query=page.getByLabel('Search records',{exact:true});
+  await query.fill('Art course');
+  await page.getByRole('button',{name:'Search',exact:true}).click();
+  const pager=page.getByRole('navigation',{name:'Subjects pages'});
+  await pager.getByText('Next',{exact:true}).click();
+  await pager.getByText('Page 2',{exact:true}).waitFor();
+  const rows=page.getByRole('table',{name:'Subjects records'}).locator('tbody tr');
+  assert.equal(await rows.count(),3);
+  const subject=await rows.first().locator('th').innerText();
+  await page.getByRole('button',{name:'Edit '+subject,exact:true}).click();
+  await page.getByLabel('Name',{exact:true}).fill(subject+' revised');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('button',{name:'Edit '+subject+' revised',exact:true}).waitFor();
+  await page.reload();
+  await pager.getByText('Page 2',{exact:true}).waitFor();
+  assert.equal(await query.inputValue(),'Art course');
+  assert.equal(await rows.count(),3);
  }finally{if(browser)await browser.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
 });
 test('Desktop/phone setup forms: lost-response retry, draft/version conflict, modules, deep guards and logout',async()=>{

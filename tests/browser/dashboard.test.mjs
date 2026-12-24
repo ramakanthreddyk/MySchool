@@ -55,9 +55,20 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
    if(label==='desktop')await page.screenshot({path:'planning/brain/evidence/dashboard-selected-desktop.png',fullPage:true});
    await studentNav.click();await page.waitForURL(new RegExp('/tenants/'+tenantA+'/schools/'+seed.schools[tenantA][0]+'/students$'));
    await page.goto(origin+'/tenants/'+tenantA+'/workspace?school='+seed.schools[tenantA][0]);await page.getByRole('heading',{name:'Dashboard',exact:true}).waitFor();
+   for(const school of [emptySchool,seed.schools[tenantA][0]]){
+    const home=origin+'/tenants/'+tenantA+'/workspace?school='+school;
+    for(const action of ['Import students','My batch history']){
+     await page.goto(home);
+     await page.getByRole('link',{name:action,exact:true}).click();
+     await page.getByRole('heading',{name:new RegExp('^'+action)}).waitFor();
+     assert.ok(page.url().endsWith('/schools/'+school+'/students'));
+    }
+   }
+   await page.goto(origin+'/tenants/'+tenantA+'/workspace?school='+seed.schools[tenantA][0]);
    await schoolPicker.selectOption(restrictedSchool);await page.waitForURL(new RegExp('school='+restrictedSchool));
    await page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Restricted school',{exact:true}).waitFor();
    if(label==='phone')await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+   assert.equal(await page.getByRole('link',{name:/Import students|My batch history/}).count(),0);
    assert.equal(await page.locator('.workspace-sidebar .workspace-nav-link').filter({hasText:'Students'}).count(),0);
    await schoolPicker.selectOption('');await page.waitForURL(new RegExp('/workspace$'));
    await page.locator('.dashboard-metric').filter({hasText:'Students'}).locator('.ui-card-description').getByText(/Partial/).waitFor();

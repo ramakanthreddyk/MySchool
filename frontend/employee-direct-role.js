@@ -4,6 +4,7 @@ import {dom as make,formField,pageHeader,emptyState,serverTable} from './ui.js';
 /** Configure school roles and directly assign them to completed school-issued staff logins. */
 export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,onSessionEnded}){
  let disposed=false,busy=false,attempt=null,data=null,generation=0,opened=false,loaded=false;
+ let lastMember=null;
  const tableState={query:'',memberQuery:'',role:'',page:1,pageSize:10,sort:'name',order:'asc'};
  const controller=new AbortController();
  /** Construct safe labelled DOM, never HTML from private names. */
@@ -11,7 +12,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  const retry=make('button','Retry the same staff access request',{type:'button'}),reload=make('button','Reload school access',{type:'button'});
  retry.hidden=true;reload.hidden=true;root.append(open,content,retry,reload,status);
  /** Discard every private label/input and prevent delayed responses after context loss. */
- function dispose(){if(disposed)return;disposed=true;++generation;controller.abort();window.removeEventListener('focus',focus);data=null;attempt=null;for(const key of Object.keys(tableState))delete tableState[key];root.replaceChildren();}
+ function dispose(){if(disposed)return;disposed=true;++generation;controller.abort();window.removeEventListener('focus',focus);data=null;lastMember=null;attempt=null;for(const key of Object.keys(tableState))delete tableState[key];root.replaceChildren();}
  /** Identify responses belonging to the current still-authorized view. */
  function current(stamp=generation){return!disposed&&isCurrent()&&stamp===generation;}
  /** Freeze fields during uncertain writes; never offer a changed-body retry. */
@@ -19,7 +20,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
  /** Clear private data on access loss rather than retaining stale staff names. */
  function denied(error){
   const hadData=loaded;
-  data=null;attempt=null;tableState.query='';tableState.memberQuery='';tableState.role='';tableState.page=1;content.replaceChildren();retry.hidden=true;reload.hidden=true;
+  data=null;lastMember=null;attempt=null;tableState.query='';tableState.memberQuery='';tableState.role='';tableState.page=1;content.replaceChildren();retry.hidden=true;reload.hidden=true;
   if(error.status===401){dispose();onSessionEnded();return;}
   status.textContent=[403,404].includes(error.status)?(hadData?'School access changed. Current staff details have been cleared.':'Staff roles are not available with your current access. Ask an administrator to review your access.'):'School access is unavailable. Reload to check your current permissions.';
   reload.hidden=[403,404].includes(error.status);
@@ -44,7 +45,12 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
    const searchForm=make('form',null,{class:'inline','aria-label':'Find an eligible staff login'});
    const search=make('input',null,{type:'search',maxlength:100,value:tableState.memberQuery,autocomplete:'off'});
    searchForm.append(formField('Staff name or exact username',search),make('button','Find staff login',{type:'submit'}));
-   searchForm.addEventListener('submit',event=>{event.preventDefault();tableState.memberQuery=search.value.trim();load();});
+   searchForm.addEventListener('submit',event=>{event.preventDefault();lastMember=null;tableState.memberQuery=search.value.trim();load();});
+   if(tableState.memberQuery){
+    const clear=make('button','Clear staff search',{type:'button'});
+    clear.addEventListener('click',()=>{lastMember=null;tableState.memberQuery='';load();});
+    searchForm.append(clear);
+   }
    content.append(searchForm);
    if(data.candidates_truncated)content.append(make('p',tableState.memberQuery?'Showing the first 100 matches. Narrow the search if needed.':'Search for a staff login to assign a role.',{class:'note'}));
   }
@@ -55,9 +61,24 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
     select.append(make('option',placeholder,{value:''}));for(const item of items)select.append(make('option',item.label,{value:item.id}));if(items.length===1)select.value=items[0].id;
     form.append(formField(label,select));
    }
-   form.append(make('button','Assign school role',{type:'submit'}));content.append(form);
+   if(lastMember&&data.members.some(item=>item.id===lastMember)){
+    member.value=lastMember;
+    role.value='';
+   }
+   const preview=make('p',null,{class:'note',role:'status'}),grant=make('button','Assign school role',{type:'submit'});
+   /** Confirm the exact target again before each independent grant. */
+   function describe(){
+    // Only flag known duplicates. The server checks bindings outside the visible page.
+    grant.disabled=data.bindings.some(binding=>binding.membership_id===member.value&&binding.role_id===role.value);
+    if(grant.disabled){preview.textContent='This staff member already has this role at '+school.name+'. Choose a different role.';return;}
+    preview.textContent=member.value&&role.value?
+     'Assign '+role.selectedOptions[0].textContent+' to '+member.selectedOptions[0].textContent+' at '+school.name+'?':
+     'Choose a staff login and role for '+school.name+'.';
+   }
+   form.addEventListener('change',describe);describe();form.append(preview);
+   form.append(grant);content.append(form);
    form.addEventListener('submit',event=>{
-    event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;
+    event.preventDefault();if(!current()||busy||attempt||grant.disabled||!form.reportValidity())return;
     const m=data.members.find(item=>item.id===member.value),r=data.roles.find(item=>item.id===role.value&&data.selected_role_ids.includes(item.id));if(!m||!r)return;
     const staffReference='STAFF-'+m.id.replaceAll('-','').slice(0,16).toUpperCase(),reason='Assign '+r.name+' to '+school.name;
     attempt={action:'assign',key:crypto.randomUUID(),body:{membership_id:m.id,membership_version:m.version,role_id:r.id,role_version:r.version,legal_name:m.label,staff_reference:staffReference,reason}};
@@ -82,9 +103,8 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
     }
     return[binding.member_label,make('span',binding.role_name,{class:'badge badge--info'}),action];
    });
-   const filter=make('form',null,{'aria-label':'Filter staff roles',class:'inline'}),roleFilter=make('input',null,{'aria-label':'Role name',maxlength:'200',placeholder:'All roles'});roleFilter.value=tableState.role;
-   filter.append(formField('Role name',roleFilter),make('button','Apply role filter',{type:'submit'}));filter.addEventListener('submit',event=>{event.preventDefault();tableState.role=roleFilter.value.trim();tableState.page=1;load();});content.append(filter);
-   content.append(serverTable('Active staff roles',['Staff name','Role','Actions'],rows,{rowHeader:true,state:tableState,total:data.total,onChange:load,sortOptions:[{value:'name',label:'Staff name'},{value:'role',label:'Role'}]}));
+   const roleFilter=make('input',null,{'aria-label':'Role name',maxlength:'200',placeholder:'All roles'});roleFilter.value=tableState.role;
+   content.append(serverTable('Active staff roles',['Staff name','Role','Actions'],rows,{rowHeader:true,filters:[{key:'role',label:'Role name',control:roleFilter}],state:tableState,total:data.total,onChange:load,sortOptions:[{value:'name',label:'Staff name'},{value:'role',label:'Role'}]}));
    if(!data.bindings.length)content.append(emptyState({title:'No assigned school roles match',description:'Change the search or role filter, or assign a completed staff login.',level:4}));
   }
   lock();
@@ -118,7 +138,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
    if(action==='selection')await client.saveEmployeeRoleSelection(tenantId,school.id,attempt.body,{key:attempt.key,signal:controller.signal});
    else if(action==='assign')await client.assignEmployeeDirectRole(tenantId,school.id,attempt.body,{key:attempt.key,signal:controller.signal});
    else await client.revokeEmployeeDirectRole(tenantId,school.id,attempt.id,attempt.body,{key:attempt.key,etag:attempt.etag,signal:controller.signal});
-   if(!current(stamp))return;attempt=null;busy=false;const refreshed=await load();if(current()&&refreshed)notify('School staff access updated.');
+   if(!current(stamp))return;lastMember=action==='assign'?attempt.body.membership_id:null;attempt=null;busy=false;const refreshed=await load();if(current()&&refreshed)notify('School staff access updated.');
   }catch(error){
    if(!current(stamp))return;
    if([401,403,404].includes(error.status)){denied(error);return;}

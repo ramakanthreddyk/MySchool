@@ -6,7 +6,7 @@ import {setupInput} from '../setup/input.mjs';
 import {quota} from '../setup/capabilities.mjs';
 import {ordinaryPolicy} from '../setup/ordinary-policy.mjs';
 import {studentCan} from './students.mjs';
-import {guardianStaffCan,guardianStaffSources} from './guardians.mjs';
+import {guardianStaffCan,guardianStaffSources,guardianDirectoryPage} from './guardians.mjs';
 import {encodeReceipt,decodeReceipt} from '../commands/receipts.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const fields=['id','tenant_id','created_at','updated_at','version','student_id','guardian_id','relationship','status','effective_from','effective_to'];
@@ -64,16 +64,20 @@ export async function guardianLinkRead(c,who,{token,tenant,id,query}){
  validate(tenant,id);const state=await stateFor(c,who,token,tenant);
  if(id){const data=await get(c,tenant,id);if(!data||!can(state,tenant,'view',data))fail('NOT_FOUND',404);return project(state,tenant,'view',data,await guardianStaffSources(c,tenant,data.record.guardian_id));}
  const filter=query||guardianLinkQuery(tenant,new URLSearchParams());
- const rows=(await c.query(select+" WHERE l.tenant_id=$1 AND ($2::uuid IS NULL OR s.school_id=$2) AND ($3='' OR l.status=$3) AND ($4='' OR position(lower($4) in lower(l.relationship))>0) ORDER BY l.id LIMIT 1001",[tenant,filter.school,filter.status,filter.q])).rows;
- if(rows.length>1000)fail('CONFLICT',409);
  const candidates=filter.school?[filter.school]:[null,...state.bindings.filter(b=>b.kind==='school').map(b=>b.school_id)];
- const visible=rows.filter(d=>can(state,tenant,'list',d));
- if(!visible.length&&!candidates.some(s=>can(state,tenant,'list',{record:{school_id:s}})))fail(filter.school?'NOT_FOUND':'FORBIDDEN',filter.school?404:403);
- const items=[],cache=new Map();for(const data of visible){const guardian=data.record.guardian_id;if(!cache.has(guardian))cache.set(guardian,await guardianStaffSources(c,tenant,guardian));items.push(project(state,tenant,'list',data,cache.get(guardian)));}
- const fingerprint=hash(canonical({tenant,actor:state.who.membership_id,q:filter.q,status:filter.status,school:filter.school,visible:items.map(r=>[r.id,!!r.student_id])})).toString('hex');let after=null;
- if(filter.cursor!==null&&filter.cursor!==undefined){try{if(!filter.cursor||filter.cursor.length>1000||!/^[A-Za-z0-9_-]+$/.test(filter.cursor))throw Error();const cur=JSON.parse(Buffer.from(filter.cursor,'base64url').toString('utf8'));if(Object.keys(cur).length!==2||cur.f!==fingerprint||!uuid.test(cur.id))throw Error();after=cur.id;}catch{fail();}}
- const remaining=items.filter(r=>!after||r.id>after),page=remaining.slice(0,filter.limit);
- return{items:page,next_cursor:remaining.length>filter.limit?Buffer.from(JSON.stringify({f:fingerprint,id:page.at(-1).id})).toString('base64url'):null};
+ const result=await guardianDirectoryPage(state,tenant,'guardian_links',filter,async(after,limit)=>{
+  const sql=`SELECT batch.*,app.guardian_staff_sources($1,(batch.record->>'guardian_id')::uuid) AS source FROM (
+   ${select} WHERE l.tenant_id=$1 AND ($2::uuid IS NULL OR s.school_id=$2)
+    AND ($3='' OR l.status=$3) AND ($4='' OR position(lower($4) in lower(l.relationship))>0)
+    AND ($5::uuid IS NULL OR l.id>$5) ORDER BY l.id LIMIT $6
+  ) batch ORDER BY batch.record->>'id'`;
+  return (await c.query(sql,[tenant,filter.school,filter.status,filter.q,after,limit])).rows;
+ },row=>can(state,tenant,'list',row),row=>{
+  if(!row.source)fail('NOT_FOUND',404);
+  return project(state,tenant,'list',row,row.source);
+ });
+ if(!result.items.length&&!candidates.some(s=>can(state,tenant,'list',{record:{school_id:s}})))fail(filter.school?'NOT_FOUND':'FORBIDDEN',filter.school?404:403);
+ return result;
 }
 export async function guardianLinkWrite(c,who,settings,{token,tenant,action,id,body,key,version,correlationId}){
  validate(tenant,id);body=setupInput('guardian_links',action,body);

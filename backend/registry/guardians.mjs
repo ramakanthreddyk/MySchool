@@ -68,8 +68,37 @@ export function guardianQuery(tenant,params,{contacts=false}={}){
 }
 function page(filter,fingerprint,rows){
  let after=null;if(filter.cursor!==null&&filter.cursor!==undefined){try{if(!filter.cursor||filter.cursor.length>1000||!/^[A-Za-z0-9_-]+$/.test(filter.cursor))throw Error();const cur=JSON.parse(Buffer.from(filter.cursor,'base64url').toString('utf8'));if(Object.keys(cur).length!==2||cur.f!==fingerprint||!uuid.test(cur.id))throw Error();after=cur.id;}catch{fail();}}
- const remaining=rows.filter(r=>!after||r.id>after),items=remaining.slice(0,filter.limit);
+ const remaining=rows.filter(r=>!after||r.id>after).slice(filter.offset??0),items=remaining.slice(0,filter.limit);
  return{items,next_cursor:remaining.length>filter.limit?Buffer.from(JSON.stringify({f:fingerprint,id:items.at(-1).id})).toString('base64url'):null};
+}
+/**
+ * Read bounded batches until one authorised page and its lookahead are known.
+ * The cursor is only a position. Recheck every row on every request.
+ */
+export async function guardianDirectoryPage(state,tenant,resource,filter,read,visible,projectRow){
+ const fingerprint=hash(canonical({tenant,resource,actor:state.who.membership_id,q:filter.q,status:filter.status,school:filter.school})).toString('hex');
+ let after=null,skip=filter.offset??0;
+ if(filter.cursor!=null){
+  try{
+   if(!/^[A-Za-z0-9_-]{1,1000}$/.test(filter.cursor))throw Error();
+   const cur=JSON.parse(Buffer.from(filter.cursor,'base64url').toString('utf8'));
+   if(Object.keys(cur).length!==2||cur.f!==fingerprint||!uuid.test(cur.id))throw Error();
+   after=cur.id;
+  }catch{fail();}
+ }
+ const items=[];
+ for(;;){
+  const limit=Math.min(200,Math.max(50,skip+filter.limit+1));
+  const rows=await read(after,limit);
+  for(const row of rows){
+   after=row.record.id;
+   if(!visible(row))continue;
+   if(skip){skip--;continue;}
+   if(items.length===filter.limit)return{items,next_cursor:Buffer.from(JSON.stringify({f:fingerprint,id:items.at(-1).id})).toString('base64url')};
+   items.push(await projectRow(row));
+  }
+  if(rows.length<limit)return{items,next_cursor:null};
+ }
 }
 export async function guardianRead(c,who,{token,tenant,id,query,contacts=false}){
  validate(tenant,id);const state=await stateFor(c,who,token,tenant);
@@ -83,22 +112,31 @@ export async function guardianRead(c,who,{token,tenant,id,query,contacts=false})
   const projected=rows.map(r=>Object.fromEntries(fields('guardian_contacts').filter(f=>f.classification!=='personal'||clear).map(f=>[f.name,r[f.name]])));
   return page(filter,hash(canonical({tenant,actor:state.who.membership_id,id,clear})).toString('hex'),projected);
  }
- const filter=query||guardianQuery(tenant,new URLSearchParams()),rows=(await c.query('SELECT to_jsonb(g) AS record FROM app.guardians g WHERE tenant_id=$1 ORDER BY id LIMIT 1001',[tenant])).rows.map(r=>r.record);
- if(rows.length>1000)fail('CONFLICT',409);
- const visible=[],privateIds=[];
- for(const row of rows){
-  const source=await sources(c,tenant,row.id);
-  if(filter.school&&!source.live_schools.includes(filter.school))continue;
-  if(!can(state,tenant,'list',row,source,{school:filter.school}))continue;
-  if(can(state,tenant,'list',row,source,{personal:true,school:filter.school}))privateIds.push(row.id);
-  visible.push(await project(state,tenant,row,source,'list',filter.school));
- }
- // Empty lists require a real current qualifying scope/capability too.
+ const filter=query||guardianQuery(tenant,new URLSearchParams());
  const candidates=filter.school?[filter.school]:[null,...state.bindings.filter(b=>b.kind==='school').map(b=>b.school_id)];
- if(!visible.length&&!candidates.some(s=>can(state,tenant,'list',{},s?{...empty,schools:[s],live_schools:[s]}:empty)))fail(filter.school?'NOT_FOUND':'FORBIDDEN',filter.school?404:403);
- if(filter.q&&!privateIds.length&&!candidates.some(s=>can(state,tenant,'list',{},s?{...empty,schools:[s],live_schools:[s]}:empty,{personal:true})))fail('FORBIDDEN',403);
- const fingerprint=hash(canonical({tenant,actor:state.who.membership_id,q:filter.q,status:filter.status,school:filter.school,visible:visible.map(r=>r.id),privateIds})).toString('hex');
- return page(filter,fingerprint,visible.filter(r=>(!filter.status||r.status===filter.status)&&(!filter.q||privateIds.includes(r.id)&&r.legal_name.toLowerCase().includes(filter.q.toLowerCase()))));
+ /** Empty searches must still require a valid list binding. */
+ function permitted(personal){
+  return candidates.some(s=>can(state,tenant,'list',{},s?{...empty,schools:[s],live_schools:[s]}:empty,{personal,school:filter.school}));
+ }
+ let visible=false,privateAccess=false;
+ const result=await guardianDirectoryPage(state,tenant,'guardians',filter,async(after,limit)=>{
+  const {rows}=await c.query(`SELECT to_jsonb(g) AS record,app.guardian_staff_sources($1,g.id) AS source FROM (
+   SELECT * FROM app.guardians WHERE tenant_id=$1 AND ($2::uuid IS NULL OR id>$2)
+    AND ($3='' OR status=$3) AND ($4='' OR strpos(lower(legal_name),lower($4))>0)
+    AND ($5::uuid[] IS NULL OR id=ANY($5)) ORDER BY id LIMIT $6
+  ) g ORDER BY g.id`,[tenant,after,filter.status,filter.q,filter.ids??null,limit]);
+  return rows;
+ },({record,source})=>{
+  if(!source||filter.school&&!source.live_schools.includes(filter.school)||!can(state,tenant,'list',record,source,{school:filter.school}))return false;
+  visible=true;
+  if(!filter.q)return true;
+  if(!can(state,tenant,'list',record,source,{school:filter.school,personal:true}))return false;
+  privateAccess=true;
+  return true;
+ },({record,source})=>project(state,tenant,record,source,'list',filter.school));
+ if(!visible&&!permitted(false))fail(filter.school?'NOT_FOUND':'FORBIDDEN',filter.school?404:403);
+ if(filter.q&&!privateAccess&&!permitted(true))fail('FORBIDDEN',403);
+ return result;
 }
 export async function guardianWrite(c,who,settings,{token,tenant,action,id,body,key,version,correlationId}){
  validate(tenant,id);body=setupInput('guardians',action,body);

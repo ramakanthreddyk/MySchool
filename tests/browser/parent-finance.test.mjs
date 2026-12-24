@@ -77,6 +77,15 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.getByText('USD 100.00 assigned · USD 40.00 paid · USD 60.00 outstanding').waitFor();
   await page.getByRole('button',{name:'View receipt R-LINKED'}).click();
   await page.getByRole('heading',{name:'Receipt R-LINKED'}).waitFor();
+  const receiptPanel=page.getByRole('region',{name:'Family payment receipt'});
+  await receiptPanel.getByText('Payment status: recorded').waitFor();
+  await page.evaluate(()=>{window.print=()=>{
+   document.title=document.querySelector('[data-print-scope]')?.getAttribute('aria-label');
+   window.dispatchEvent(new Event('afterprint'));
+  };});
+  await receiptPanel.getByRole('button',{name:'Print or save as PDF'}).click();
+  assert.equal(await page.title(),'Family payment receipt');
+  assert.equal(await page.locator('[data-print-scope]').count(),0);
   await page.setViewportSize({width:360,height:850});
   await page.reload();
   await page.getByRole('button',{name:'View fees and payments'}).click();

@@ -1,3 +1,6 @@
+import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
+import {seedStudents} from '../helpers/student-fixture.mjs';
+import {assignModuleProfile} from '../helpers/setup-fixture.mjs';
 import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
@@ -7,6 +10,7 @@ import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 import {fixture,tenantA} from '../helpers/auth-fixture.mjs';
+import {seedGuardianLinks} from '../helpers/guardian-link-fixture.mjs';
 import {seedGuardians} from '../helpers/guardian-fixture.mjs';
 test('Desktop/phone guardian collection: contacts, lost response, conflict, guarded routes and private draft revocation',async()=>{
  for(const [label,viewport]of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
@@ -58,4 +62,159 @@ test('Desktop/phone guardian collection: contacts, lost response, conflict, guar
    if(!await page.locator('#account-menu').evaluate(el=>el.open))await page.locator('#account-link').click();await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});assert.equal(await page.locator('#setup').isVisible(),false);assert.deepEqual(errors,[]);
   }finally{if(browser)await browser.close();web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));await f.close();}
  }
+});
+
+for(const [name,width] of [['North',1280],['South',390]])test(name+' directory returns after guardian and enrolment edits',{timeout:160000},async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ let web,browser;
+ try{
+  const seed=await prepareEnrolment(f);
+  const students=await seedStudents(f,{setup:seed,schools:{[tenantA]:[seed.school]}});
+  const guardians=await seedGuardians(f,{students});
+  await seedGuardianLinks(f,{guardians});
+  await assignModuleProfile(f,'complete');
+  await browserSetupPrerequisites(f);
+  await f.admin(async db=>{
+   await db.query('UPDATE app.schools SET name=$1 WHERE id=$2',[name,seed.school]);
+   await db.query(`INSERT INTO app.guardians(tenant_id,legal_name,preferred_language,contact_visibility)
+    SELECT $1,$2::text||CASE WHEN n<=14 THEN ' parent ' ELSE ' family ' END||n,'en','normal' FROM generate_series(1,2515) n`,[tenantA,name]);
+   await db.query(`WITH roster AS (
+    INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name)
+    SELECT $1,$2,CASE WHEN n<=14 THEN 'REG-00' ELSE 'REG-' END||n,$3::text||CASE WHEN n<=14 THEN ' learner ' ELSE ' pupil ' END||n FROM generate_series(1,2515) n RETURNING id
+   ) INSERT INTO app.enrolments(tenant_id,student_id,school_id,programme_id,academic_year_id,section_id,effective_from,billable,status)
+    SELECT $1,id,$2,$4,$5,$6,current_date-5,false,'draft' FROM roster`,[tenantA,seed.school,name,seed.programme,seed.year,seed.section]);
+  });
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+  const page=await browser.newPage({viewport:{width,height:844}}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(8000);
+  const auth=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+  await page.context().addCookies([{name:'myschool_session',value:auth.session.split('=')[1],url:origin}]);
+  const base=origin+'/tenants/'+tenantA,studentReads=[];
+  page.on('request',request=>{
+   const url=new URL(request.url());
+   if(url.pathname.endsWith('/students')&&url.searchParams.has('limit'))studentReads.push(url.searchParams);
+  });
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const field=name=>page.getByLabel(name,{exact:true});
+  for(const [title,url,query,status] of [
+   ['Guardians',base+'/admin/guardians?school='+seed.school,name+' parent','active'],
+   ['Enrolments',base+'/schools/'+seed.school+'/enrolments',name+' learner','draft']
+  ]){
+   await page.goto(url);
+   const pager=page.getByRole('navigation',{name:title+' pages'});
+   const rows=page.getByRole('table',{name:title+' records'}).locator('tbody tr');
+   await field('Search records').fill(query);
+   await field('Filter by status').selectOption(status);
+   await button('Clear filters').waitFor();
+   if(!await field('Rows per page').isVisible())await button('Rows per page').click();
+   await field('Rows per page').selectOption('10');
+   await pager.getByText('Next',{exact:true}).click();
+   /** A correct page number must also point to the final four matching records. */
+   async function check(){
+    await pager.getByText('Page 2',{exact:true}).waitFor();
+    assert.equal(await rows.count(),4);
+    assert.equal(await field('Search records').inputValue(),query);
+    assert.equal(await field('Filter by status').inputValue(),status);
+    assert.equal(await field('Rows per page').inputValue(),'10');
+    assert.equal(page.url(),url);
+   }
+   await check();
+   const label=await rows.first().locator('th').innerText();
+   assert.ok(label.includes(name),label);
+   await button('View '+label).click();
+   await button('Edit record').waitFor();
+   await page.goBack();
+   await check();
+   await button('View '+label).click();
+   await button('Edit record').click();
+   await button('Cancel').waitFor();
+   await page.reload();
+   await button('Cancel').click();
+   await button('Back to '+title.toLowerCase()).click();
+   await check();
+   await button('Edit '+label).click();
+   await button('Cancel').click();
+   await check();
+   await button('Edit '+label).click();
+   if(title==='Guardians')await field('Full name').fill(label+' updated');
+   else await field('Billable').selectOption({label:'Yes'});
+   await button('Save').click();
+   await check();
+   await rows.first().getByText(title==='Guardians'?label+' updated':'Billable',{exact:true}).waitFor();
+   await page.reload();
+   await check();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   if(title==='Enrolments'){
+    await button('Review drafts on this page').click();
+    await page.getByText('4 drafts available.',{exact:true}).waitFor();
+    await button('Select this page').click();
+    await page.getByText('4 selected · 0 outside this page').waitFor();
+    await button('Back to enrolments').click();
+    await check();
+    await button('Bulk review drafts').click();
+    await page.getByText(/100 drafts available.*More available/).waitFor();
+    await button('Select this page').click();
+    await button('Load next 100').click();
+    await page.getByText(/200 drafts available.*More available/).waitFor();
+    await page.getByText('25 selected · 0 outside this page').waitFor();
+    await button('Clear selection').click();
+    await button('Select 200 more matching from loaded rows').click();
+    await page.getByText('200 selected · 175 outside this page').waitFor();
+    await button('Review selected drafts').click();
+    assert.ok(await button('Approve 200 selected').isDisabled());
+    await button('Change selection').click();
+    await button('Clear selection').click();
+    await button('Load remaining placements').click();
+    await page.getByText('2515 drafts available.',{exact:true}).waitFor({timeout:60000});
+    assert.ok(await button('Select 2515 more matching').isDisabled());
+    await field('Find draft student').fill('REG-001');
+    await button('Select 6 more matching').click();
+    await page.getByText('6 selected · 0 outside this page').waitFor();
+    await button('Back to enrolments').click();
+    await check();
+    await field('Search records').fill('REG-0014');
+    await button('Search').click();
+    await rows.getByText(name+' learner 14',{exact:true}).waitFor();
+    assert.equal(await rows.count(),1);
+   }
+   await button('Clear filters').click();
+   await pager.getByText('Page 1',{exact:true}).waitFor();
+   const term=title==='Guardians'?name+' family 2515':'REG-2515';
+   await field('Search records').fill(term);
+   await button('Search').click();
+   await rows.getByText(title==='Guardians'?term:name+' pupil 2515',{exact:true}).waitFor();
+   assert.equal(await rows.count(),1);
+   if(title==='Enrolments'){
+    assert.ok(studentReads.length>0&&studentReads.every(q=>q.has('ids')&&q.get('ids').split(',').length<=50));
+    await button('Create enrolment').click();
+    await field('Find student').fill(term);
+    await field('Find student').press('Enter');
+    const select=field('Student');
+    await select.locator('option').filter({hasText:'REG-2515'}).waitFor({state:'attached'});
+    assert.equal(await select.locator('option').count(),2);
+    assert.equal(await select.inputValue(),'');
+    await select.selectOption({index:1});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await button('Cancel').click();
+    await rows.getByText(name+' pupil 2515',{exact:true}).waitFor();
+   }
+  }
+  await page.goto(base+'/schools/'+seed.school+'/guardian-links');
+  await button('Create guardian link').click();
+  const guardian=field('Guardian');
+  await field('Find guardian').fill(name+' family 2515');
+  await button('Find guardian').click();
+  await guardian.locator('option').filter({hasText:'family 2515'}).waitFor({state:'attached'});
+  assert.equal(await guardian.locator('option').count(),2);
+  assert.equal(await guardian.inputValue(),'');
+  await guardian.selectOption({index:1});
+  await field('Find student').fill('REG-2515');
+  await field('Find student').press('Enter');
+  await field('Student').locator('option').filter({hasText:'REG-2515'}).waitFor({state:'attached'});
+  assert.ok(await guardian.inputValue());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
 });

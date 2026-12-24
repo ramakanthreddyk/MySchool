@@ -29,8 +29,8 @@ module.exports=function({api,catalogue,ui}){
  api.components.schemas[response]=object({
   years:records({id:uuid,label:text,starts_on:date,ends_on:date,...status}),
   programmes:records({id:uuid,name:text,...status}),
-  grades:records({id:uuid,name:text,programme_id:uuid}),
-  sections:records({id:uuid,name:text,academic_year_id:uuid,grade_id:uuid,programme_id:uuid,...status})
+  grades:records({id:uuid,name:text,programme_id:uuid,...status}),
+  sections:records({id:uuid,name:text,academic_year_id:uuid,grade_id:uuid,programme_id:uuid,...status,capacity:{type:'integer',minimum:0},available:{type:'integer',minimum:0}})
  });
  const create=catalogue.operations.find(item=>item.id==='enrolments_create');
  const guards=['G-SESSION','G-MEMBERSHIP','G-CONTEXT','G-ACTION','G-FIELD','G-CAPABILITY'];
@@ -39,9 +39,54 @@ module.exports=function({api,catalogue,ui}){
  const existing=catalogue.operations.findIndex(item=>item.id===id);
  if(existing<0)catalogue.operations.push(lookup);else catalogue.operations[existing]=lookup;
  api.paths[path]={get:{operationId:id,tags:['F03'],summary:'Read academic choices for enrolment placement',description:transaction,security:[{browserSession:[]}],
-  parameters:[{in:'path',name:'tenantId',required:true,schema:uuid},{in:'query',name:'school_id',required:true,schema:uuid}],
+  parameters:[{in:'path',name:'tenantId',required:true,schema:uuid},{in:'query',name:'school_id',required:true,schema:uuid},{in:'query',name:'effective_from',required:false,schema:date}],
   responses:Object.fromEntries(['200','401','404','409','422','503'].map(code=>[code,{description:code==='200'?'School placement choices':'Safe denial, validation failure or unavailable lookup',content:{'application/json':{schema:{$ref:'#/components/schemas/'+(code==='200'?response:'Error')}}}}])),
   'x-permission':create.permission,'x-capability':create.capability,'x-guards':guards}};
  const operations=ui?.screens.find(screen=>screen.id==='F03.enrolments')?.operations;
  if(operations&&!operations.includes(id))operations.push(id);
+ // Recovery metadata deliberately excludes student identities from the CSV and command reasons.
+ const number={type:'integer',minimum:0},optionalId={...uuid,type:['string','null']};
+ const item={type:'object',additionalProperties:false,properties:{line:number,section:uuid,programme:uuid,id:uuid,version:number}};
+ const plan={type:'object',additionalProperties:false,required:['id','kind','items'],properties:{id:uuid,kind:{type:'string',enum:['import','place','approve','apply']},file_hash:text,year:uuid,start:date,end:date,billable:{type:'boolean'},items:{type:'array',minItems:1,maxItems:1000,items:item}}};
+ const receipt=object({student:optionalId,enrolment:optionalId});
+ const history=object({total:number,items:{type:'array',maxItems:50,items:object({id:uuid,kind:plan.properties.kind,created_at:{type:'string',format:'date-time'},total:number,completed:number,changed:number,plan:{anyOf:[{$ref:'#/components/schemas/EnrolmentBatchPlan'},{type:'null'}]},receipts:{type:['array','null'],items:receipt}})},more:{type:'boolean'}});
+ Object.assign(api.components.schemas,{EnrolmentBatchPlan:plan,EnrolmentBatchHistory:history,EnrolmentBatchSaved:object({id:uuid})});
+ const references={type:'array',maxItems:1000,items:{type:'string',minLength:1,maxLength:64}};
+ api.components.schemas.StudentImportCheck=object({references});
+ api.components.schemas.StudentImportAvailability=object({existing:references,remaining:number});
+ const students=catalogue.operations.find(x=>x.id==='students_list');
+ // Directory page numbers never carry a previous response's cursor.
+ for(const resource of ["schools", "campuses", "accounting_entities", "academic_years", "terms", "campus_accounting_assignments", "guardians", "guardian_links", "enrolments", "programmes", "grades", "sections", "subjects"]){
+  const operation=catalogue.operations.find(item=>item.id===resource+'_list');
+  const params=api.paths[operation.path].get.parameters;
+  if(!params.some(p=>p.name==='page'))params.push({name:'page',in:'query',description:'One-based directory page after access and filters. Excludes cursor.',schema:{type:'integer',minimum:1,maximum:999999}});
+ }
+ const studentParams=api.paths[students.path].get.parameters;
+ if(!studentParams.some(p=>p.name==='page'))studentParams.push({name:'page',in:'query',description:'One-based page for a school directory. Requires school_id and excludes cursor.',schema:{type:'integer',minimum:1,maximum:999999}});
+ for(const resource of ['students','guardians','enrolments']){
+  const operation=catalogue.operations.find(item=>item.id===resource+'_list');
+  const params=api.paths[operation.path].get.parameters;
+  if(!params.some(p=>p.name==='ids'))params.push({"name": "ids", "in": "query", "description": "Up to 50 distinct IDs for authorised lookups. Only school_id and limit may accompany ids. Enrolments require school_id.", "style": "form", "explode": false, "schema": {"type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}});
+ }
+ const index={type:'integer',minimum:0,maximum:999};
+ const chunk=items=>({type:'array',minItems:1,maxItems:10,items});
+ api.components.schemas.ApprovalChunk=object({id:uuid,reason:{type:'string',minLength:1,maxLength:1000},items:chunk(object({index,id:uuid,version:{type:'integer',minimum:1}}))});
+ api.components.schemas.ApprovalResults=object({results:chunk(object({index,status:{type:'integer',enum:[200,400,409,412,422]},code:text}))});
+ for(const action of ['list','view','save','check','submit']){
+  const id='enrolment_batches_'+action,method=['save','check','submit'].includes(action)?'post':'get',path='/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches'+(action==='view'?'/{batchId}':action==='submit'?'/submit':action==='check'?'/check':'');
+  const grant=action==='submit'?catalogue.operations.find(o=>o.id==='enrolments_approve'):students;
+  const description=action==='submit'?'Submit up to ten reviewed rows from an owned school approval plan using zero-based indices. Require current directory and enrolment permissions. Each row commits separately in request order. Retry the same indices and reason on interrupted responses.':'Only the initiating school user with current student directory and matching placement or import authority may access this plan.';
+  const parameters=['tenantId','schoolId',...(action==='view'?['batchId']:[])].map(name=>({in:'path',name,required:true,schema:uuid}));
+  if(action==='list')parameters.push({in:'query',name:'offset',required:false,schema:number},{in:'query',name:'limit',required:false,schema:{type:'integer',enum:[10,25,50]}},{in:'query',name:'kind',required:false,schema:plan.properties.kind});
+  const request=action==='submit'?'ApprovalChunk':action==='check'?'StudentImportCheck':action==='save'?'EnrolmentBatchPlan':null,response=action==='submit'?'ApprovalResults':action==='check'?'StudentImportAvailability':request?'EnrolmentBatchSaved':'EnrolmentBatchHistory',code=action==='save'?'201':'200';
+  const json=name=>({'application/json':{schema:{$ref:'#/components/schemas/'+name}}});
+  const http={operationId:id,tags:['F03'],summary:'School enrolment batch '+action,description,security:[{browserSession:[]}],parameters,
+   ...(request?{requestBody:{required:true,content:json(request)}}:{}),responses:Object.fromEntries([code,'401','403','404','409','422','503'].map(k=>[k,{description:k===code?'Batch metadata':'Unavailable batch',content:json(k===code?response:'Error')}])),
+   'x-permission':grant.permission,'x-capability':grant.capability,'x-guards':guards};
+  (api.paths[path]??={})[method]=http;
+  const entry={...lookup,id,path,method,request,response,permission:grant.permission,capability:grant.capability,transaction:description,rbac_relations:description,evaluation:['own batch','wrong school','revoked authority','interrupted commands']};
+  const i=catalogue.operations.findIndex(o=>o.id===id);
+  if(i<0)catalogue.operations.push(entry);else catalogue.operations[i]=entry;
+  if(operations&&!operations.includes(id))operations.push(id);
+ }
 };

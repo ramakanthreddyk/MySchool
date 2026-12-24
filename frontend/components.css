@@ -979,9 +979,13 @@ body.workspace-open .ui-table-sort:hover{background:#eeedf6}
 @media(max-width:760px){body.workspace-open .workspace-main>.school-flow-card{padding:0}.staff-login-cards{grid-template-columns:minmax(0,1fr)}.staff-login-card{padding:14px}}
 @media(max-width:680px){.table-scroll:has(>table.ui-table--responsive){max-width:100%;overflow-x:auto}.table-tools{min-width:0;max-width:100%}.table-bar{min-width:0}.table-bar>input,.table-bar>select{min-width:0;max-width:100%}}
 .table-tools:has(>form.table-server-controls){container:server-table / inline-size}
-form.table-server-controls{display:grid;grid-template-columns:minmax(160px,2fr) minmax(120px,1fr) minmax(120px,1fr) minmax(70px,.5fr) auto;align-items:center;gap:8px;max-width:none}
-form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:40px}
-@container server-table (max-width:600px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}form.table-server-controls>input{grid-column:1/-1}form.table-server-controls>button{justify-self:start}}
+form.table-server-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:10px 12px;max-width:none;margin:0 0 12px;padding:0 0 12px;border:0;border-bottom:1px solid var(--ui-border);background:transparent}
+form.table-server-controls>label{display:grid;gap:4px;margin:0;min-width:0;color:var(--ui-muted);font-size:.75rem;font-weight:600}
+form.table-server-controls>label:first-child{grid-column:span 2}
+form.table-server-controls :is(input,select){width:100%;min-width:0;min-height:38px;font-size:.84rem}
+form.table-server-controls .ui-filter-actions{display:flex;gap:6px;flex-wrap:wrap;grid-column:span 2}
+@container server-table (max-width:700px){form.table-server-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media(max-width:680px){.workspace-main .quick-links .payments-action{min-width:0;max-width:100%;white-space:normal}.ui-table--responsive tbody{grid-template-columns:minmax(0,1fr)}.ui-table--responsive tbody tr:not(.table-no-match-row){min-width:0}.ui-table--responsive .row-actions .payments-action{min-width:0;max-width:100%}}
 
 /* ==========================================================================
@@ -1153,3 +1157,44 @@ body.workspace-open .dashboard-metric .ui-card-value{font-size:clamp(1.5rem,2.2v
 .staff-review legend {font-weight:650}
 .staff-review fieldset label,.staff-review .review-buttons {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.45rem 0}
 .staff-review fieldset input[type=checkbox] {width:1.15rem;height:1.15rem;min-height:0;margin:0;accent-color:#4946ac}
+
+.student-snapshot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:10px}
+.student-snapshot button{display:grid;gap:6px;text-align:left;padding:14px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);color:var(--ui-navy);white-space:normal;overflow-wrap:anywhere}
+.student-snapshot button:hover,.student-snapshot button:focus-visible{border-color:currentColor}
+.student-snapshot span{font-size:.85rem;color:var(--ui-muted)}
+.student-snapshot strong{font-size:1.25rem}
+
+.family-print-sheet{display:none}
+@media print{
+ body.printing-report:has(.family-print-sheet[data-print-scope]) :has(.family-print-sheet[data-print-scope]){display:contents!important}
+ body.printing-report:has(.family-print-sheet[data-print-scope]) :not(:has(.family-print-sheet[data-print-scope])):not(.family-print-sheet[data-print-scope],.family-print-sheet[data-print-scope] *){display:none!important}
+ body.printing-report .family-print-sheet[data-print-scope]{display:block!important;position:static!important}
+ .family-print-sheet table.ui-table{width:100%;table-layout:fixed;font-size:10pt}
+ .family-print-sheet table.ui-table :is(th,td){padding:4pt;white-space:normal;overflow-wrap:anywhere}
+ .family-print-sheet thead{display:table-header-group}
+}
+
+/* Admin lists keep one primary search and move the page picker below the arrows on phones. */
+.ui-pagination:has(>select){flex-wrap:wrap}
+.ui-pagination>select{width:auto;max-width:100%;min-height:36px;font-size:.85rem}
+.records,.operations-view .table-count{scroll-margin-top:90px}
+.operations form.roster-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:12px;width:100%;max-width:none;margin:0 0 12px;padding:0 0 14px;border:0;border-bottom:1px solid var(--ui-border);background:transparent}
+.operations form.roster-filters>label:first-child{grid-column:span 2}
+.operations form.roster-filters>label{font-size:.75rem;font-weight:600;color:var(--ui-muted);gap:4px}
+.operations form.roster-filters :is(input,select,button){min-height:38px;font-size:.84rem}
+.operations form.roster-filters .roster-actions{display:flex;flex-wrap:wrap;gap:6px}
+form.roster-filters label,form.roster-filters :is(input,select){min-width:0;width:100%}
+.roster-selection{font-size:.85rem;color:var(--ui-muted)}
+@media(max-width:640px){
+ .ui-pagination>select{flex:1 1 100%}
+ .operations form.roster-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ form.roster-filters>label:first-child{grid-column:1/-1}
+}
+
+/* Give directory actions a wrapping row instead of sharing the single header button cell. */
+body.workspace-open #setup .setup-record-content>.setup-list-header>.directory-actions{
+ display:flex;flex-wrap:wrap;gap:8px;grid-column:1 / -1;min-width:0;width:100%;
+}
+body.workspace-open .workspace-main.is-focused-setup #setup .setup-record-content>.setup-list-header:has(.directory-actions){
+ height:auto;margin:10px 0 14px;
+}

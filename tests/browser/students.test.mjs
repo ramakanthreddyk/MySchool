@@ -1,3 +1,4 @@
+import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {routeFixtureLogin} from '../helpers/auth-fixture.mjs';
 import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {browserSetupPrerequisites} from '../helpers/browser-setup-prerequisites.mjs';
@@ -153,7 +154,11 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    const report=profile.getByRole('region',{name:'Academic and attendance records',exact:true});
    const filters=report.getByRole('form',{name:'Student report filters',exact:true});
    const results=report.getByRole('table',{name:'Published results',exact:true});
-   await academicTab.click();await report.getByRole('tab',{name:'Results',exact:true}).click();
+   const dashboard=studentOverview.getByRole('group',{name:'Student dashboard'});
+   await dashboard.getByText('USD 7000.00',{exact:true}).waitFor();
+   await studentOverview.getByRole('button',{name:/Mathematics .*%/}).click();
+   assert.equal(await filters.getByLabel('Subject',{exact:true}).inputValue(),'Mathematics');
+   assert.equal(await filters.getByLabel('Academic year',{exact:true}).inputValue(),'');
    assert.match(await results.innerText(),/82(?:\.00)? \/ 100(?:\.00)?/);
    assert.doesNotMatch(await report.innerText(),/Unpublished private exam/);
    await filters.getByRole('button',{name:'Reset',exact:true}).click();
@@ -164,8 +169,15 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    assert.match(await results.innerText(),/64(?:\.00)? \/ 100(?:\.00)?/);assert.doesNotMatch(await results.innerText(),/82\.00/);
    await report.getByRole('tab',{name:'Overview',exact:true}).click();await report.getByText('View class history',{exact:true}).click();
    assert.equal(await report.getByRole('table',{name:'Academic years and classes',exact:true}).locator('tbody tr').count(),1);
-   await filters.getByLabel('Class',{exact:true}).selectOption(classFilters.sections['7-A current '+label]);
-   await report.getByText('No class placements match these filters.',{exact:true}).waitFor();
+   assert.equal(await filters.getByLabel('Class',{exact:true}).locator('option').evaluateAll(options=>options.map(o=>o.value)).then(ids=>ids.includes(classFilters.sections['7-A current '+label])),false);
+   await filters.getByLabel('Subject',{exact:true}).selectOption('Mathematics');
+   assert.equal(await filters.getByLabel('Subject',{exact:true}).inputValue(),'Mathematics');
+   await filters.getByRole('button',{name:'Compare years'}).click();
+   assert.equal(await filters.getByLabel('Subject',{exact:true}).inputValue(),'Mathematics');
+   const yearly=report.getByRole('table',{name:'Performance by year'});
+   assert.equal(await yearly.locator('tbody tr').count(),2);
+   assert.match(await yearly.innerText(),/64%/);
+   assert.match(await report.getByRole('table',{name:'Subject progress'}).innerText(),/82%/);
    await filters.getByRole('button',{name:'Reset',exact:true}).click();
    await page.getByRole('button',{name:'Edit student',exact:true}).click();
    await page.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -192,8 +204,13 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    await setStudentFilter('Filter by status','');
    await setStudentFilter('Academic year',classFilters.years['2026-2027 '+label]);
    await setStudentFilter('Class / section',classFilters.sections['7-A current '+label]);
-   await setStudentFilter('Class / section','');
+   await page.reload();
+   await page.getByRole('button',{name:'View Edited student '+label,exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Class / section',{exact:true}).inputValue(),classFilters.sections['7-A current '+label]);
+   assert.equal(await page.getByLabel('Academic year',{exact:true}).inputValue(),classFilters.years['2026-2027 '+label]);
    await setStudentFilter('Academic year',classFilters.years['2024-2025 '+label]);
+   assert.equal(await page.getByLabel('Class / section',{exact:true}).inputValue(),'');
+   assert.equal(await page.getByLabel('Class / section',{exact:true}).locator('option').evaluateAll(nodes=>nodes.map(el=>el.value)).then(ids=>ids.includes(classFilters.sections['7-A current '+label])),false);
    await setStudentFilter('Academic year','');
    await page.getByLabel('Search records',{exact:true}).fill('BROWSER-'+label);await page.getByRole('button',{name:'Search',exact:true}).click();await page.locator('.setup-record-content[aria-busy="true"]').waitFor({state:'hidden'});await page.getByRole('button',{name:'View Edited student '+label,exact:true}).waitFor();
    await page.getByLabel('Search records',{exact:true}).fill('no-match');await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByText('No records match your filters.',{exact:true}).waitFor();await page.getByRole('button',{name:'Clear filters',exact:true}).click();await page.getByRole('button',{name:'View Edited student '+label,exact:true}).click();await page.getByRole('button',{name:'Edit student',exact:true}).waitFor();
@@ -206,6 +223,11 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    await fees.getByText('Total 12000.00',{exact:true}).waitFor();await fees.getByText('Paid 5000.00',{exact:true}).waitFor();await fees.getByText('Outstanding 7000.00',{exact:true}).waitFor();
    assert.match(await fees.getByRole('table',{name:'Student payment history',exact:true}).innerText(),/cash\s+USD\s+5000.00\s+recorded/);
    assert.match(await fees.getByRole('table',{name:'Student charges',exact:true}).innerText(),/7000.00\s+partial/);
+   const chargeSearch=fees.getByRole('searchbox',{name:'Search loaded student charges'});
+   await chargeSearch.fill('no-such-charge');
+   await fees.getByRole('table',{name:'Student charges'}).getByText('No rows match this search.').waitFor();
+   await chargeSearch.fill('');
+   assert.match(await fees.getByRole('table',{name:'Student charges'}).innerText(),/7000.00/);
    const emptyStudentId=await f.admin(async db=>(await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name) VALUES ($1,$2,$3,$4) RETURNING id",[tenantA,seed.schools[tenantA][0],'EMPTY-'+label,'Empty profile '+label])).rows[0].id);
    await profile.getByRole('tab',{name:'Family',exact:true}).click();await profile.getByRole('table',{name:'Student guardian relationships',exact:true}).waitFor();
    assert.match(await profile.getByRole('table',{name:'Student guardian relationships',exact:true}).innerText(),new RegExp('Profile guardian '+label));
@@ -245,4 +267,622 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    if(!await page.locator('#account-menu').evaluate(el=>el.open))await page.locator('#account-link').click();await page.locator('#logout').click();await page.locator('#login').waitFor({state:'visible'});assert.equal(await page.locator('#setup').isVisible(),false);assert.deepEqual(errors,[]);
   }finally{if(browser)await browser.close();web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));await f.close();}
  }
+});
+
+test('North and South CSV imports preview duplicate numbers and resume a lost response',{timeout:180000},async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ let web,browser;
+ try{
+  const seed=await seedStudents(f),schools=seed.schools[tenantA];
+  await setupBinding(f,{keys:['students.list','students.view','students.create','students.view.personal'],kind:'school',school:schools[1],template:'registrar'});
+  await browserSetupPrerequisites(f);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+  const page=await browser.newPage();page.setDefaultTimeout(12000);
+  const signedIn=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+  await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
+  for(const [index,school] of schools.entries()){
+   const name=index?'South':'North';
+   await page.goto(origin+'/tenants/'+tenantA+'/schools/'+school+'/students');
+   await page.getByRole('button',{name:'Import students',exact:true}).click();
+   const file=page.getByLabel('Student CSV file');
+   const large=['local_reference,legal_name',...Array.from({length:1000},(_,i)=>'B-'+i+',Student '+i)].join('\n');
+   const sample={name:'large.csv',mimeType:'text/csv',buffer:Buffer.from(large)};
+   await file.setInputFiles(sample);
+   await page.getByText(/1000 ready. 0 skipped/).waitFor();
+   await file.setInputFiles({...sample,buffer:Buffer.from(large+'\nB-extra,Extra')});
+   await page.getByText('Choose a file with at most 1,000 students.').waitFor();
+   const csv=['local_reference,legal_name,birth_date','DUP,Repeated,','DUP,Repeated twice,','BAD,Bad date,2020-02-30',
+    ...Array.from({length:125},(_,i)=>'R-'+i+',"'+name+', learner '+i+'",2012-01-01')].join('\r\n');
+   const upload={name:'students.csv',mimeType:'text/csv',buffer:Buffer.from(csv)};
+   await file.setInputFiles(upload);
+   await page.getByText(/125 ready. 3 skipped/).waitFor();
+   const url=f.base+'/api/v1/tenants/'+tenantA+'/students';
+   const keys=[];
+   await page.route(url,async route=>{
+    keys.push(route.request().headers()['idempotency-key']);
+    if(keys.length===1){const response=await route.fetch();assert.equal(response.status(),201);await route.abort('failed');}
+    else await route.continue();
+   });
+   await page.getByRole('button',{name:'Import 125 ready students'}).click();
+   await page.getByRole('button',{name:'Resume import'}).click();
+   await page.getByText(/125 imported. 3 skipped/).waitFor({timeout:60000});
+   assert.equal(keys[0],keys[1]);assert.equal(new Set(keys).size,125);
+   await page.unroute(url);
+   await file.setInputFiles(upload);
+   await page.getByText(/0 ready. 128 skipped/).waitFor();
+   assert.equal(await page.getByRole('button',{name:/Import .* ready students/}).count(),0);
+   await page.setViewportSize({width:390,height:844});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.setViewportSize({width:1280,height:900});
+   const count=await f.admin(async db=>(await db.query("SELECT count(*)::int AS n FROM app.students WHERE school_id=$1 AND status='prospect' AND legal_name LIKE $2",[school,name+', learner %'])).rows[0].n);
+   assert.equal(count,125);
+   await page.reload();
+   await page.getByRole('button',{name:'My batch history'}).click();
+   await page.getByText('125 of 125',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('button',{name:'View result'}).count(),1);
+  }
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
+});
+
+/** Exercise both independent writes and prove a lost draft response cannot duplicate either record. */
+for(const [name,width,billing] of [['North',1280,false],['South',390,true]])test(name+' bulk import, approval and activation handle lost responses and concurrent changes',async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ let web,browser;
+ try{
+  const seed=await prepareEnrolment(f);
+  await seedStudents(f,{setup:seed,schools:{[tenantA]:[seed.school]}});
+  await assignModuleProfile(f,'complete');
+  const target=await f.admin(async db=>{
+   await db.query('UPDATE app.schools SET name=$1 WHERE id=$2',[name,seed.school]);
+   return (await db.query(`INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status)
+    SELECT tenant_id,academic_year_id,grade_id,programme_id,campus_id,$1,40,'active' FROM app.sections WHERE id=$2 RETURNING id`,[name,seed.section])).rows[0].id;
+  });
+  await browserSetupPrerequisites(f);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+  const page=await browser.newPage({viewport:{width,height:844}});page.setDefaultTimeout(9000);
+  const auth=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+  await page.context().addCookies([{name:'myschool_session',value:auth.session.split('=')[1],url:origin}]);
+  await page.goto(origin+'/tenants/'+tenantA+'/schools/'+seed.school+'/students');
+  await page.getByRole('button',{name:'Import students',exact:true}).click();
+  const csv=['local_reference,legal_name','LIFECYCLE,Existing',...Array.from({length:26},(_,i)=>'TEST-'+i+',Learner '+i)].join('\n');
+  await page.getByLabel('Student CSV file').setInputFiles({name:'class.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+  await page.getByText(/26 ready. 1 skipped/).waitFor();
+  await page.getByLabel('Assign all ready students to one class').check();
+  const sections=page.getByLabel('Class and section',{exact:true});
+  await sections.selectOption(seed.section);
+  await page.getByText(/1 seat available. This file needs 26/).waitFor();
+  assert.ok(await page.getByRole('button',{name:'Import 26 ready students'}).isDisabled());
+  await sections.selectOption(target);
+  await page.getByLabel('Starts on',{exact:true}).fill('2000-01-01');
+  await page.getByText(/Choose a start date between/).waitFor();
+  const earlier=new Date(Date.parse(seed.today)-86400000).toISOString().slice(0,10);
+  const lookup=page.waitForResponse(response=>response.url().includes('placement-options')&&response.url().includes('effective_from='+earlier));
+  await page.getByLabel('Starts on',{exact:true}).fill(earlier);
+  assert.equal((await lookup).status(),200);
+  await page.getByText(/40 of 40 seats available through/).waitFor();
+  await page.getByLabel('Starts on',{exact:true}).fill(seed.today);
+  if(billing)await page.getByLabel(/Include these students in billing/).check();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const keys=[];
+  await page.route(f.base+'/api/v1/tenants/'+tenantA+'/enrolments',async route=>{
+   keys.push(route.request().headers()['idempotency-key']);
+   if(keys.length===1){const response=await route.fetch();assert.equal(response.status(),201,await response.text());await route.abort('failed');}
+   else await route.continue();
+  });
+  await page.getByRole('button',{name:'Import and create 26 enrolment drafts'}).click();
+  await page.getByText(/Profile saved for line 3/).waitFor();
+  assert.ok(await sections.isDisabled());
+  await page.getByRole('button',{name:'Resume import'}).click();
+  await page.getByText(/26 enrolment drafts need approval/).waitFor({timeout:30000});
+  assert.equal(keys[0],keys[1]);assert.equal(new Set(keys).size,26);
+  const result=await f.admin(async db=>(await db.query(`SELECT count(*)::int AS total,count(distinct student_id)::int AS students
+   FROM app.enrolments WHERE school_id=$1 AND section_id=$2 AND academic_year_id=$3 AND billable=$4 AND status='draft' AND effective_from=$5`,[seed.school,target,seed.year,billing,seed.today])).rows[0]);
+  assert.deepEqual(result,{total:26,students:26});
+  await page.getByRole('button',{name:'Review draft enrolments'}).click();
+  await page.waitForURL('**/enrolments');
+  assert.equal(await page.getByLabel('Filter by status').inputValue(),'draft');
+  const first=await f.admin(async db=>(await db.query('SELECT id FROM app.enrolments WHERE section_id=$1 ORDER BY id LIMIT 1',[target])).rows[0].id);
+  const detail=page.url()+'/'+first;
+  const reviewer=await browser.newPage({viewport:{width,height:844}});
+  reviewer.setDefaultTimeout(8000);
+  const second=await f.login({overrides:{sub:'placement-reviewer',acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+  await reviewer.context().addCookies([{name:'myschool_session',value:second.session.split('=')[1],url:origin}]);
+  await reviewer.goto(detail);
+  await reviewer.getByLabel('Approve enrolment reason',{exact:true}).fill('Check imported placement');
+  await reviewer.getByRole('button',{name:'Approve enrolment',exact:true}).click();
+  await reviewer.getByRole('form',{name:'Apply enrolment',exact:true}).waitFor();
+  await page.goto(detail);
+  await page.getByLabel('Apply enrolment reason',{exact:true}).fill('Apply reviewed placement');
+  await page.getByRole('button',{name:'Apply enrolment',exact:true}).click();
+  await page.getByRole('form',{name:'End enrolment',exact:true}).waitFor();
+  const active=await f.admin(async db=>(await db.query(`SELECT s.status FROM app.students s JOIN app.enrolments e ON e.student_id=s.id AND s.tenant_id=e.tenant_id
+    WHERE e.id=$1 AND e.status='active' AND e.section_id=$2`,[first,target])).rows[0]);
+  assert.equal(active.status,'active');
+  const refreshed=await page.request.get(f.base+'/api/v1/tenants/'+tenantA+'/enrolments/placement-options',{params:{school_id:seed.school}});
+  assert.equal((await refreshed.json()).sections.find(x=>x.id===target).available,39);
+  // Use the original class and the small section in the same file.
+  await page.goto(origin+'/tenants/'+tenantA+'/schools/'+seed.school+'/students');
+  await page.getByRole('button',{name:'Import students',exact:true}).click();
+  const mixed=['local_reference,legal_name,class','MISSING,No class,','M-0,Small student,Small group',
+   ...Array.from({length:26},(_,i)=>'M-'+(i+1)+',Mixed learner '+i+','+name)].join('\n');
+  await page.getByLabel('Student CSV file').setInputFiles({name:'mixed.csv',mimeType:'text/csv',buffer:Buffer.from(mixed)});
+  await page.getByText(/27 ready. 1 skipped/).waitFor();
+  const small=page.getByLabel('Class for Small group',{exact:true});
+  await small.selectOption(seed.section);
+  const large=page.getByLabel('Class for '+name,{exact:true});
+  assert.equal(await large.inputValue(),target);
+  await large.selectOption(seed.section);
+  await page.getByText(/needs 27 seats and has 1 available/).waitFor();
+  assert.ok(await page.getByRole('button',{name:'Import 27 ready students'}).isDisabled());
+  await large.selectOption(target);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.getByRole('button',{name:'Import and create 27 enrolment drafts'}).click();
+  await page.getByRole('button',{name:'Review this import for approval'}).click({timeout:30000});
+  await page.getByText('27 drafts available.').waitFor();
+  const filter=page.getByLabel('Filter draft class',{exact:true});
+  await filter.selectOption(seed.section);
+  await page.getByRole('checkbox',{name:/Small student/}).check();
+  await filter.selectOption(target);
+  await page.getByRole('navigation',{name:'Draft placements pages'}).getByRole('button',{name:'Next'}).click();
+  await page.getByRole('button',{name:'Select this page'}).click();
+  await page.getByText('2 selected · 1 outside this page').waitFor();
+  await page.getByRole('button',{name:'Review selected drafts'}).click();
+  const approve=page.getByRole('button',{name:'Approve 2 selected'});
+  assert.ok(await approve.isDisabled());
+  await page.getByLabel('Approval reason',{exact:true}).fill('Reviewed imported students and class assignments');
+  assert.ok(await approve.isDisabled());
+  await page.getByLabel(/I reviewed all 2 placements/).check();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const approvals=[];
+  await page.route('**/enrolments/*/commands/approve',async route=>{
+   approvals.push(route.request().headers()['idempotency-key']);
+   if(approvals.length===1){
+    const response=await route.fetch();
+    assert.equal(response.status(),200,await response.text());
+    await route.abort('failed');
+   }else await route.continue();
+  });
+  await approve.click();
+  await page.getByRole('button',{name:'Retry and continue approval'}).click();
+  await page.getByText(/2 approved. 0 need review/).waitFor();
+  assert.equal(approvals.length,3);assert.equal(approvals[0],approvals[1]);assert.notEqual(approvals[1],approvals[2]);
+  const counts=await f.admin(async db=>(await db.query(`SELECT count(*) FILTER (WHERE e.status='approved' AND s.local_reference LIKE 'M-%')::int AS approved,
+   count(*) FILTER (WHERE e.status='draft' AND s.local_reference LIKE 'TEST-%')::int AS untouched,
+   count(*) FILTER (WHERE e.status='draft' AND s.local_reference LIKE 'M-%')::int AS remaining
+   FROM app.enrolments e JOIN app.students s ON s.id=e.student_id AND s.tenant_id=e.tenant_id WHERE e.school_id=$1`,[seed.school])).rows[0]);
+  assert.deepEqual(counts,{approved:2,untouched:25,remaining:25});
+  // Continue from approval without mixing in other drafts. Retry the exact lost activation.
+  await page.getByRole('button',{name:'Review these approvals for activation'}).click();
+  await page.getByText('2 ready to activate. 0 unavailable today.').waitFor();
+  const activation=page.getByRole('button',{name:'Review for activation'});
+  assert.ok(await activation.isDisabled());
+  await page.getByRole('button',{name:'Select this page'}).click();
+  await activation.click();
+  const go=page.getByRole('button',{name:'Activate 2 selected'});
+  assert.ok(await go.isDisabled());
+  await page.getByLabel('Activation reason',{exact:true}).fill('Verified class assignments and start dates');
+  assert.ok(await go.isDisabled());
+  await page.getByLabel('I confirm activation of 2 reviewed placements').check();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const applied=[];
+  await page.route('**/enrolments/*/commands/apply',async route=>{
+   const req=route.request();
+   applied.push([req.url(),req.headers()['idempotency-key'],req.headers()['if-match'],req.postData()]);
+   if(applied.length===1){
+    const response=await route.fetch();
+    assert.equal(response.status(),200,await response.text());
+    await route.abort('failed');
+   }else await route.continue();
+  });
+  await go.click();
+  await page.getByRole('button',{name:'Retry and continue activation'}).click();
+  await page.getByText('2 activated. 0 need review.').waitFor();
+  assert.equal(applied.length,3);assert.deepEqual(applied[0],applied[1]);assert.notEqual(applied[0][1],applied[2][1]);
+  const activeCounts=await f.admin(async db=>(await db.query(`SELECT count(*)::int AS students,count(distinct e.section_id)::int AS classes,
+   count(a.id)::int AS events FROM app.enrolments e JOIN app.students s ON s.id=e.student_id AND s.tenant_id=e.tenant_id
+   LEFT JOIN app.audit_records a ON a.resource_id=e.id AND a.action='enrolments.apply'
+   WHERE e.school_id=$1 AND e.status='active' AND s.status='active' AND s.local_reference LIKE 'M-%'`,[seed.school])).rows[0]);
+  assert.deepEqual(activeCounts,{students:2,classes:2,events:2});
+  await page.getByRole('button',{name:'Back to enrolments'}).click();
+  await page.getByRole('button',{name:'Bulk review drafts'}).click();
+  await page.getByText('50 drafts available.').waitFor();
+  // A second approved version must never be overwritten by the older bulk review.
+  const stale=await f.admin(async db=>(await db.query(`SELECT e.id FROM app.enrolments e JOIN app.students s ON s.id=e.student_id AND s.tenant_id=e.tenant_id
+   WHERE e.school_id=$1 AND e.status='draft' AND s.local_reference LIKE 'TEST-%' ORDER BY e.id LIMIT 1`,[seed.school])).rows[0].id);
+  const query=page.getByLabel('Find draft student',{exact:true});
+  await query.fill('TEST-');
+  await page.getByRole('checkbox',{name:/Select Learner/}).first().check();
+  await page.getByRole('checkbox',{name:/Select Learner/}).nth(1).check();
+  await page.getByRole('button',{name:'Review selected drafts'}).click();
+  await reviewer.goto(origin+'/tenants/'+tenantA+'/schools/'+seed.school+'/enrolments/'+stale);
+  await reviewer.getByLabel('Approve enrolment reason',{exact:true}).fill('Independent concurrent review');
+  await reviewer.getByRole('button',{name:'Approve enrolment',exact:true}).click();
+  await reviewer.getByRole('form',{name:'Apply enrolment',exact:true}).waitFor();
+  await page.getByLabel('Approval reason',{exact:true}).fill('Reviewed the two remaining placements');
+  await page.getByLabel(/I reviewed all 2 placements/).check();
+  await page.getByRole('button',{name:'Approve 2 selected'}).click();
+  await page.getByText(/1 approved. 1 needs review/).waitFor();
+  await page.getByText('Changed since review').waitFor();
+  assert.equal(await f.admin(async db=>(await db.query("SELECT count(*)::int AS n FROM app.audit_records WHERE resource_id=$1 AND action='enrolments.approve'",[stale])).rows[0].n),1);
+  await page.getByRole('button',{name:'Review these approvals for activation'}).click();
+  await page.getByText('1 ready to activate. 0 unavailable today.').waitFor();
+  // Approve a future placement in the browser and ensure that today's selection excludes it.
+  await page.goto(origin+'/tenants/'+tenantA+'/schools/'+seed.school+'/students');
+  await page.getByRole('button',{name:'Import students',exact:true}).click();
+  await page.getByLabel('Student CSV file').setInputFiles({name:'later.csv',mimeType:'text/csv',buffer:Buffer.from('local_reference,legal_name,class\nLATER,Future student,'+name)});
+  const tomorrow=new Date(Date.parse(seed.today)+86400000).toISOString().slice(0,10);
+  await page.getByRole('button',{name:'Import and create 1 enrolment draft',exact:true}).waitFor();
+  await page.getByLabel('Starts on',{exact:true}).fill(tomorrow);
+  await page.getByRole('button',{name:'Import and create 1 enrolment draft',exact:true}).click();
+  await page.getByRole('button',{name:'Review this import for approval'}).click();
+  await page.getByRole('button',{name:'Select this page'}).click();
+  await page.getByRole('button',{name:'Review selected drafts'}).click();
+  await page.getByLabel('Approval reason',{exact:true}).fill('Verified future start');
+  await page.getByLabel('I reviewed the placement, dates and billing choice').check();
+  await page.getByRole('button',{name:'Approve 1 selected'}).click();
+  await page.getByRole('button',{name:'Review these approvals for activation'}).click();
+  await page.getByText('0 ready to activate. 1 unavailable today.').waitFor();
+  assert.ok(await page.getByRole('button',{name:'Select this page'}).isDisabled());
+  await page.getByRole('button',{name:'Back to enrolments'}).click();
+  await page.getByRole('button',{name:'Activate approved enrolments'}).click();
+  await page.getByText('2 ready to activate. 1 unavailable today.').waitFor();
+  const readiness=page.getByLabel('Activation readiness',{exact:true});
+  await readiness.selectOption('blocked');
+  await page.getByText('Starts '+tomorrow,{exact:true}).waitFor();
+  assert.ok(await page.getByRole('button',{name:'Select this page'}).isDisabled());
+  await readiness.selectOption('ready');
+  assert.equal(await page.getByText('Starts '+tomorrow,{exact:true}).count(),0);
+  await readiness.selectOption('all');
+  await page.getByRole('button',{name:'Select this page'}).click();
+  await activation.click();
+  // Another administrator applies one approved placement before the batch is submitted.
+  await reviewer.goto(origin+'/tenants/'+tenantA+'/schools/'+seed.school+'/enrolments/'+stale);
+  await reviewer.getByLabel('Apply enrolment reason',{exact:true}).fill('Apply concurrently reviewed placement');
+  await reviewer.getByRole('button',{name:'Apply enrolment',exact:true}).click();
+  await reviewer.getByRole('form',{name:'End enrolment',exact:true}).waitFor();
+  await page.getByLabel('Activation reason',{exact:true}).fill('Activate remaining reviewed placements');
+  await page.getByLabel('I confirm activation of 2 reviewed placements').check();
+  await go.click();
+  await page.getByText('1 activated. 1 needs review.').waitFor();
+  await page.getByText('Changed since review').waitFor();
+  const later=await f.admin(async db=>(await db.query(`SELECT e.status,s.status AS student FROM app.enrolments e JOIN app.students s ON e.student_id=s.id
+    WHERE s.local_reference='LATER' AND e.school_id=$1`,[seed.school])).rows[0]);
+  assert.deepEqual(later,{status:'approved',student:'prospect'});
+  await page.getByRole('button',{name:'View active enrolments'}).click();
+  assert.equal(await page.getByLabel('Filter by status').inputValue(),'active');
+  await page.getByRole('button',{name:'My batch history'}).click();
+  const changed=page.getByRole('row').filter({hasText:'1 changed · 0 remaining'});
+  await changed.first().waitFor();
+  assert.equal(await changed.count(),2);
+  await changed.first().getByRole('button',{name:'Review progress'}).click();
+  await page.getByText(/changed since review. These placements/).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Review unfinished placements'}).count(),0);
+  // More reviewed drafts than seats. Lose a committed chunk, then retry it with the same indices.
+  await page.getByRole('button',{name:'Back to records'}).click();
+  const click=label=>page.getByRole('button',{name:label,exact:true}).click();
+  await click('Bulk review drafts');
+  await page.getByText('48 drafts available.').waitFor();
+  await click('Select 48 more matching');
+  await click('Review selected drafts');
+  await page.getByLabel('Approval reason',{exact:true}).fill('Reviewed the remaining class places');
+  await page.getByLabel(/I reviewed all 48 placements/).check();
+  await click('Change selection');
+  await click('Review selected drafts');
+  assert.equal(await page.getByLabel('Approval reason',{exact:true}).inputValue(),'Reviewed the remaining class places');
+  assert.ok(await page.getByRole('button',{name:'Approve 48 selected'}).isDisabled());
+  await page.getByLabel(/I reviewed all 48 placements/).check();
+  const seats=async()=>Number((await f.admin(db=>db.query("SELECT count(*) AS n FROM app.enrolments WHERE section_id=$1 AND status IN ('approved','active','scheduled')",[target]))).rows[0].n);
+  const available=40-await seats(),chunks=[];
+  await page.route('**/enrolment-batches/submit',async route=>{
+   const body=route.request().postDataJSON();
+   chunks.push(body);
+   if(chunks.length===1){
+    for(const items of [[...body.items,body.items[0]],[body.items[0],body.items[0]],[{...body.items[0],version:999}]]){
+     const bad=await route.fetch({postData:{...body,items}});
+     assert.equal(bad.status(),422);
+    }
+    assert.equal(await seats(),40-available);
+    const response=await route.fetch();
+    assert.equal(response.status(),200,await response.text());
+    await route.abort('failed');
+   }else await route.continue();
+  });
+  await click('Approve 48 selected');
+  await click('Retry and continue approval');
+  await page.getByText(available+' approved. '+(48-available)+' need review.',{exact:true}).waitFor({timeout:45000});
+  assert.deepEqual(chunks.map(c=>c.items.length),[10,10,10,10,10,8]);
+  assert.deepEqual(chunks[0],chunks[1]);
+  assert.equal(await seats(),40);
+  const ids=chunks.slice(1).flatMap(chunk=>chunk.items.map(item=>item.id));
+  const audits=await f.admin(db=>db.query("SELECT count(*)::int AS n FROM app.audit_records WHERE action='enrolments.approve' AND resource_id=ANY($1::uuid[])",[ids]));
+  assert.equal(audits.rows[0].n,available);
+  await click('Review these approvals for activation');
+  await page.getByText(available+' ready to activate. 0 unavailable today.',{exact:true}).waitFor();
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
+});
+
+/** Exercise durable recovery with actual server receipts in two isolated schools. */
+for(const [name,width] of [['North',1280],['South',390]])test(name+' batch history resumes after restart and refresh',async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ let web,browser;
+ try{
+  const seed=await prepareEnrolment(f);
+  await seedStudents(f,{setup:seed,schools:{[tenantA]:[seed.school]}});
+  await assignModuleProfile(f,'complete');
+  await f.admin(async db=>{
+   await db.query('UPDATE app.schools SET name=$1 WHERE id=$2',[name,seed.school]);
+   return (await db.query(`INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status)
+    SELECT tenant_id,academic_year_id,grade_id,programme_id,campus_id,$1,40,'active' FROM app.sections WHERE id=$2 RETURNING id`,[name,seed.section])).rows[0].id;
+  });
+  await browserSetupPrerequisites(f);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  const students=origin+'/tenants/'+tenantA+'/schools/'+seed.school+'/students';
+  /** Each restart uses a new browser process, a new session and no prior client storage. */
+  async function restart(){
+   await browser?.close();
+   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+   const page=await browser.newPage({viewport:{width,height:844}});page.setDefaultTimeout(6500);
+   const auth=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+   await page.context().addCookies([{name:'myschool_session',value:auth.session.split('=')[1],url:origin}]);
+   await page.goto(students);
+   return page;
+  }
+  let page=await restart();
+  /** Use the current browser after each process restart. */
+  const click=label=>page.getByRole('button',{name:label,exact:true}).click();
+  const csv='local_reference,legal_name,class\n'+[1,2,3].map(i=>'REC-'+i+',Recovery '+i+','+name).join('\n');
+  /** Supply original or deliberately changed fixture bytes. */
+  const upload=text=>page.getByLabel('Student CSV file').setInputFiles({name:'resume.csv',mimeType:'text/csv',buffer:Buffer.from(text)});
+  await click('Import students');await upload(csv);
+  const endpoint=f.base+'/api/v1/tenants/'+tenantA+'/enrolments';
+  await page.route(endpoint,route=>route.abort('failed'),{times:1});
+  await click('Import and create 3 enrolment drafts');
+  await page.getByText(/Profile saved for line 2/).waitFor();
+  page=await restart();
+  await click('My batch history');
+  await page.getByText('0 of 3',{exact:true}).waitFor();
+  await page.getByLabel('Batch task',{exact:true}).selectOption('apply');
+  await page.getByText('No batches to show.').waitFor();
+  await page.getByLabel('Batch rows per page',{exact:true}).selectOption('50');
+  await page.reload();
+  await page.getByText('No batches to show.').waitFor();
+  assert.equal(await page.getByLabel('Batch task',{exact:true}).inputValue(),'apply');
+  assert.equal(await page.getByLabel('Batch rows per page',{exact:true}).inputValue(),'50');
+  await click('Clear filters');
+  await page.getByText('0 of 3',{exact:true}).waitFor();
+  await click('Review progress');
+  await page.getByText(/profile saved without a confirmed draft/).waitFor();
+  await click('Resume CSV import');
+  await upload(csv+'X');
+  await page.getByText(/differs from the original/).waitFor();
+  await upload(csv);
+  await click('Resume import');
+  await page.getByText('Import complete. 3 saved.').waitFor();
+  await click('Review this import for approval');
+  /** Confirm a bounded selection using the same controls as the school admin. */
+  async function confirm(action,n){
+   const apply=action==='apply';
+   await click('Select this page');await click(apply?'Review for activation':'Review selected drafts');
+   await page.getByLabel(apply?'Activation reason':'Approval reason',{exact:true}).fill('Reviewed recovered placements');
+   await page.getByLabel(apply?/I confirm activation/:/I reviewed/).check();
+   await click((apply?'Activate ':'Approve ')+n+' selected');
+  }
+  for(const action of ['approve','apply']){
+   const apply=action==='apply';
+   await page.route(apply?'**/enrolments/*/commands/apply':'**/enrolment-batches/submit',async route=>{
+    // Simulate an interrupted group with just the middle placement committed.
+    const body=route.request().postDataJSON();
+    const response=await route.fetch(apply?{}:{postData:{...body,items:[body.items[1]]}});
+    assert.equal(response.status(),200);await route.abort('failed');
+   },{times:1});
+   await confirm(action,3);
+   await page.getByText(apply?/is unconfirmed/:/results are unconfirmed/).waitFor();
+   if(apply)page=await restart();else await page.reload();
+   await click('My batch history');
+   await page.getByText('1 of 3',{exact:true}).waitFor();
+   await click('Review progress');
+   await click('Review unfinished placements');
+   await page.getByText(apply?'2 ready to activate. 0 unavailable today.':'2 drafts available.').waitFor();
+   await confirm(action,2);
+   await page.getByText(apply?/2 activated. 0 need review/:/2 approved. 0 need review/).waitFor();
+   await page.reload();await click('My batch history');
+   await page.getByRole('table',{name:'Batch history'}).waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.equal(await page.getByText('3 of 3',{exact:true}).count(),apply?3:2);
+   if(!apply){
+    await page.getByRole('row').filter({hasText:'Approval'}).getByRole('button',{name:'View result'}).click();
+    await click('Review saved approvals');
+   }
+  }
+  const result=await f.admin(async db=>(await db.query(`SELECT count(distinct s.id)::int AS students,count(distinct e.id)::int AS placements,
+    count(*) FILTER(WHERE a.action='enrolments.apply')::int AS applications,count(*) FILTER(WHERE a.action='enrolments.approve')::int AS approvals
+    FROM app.students s JOIN app.enrolments e ON e.student_id=s.id JOIN app.audit_records a ON a.resource_id=e.id
+    WHERE s.school_id=$1 AND s.local_reference LIKE 'REC-%' AND s.status='active' AND e.status='active'`,[seed.school])).rows[0]);
+  assert.deepEqual(result,{students:3,placements:3,applications:3,approvals:3});
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
+});
+
+/** Exercise the shared tenant limit and late recovery on desktop and phone. */
+test('Large batch recovery for both schools',{timeout:360000},async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ let web,browser;
+ try{
+  const seed=await seedStudents(f),schools=seed.schools[tenantA];
+  await setupBinding(f,{keys:['students.list','students.view','students.create','students.view.personal'],kind:'school',school:schools[1],template:'registrar'});
+  await browserSetupPrerequisites(f);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+  const page=await browser.newPage();page.setDefaultTimeout(12000);
+  const signedIn=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+  await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
+  for(const [index,school] of schools.entries()){
+   const name=index?'South':'North';
+   await page.goto(origin+'/tenants/'+tenantA+'/schools/'+school+'/students');
+   await page.setViewportSize({width:index?390:1280,height:844});
+   const button=label=>page.getByRole('button',{name:label,exact:true});
+   await button('Import students').click();
+   const file=page.getByLabel('Student CSV file');
+   const csv=['local_reference,legal_name',...Array.from({length:500},(_,i)=>'S-'+i+','+name+' student '+i)].join('\n');
+   const upload={name:'students.csv',mimeType:'text/csv',buffer:Buffer.from(csv)};
+   let directoryReads=0;
+   const endpoint=f.base+'/api/v1/tenants/'+tenantA+'/students';
+   page.on('request',req=>{if(req.url().startsWith(endpoint+'?'))directoryReads++;});
+   if(index){
+    await file.setInputFiles({...upload,buffer:Buffer.from(csv+'\nEXTRA,Too many')});
+    await page.getByText(/Space for 500 more students/).waitFor();
+    assert.ok(await button('Import 501 ready students').isDisabled());
+   }
+   await file.setInputFiles(upload);
+   await page.getByText(/500 ready. 0 skipped/).waitFor();
+   assert.equal(directoryReads,0);
+   const table=page.getByRole('table',{name:'Import preview'});
+   assert.equal(await table.locator('tbody tr').count(),10);
+   await page.getByLabel('Rows per page for Import preview',{exact:true}).selectOption('50');
+   await page.getByLabel('Go to page for Import preview').selectOption('10');
+   await table.getByText('S-499',{exact:true}).waitFor();
+   assert.equal(await table.locator('tbody tr').count(),50);
+   let writes=0;
+   await page.route(endpoint,async route=>{
+    if(++writes!==495)return route.continue();
+    const result=await route.fetch();
+    assert.equal(result.status(),201);
+    await route.abort('failed');
+   });
+   await button('Import 500 ready students').click();
+   await button('Resume import').waitFor({timeout:150000});
+   assert.equal(writes,495);
+   await page.reload();
+   await button('My batch history').click();
+   await page.getByText('495 of 500',{exact:true}).waitFor();
+   await button('Review progress').click();
+   await button('Resume CSV import').click();
+   await file.setInputFiles(upload);
+   await page.getByText(/495 of 500 saved/).waitFor();
+   assert.equal(await table.locator('tbody tr').count(),5);
+   await page.getByLabel('Import result',{exact:true}).selectOption('saved');
+   await page.getByLabel('Search import preview',{exact:true}).fill('S-494');
+   assert.equal(await table.locator('tbody tr').count(),1);
+   await button('Clear preview filters').click();
+   await button('Resume import').click();
+   await page.getByText('Import complete. 500 saved.').waitFor();
+   assert.equal(writes,500);
+   await page.unroute(endpoint);
+   // Exercise history paging over 55 older 1,000-row plans without creating extra students.
+   await f.admin(db=>db.query(`INSERT INTO app.enrolment_batches(tenant_id,school_id,actor_user_id,id,kind,plan,created_at)
+    SELECT $1,$2,$3,b.id,'import',jsonb_build_object('id',b.id,'kind','import','file_hash',repeat('a',64),'items',p.items),now()-interval '1 day'
+    FROM (SELECT gen_random_uuid() AS id FROM generate_series(1,55)) b
+    CROSS JOIN (SELECT jsonb_agg(jsonb_build_object('line',i+1)) AS items FROM generate_series(1,1000) i) p`,[tenantA,school,f.user]));
+   await page.reload();
+   await button('My batch history').click();
+   await page.getByText('500 of 500',{exact:true}).waitFor();
+   await page.getByLabel('Go to page for Batch history').selectOption('6');
+   await page.getByText(/Showing 51–56 of 56/).waitFor();
+   await page.getByLabel('Batch task',{exact:true}).selectOption('place');
+   await page.getByText('No batches to show.').waitFor();
+   await page.getByLabel('Batch task',{exact:true}).selectOption('import');
+   await page.getByLabel('Batch rows per page',{exact:true}).selectOption('50');
+   await page.getByText(/Showing 1–50 of 56/).waitFor();
+   assert.equal(await page.getByRole('table',{name:'Batch history'}).locator('tbody tr').count(),50);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  const result=await f.admin(async db=>(await db.query('SELECT count(*)::int AS students,count(distinct (school_id,local_reference))::int AS unique_refs FROM app.students WHERE tenant_id=$1',[tenantA])).rows[0]);
+  assert.deepEqual(result,{students:1000,unique_refs:1000});
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
+});
+
+test('North and South return to the filtered student page after profiles and edits',async()=>{
+ const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,strongAcrValues:['fixture-strong']});
+ let web,browser;
+ try{
+  const seed=await seedStudents(f),schools=seed.schools[tenantA];
+  const south=await setupBinding(f,{keys:['students.list','students.view','students.edit','students.view.personal'],kind:'school',school:schools[1],template:'registrar'});
+  await f.admin(db=>db.query("INSERT INTO app.policy_bindings(tenant_id,policy_version_id,scope_id,effective_from) VALUES ($1,$2,$3,now()-interval '1 day')",[tenantA,seed.policy,south.scope]));
+  await browserSetupPrerequisites(f);
+  web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
+  await waitForWeb(web,origin,f.base);
+  browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+  const page=await browser.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(9000);
+  const signedIn=await f.login({overrides:{acr:'fixture-strong',auth_time:Math.floor(Date.now()/1000)}});
+  await page.context().addCookies([{name:'myschool_session',value:signedIn.session.split('=')[1],url:origin}]);
+  for(const [index,school] of schools.entries()){
+   const name=index?'South':'North',directory=origin+'/tenants/'+tenantA+'/schools/'+school+'/students';
+   await f.admin(db=>db.query(`INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name)
+    SELECT $1,$2,'REF-'||lpad(n::text,3,'0'),$3::text||' learner '||n FROM generate_series(1,21) n`,[tenantA,school,name]));
+   await page.setViewportSize({width:index?390:1280,height:844});
+   await page.goto(directory);
+   const button=name=>page.getByRole('button',{name,exact:true});
+   const field=name=>page.getByLabel(name,{exact:true});
+   const pager=page.getByRole('navigation',{name:'Students pages'});
+   const query=field('Search records');
+   assert.equal(await query.inputValue(),'');
+   await query.fill('learner');
+   await field('Filter by status').selectOption('prospect');
+   await button('Clear filters').waitFor();
+   /** Apply secondary settings on desktop and behind the mobile disclosure. */
+   async function select(label,value){
+    if(!await field(label).isVisible())await button('Sort and rows per page').click();
+    await field(label).selectOption(value);
+    await page.locator('.setup-record-content[aria-busy="true"]').waitFor({state:'hidden'});
+   }
+   await select('Sort by','student_number');
+   await select('Rows per page','10');
+   await pager.getByText('Next',{exact:true}).click();
+   const learner=name+' learner 11';
+   /** Verify the actual matching row as well as the page number. */
+   async function checkPage(label){
+    await button('View '+label).waitFor();
+    await pager.getByText('Page 2',{exact:true}).waitFor();
+    assert.equal(await query.inputValue(),'learner');
+    assert.equal(await field('Filter by status').inputValue(),'prospect');
+    assert.equal(await field('Sort by').inputValue(),'student_number');
+    assert.equal(await field('Rows per page').inputValue(),'10');
+    assert.equal(page.url(),directory);
+   }
+   await checkPage(learner);
+   await button('View '+learner).click();
+   await button('Edit student').waitFor();
+   await page.goBack();
+   await checkPage(learner);
+   await button('View '+learner).click();
+   await button('Edit student').click();
+   await field('Full name').waitFor();
+   await page.reload();
+   await button('Cancel').click();
+   await button('Back to students').click();
+   await checkPage(learner);
+   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'View '+learner);
+   await button('Edit '+learner).click();
+   await field('Full name').waitFor();
+   await page.reload();
+   await field('Full name').fill('Discarded draft');
+   await button('Cancel').click();
+   await checkPage(learner);
+   await button('Edit '+learner).click();
+   await field('Full name').fill(learner+' edited');
+   await button('Save').click();
+   await button('Edit student').waitFor();
+   await page.reload();
+   await button('Back to students').click();
+   await checkPage(learner+' edited');
+   await pager.getByText('Next',{exact:true}).click();
+   await button('Edit '+name+' learner 21').click();
+   await field('Full name').fill(name+' graduate');
+   await button('Save and return to students').click();
+   await checkPage(learner+' edited');
+   await page.getByText(/The student list changed/).waitFor();
+   await page.reload();
+   await checkPage(learner+' edited');
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await button('Clear filters').click();
+   await pager.getByText('Page 1',{exact:true}).waitFor();
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();}
 });

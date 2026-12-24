@@ -49,6 +49,109 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Large approvals group up to ten commands per browser request. Independent serializable writes preserve seat ordering and recovery. Change selection retains the reason and resets confirmation. See planning/brain/ROLE_FLOWS.md. No new migration beyond the existing 0139. Release includes the earlier staging working tree, tests, contracts and deployment guide.
+
+- Staging release from the local main working tree based on cddd699, including the previously deferred app changes below. Railway 5bf9a722-f740-4ad4-afb7-4735e3ec81bd replaced c40a9e99-982a-4c83-a6e3-d2b09b0df79d. Initial target comparison failed once. Retry applied 0138 and 0139 and verified all 139 migrations. API readiness passed. Vercel dpl_EJDquJkoo697SYn8r74KwZYt368T replaced the hfh16qo1s build. Stable review asset matched local bytes after propagation. Manual CLI release, no Git push.
+- Bulk review now starts with 100 placements. Select matching includes eligible loaded matches across pages with a 1,000 placement ceiling. Seven targeted Chromium tests passed. Live staging Chromium checks passed for North desktop and South at 390px with the existing admin. Verified draft review, activation readiness and batch history without writing placements. On mobile choose Active school first, then reopen navigation after the workspace refreshes.
+
+### Earlier implementation notes (release holds below superseded)
+
+- Local guardian and enrolment improvements handle large existing directories. Guardian reads fetch access information in bounded batches. Enrolment labels, linked people and review shortcuts use limited ID lists. Large create forms offer search and paging. Multiple header actions wrap without overlapping. North and South Chromium fixtures each have 2,515 guardians and 2,515 placements. Write quotas are unchanged. No deployment.
+
+- Local setup directories now restore page, search, filters and page size after reload, details and edits, including guardians, student links and enrolments. Enrolments support student name and number search with personal list permission. The guardian directory stays organisation-wide while preserving the selected school for links. No deployment or migration.
+
+- Local student directory changes preserve the current filtered page across profile and edit routes, refresh and browser Back. Save and return to students skips the extra profile visit. Cancel follows the original entry point. The school-scoped student list API now accepts a page number. No new migration or deployment.
+
+- Local admin lists restore applied filters on reload. The student directory, calendar, batch history, assessment, fee and payment workflows have Chromium coverage. Recent payments defers balance reads until Students opens. List controls stay on the current history entry, with fresh server data and no automatic writes. Deployment remains on hold.
+
+- Local school admin work adds dashboard links to student imports, batch history and unpaid fees. Balances support due-date filters, direct statements and a return to the same results. Year activation now checks term dates and links to missing setup and subsequent term activation. See planning/brain/ROLE_FLOWS.md for local browser coverage. Deployment remains paused.
+
+- Local school admin improvements cover large import previews, capacity checks, remaining-row recovery, task filters and direct batch history paging. Concurrent calendar edits now preserve untouched fields and require a decision on overlapping changes. Isolated North and South Chromium tests recovered 500 profiles per school at the shared 1,000-student limit. No new migration or deployment. See [large imports and calendar edits](planning/brain/ROLE_FLOWS.md#large-imports-and-school-setup-conflicts).
+
+- Local My batch history lets school admins recover student imports, class assignments, approval and activation after refresh or a new sign-in. Migration 0139 stores the batch plan and matches prior commands. Reuse the original CSV for imports and reconfirm outstanding placement actions. Verified with isolated North and South Chromium fixtures. No deployment. See [batch recovery](planning/brain/ROLE_FLOWS.md#batch-history-and-recovery).
+
+- Local CSV import supports multiple classes per file with shared dates and billing, group mapping and combined capacity checks. Admins can review the current import or school drafts and approve selected versions together. Admins with apply access can bulk activate successful approvals or choose eligible rows from the school queue. Isolated North and South Chromium tests covered response loss, unrelated drafts, future dates, concurrent approvals and concurrent activation. No additional migration or deployment. See [role flows](planning/brain/ROLE_FLOWS.md#student-imports-and-year-rollover).
+
+- Local school admin CSV imports and academic rollover improvements passed isolated Chromium tests for North and South. Forward migration 0138 reduces merge validation work during student creation. The 1,001-debtor scenario passed for both schools. No deployment. See [role flows](planning/brain/ROLE_FLOWS.md#student-imports-and-year-rollover).
+
+- Local school admin balances now use server-side per-student totals and paged charge details. School setup checks the current academic year, active term and class, and applied placement. Calendar forms explain date errors before save. Verified in isolated North and South browser fixtures. No migration or deployment. See [role flows](planning/brain/ROLE_FLOWS.md#school-admin-table-and-navigation-rules).
+
+- Local finance search, sorting and pagination now run in the backend for fee items, assignments and payment history. The active fee selector loads on demand. Four focused tests passed, including Chromium with 3,101 records per list in each of two isolated schools. No migration or deployment. Release backend first or together with the UI. See [role flows](planning/brain/ROLE_FLOWS.md#school-admin-table-and-navigation-rules).
+
+- Local school admin changes add a setup checklist on school details, combined staff role filters, a grant preview and whole-list sorting for fees, assignments, payment rosters and receipts. Read-only previews for both Maple schools and six focused browser tests passed. No deployment. See [role flows](planning/brain/ROLE_FLOWS.md#school-admin-table-and-navigation-rules).
+
+- School admin list controls and user flows improved locally. Both Maple admin browser previews and isolated large-roster, fee, receipt, staff and directory tests passed. Start with [school admin table rules](planning/brain/ROLE_FLOWS.md#school-admin-table-and-navigation-rules).
+
+- Local parent history and printable report changes passed eight focused tests. North and South previews verified the real linked records and synthetic 3,101-row archives separately. See [role flows](planning/brain/ROLE_FLOWS.md) for PDF checks, timings and limits.
+
+- Local parent date search and multi-year comparisons passed 13 tests and both Maple browser previews. The 721-row and three-year scenarios used synthetic browser data only. See [role flows](planning/brain/ROLE_FLOWS.md) for exact coverage and limits.
+
+- Local large-roster and parent history improvements verified. Seven targeted browser tests passed across runs, including 32 students and 121 records per history. See [role flows](planning/brain/ROLE_FLOWS.md) for coverage and limits. Both Maple previews were read-only.
+
+- Start role UX work with [the flow map](planning/brain/ROLE_FLOWS.md). Local teacher draft guards and roster shortcuts plus parent history filters passed six focused tests. North and South teacher and parent Chromium previews passed without staging writes.
+
+- Local student dashboard now links to the active placement and back, offers prospect enrolment, and opens all-years subject averages in filtered published results. Class and subject choices follow the year. Both Maple profiles passed read-only Chromium preview checks and four student tests passed.
+
+- Local preview adds an interactive student overview, searchable fee and payment tables, and individual parent receipt printing with status. Verified both Maple schools in Chromium using staging data. Both original QA students have one INR 10 Books charge for QA Student Books 23 Dec, fully paid in simulated cash. North receipt R-00000004, South R-00000003 and R-00000004. Parent balances are zero.
+
+- Staging now supports Make billable from Enrolments for an active non-billable placement with scoped view, edit and apply permissions. Confirm the student, school and year. A zero-match fee preview links to enrolments. Billing alone creates no charges. Both original QA students passed the live before and after fee preview, cancellation and confirmation, reload, unchanged class and parent zero-charge checks. The separate Books students and previous payments remain untouched. Earlier local-only UI edits are outside this release.
+
+- Live staging fee checks on 23 December passed in both schools. South now has an active Books item and an additional billable QA student in Class 1 A linked to the existing South parent. No new login. North used its existing billable student. Each received one INR 10 test charge after single-student preview. North paid in one simulated cash entry and South paid INR 4 then INR 6. Overpayments were blocked. Mobile parents opened each receipt and fresh sessions confirmed zero outstanding and no sibling charges. QA entries remain in staging. No deployment or database edits.
+
+- Local preview only. Reviewed staff shortcut, fee setup guidance, parent empty states and spreadsheet mark entry with student-number validation are in the working tree. No push or deployment. The frontend build passed. Browser suites passed for enrolment, role access, attendance, assessment entry and publication, family access, receipts and reversals. A separate local phone preview with 12 synthetic rows verified reversed paste order across roster pages.
+- Live QA on 23 December used one admin, four teachers and two parents at both schools. Reviewed teachers submitted attendance and saved practice marks. Admin reviewed and published. Both parents verified new scores and attendance. All three linked children were checked at phone width. South had no fee items. New enrolments and payment changes were tested only in isolated data.
+
+- The GitHub owner and Railway-linked user differ. The latter has read access only. Vercel still requires email verification to connect GitHub. No automatic trigger exists. An unpublished Actions draft passed syntax and simulated success, failure and revision mismatch checks. Workflow scope and scoped deployment secrets require explicit approval.
+
+- Main includes migration-count logging and Vercel main-only Git rules. Both staging targets were deployed manually from the same main revision. Railway verified 137 migrations, zero pending, and readiness through the frontend passed. An isolated clean run applied 137 and replayed zero.
+- Automatic deployments are pending provider authorization. Railway can deploy Git main manually, but the test push did not deploy and creating the trigger failed because no project member has connected repository access. Vercel rejected Git linking until a GitHub login is connected.
+
+- GitHub main includes the fourth deployment PR and matches the staged source tree. Use a clean archive of origin/main for both CLI releases as described in the local DEPLOYMENT.md. No automatic deployment was configured.
+- Both reviewed teachers retain active school roles and assignments from 22 December 2026. North teaches Class 1 B Mathematics and South teaches Class 1 A Science. Existing students and original teaching assignments were preserved. North submitted attendance and South verified an already submitted register. Both teachers entered 85/100, the admin independently reviewed and published both marks, and both parents verified results, reports and attendance in a mobile browser.
+
+- School selection → Staff directory → Staff review now supports requests, independent approval, rejection, withdrawal and history. Approved lists replace only the school policy, with review due in one year. Use Reviewed access & invitations separately to invite or assign. The requester and target cannot approve. The reviewer must already have scoped owner approval authority.
+- Both staging QA schools passed separate browser sessions for rejection, resubmission and approval, then temporary teacher assignment and revocation. Existing accepted associations retained. No active classes on the test date. The 15 focused tests passed before a frontend-only change to use the standard session timeout for login and reviews. Live checks completed after deployment.
+
+- Staging 3f1a6b8 uses password-only local sign-in until 2026-12-29 12:20 UTC. Existing authenticators are preserved and unrelated operations requiring elevated assurance remain restricted. Four staging-specific Postgres staff functions were installed on the existing QA database only. These are outside the standard migration chain. A fresh database during this window must use normal MFA mode unless separately provisioned.
+- Both schools passed live password-only invitation, acceptance, separate teacher role assignment, school scope and revocation. The earlier independent policy approvals were synthetic database fixtures. The two accepted profiles remain active without role grants or class assignments. No QA invitations remain pending. Nine focused regression cases passed.
+
+- Staging de3777f requires verified sign-in in the invitation UI before sending. Live North and South both showed the new prompt and the account settings link worked. The API can still issue unusable invitations at basic assurance. Verified issuer and local staff browser suites passed in isolation.
+- All three QA logins completed password replacement and authenticator enrollment. Two school-scoped employee review policies are effective until review on 2027-12-22. Workflow approvals are synthetic database fixtures, not human approvals. The QA reviewer only has policy approval. Each policy names one distinct invitee and the pinned School Teacher role. Initial basic-session invitations were revoked and neither invitee has staff access.
+
+- Staff review preflight confirmed both school login forms are available but reviewed invitations return policy conflicts. No employee role policy or eligible independent reviewer was present. Both teachers are already linked. Three isolated desktop and phone tests passed for staff login, invitations and reviewed access. No live permission changes.
+
+- Staging UI 1bb3a85 and browser harness 38d1e29. All 970 Node cases and 37 browser cases passed across the suite and focused reruns, including disposable PostgreSQL 16 checks. The migration inventory includes the six latest migrations. Chromium fixtures now handle the first redirect locally.
+- Live checks covered all eight supplied logins, both schools and three linked children. The South teacher saved a synthetic mathematics score and a separate administrator reviewed and published it. The parent saw 84/100 in results and the child report. Single-child notices no longer appear twice. The empty organisation dashboard links authorised admins to school setup. No live payments or reversals were made.
+
+- Staging 2cba436 preserves individual attendance marks, labels expanded family panels, prefers the current academic year and requires explicit fee scope. Ten focused tests passed. Live checks covered both current sections, an empty fee preview, unsaved teacher marks and five mobile family panels. The QA daily register was opened without submission.
+
+- Staging 8c4f063 opens a new enrolment directly for review. Only a sole eligible section is preselected. Year changes preserve typed dates and show guidance when no sections are active. Billing remains opt-in. Five focused tests passed, including desktop and mobile enrolment. Live Chromium confirmed the multi-section, empty-year and single-section cases without saving records.
+
+- Staging through 809d087 and migrations 0135–0136 supersedes earlier activation and family limitations below. Section B and a new full-year term activated through the live UI. The draft-year guard, active enrolment and billing preview were exercised. No manual activation SQL was used for these records.
+- Both existing parent accounts received scoped access through Organisation Admin confirmation. North showed the intended two children and South showed one. North displayed the published result, report and test receipts. Only the selected child received the in-app notice.
+- Students use the parent portal per product scope. Reversal, revocation, rollover and scheduling concurrency were exercised in isolation. Fresh setup and the two-connection test passed on disposable PostgreSQL 16.
+
+- Staging update superseding the draft-school notes below. Migration 0134 adds guardian and link creation and editing for eligible Complete owners. The deployment branch also fixes compressed version tags and teacher reporting scope.
+- Both QA schools have active calendars, campuses, classes, sections, subjects, students and enrolments. Each has a teacher, five weekly lessons and a parent login. Sections and terms required scoped database activation. Both guardian links await independent verification.
+- Chromium confirmed teacher and parent first sign-in, school assignment, timetable visibility, North attendance submission and a teacher-entered mark independently reviewed and published by the administrator. North reports agreed across roles. All 38 school API reads passed.
+
+- Staging now includes migrations 0132 and 0133 on deploy/vercel-railway. These supersede earlier calendar and guardian read failures. The calendar uses F04 and eligible Complete owners have scoped guardian and link reads. The dashboard follows scoped teaching access.
+- A clean migration supplies INR and all 65 School Core definitions. All 53 focused tests passed. The existing administrator passed 19 authenticated reads per school across two draft schools. Logout invalidated the session. Browser workflows and teacher and family sessions remain unverified.
+
+- Maple live API access review. Login, membership, both draft school scopes and logout succeeded. Both schools returned zero campuses, students and enrolments. Academic year and term list/view permissions were present but the effective capability grants lacked academic-structure.academic_years and academic-structure.terms entries (403). Conversely students.guardians and students.guardian_links grants were active but matching list/view permissions were absent (404). No data or access was changed. This is separate from the signed-out browser session.
+- Live browser, Platform Admin. Maple's organisation and both school scopes returned “User access is unavailable for this scope.” Administrators showed an active school administrator. Both schools were Draft. The separate Maple Admin API session could list one user. Calendar reads returned 403 despite academic year list permission. Guardian reads returned 404. Dashboard list endpoints responded on both schools. No student or enrolment records were present and no live records were created.
+- Verified the [staging database location](DEPLOYMENT.md#where-to-find-staging-data) and all 131 migration checksums. Platform Admin browser lists matched Postgres. Maple North and South are drafts. Sandbox and Sree Chaitanya have zero schools. No records changed.
+- 21 December 2026. [Platform Admin retention](DEPLOYMENT.md#platform-admin-retention) deployed to staging. Migration 0131 checksum matched. One protected permanent operations grant. Runtime cannot delete protection rows. Readiness, sign-in, MFA, platform list reads, logout and post-logout denial verified by API. Five active users, three active organisations, two draft schools and zero students, guardians or enrolments. No related deletion events found in available audit records. Temporary Railway SSH key revoked.
+- Staging QA (21 December 2026, b3a72ab). Live API sign-in, identity, membership, logout and subsequent unauthenticated denial passed for all four saved accounts. Platform MFA and organisation, plan and profile reads passed. Maple has two draft schools. Both returned successful dashboard reads for attendance, assessments, teaching assignments, fee items and assignments, teacher candidates and subjects, and timetable slots. School-filtered academic years and terms returned 403, guardians and links returned 404. Sandbox has no visible schools. Sponsor has no memberships. Each organisation listed one user. The in-app browser sign-in form and password toggle were checked. Authenticated UI coverage is pending. No live users created. See [release checklist](DEPLOYMENT.md#repeatable-staging-checks).
+- Added the [staging deployment guide](DEPLOYMENT.md) on 21 December 2026. Confirmed provider project names and documented release order, startup migrations and recovery. Documentation only. No deployment or tests ran.
+- Live Platform Admin UI (2026-12-18). QA Maple Academy created with its administrator in one submission after staging reference provisioning. Core, Learning and Complete persisted on reload. Verified details edits, search, activation, temporary suspension, reactivation, login disable and enable, session revocation, weak-password rejection, password reset, fresh sign-in, school-scoped user searches, and all five sections at phone width. Two draft schools filled the two-school plan. A third was blocked. Lowering the limit kept both schools and displayed the excess. Final state active, Complete profile, School Core limit two. Organisation admin signed out.
+
+- Platform Admin QA (2026-12-18). All 12 targeted isolated tests passed. Staging at 1280 and 360 px passed navigation, draft retention and logout. On first signup the administrator was created but organisation creation returned 422 because INR was missing. Reused that administrator. School Core assignment then returned 422 because 33 required capabilities were absent. Reproduced both omissions after 130 clean migrations. Added only missing reference rows in staging. Verified complete profile and one-school plan after reload, activation, Organisation Admin dashboard, direct navigation without platform controls, and sign-out. One active synthetic QA organisation remains with one administrator and no schools.
+
+- Staging owner approved ongoing operations access for the existing initial operator. Verified a single non-expiring binding after commit, active MFA, successful browser login and Platform overview after reload. Bootstrap defaults and session timeouts remain unchanged.
+
+- Staging browser check (2026-12-18) verified sponsor and first operator password replacement, authenticator enrollment, fresh login, MFA verification, Platform overview across two reloads and logout. Temporary provisioning service removed. Full suite not run.
+
 - Staging uses Vercel and Railway with a restricted PostgreSQL runtime login. Initial checks verified 130 migration checksums, local auth flags and anonymous access denial. Hosted npm start accepts injected variables without a local file. No test suite ran.
 
 **Attendance review (2026-12-18).** Daily attendance reads all register pages and includes classes without registers at the 200-row boundary. Invalid dates clear previous actions, and failed register reads offer a retry. Pending saves freeze the roster while preserving the original retry. Reverting edits restores submission eligibility, and validation reveals late-minute errors on hidden pages. Focus refresh skips drafts. In-app navigation asks before discarding edits. Changing the student clears a previous correction reason. Automated and browser tests were not requested or run.
@@ -687,7 +790,45 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 ## Next
 
-- Provision the first authorized operator and check authenticated sessions and recovery before release. Configure the activation worker separately when needed.
+- Monitor database startup target comparison and staging latency. Measure 1,000-row throughput and memory use on isolated data. Monitor approval request durations before increasing group size. See planning/brain/ROLE_FLOWS.md.
+
+- Check browser history restoration and printing outside Chromium. Reopen lists with old guardian cursors after the upgrade. Measure deep page latency and guardian source lookups on hosted rosters when approved.
+
+- Define retention for batch plans and command receipts together. Measure network latency and database plans in a hosted environment when authorised.
+- Measure allocation aggregation on hosted data when approved. The final calendar check still enforces custom policy requirements on the server.
+
+- See the role map for cross-browser print checks and large archive memory usage.
+
+- The prospect shortcut passed the isolated desktop and mobile enrolment lifecycle test.
+
+- Do not repeat the paid QA assignments or payments.
+
+- Both original QA students are now billable. Preview the selected population before assigning any new fees. Do not create duplicate placements to enable billing.
+
+- Use another date for new attendance tests because the reviewed teachers submitted their registers.
+
+- Choose one deployment mechanism to avoid duplicate releases. For Actions, obtain the required permissions before publishing and verify a real push against both services. For native deployments, complete the provider account and app connections first.
+
+- After the account owner connects GitHub on both platforms and enables each GitHub app for the repo, confirm the Railway main trigger and Vercel production branch. Verify a single push produces both releases without manual deployment.
+
+- Monitor staging startup and sign-in latency. Some background readiness probes timed out. For a fresh attendance submission use a school day with an open register. Both tested registers are locked.
+
+- After the password-only window, verify restored MFA and retire the temporary staging code and four staging-only database functions. The earlier request for admin authenticator setup was superseded.
+
+
+- Confirm who may hold independent policy approval authority before provisioning a reviewer. Use a separate unlinked QA invitee for each school. Approval must remain separate from the requesting administrator.
+
+- Independent staff review is unconfigured at both staging schools. Keep this policy gate in place pending an approved policy. Sponsor has no school membership. Protected login resets and destructive workflows were covered only in isolated tests.
+
+- Include the explicit fee scope and mixed-status attendance checks in release testing. Recheck with a multi-student staging class before the next attendance rollout.
+
+- Keep the enrolment browser regression in the release checks. Verify the saved draft opens for review without automatically approving or applying it.
+
+- Repeat the walkthrough in DEPLOYMENT.md after changes to setup, enrolment, notices or family access. Keep reversal and destructive access changes in isolated test data.
+- Before the next staging release, review the Railway configuration deprecation and confirm the effective Vercel Node version against [package.json](package.json).
+- Prevent account issuance when organisation prerequisites are missing.
+
+- Verify recovery and configure the activation worker separately when needed.
 
 - When requested, check days with 200 and 201 registers, hidden late-minute errors, reverting edits, switching students during a correction, and retrying interrupted multi-batch attendance saves.
 

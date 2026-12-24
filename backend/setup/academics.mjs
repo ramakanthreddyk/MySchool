@@ -76,9 +76,10 @@ export async function academicSetupRead(c,who,{token,tenant,table,id,query}){
  const visible=rows.filter(r=>setupCan(state,table,'list',resource(tenant,r))),candidates=filter.school_id?[resource(tenant,{school_id:filter.school_id})]:[{tenant_id:tenant},...state.bindings.map(b=>({tenant_id:tenant,school_id:b.school_id,campus_id:b.campus_id}))];
  if(!visible.length&&!candidates.some(r=>setupCan(state,table,'list',r)))fail('FORBIDDEN',403);
  const items=visible.map(r=>project(state,tenant,table,r));
- const fingerprint=hash(canonical({tenant,table,actor:state.who.membership_id,filter:{...filter,cursor:null},visible:items.map(r=>[r.id,Object.keys(r).sort()])})).toString('hex');
+ const {offset=0,...cursorFilter}=filter;
+ const fingerprint=hash(canonical({tenant,table,actor:state.who.membership_id,filter:{...cursorFilter,cursor:null},visible:items.map(r=>[r.id,Object.keys(r).sort()])})).toString('hex');
  let after=null;if(filter.cursor!==null&&filter.cursor!==undefined){try{if(!filter.cursor||filter.cursor.length>1000||!/^[A-Za-z0-9_-]+$/.test(filter.cursor))throw Error();const cur=JSON.parse(Buffer.from(filter.cursor,'base64url').toString());if(Object.keys(cur).length!==2||cur.f!==fingerprint||!uuid.test(cur.id))throw Error();after=cur.id;}catch{fail();}}
- const remaining=items.filter(r=>!after||r.id>after),page=remaining.slice(0,filter.limit);return{items:page,next_cursor:remaining.length>filter.limit?Buffer.from(JSON.stringify({f:fingerprint,id:page.at(-1).id})).toString('base64url'):null};
+ const remaining=items.filter(r=>!after||r.id>after).slice(offset),page=remaining.slice(0,filter.limit);return{items:page,next_cursor:remaining.length>filter.limit?Buffer.from(JSON.stringify({f:fingerprint,id:page.at(-1).id})).toString('base64url'):null};
 }
 export async function academicSetupWrite(c,who,settings,{token,tenant,table,action,id,body,key,version,correlationId}){
  validate(table,tenant,id);body=setupInput(table,action,body);

@@ -2646,7 +2646,12 @@
         "enrolments_correct",
         "enrolments_transfer",
         "enrolments_enrolment_amendments_list",
-        "enrolments_capacity_reservations_list"
+        "enrolments_capacity_reservations_list",
+        "enrolment_batches_list",
+        "enrolment_batches_view",
+        "enrolment_batches_save",
+        "enrolment_batches_check",
+        "enrolment_batches_submit"
       ],
       "form_fields": [
         "student_id",

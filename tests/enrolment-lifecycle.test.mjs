@@ -37,6 +37,12 @@ test('Enrolment lifecycle works through restricted signed HTTP with ordinary app
   }finally{await client.query('ROLLBACK');client.release();}
   const createKey=crypto.randomUUID(),created=await author({body:seed.body,key:createKey});assert.equal(created.status,201,JSON.stringify(created.data));
   assert.deepEqual(await author({body:seed.body,key:createKey}),created);
+  // A placement-only account must not infer private student data through filtered counts.
+  for(const q of ['LIFECYCLE','Placement fixture','draft']){
+   const response=await fetch(f.base+'/api/v1/tenants/'+tenantA+'/enrolments?school_id='+seed.school+'&q='+encodeURIComponent(q),{headers:{Cookie:login.session}});
+   assert.equal(response.status,200);
+   assert.equal((await response.json()).items.length,q==='draft'?1:0);
+  }
   const id=created.data.id,reason={reason:'Reviewed dated placement'};
   const approved=await author({id,action:'approve',body:reason,version:1});assert.equal(approved.status,200,JSON.stringify(approved.data));assert.equal(approved.data.status,'approved');
   assert.equal((await reviewer({id,action:'approve',body:reason,version:2})).status,403,'a repeat approval lacks provenance for the approved version and is refused');
@@ -169,5 +175,24 @@ test('Active enrolment billing changes once without changing placement or creati
    assert.equal((await db.query('SELECT 1 FROM app.student_charges WHERE student_id=$1',[seed.student])).rowCount,0);
    assert.equal((await db.query("SELECT 1 FROM app.audit_records WHERE action='enrolments.edit' AND resource_id=$1",[id])).rowCount,1);
   });
+ }finally{await f.close();}
+});
+
+/** Seat estimates cover the requested start through the end of the section year. */
+test('Bulk placement seat lookup respects the inclusive end date and validates the start',async()=>{
+ const f=await fixture();
+ try{
+  const seed=await prepareEnrolment(f),author=transport(f,(await f.login()).session);
+  const draft=await author({body:{...seed.body,effective_to:seed.today}});
+  assert.equal(draft.status,201);
+  const url='placement-options?school_id='+seed.school+'&effective_from=';
+  assert.equal((await author({id:url+seed.today})).data.sections[0].available,1);
+  const result=await author({id:draft.data.id,action:'approve',body:{reason:'Checked dates'},version:1});
+  assert.equal(result.status,200);
+  assert.equal((await author({id:url+seed.today})).data.sections[0].available,0);
+  const tomorrow=new Date(Date.parse(seed.today)+86400000).toISOString().slice(0,10);
+  assert.equal((await author({id:url+tomorrow})).data.sections[0].available,1);
+  assert.equal((await author({id:url+'2026-02-30'})).status,422);
+  assert.equal((await author({id:url+seed.today+'&effective_from='+tomorrow})).status,422);
  }finally{await f.close();}
 });

@@ -53,7 +53,9 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const students=await author.request.get(f.base+api+'/students',{params:{school_id:seed.school}});
    assert.equal(students.status(),200,await students.text());
    const enrolments=setupPath('enrolments',tenantA,{schoolId:seed.school});
-   await author.goto(origin+enrolments+'/new?student_id='+seed.student);
+   await f.admin(db=>db.query("UPDATE app.students SET status='prospect' WHERE id=$1",[seed.student]));
+   await author.goto(origin+setupPath('students',tenantA,{schoolId:seed.school})+'/'+seed.student);
+   await author.getByRole('button',{name:'Enrol this student'}).click({timeout:6000});
    const placement=author.getByRole('form',{name:'Create enrolment',exact:true});
    try{await placement.getByLabel('Academic year',{exact:true}).selectOption(seed.year,{timeout:10000});}
    catch(error){throw new Error('Registrar placement form unavailable: '+(await author.locator('body').innerText()).slice(-1800),{cause:error});}

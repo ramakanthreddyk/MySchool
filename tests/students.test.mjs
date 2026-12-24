@@ -70,6 +70,11 @@ test('Student paging and detail never expose another school/tenant, and invalid 
   assert.deepEqual(sorted.items.map(r=>r.local_reference),['PAGE-2','PAGE-1']);
   const sortedNext=await(await call(f,session,'?limit=2&sort=student_number&order=desc&cursor='+sorted.next_cursor)).json();
   assert.equal(sortedNext.items[0].local_reference,'PAGE-0');
+  const directory='?school_id='+s.schools[tenantA][0]+'&limit=2&sort=student_number&order=desc&page=';
+  assert.deepEqual((await (await call(f,session,directory+'2')).json()).items,sortedNext.items);
+  for(const value of ['0','-1','1.5','1000000','2&cursor='+sorted.next_cursor,'2&page=3'])assert.equal((await call(f,session,directory+value)).status,422);
+  assert.equal((await call(f,session,'?page=2')).status,422);
+  assert.equal((await call(f,session,'?school_id='+s.schools[tenantA][1]+'&page=2')).status,404);
   assert.equal((await call(f,session,'?status=active&cursor='+page.next_cursor)).status,422);
   assert.equal((await call(f,session,'/'+ids.other)).status,404);assert.equal((await call(f,session,'?school_id='+s.schools[tenantA][1])).status,404);
   assert.equal((await call(f,session,'',{tenant:tenantB})).status,404);

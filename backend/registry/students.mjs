@@ -41,10 +41,12 @@ function policy(){
  return ordinaryPolicy('registry.identity').profile;
 }
 export function studentQuery(tenant,params){
- validate(tenant);for(const key of params.keys())if(!['limit','cursor','q','status','school_id','academic_year_id','section_id','sort','order'].includes(key)||params.getAll(key).length!==1)fail();
+ validate(tenant);for(const key of params.keys())if(!['limit','cursor','page','q','status','school_id','academic_year_id','section_id','sort','order'].includes(key)||params.getAll(key).length!==1)fail();
  const limit=params.has('limit')?Number(params.get('limit')):50,q=params.get('q')||'',status=params.get('status')||'',schoolId=params.get('school_id')||null,academicYearId=params.get('academic_year_id')||null,sectionId=params.get('section_id')||null,sort=params.get('sort')||'',order=params.get('order')||'asc';
  if(!Number.isInteger(limit)||limit<1||limit>100||!q.isWellFormed()||[...q].length>100||/[\u0000-\u001f\u007f]/u.test(q)||status&&!['prospect','active','inactive','alumni','merged'].includes(status)||params.has('school_id')&&!uuid.test(schoolId)||params.has('academic_year_id')&&!uuid.test(academicYearId)||params.has('section_id')&&!uuid.test(sectionId)||sort&&!['name','student_number','status'].includes(sort)||!['asc','desc'].includes(order))fail();
- return{limit,q,status,schoolId,academicYearId,sectionId,sort,order,cursor:params.get('cursor')};
+ const page=params.get('page')??'1';
+ if(!/^[1-9][0-9]{0,5}$/.test(page)||params.has('page')&&(!schoolId||params.has('cursor')))fail();
+ return{limit,q,status,schoolId,academicYearId,sectionId,sort,order,page:Number(page),cursor:params.get('cursor')};
 }
 export async function studentRead(c,who,{token,tenant,id,query}){
  validate(tenant,id);const state=await stateFor(c,who,token,tenant);
@@ -61,7 +63,17 @@ export async function studentRead(c,who,{token,tenant,id,query}){
  const afterValue=after?(await c.query(`SELECT ${sort} AS value FROM app.students WHERE tenant_id=$1 AND id=$2`,[tenant,after])).rows[0]?.value:null;
  const afterClause=after?(filter.sort?`AND ((${sort})${comparison}$9::text OR (${sort}=$9::text AND id${comparison}$10::uuid))`:'AND id'+comparison+'$9::uuid'):'';
  const values=[tenant,allowed,filter.status,filter.q,privateSchools,filter.academicYearId||null,filter.sectionId||null,filter.limit+1,...(after?(filter.sort?[afterValue,after]:[after]):[])];
- const rows=(await c.query(`SELECT (to_jsonb(s) || jsonb_build_object('_class_label',placement.class_label)) AS record FROM app.students s
+ // Apply scope and filters before paging. Resolve class labels only for the visible rows.
+ const subset=filter.ids?'AND s.id=ANY($'+values.push(filter.ids)+'::uuid[])':'';
+ const offset=values.push(((filter.page??1)-1)*filter.limit);
+ const rows=(await c.query(`SELECT (to_jsonb(s) || jsonb_build_object('_class_label',placement.class_label)) AS record FROM (
+  SELECT s.* FROM app.students s
+  WHERE tenant_id=$1 AND school_id=ANY($2::uuid[]) ${afterClause} ${subset}
+   AND ($3='' OR status=$3)
+   AND ($4='' OR school_id=ANY($5::uuid[]) AND (position(lower($4) in lower(local_reference))>0 OR position(lower($4) in lower(legal_name))>0 OR position(lower($4) in lower(coalesce(preferred_name,'')))>0))
+   AND (($6::uuid IS NULL AND $7::uuid IS NULL) OR EXISTS(SELECT 1 FROM app.enrolments e WHERE e.tenant_id=s.tenant_id AND e.student_id=s.id AND e.school_id=s.school_id AND e.status IN ('active','ended') AND ($6::uuid IS NULL OR e.academic_year_id=$6) AND ($7::uuid IS NULL OR e.section_id=$7)))
+  ORDER BY ${sort} ${direction},id ${direction} LIMIT $8 OFFSET $${offset}
+ ) s
   LEFT JOIN LATERAL (
    SELECT g.name || ' / Section ' || sec.name || ' · ' || y.label AS class_label
    FROM app.enrolments e
@@ -71,13 +83,20 @@ export async function studentRead(c,who,{token,tenant,id,query}){
    WHERE e.tenant_id=s.tenant_id AND e.student_id=s.id AND e.status='active'
    ORDER BY e.effective_from DESC,e.id DESC LIMIT 1
   ) placement ON true
-  WHERE tenant_id=$1 AND school_id=ANY($2::uuid[]) ${afterClause}
-   AND ($3='' OR status=$3)
-   AND ($4='' OR school_id=ANY($5::uuid[]) AND (position(lower($4) in lower(local_reference))>0 OR position(lower($4) in lower(legal_name))>0 OR position(lower($4) in lower(coalesce(preferred_name,'')))>0))
-   AND (($6::uuid IS NULL AND $7::uuid IS NULL) OR EXISTS(SELECT 1 FROM app.enrolments e WHERE e.tenant_id=s.tenant_id AND e.student_id=s.id AND e.school_id=s.school_id AND e.status IN ('active','ended') AND ($6::uuid IS NULL OR e.academic_year_id=$6) AND ($7::uuid IS NULL OR e.section_id=$7)))
-  ORDER BY ${sort} ${direction},id ${direction} LIMIT $8`,values)).rows.map(r=>r.record);
+  ORDER BY ${sort} ${direction},id ${direction}`,values)).rows.map(r=>r.record);
  const items=[];for(const row of rows.slice(0,filter.limit)){const item=await project(c,state,tenant,row,'list');if(row._class_label)item._class_label=row._class_label;items.push(item);}
  return{items,next_cursor:rows.length>filter.limit?Buffer.from(JSON.stringify({f:fingerprint,id:items.at(-1).id})).toString('base64url'):null};
+}
+/** Apply the same organisation ceiling and school-scoped subscription limits at preview and write time. */
+export async function studentCapacity(c,state,tenant,school){
+ const count=(await c.query('SELECT count(*)::int AS n,count(*) FILTER (WHERE school_id=$2)::int AS school_n FROM app.students WHERE tenant_id=$1',[tenant,school])).rows[0];
+ let available=0;
+ for(const grant of state.grants){
+  if(grant.key!=='students.students.create'||grant.school_id!==null&&grant.school_id!==school)continue;
+  const limit=quota(grant)?.limit??0;
+  available=Math.max(available,limit-(grant.school_id===null?count.n:count.school_n));
+ }
+ return Math.max(0,Math.min(1000-count.n,available));
 }
 export async function studentWrite(c,who,settings,{token,tenant,action,id,body,key,version,correlationId}){
  validate(tenant,id);body=setupInput('students',action,body);
@@ -109,8 +128,7 @@ export async function studentWrite(c,who,settings,{token,tenant,action,id,body,k
  }
  if(action==='create'){
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,187442))',['registry-count:'+tenant]);
-  const count=(await c.query('SELECT count(*)::int AS n,count(*) FILTER (WHERE school_id=$2)::int AS school_n FROM app.students WHERE tenant_id=$1',[tenant,schoolId])).rows[0];
-  if(count.n>=1000||!state.grants.some(g=>g.key==='students.students.create'&&(g.school_id===null||g.school_id===schoolId)&&(g.school_id===null?count.n:count.school_n)<quota(g).limit))fail('CAPACITY_EXCEEDED',409);
+  if(!await studentCapacity(c,state,tenant,schoolId))fail('CAPACITY_EXCEEDED',409);
  }
  const before=row?.version||0,command=(await c.query("INSERT INTO app.command_requests(tenant_id,actor_key,operation,key,request_hash,status,claimed_at) VALUES ($1,$2,$3,$4,$5,'claimed',clock_timestamp()) RETURNING id",[tenant,who.user_id,operation,key,digest])).rows[0].id;
  if(row)for(const field of ['legal_name','preferred_name'])if(fieldsChanged.includes(field)&&row[field])await c.query("INSERT INTO app.student_aliases(tenant_id,student_id,kind,value) SELECT $1,$2,'previous_name',$3 WHERE NOT EXISTS(SELECT 1 FROM app.student_aliases WHERE tenant_id=$1 AND student_id=$2 AND kind='previous_name' AND value=$3)",[tenant,row.id,row[field]]);

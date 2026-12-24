@@ -6,7 +6,7 @@ import {authorize,authorizeSchoolScoped} from '../access/policy.mjs';
 import {setupInput,setupResources} from './input.mjs';
 import {readySetupGrants,quota} from './capabilities.mjs';
 import {setupDescriptors,capabilityKey,ownerEventProducers} from './catalogue.mjs';
-import {studentRead,studentWrite,studentQuery} from '../registry/students.mjs';
+import {studentRead,studentWrite,studentQuery,studentCan} from '../registry/students.mjs';
 import {guardianRead,guardianWrite,guardianQuery} from '../registry/guardians.mjs';
 import {guardianLinkRead,guardianLinkWrite,guardianLinkQuery} from '../registry/guardian-links.mjs';
 import {academicSetupRead,academicSetupWrite,academicSetupQuery} from './academics.mjs';
@@ -214,17 +214,37 @@ export async function setupWrite(c,who,settings,{token,tenant,table,action,id,bo
  return row;
 }
 export function setupQuery(table,tenant,params){
+ if(['students','guardians','enrolments'].includes(table)&&params.has('ids')){
+  const ids=params.get('ids').split(',');
+  if(ids.length>50||new Set(ids).size!==ids.length||ids.some(value=>!uuid.test(value))||params.getAll('ids').length!==1||
+     [...params.keys()].some(key=>!['ids','school_id','limit'].includes(key)))throw new AuthError('VALIDATION_FAILED',422);
+  const rest=new URLSearchParams(params);
+  rest.delete('ids');
+  const filter=setupQuery(table,tenant,rest);
+  if(ids.length>filter.limit||table==='enrolments'&&!filter.schoolId)throw new AuthError('VALIDATION_FAILED',422);
+  return {...filter,ids};
+ }
+ if(table!=='students'&&params.has('page')){
+  const page=params.get('page');
+  if(params.has('cursor')||params.getAll('page').length!==1||!/^[1-9][0-9]{0,5}$/.test(page))throw new AuthError('VALIDATION_FAILED',422);
+  const rest=new URLSearchParams(params);
+  rest.delete('page');
+  const filter=setupQuery(table,tenant,rest);
+  // Apply this offset only after each resource has resolved the caller's visible rows.
+  return {...filter,offset:(Number(page)-1)*filter.limit};
+ }
  if(academicSetupResources.includes(table))return academicSetupQuery(table,tenant,params);
  if(table==='guardian_links')return guardianLinkQuery(tenant,params);
  if(table==='guardians')return guardianQuery(tenant,params);
  if(table==='students')return studentQuery(tenant,params);
- validateTarget(table,tenant);const allowed=new Set(['limit','cursor','q',...(setupDescriptors[table].hasStatus?['status']:[]),...(['campuses','academic_years','terms','campus_accounting_assignments','enrolments'].includes(table)?['school_id']:[]),...(table==='terms'?['academic_year_id']:[])]);
+ validateTarget(table,tenant);const allowed=new Set(['limit','cursor','q',...(setupDescriptors[table].hasStatus?['status']:[]),...(['campuses','academic_years','terms','campus_accounting_assignments','enrolments'].includes(table)?['school_id']:[]),...(['terms','enrolments'].includes(table)?['academic_year_id']:[])]);
  for(const k of params.keys())if(!allowed.has(k)||params.getAll(k).length!==1)throw new AuthError('VALIDATION_FAILED',422);
  const limit=params.has('limit')?Number(params.get('limit')):50,q=params.get('q')||'',status=params.get('status')||'';
  const statuses=table==='enrolments'?['draft','approved','scheduled','active','ended','cancelled']:['schools','academic_years','terms'].includes(table)?['draft','active','closed',...(table==='schools'?['closing']:[])]:['active','closing','closed'];
  if(!Number.isInteger(limit)||limit<1||limit>100||!q.isWellFormed()||[...q].length>100||/[\u0000-\u001f]/.test(q)||status&&!statuses.includes(status))throw new AuthError('VALIDATION_FAILED',422);
  const schoolId=params.get('school_id')||null;if(params.has('school_id')&&!uuid.test(schoolId))throw new AuthError('VALIDATION_FAILED',422);
  const yearId=params.get('academic_year_id')||null;if(params.has('academic_year_id')&&!uuid.test(yearId))throw new AuthError('VALIDATION_FAILED',422);
+ if(table==='enrolments'&&yearId&&!schoolId)throw new AuthError('VALIDATION_FAILED',422);
  let after=null;const fingerprint=hash(canonical({tenant,table,q,status,schoolId,yearId})).toString('hex');
  if(params.has('cursor')){const raw=params.get('cursor');try{if(!raw||raw.length>1000||!/^[A-Za-z0-9_-]+$/.test(raw))throw Error();const cursor=JSON.parse(Buffer.from(raw,'base64url').toString('utf8'));if(Object.keys(cursor).length!==2||cursor.f!==fingerprint||!uuid.test(cursor.id))throw Error();after=cursor.id;}catch{throw new AuthError('VALIDATION_FAILED',422);}}
  return{limit,q,status,after,fingerprint,schoolId,yearId};
@@ -242,12 +262,19 @@ export async function setupRead(c,who,{token,tenant,table,id,query}){
   // Enrolment list authority is school-wide. Check that scope before applying the cursor limit in SQL.
   const scope={tenant_id:tenant,school_id:filter.schoolId};
   if(!can(state,table,'list',scope))throw new AuthError('FORBIDDEN',403);
+  const searchNames=!!filter.q&&studentCan(state,'list',scope,true);
   const rows=(await c.query(`SELECT to_jsonb(e) AS record FROM app.enrolments e
    WHERE e.tenant_id=$1 AND e.school_id=$2 AND ($3::uuid IS NULL OR e.id>$3)
-    AND ($4='' OR e.status=$4) AND ($5='' OR position(lower($5) in lower(e.${setupDescriptors.enrolments.searchField}))>0)
-   ORDER BY e.id LIMIT $6`,[tenant,filter.schoolId,filter.after,filter.status,filter.q,filter.limit+1])).rows;
+    AND ($4='' OR e.status=$4)
+    AND ($5='' OR position(lower($5) in lower(e.status))>0 OR ($9::boolean AND EXISTS(
+     SELECT 1 FROM app.students s WHERE s.tenant_id=e.tenant_id AND s.school_id=e.school_id AND s.id=e.student_id
+      AND (strpos(lower(s.legal_name),lower($5))>0 OR strpos(lower(s.preferred_name),lower($5))>0 OR strpos(lower(s.local_reference),lower($5))>0)
+    )))
+    AND ($6::uuid IS NULL OR e.academic_year_id=$6) AND ($10::uuid[] IS NULL OR e.id=ANY($10))
+   ORDER BY e.id LIMIT $7 OFFSET $8`,[tenant,filter.schoolId,filter.after,filter.status,filter.q,filter.yearId,filter.limit+1,filter.offset??0,searchNames,filter.ids??null])).rows;
   state=await authority(c,token,tenant);
   if(!can(state,table,'list',scope))throw new AuthError('FORBIDDEN',403);
+  if(searchNames&&!studentCan(state,'list',scope,true))throw new AuthError('FORBIDDEN',403);
   const items=rows.slice(0,filter.limit).map(({record})=>record);
   return{items,next_cursor:rows.length>filter.limit?Buffer.from(JSON.stringify({f:filter.fingerprint,id:items.at(-1).id})).toString('base64url'):null};
  }
@@ -262,6 +289,6 @@ export async function setupRead(c,who,{token,tenant,table,id,query}){
  // masquerade as a successful action, even when no resources exist yet.
  const candidates=[{tenant_id:tenant},...rows.map(row=>resourceFor(tenant,table,row)),...state.bindings.map(b=>({tenant_id:tenant,school_id:b.school_id,...(!['academic_years','terms'].includes(table)?{campus_id:b.campus_id,entity_id:b.entity_id}:{})}))];
  if(!candidates.some(r=>can(state,table,'list',r)))throw new AuthError('FORBIDDEN',403);
- const items=visible.slice(0,filter.limit).map(project),last=items.at(-1);
- return{items,next_cursor:visible.length>filter.limit?Buffer.from(JSON.stringify({f:filter.fingerprint,id:last.id})).toString('base64url'):null};
+ const start=filter.offset??0,items=visible.slice(start,start+filter.limit).map(project),last=items.at(-1);
+ return{items,next_cursor:visible.length>start+filter.limit?Buffer.from(JSON.stringify({f:filter.fingerprint,id:last.id})).toString('base64url'):null};
 }

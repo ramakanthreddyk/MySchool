@@ -55438,6 +55438,176 @@
           "No tenant role, permission, capability, approval, subscription, or billing grant"
         ]
       }
+    },
+    {
+      "id": "enrolment_batches_list",
+      "module": "F03",
+      "table": "enrolments",
+      "method": "get",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches",
+      "permission": "students.list",
+      "capability": "students.students.list",
+      "request": null,
+      "response": "EnrolmentBatchHistory",
+      "transaction": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "consumers": [
+        {
+          "id": "F03.enrolments",
+          "kind": "ui_screen",
+          "route": "/tenants/:tenantId/schools/:schoolId/enrolments"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "rbac_relations": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "evaluation": [
+        "own batch",
+        "wrong school",
+        "revoked authority",
+        "interrupted commands"
+      ]
+    },
+    {
+      "id": "enrolment_batches_view",
+      "module": "F03",
+      "table": "enrolments",
+      "method": "get",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/{batchId}",
+      "permission": "students.list",
+      "capability": "students.students.list",
+      "request": null,
+      "response": "EnrolmentBatchHistory",
+      "transaction": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "consumers": [
+        {
+          "id": "F03.enrolments",
+          "kind": "ui_screen",
+          "route": "/tenants/:tenantId/schools/:schoolId/enrolments"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "rbac_relations": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "evaluation": [
+        "own batch",
+        "wrong school",
+        "revoked authority",
+        "interrupted commands"
+      ]
+    },
+    {
+      "id": "enrolment_batches_save",
+      "module": "F03",
+      "table": "enrolments",
+      "method": "post",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches",
+      "permission": "students.list",
+      "capability": "students.students.list",
+      "request": "EnrolmentBatchPlan",
+      "response": "EnrolmentBatchSaved",
+      "transaction": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "consumers": [
+        {
+          "id": "F03.enrolments",
+          "kind": "ui_screen",
+          "route": "/tenants/:tenantId/schools/:schoolId/enrolments"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "rbac_relations": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "evaluation": [
+        "own batch",
+        "wrong school",
+        "revoked authority",
+        "interrupted commands"
+      ]
+    },
+    {
+      "id": "enrolment_batches_check",
+      "module": "F03",
+      "table": "enrolments",
+      "method": "post",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/check",
+      "permission": "students.list",
+      "capability": "students.students.list",
+      "request": "StudentImportCheck",
+      "response": "StudentImportAvailability",
+      "transaction": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "consumers": [
+        {
+          "id": "F03.enrolments",
+          "kind": "ui_screen",
+          "route": "/tenants/:tenantId/schools/:schoolId/enrolments"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "rbac_relations": "Only the initiating school user with current student directory and matching placement or import authority may access this plan.",
+      "evaluation": [
+        "own batch",
+        "wrong school",
+        "revoked authority",
+        "interrupted commands"
+      ]
+    },
+    {
+      "id": "enrolment_batches_submit",
+      "module": "F03",
+      "table": "enrolments",
+      "method": "post",
+      "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/submit",
+      "permission": "enrolments.approve",
+      "capability": "students.enrolments.approve",
+      "request": "ApprovalChunk",
+      "response": "ApprovalResults",
+      "transaction": "Submit up to ten reviewed rows from an owned school approval plan using zero-based indices. Require current directory and enrolment permissions. Each row commits separately in request order. Retry the same indices and reason on interrupted responses.",
+      "consumers": [
+        {
+          "id": "F03.enrolments",
+          "kind": "ui_screen",
+          "route": "/tenants/:tenantId/schools/:schoolId/enrolments"
+        }
+      ],
+      "guards": [
+        "G-SESSION",
+        "G-MEMBERSHIP",
+        "G-CONTEXT",
+        "G-ACTION",
+        "G-FIELD",
+        "G-CAPABILITY"
+      ],
+      "rbac_relations": "Submit up to ten reviewed rows from an owned school approval plan using zero-based indices. Require current directory and enrolment permissions. Each row commits separately in request order. Retry the same indices and reason on interrupted responses.",
+      "evaluation": [
+        "own batch",
+        "wrong school",
+        "revoked authority",
+        "interrupted commands"
+      ]
     }
   ],
   "permissions": [

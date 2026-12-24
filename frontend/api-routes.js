@@ -775,5 +775,25 @@ export const identityRoutes = {
   "parent_local_account_issue": {
     "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/parent-logins",
     "method": "POST"
+  },
+  "enrolment_batches_list": {
+    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches",
+    "method": "GET"
+  },
+  "enrolment_batches_save": {
+    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches",
+    "method": "POST"
+  },
+  "enrolment_batches_view": {
+    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/{batchId}",
+    "method": "GET"
+  },
+  "enrolment_batches_check": {
+    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/check",
+    "method": "POST"
+  },
+  "enrolment_batches_submit": {
+    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/submit",
+    "method": "POST"
   }
 };

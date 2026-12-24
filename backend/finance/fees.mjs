@@ -37,6 +37,38 @@ async function familyFinancialAudit(c,settings,{tenant,user,table,row,action,cor
   resource:{tenant_id:tenant,school_id:school},descriptor:{owner:table==='fee_payments'?'payments':'fees',module:table==='fee_payments'?'F08':'F07'},auditOnly:true});
 }
 
+// Only these fixed expressions can enter ORDER BY. Keep amounts grouped by currency.
+const inventoryColumns={name:'lower(name)',category:'category',amount:'amount',status:'status'};
+const mappingColumns={fee_item_name:'lower(fee_item_name)',academic_year_label:'lower(academic_year_label)',period_label:'lower(period_label)',due_on:'due_on',charge_count:'charge_count',status:'status'};
+const receiptColumns={receipt_number:'lower(receipt_number)',received_on:'received_on',student_name:'lower(student_name)',method:'method',amount:'amount',status:'status'};
+
+/** Search projected fields literally and page the same authorized result that supplies the count. */
+async function financeList(c,query,source,params,columns,defaults,fields,project){
+ const key=query.has('sort')?oneOf(query.get('sort'),Object.keys(columns)):null;
+ const direction=oneOf(query.get('order')??'asc',['asc','desc'])==='desc'?'DESC':'ASC';
+ const term=text(query.get('q')??undefined,100,{optional:true});
+ const limit=listLimit(query.get('limit')??undefined),offset=feeListOffset(query);
+ let order=defaults;
+ if(key){
+  const column=columns[key];
+  // Preserve natural order for numbered labels such as Term 2 and Term 10.
+  const natural=column.startsWith('lower(')?
+   `regexp_replace(${column}, '[0-9]+$', '') ${direction}, substring(${column} from '[0-9]+$')::numeric ${direction}, `:'';
+  order=(['amount','outstanding'].includes(key)?'currency ASC, ':'')+natural+column+' '+direction+', id ASC';
+ }
+ let from=' FROM ('+source+') scoped';
+ if(term){
+  const bind='$'+params.push(term);
+  from+=' WHERE '+fields.map(field=>`strpos(lower(${field}::text),lower(${bind}::text))>0`).join(' OR ');
+ }
+ const sql='SELECT scoped.*,count(*) OVER() AS matched'+from+' ORDER BY '+order+
+  ' LIMIT $'+(params.length+1)+' OFFSET $'+(params.length+2);
+ const rows=(await q(c,sql,[...params,limit,offset])).rows;
+ // An offset outside the result has no window row. Return the true count for page recovery.
+ const total=rows.length?Number(rows[0].matched):offset?Number((await q(c,'SELECT count(*) AS n'+from,params)).rows[0].n):0;
+ return {data:rows.map(project),total,has_more:offset+rows.length<total};
+}
+
 /* ---------- fee items ---------- */
 /** Staff projection of a fee item; amounts are decimal strings. */
 const itemOut=r=>({id:r.id,version:r.version,school_id:r.school_id,code:r.code,name:r.name,category:r.category,currency:r.currency,amount:s(r.amount),description:r.description,status:r.status,retired_reason:r.retired_reason,updated_at:r.updated_at});
@@ -44,11 +76,13 @@ async function loadItem(c,tenant,itemId,lock=false){const r=(await q(c,'SELECT *
 
 /** List the fee catalogue for one school (tuition, bus, books, sports and other items). */
 export async function feeItemList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','status','category','limit','offset']);
- const school=id(query.get('schoolId')),status=query.has('status')?oneOf(query.get('status'),['active','retired']):null,category=query.has('category')?oneOf(query.get('category'),feeCategories):null,limit=listLimit(query.get('limit')??undefined),offset=feeListOffset(query);
+ const state=await begin(c,token,tenant);unknownKeys(query,['q','sort','order','schoolId','status','category','limit','offset']);
+ const school=id(query.get('schoolId')),status=query.has('status')?oneOf(query.get('status'),['active','retired']):null,category=query.has('category')?oneOf(query.get('category'),feeCategories):null;
  staff(state,who,tenant,'fee_items','list',school);
- const rows=(await q(c,'SELECT * FROM app.fee_items WHERE tenant_id=$1 AND school_id=$2 AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR category=$4) ORDER BY category,code LIMIT $5 OFFSET $6',[tenant,school,status,category,limit+1,offset])).rows;
- return{data:rows.slice(0,limit).map(itemOut),has_more:rows.length>limit,allowed_actions:{create:may(state,tenant,'fee_items','create',school)}};
+ const source='SELECT * FROM app.fee_items WHERE tenant_id=$1 AND school_id=$2 AND ($3::text IS NULL OR status=$3) AND ($4::text IS NULL OR category=$4)';
+ const page=await financeList(c,query,source,[tenant,school,status,category],inventoryColumns,'category,code,id',
+  ['name', 'code', 'category'],itemOut);
+ return{...page,allowed_actions:{create:may(state,tenant,'fee_items','create',school)}};
 }
 /** Use the same bounded offset accepted by the payment history list. */
 function feeListOffset(query){
@@ -151,11 +185,13 @@ async function ensureAssignmentTarget(c,tenant,input,item){
 }
 /** List fee mappings for a school with live charge totals. */
 export async function feeAssignmentList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','academicYearId','status','limit','offset']);
- const school=id(query.get('schoolId')),year=id(query.get('academicYearId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['active','cancelled']):null,limit=listLimit(query.get('limit')??undefined),offset=feeListOffset(query);
+ const state=await begin(c,token,tenant);unknownKeys(query,['q','sort','order','schoolId','academicYearId','status','limit','offset']);
+ const school=id(query.get('schoolId')),year=id(query.get('academicYearId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['active','cancelled']):null;
  staff(state,who,tenant,'fee_assignments','list',school);
- const rows=(await q(c,ASSIGNMENT_SQL+' WHERE a.tenant_id=$1 AND a.school_id=$2 AND ($3::uuid IS NULL OR a.academic_year_id=$3) AND ($4::text IS NULL OR a.status=$4) ORDER BY a.due_on,a.period_label,a.id LIMIT $5 OFFSET $6',[tenant,school,year,status,limit+1,offset])).rows;
- return{data:rows.slice(0,limit).map(assignmentOut),has_more:rows.length>limit,allowed_actions:{create:may(state,tenant,'fee_assignments','create',school)}};
+ const source=ASSIGNMENT_SQL+' WHERE a.tenant_id=$1 AND a.school_id=$2 AND ($3::uuid IS NULL OR a.academic_year_id=$3) AND ($4::text IS NULL OR a.status=$4)';
+ const page=await financeList(c,query,source,[tenant,school,year,status],mappingColumns,'due_on,period_label,id',
+  ['fee_item_name','academic_year_label','period_label','grade_name','section_name','student_name','due_on',"CASE WHEN target_kind='academic_year' THEN 'Whole year' END"],assignmentOut);
+ return{...page,allowed_actions:{create:may(state,tenant,'fee_assignments','create',school)}};
 }
 /** Read one fee mapping with allowed actions. */
 export async function feeAssignmentView(c,who,{token,tenant,id:assignmentId}){
@@ -242,9 +278,73 @@ function chargeOut(r,today){
  return{id:r.id,version:r.version,school_id:r.school_id,student_id:r.student_id,student_name:r.student_name,fee_item_id:r.fee_item_id,assignment_id:r.assignment_id,category:r.category,description:r.description,period_label:r.period_label,
   currency:r.currency,amount:s(r.amount),paid:fromCents(toCents(r.paid)),outstanding:fromCents(outstanding<0n?0n:outstanding),due_on:r.due_on,status:r.status,state,cancelled_reason:r.cancelled_reason};
 }
+/**
+ * Page open accounts before calculating dues, so each student's charges are summed
+ * once per roster read. A settled batch may have no balances and still have a successor.
+ */
+async function rosterBalances(c,tenant,school,query){
+ unknownKeys(query,['schoolId','view','afterStudent','limit']);
+ const after=id(query.get('afterStudent')??undefined,{optional:true}),limit=listLimit(query.get('limit')??undefined);
+ const rows=(await q(c,`WITH accounts AS MATERIALIZED (
+   SELECT DISTINCT student_id FROM app.student_charges
+   WHERE tenant_id=$1 AND school_id=$2 AND status='open' AND ($3::uuid IS NULL OR student_id>$3)
+   ORDER BY student_id LIMIT $4
+  ), charges AS MATERIALIZED (
+   ${CHARGE_SQL} JOIN accounts a ON a.student_id=ch.student_id
+   WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ch.status='open'
+  ), balances AS (
+   SELECT student_id,student_name,student_reference,currency,sum(amount-paid) AS balance
+   FROM charges WHERE amount>paid GROUP BY student_id,student_name,student_reference,currency
+  )
+  SELECT a.student_id,b.student_name,b.student_reference,
+   jsonb_object_agg(b.currency,b.balance::text) FILTER (WHERE b.currency IS NOT NULL) AS amounts
+  FROM accounts a LEFT JOIN balances b USING(student_id)
+  GROUP BY a.student_id,b.student_name,b.student_reference ORDER BY a.student_id`,[tenant,school,after,limit+1])).rows;
+ const page=rows.slice(0,limit);
+ return {data:page.filter(row=>row.amounts),next_student:rows.length>limit?page.at(-1).student_id:null};
+}
+
+/** Keep school totals independent of the current search and return details only for the visible page. */
+async function balanceDetails(c,tenant,school,query){
+ unknownKeys(query,['schoolId','view','limit','offset','sort','order','q','timing']);
+ const today=await schoolToday(c,tenant,school);
+ const timing=oneOf(query.get('timing')??'all',['all','today','overdue','upcoming']);
+ const condition={all:'',today:' WHERE due_on=$3::date',overdue:' WHERE due_on<$3::date',upcoming:' WHERE due_on>$3::date'}[timing];
+ const source=`WITH allocations AS (
+  SELECT al.charge_id,sum(al.amount) AS paid
+  FROM app.fee_payment_allocations al JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id
+  WHERE p.tenant_id=$1 AND p.school_id=$2 AND p.status='recorded'
+  GROUP BY al.charge_id
+ ), charges AS (
+  SELECT ch.*,coalesce(st.preferred_name,st.legal_name) AS student_name,st.local_reference AS student_reference,
+   coalesce(a.paid,0) AS paid
+  FROM app.student_charges ch JOIN app.students st ON st.tenant_id=ch.tenant_id AND st.id=ch.student_id
+  LEFT JOIN allocations a ON a.charge_id=ch.id
+  WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ch.status='open'
+ ), unpaid AS MATERIALIZED (
+  SELECT *,amount-paid AS outstanding FROM charges WHERE amount>paid
+ )
+ SELECT unpaid.*, (SELECT jsonb_object_agg(currency,balance::text) FROM
+  (SELECT currency,sum(outstanding) AS balance FROM unpaid GROUP BY currency) totals) AS balances,
+  (SELECT count(*)::int FROM unpaid) AS charge_count FROM unpaid${condition}`;
+ let summary=null;
+ const page=await financeList(c,query,source,condition?[tenant,school,today]:[tenant,school],
+  {student_name:'lower(student_name)',description:'lower(description)',period_label:'lower(period_label)',due_on:'due_on',outstanding:'outstanding'},
+  'due_on,id',['student_name','student_reference','description','period_label','due_on'],row=>{
+   summary??={amounts:row.balances,count:row.charge_count};
+   return {...chargeOut(row,today),student_reference:row.student_reference};
+  });
+ return {...page,summary};
+}
 /** Dues list for a school: optional student filter and outstanding-only view for collection follow-up. */
 export async function chargeList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','studentId','outstanding','category','limit','cursor']);
+ const state=await begin(c,token,tenant);
+ if(query.has('view')){
+  const school=id(query.get('schoolId')),view=oneOf(query.get('view'),['roster','balances']);
+  staff(state,who,tenant,'student_charges','list',school);
+  return view==='roster'?rosterBalances(c,tenant,school,query):balanceDetails(c,tenant,school,query);
+ }
+ unknownKeys(query,['schoolId','studentId','outstanding','category','limit','cursor']);
  const school=id(query.get('schoolId')),student=id(query.get('studentId')??undefined,{optional:true}),outstanding=query.has('outstanding')?oneOf(query.get('outstanding'),['true','false'])==='true':false,category=query.has('category')?oneOf(query.get('category'),feeCategories):null,limit=listLimit(query.get('limit')??undefined);
  staff(state,who,tenant,'student_charges','list',school);
  const fingerprint=createHash('sha256').update(JSON.stringify([tenant,state.who.membership_id,school,student,outstanding,category])).digest('hex');let after=null;
@@ -326,14 +426,15 @@ async function loadPayment(c,tenant,paymentId,lock=false){
 }
 /** Page school receipts by a stable order, with optional student, date and receipt filters. */
 export async function paymentList(c,who,{token,tenant,query}){
- const state=await begin(c,token,tenant);unknownKeys(query,['schoolId','studentId','from','to','limit','offset','receiptNumber']);
- const school=id(query.get('schoolId')),student=id(query.get('studentId')??undefined,{optional:true}),from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true}),limit=listLimit(query.get('limit')??undefined);
- const offset=feeListOffset(query),receiptNumber=text(query.get('receiptNumber')??undefined,40,{optional:true});
+ const state=await begin(c,token,tenant);unknownKeys(query,['q','sort','order','schoolId','studentId','from','to','limit','offset','receiptNumber']);
+ const school=id(query.get('schoolId')),student=id(query.get('studentId')??undefined,{optional:true}),from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true});
+ const receiptNumber=text(query.get('receiptNumber')??undefined,40,{optional:true});
  if(from&&to&&from>to)fail();
  staff(state,who,tenant,'fee_payments','list',school);
- const rows=(await q(c,PAYMENT_SQL+' WHERE p.tenant_id=$1 AND p.school_id=$2 AND ($3::uuid IS NULL OR p.student_id=$3) AND ($4::date IS NULL OR p.received_on>=$4) AND ($5::date IS NULL OR p.received_on<=$5) AND ($6::text IS NULL OR lower(p.receipt_number)=lower($6)) ORDER BY p.received_on DESC,p.receipt_number DESC,p.id DESC LIMIT $7 OFFSET $8',
-  [tenant,school,student,from,to,receiptNumber,limit+1,offset])).rows;
- return{data:rows.slice(0,limit).map(paymentOut),has_more:rows.length>limit,allowed_actions:{record:may(state,tenant,'fee_payments','record',school)}};
+ const source=PAYMENT_SQL+' WHERE p.tenant_id=$1 AND p.school_id=$2 AND ($3::uuid IS NULL OR p.student_id=$3) AND ($4::date IS NULL OR p.received_on>=$4) AND ($5::date IS NULL OR p.received_on<=$5) AND ($6::text IS NULL OR lower(p.receipt_number)=lower($6))';
+ const page=await financeList(c,query,source,[tenant,school,student,from,to,receiptNumber],receiptColumns,'received_on DESC,receipt_number DESC,id DESC',
+  ['receipt_number','student_name','method',"replace(method,'_',' ')",'status'],paymentOut);
+ return{...page,allowed_actions:{record:may(state,tenant,'fee_payments','record',school)}};
 }
 /** Receipt view: the payment with its allocations to charges. */
 export async function paymentView(c,who,{token,tenant,id:paymentId,settings,correlationId}){

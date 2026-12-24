@@ -37,8 +37,10 @@ export function summarizeStudentReport({years,results}){
  for(const [name,subject] of subjects){
   const ordered=[...subject.values()].sort((a,b)=>a.date.localeCompare(b.date));
   if(ordered.length<2)continue;
-  const first=ordered[0],last=ordered.at(-1),previous=first.total/first.count,latest=last.total/last.count;
-  trends.push({subject:name,from:first.label,to:last.label,previous:Math.round(previous*10)/10,latest:Math.round(latest*10)/10,change:Math.round((latest-previous)*10)/10});
+  for(let i=1;i<ordered.length;i++){
+   const first=ordered[i-1],last=ordered[i],previous=first.total/first.count,latest=last.total/last.count;
+   trends.push({subject:name,from:first.label,to:last.label,previous:Math.round(previous*10)/10,latest:Math.round(latest*10)/10,change:Math.round((latest-previous)*10)/10});
+  }
  }
  return{academicYears:new Set(years.map(year=>year.academic_year_id)).size,scored:scores.length,average:scores.length?Math.round(scores.reduce((sum,result)=>sum+result.percent,0)/scores.length*10)/10:null,attendance:marked?Math.round((counts.present+counts.late)*1000/marked)/10:null,trends};
 }
@@ -110,17 +112,38 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
  let view='overview';
  root.append(printTitle,filters,output);
  function select(key,label,all,options){
-  const field=element('label',label),control=element('select',null,{'aria-label':label});control.append(element('option',all,{value:''}));for(const [value,text]of options)control.append(element('option',text,{value}));field.append(control);filters.append(field);controls[key]=control;control.addEventListener('change',render);
+  const field=element('label',label),control=element('select',null,{'aria-label':label});control.append(element('option',all,{value:''}));for(const [value,text]of options)control.append(element('option',text,{value}));field.append(control);filters.append(field);controls[key]=control;control.addEventListener('change',()=>{
+   if(key==='year')controls.section.value='';
+   render();
+  });
  }
  const currentPlacement=years.filter(row=>row.status==='active').sort((a,b)=>String(b.effective_from).localeCompare(String(a.effective_from)))[0];
  select('year','Academic year','All academic years',new Map(years.map(row=>[row.academic_year_id,row.academic_year_label])));
- select('section','Class','All classes',new Map(years.map(row=>[row.section_id,schoolClassLabel(row.grade_name,row.section_name)+' · '+row.academic_year_label])));
+ select('section','Class','All classes',new Map());
+ select('subject','Subject','All subjects',new Map());
  if(currentPlacement)controls.year.value=currentPlacement.academic_year_id;
  const reset=actionButton({label:'Reset',onClick:()=>{for(const control of Object.values(controls))control.value='';render();}});
  const print=actionButton({label:'Print or save PDF',variant:'quiet',onClick:()=>{printTitle.textContent=(journey.display_name||'Student')+' · '+new Date().toLocaleDateString();printReport(root);}});
- filters.append(reset,print);filters.addEventListener('submit',event=>event.preventDefault());
+ const compare=actionButton({label:'Compare years',onClick:()=>{
+  controls.year.value='';controls.section.value='';view='results';render();
+  const details=output.querySelector('[data-year-trends]');
+  if(details)details.open=true;
+ }});
+ compare.hidden=new Set(years.map(year=>year.academic_year_id)).size<2||!journey.academics_available;
+ filters.append(reset,compare,print);filters.addEventListener('submit',event=>event.preventDefault());
  /** Rebuild only the selected report view while retaining authorized history. */
  function render(){
+  const matchingYears=years.filter(row=>!controls.year.value||row.academic_year_id===controls.year.value);
+  const sections=new Map(matchingYears.map(row=>[row.section_id,schoolClassLabel(row.grade_name,row.section_name)+' · '+row.academic_year_label]));
+  const subjectsInClass=new Set(matchingYears.filter(row=>!controls.section.value||row.section_id===controls.section.value)
+   .flatMap(row=>(row.results||[]).map(result=>result.subject_name)).filter(Boolean));
+  for(const [control,choices] of [[controls.section,sections],[controls.subject,new Map([...subjectsInClass].sort().map(name=>[name,name]))]]){
+   const previous=control.value;
+   control.replaceChildren(control.options[0]);
+   for(const [value,label] of choices)control.append(element('option',label,{value}));
+   control.value=choices.has(previous)?previous:'';
+  }
+  controls.subject.disabled=!subjectsInClass.size;
   const selected=selectStudentReport(journey,Object.fromEntries(Object.entries(controls).map(([key,control])=>[key,control.value]))),summary=summarizeStudentReport(selected),panels=new Map(),tabs=tabBar({label:'Academic report views',items:[{value:'overview',label:'Overview'},{value:'attendance',label:'Attendance'},{value:'results',label:'Results'}],selected:view,onChange:value=>{view=value;for(const [key,panel]of panels)panel.hidden=key!==view;}});
   const current=selected.years.filter(year=>year.status==='active')[0]||selected.years.at(-1),placement=element('div',null,{class:'student-current-placement'});
   if(current)placement.append(element('strong',schoolClassLabel(current.grade_name,current.section_name)),element('span',current.academic_year_label));
@@ -133,17 +156,47 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
   const attendancePanel=element('section',null,{class:'student-report-panel'}),available=selected.years.filter(year=>year.attendance_available),counts=attendanceCounts(available);
   if(!available.length)attendancePanel.append(pageHeader({title:'Attendance',level:6}),element('p','Attendance details are unavailable with your current access.'));
    else attendancePanel.append(element('h6','Attendance',{class:'student-report-view-title'}),element('p','Present '+counts.present+' · Late '+counts.late+' · Absent '+counts.absent+' · Authorised leave '+counts.authorised_leave,{class:'student-attendance-summary'}),dataTable('Attendance by class',['Academic year','Class','Present','Late','Absent','Authorised leave','Rate'],available.map(year=>[year.academic_year_label,schoolClassLabel(year.grade_name,year.section_name),String(year.attendance?.present||0),String(year.attendance?.late||0),String(year.attendance?.absent||0),String(year.attendance?.authorised_leave||0),year.attendance?.rate_percent===null?'No marked attendance':year.attendance?.rate_percent+'%']),{rowHeader:true}));
-  const resultsPanel=element('section',null,{class:'student-report-panel'}),subjects=selected.years.flatMap(year=>(year.subjects||[]));
+  const resultsPanel=element('section',null,{class:'student-report-panel'}),subjects=selected.years.flatMap(year=>(year.subjects||[]).map(item=>({...item,year:year.academic_year_label,placement:schoolClassLabel(year.grade_name,year.section_name)}))).filter(row=>!controls.subject.value||row.subject_name===controls.subject.value);
   if(!journey.academics_available)resultsPanel.append(pageHeader({title:'Published results',level:6}),element('p','Subject results and class tests are unavailable with your current access.'));
   else if(!selected.results.length)resultsPanel.append(pageHeader({title:'Published results',level:6}),element('p','No published results are available for this selection.',{role:'status'}));
   else{
    resultsPanel.append(element('h6','Published results',{class:'student-report-view-title'}));
-   if(subjects.length)resultsPanel.append(reportDetails('View subject averages',dataTable('Subject summary',['Subject','Tests','Average','GPA'],subjects.map(subject=>[subject.subject_name,String(subject.tests),subject.average_percent===null?'Not scored':subject.average_percent+'%',subject.gpa===null?'Not available':String(subject.gpa)]),{rowHeader:true})));
-   resultsPanel.append(dataTable('Published results',['Academic year','Class','Subject','Assessment','Date','Marks','Grade','Score'],selected.results.map(result=>[result.academic_year_label,schoolClassLabel(result.grade_name,result.section_name),result.subject_name||'Whole-class exam',result.title,result.assessed_on,result.absent?'Absent':result.mark===null?'Not scored':result.mark+' / '+result.max_mark,result.grade_label||'—',result.percent===null?'Not scored':result.percent+'%']),{rowHeader:true}));
-   if(summary.trends.length)resultsPanel.append(reportDetails('View progress across years',dataTable('Subject progress',['Subject','Earlier year','Earlier average','Latest year','Latest average','Change'],summary.trends.map(trend=>[trend.subject,trend.from,trend.previous+'%',trend.to,trend.latest+'%',(trend.change>0?'+':'')+trend.change+' points']),{rowHeader:true})));
+   if(summary.academicYears>1){
+    const annual=new Map();
+    for(const year of selected.years){
+     if(!annual.has(year.academic_year_id))annual.set(year.academic_year_id,{label:year.academic_year_label,years:[],results:[]});
+     annual.get(year.academic_year_id).years.push(year);
+    }
+    for(const result of selected.results)annual.get(result.academic_year_id).results.push(result);
+    const byYear=[...annual.values()].sort((a,b)=>String(a.years[0].effective_from).localeCompare(String(b.years[0].effective_from)));
+    resultsPanel.append(dataTable('Performance by year',['Academic year','Scored results','Average','Attendance'],byYear.map(group=>{
+     const stats=summarizeStudentReport(group);
+     return[group.label,String(stats.scored),stats.average===null?'No scores':stats.average+'%',stats.attendance===null?'Unavailable':stats.attendance+'%'];
+    }),{rowHeader:true}));
+    resultsPanel.append(element('p','Averages use published numeric scores. Attendance covers all subjects.',{class:'note'}));
+    if(summary.trends.length){
+     const trends=reportDetails('View progress across years',dataTable('Subject progress',['Subject','Earlier year','Earlier average','Later year','Later average','Change'],summary.trends.map(trend=>[trend.subject,trend.from,trend.previous+'%',trend.to,trend.latest+'%',(trend.change>0?'+':'')+trend.change+' points']),{rowHeader:true}));
+     trends.dataset.yearTrends='';resultsPanel.append(trends);
+    }else resultsPanel.append(element('p','A subject needs scores in at least two years to show a change.'));
+   }
+   if(subjects.length)resultsPanel.append(reportDetails('View subject averages',dataTable('Subject summary',['Academic year','Class','Subject','Tests','Average','GPA'],subjects.map(subject=>[subject.year,subject.placement,subject.subject_name,String(subject.tests),subject.average_percent===null?'Not scored':subject.average_percent+'%',subject.gpa===null?'Not available':String(subject.gpa)]),{rowHeader:true})));
+   resultsPanel.append((selected.results.length>20?searchableTable:dataTable)('Published results',['Academic year','Class','Subject','Assessment','Date','Marks','Grade','Score'],selected.results.map(result=>[result.academic_year_label,schoolClassLabel(result.grade_name,result.section_name),result.subject_name||'Whole-class exam',result.title,result.assessed_on,result.absent?'Absent':result.mark===null?'Not scored':result.mark+' / '+result.max_mark,result.grade_label||'—',result.percent===null?'Not scored':result.percent+'%']),{rowHeader:true}));
+
   }
   panels.set('overview',overviewPanel);panels.set('attendance',attendancePanel);panels.set('results',resultsPanel);for(const [key,panel]of panels){panel.id='student-report-'+key;panel.hidden=key!==view;}tabs.buttons.forEach((button,index)=>button.setAttribute('aria-controls',[...panels.values()][index].id));
   output.replaceChildren(tabs.element,...panels.values());
  }
  render();
+ /** Open a dashboard metric with the same all-years scope as the overview. */
+ return function openMetric(tab,subject=''){
+  view=tab;
+  controls.year.value='';
+  controls.section.value='';
+  controls.subject.value='';
+  render();
+  if(subject){
+   controls.subject.value=subject;
+   render();
+  }
+ };
 }

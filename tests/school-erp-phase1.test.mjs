@@ -122,16 +122,50 @@ test('Phase 1 staff journey: attendance, reviewed results, fee mapping, payment 
   assert.equal((await staff('fee-payments',{body:{...payment,amount:'70.00',allocations:[{charge_id:statement.charges[0].id,amount:'70.00'}]},key})).status,409);
   assert.equal((await staff('fee-payments',{body:{...payment,amount:'50.00',allocations:[{charge_id:statement.charges[0].id,amount:'50.00'}]}})).status,409,'overpayment is rejected');
   statement=ok(await staff('fee-statements/'+seed.student));assert.equal(statement.totals.outstanding,'40.00');assert.equal(statement.charges[0].state,'partial');
+  const balances='student-charges?schoolId='+seed.school+'&view=';
+  assert.deepEqual(ok(await staff(balances+'roster')).data[0].amounts,{USD:'40.00'});
+  assert.equal(ok(await staff(balances+'balances')).summary.amounts.USD,'40.00');
   const receipt=ok(await staff('fee-payments/'+paid.id));assert.equal(receipt.allocations.length,1);assert.equal(receipt.allowed_actions.reverse,false);
   assert.notEqual((await staff(`fee-payments/${paid.id}/commands/reverse`,{body:{reason:'Self reversal'},version:receipt.version})).status,200);
   assert.equal((await reviewer(`fee-payments/${paid.id}/commands/reverse`,{body:{reason:'Stale'},version:receipt.version+1})).status,412);
   ok(await reviewer(`fee-payments/${paid.id}/commands/reverse`,{body:{reason:'Counterfeit note'},version:receipt.version}));
   statement=ok(await staff('fee-statements/'+seed.student));assert.equal(statement.totals.outstanding,'100.00');
+  assert.deepEqual(ok(await staff(balances+'roster')).data[0].amounts,{USD:'100.00'});
   const unpaidMapping=ok(await staff(mappingPath));
   assert.equal(unpaidMapping.has_recorded_payments,false);
   assert.equal(unpaidMapping.allowed_actions.cancel,true);
   assert.equal(ok(await staff(mappingPath+'/commands/cancel',{body:{reason:'Remove mapping'},version:unpaidMapping.version})).status,'cancelled');
 
+  assert.deepEqual(ok(await staff(balances+'roster')).data,[]);
+  assert.equal(ok(await staff(balances+'balances')).total,0);
+  // Verify the projected search fields, literal wildcard handling and server ordering.
+  for(const [path,sort,term] of [['fee-items','amount','BUS-T1'],['fee-assignments','charge_count','bus term'],['fee-payments','received_on',paid.receipt_number]]){
+   const list=path+'?schoolId='+seed.school;
+   const request=list+'&sort='+sort+'&order=desc&limit=1&q='+encodeURIComponent(term);
+   const first=ok(await staff(request));
+   assert.equal(first.total,1);
+   assert.equal(first.data.length,1);
+   assert.equal(first.has_more,false);
+   const empty=ok(await staff(request+'&offset=99'));
+   assert.equal(empty.total,1);
+   assert.deepEqual(empty.data,[]);
+   assert.equal(ok(await staff(list+'&q=%25')).total,0);
+   for(const invalid of ['sort=unknown','order=reverse','q='+'x'.repeat(101)]){
+    assert.equal((await staff(list+'&'+invalid)).status,422);
+   }
+  }
+  // A payment collector must see separate exact totals, even when searching one charge.
+  await f.admin(db=>db.query("INSERT INTO app.currencies(code,name,minor_units,active) VALUES ('EUR','Euro',2,true) ON CONFLICT (code) DO NOTHING"));
+  for(const [code,currency,amount] of [['MATH','USD','0.10'],['ART','USD','0.20'],['TRIP','EUR','12.50']]){
+   const fee=ok(await staff('fee-items',{body:{school_id:seed.school,code,name:code,category:'activity',currency,amount}}),201);
+   ok(await staff('fee-assignments',{body:{...assignment,fee_item_id:fee.id,period_label:code}}),201);
+  }
+  const expected={USD:'0.30',EUR:'12.50'};
+  assert.deepEqual(ok(await staff(balances+'roster&limit=1')).data[0].amounts,expected);
+  const detail=ok(await staff(balances+'balances&q=TRIP&sort=outstanding&order=desc'));
+  assert.equal(detail.total,1);
+  assert.deepEqual(detail.summary,{amounts:expected,count:3});
+  assert.equal((await staff(balances+'roster&afterStudent=broken')).status,422);
   // Transport guards: writes need the same-origin custom header; collection writes reject If-Match.
   assert.equal((await staff('fee-items',{body:{school_id:seed.school,code:'X',name:'X',category:'other',currency:'USD',amount:'1.00'},headers:{'X-Requested-With':'other'}})).status,403);
   assert.equal((await staff('fee-items',{body:{school_id:seed.school,code:'X',name:'X',category:'other',currency:'USD',amount:'1.00'},version:1})).status,422);

@@ -117,6 +117,10 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   const studentPath=setupPath('students',tenantId,{schoolId});
   if(studentPath&&setupAllowed(context,'students','create',{school_id:schoolId},true)){
     addAction('Add student',studentPath+'/new','Students',true);
+    if(setupAllowed(context,'students','list',{school_id:schoolId},true)){
+     addAction('Import students',studentPath+'?task=import','Students');
+     addAction('My batch history',studentPath+'?task=history','Check');
+    }
   }
   const schoolOperations=workspacePath(tenantId,{view:'staff',schoolId});
   if(schoolOperations){
@@ -136,6 +140,7 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   const classesPath=setupPath('grades',tenantId,{schoolId});
   if(classesPath&&setupAllowed(context,'grades','list',{school_id:schoolId}))addAction('Manage classes',classesPath,'Classes');
   if(hasScopedPermission(context,'fee_items.list',schoolId)||hasScopedPermission(context,'student_charges.list',schoolId))addAction('Review fees',workspacePath(tenantId,{view:'staff',schoolId,panel:'fees'}),'Fees');
+  if(['list','view'].every(action=>hasScopedPermission(context,'student_charges.'+action,schoolId)))addAction('Outstanding fees',workspacePath(tenantId,{view:'staff',schoolId,panel:'fees'})+'#balances','Payments');
   if(hasScopedPermission(context,'fee_payments.list',schoolId)||hasScopedPermission(context,'fee_payments.record',schoolId))addAction('Record payment',workspacePath(tenantId,{view:'staff',schoolId,panel:'payments'}),'Payments');
   const staffPath=workspacePath(tenantId,{view:'users',schoolId});
   if(staffPath&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===schoolId)&&['role_bindings.view','tenant_memberships.create'].some(key=>b.permission_keys.includes(key)))){

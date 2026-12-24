@@ -72,6 +72,7 @@ test('Organisation admin directly manages school roles from the staff settings p
    const assign=access.getByRole('form',{name:'Assign staff a school role',exact:true});
    await assign.getByLabel('Staff login',{exact:true}).selectOption(account);
    await assign.getByLabel('Role',{exact:true}).selectOption(seed.role);
+   await assign.getByText(/Assign School registrar to Local staff browser fixture at /).waitFor();
    const grantAttempts=[];let loseGrant=label==='desktop';
    await page.route(f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/direct-grants`,async route=>{
     grantAttempts.push({key:route.request().headers()['idempotency-key'],body:route.request().postData()});
@@ -86,6 +87,12 @@ test('Organisation admin directly manages school roles from the staff settings p
    await page.getByRole('region',{name:'Notifications'}).getByText('School staff access updated.',{exact:true}).waitFor();
    const assignedContext=await assignedContextResponse;assert.equal(assignedContext.status(),200);const assignedData=await assignedContext.json();
    assert.ok(assignedData.bindings.some(item=>item.membership_id===account&&item.role_id===seed.role),JSON.stringify(assignedData));
+   if(assignedData.members.some(item=>item.id===account)){
+    assert.equal(await assign.getByLabel('Staff login',{exact:true}).inputValue(),account);
+    assert.equal(await assign.getByLabel('Role',{exact:true}).inputValue(),'');
+    await assign.getByLabel('Role',{exact:true}).selectOption(seed.role);
+    assert.ok(await assign.getByRole('button',{name:'Assign school role'}).isDisabled());
+   }
    const pagedUrl=f.base+`/api/v1/tenants/${tenantA}/schools/${seed.school}/employee-access/management`;
    const filtered=await context.request.get(pagedUrl+'?q=Local%20staff&sort=name&order=asc&limit=10&offset=0');assert.equal(filtered.status(),200);const filteredData=await filtered.json();assert.equal(filteredData.total,1);assert.equal(filteredData.bindings.length,1);
    const beyond=await context.request.get(pagedUrl+'?sort=name&order=asc&limit=10&offset=10');assert.equal(beyond.status(),200);const beyondData=await beyond.json();assert.equal(beyondData.total,1);assert.equal(beyondData.bindings.length,0);
@@ -151,7 +158,11 @@ test('Staff table searches beyond the first page within the permitted school',as
   const nav=access.getByRole('navigation',{name:'Active staff roles pages'});assert.equal(await nav.getByRole('button',{name:'Previous'}).isDisabled(),true);await nav.getByRole('button',{name:'Next'}).click();await access.getByText('Paged staff fixture 12',{exact:true}).waitFor();assert.equal(await nav.getByRole('button',{name:'Next'}).isDisabled(),true);await nav.getByRole('button',{name:'Previous'}).click();await access.getByText('Paged staff fixture 01',{exact:true}).waitFor();
   await access.getByLabel('Search active staff roles').fill('Paged staff fixture 12');await access.getByRole('form',{name:'Filter Active staff roles'}).getByRole('button',{name:'Search'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
   await access.getByLabel('Rows per page for Active staff roles').selectOption('25');await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();assert.equal(await access.getByLabel('Search active staff roles').inputValue(),'Paged staff fixture 12');
-  await access.getByLabel('Role name').fill('School registrar');await access.getByRole('button',{name:'Apply role filter'}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
+  await access.getByLabel('Role name').fill('School registrar');await access.getByRole('form',{name:'Filter Active staff roles'}).getByRole('button',{name:'Search',exact:true}).click();await access.getByText('Showing 1–1 of 1',{exact:true}).waitFor();
+  await access.getByRole('button',{name:'Clear filters'}).click();
+  await access.getByText('Paged staff fixture 01',{exact:true}).waitFor();
+  assert.equal(await access.getByLabel('Role name').inputValue(),'');
+  assert.equal(await access.getByLabel('Search active staff roles').inputValue(),'');
   for(const width of [768,390,360]){
    await page.setViewportSize({width,height:900});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`staff table fits at ${width}px`);

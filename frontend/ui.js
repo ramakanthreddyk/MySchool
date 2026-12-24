@@ -196,7 +196,31 @@ export function dataTable(caption,headers,rows,{mobileCards=true,rowHeader=false
 }
 
 /** Rows shown per page in shared tables; keeps long lists short without a second fetch. */
-const TABLE_PAGE_SIZE=10;
+export const TABLE_PAGE_SIZES=Object.freeze([10,25,50]);
+const TABLE_PAGE_SIZE=TABLE_PAGE_SIZES[0];
+
+/** Use one range label whether the endpoint returns a total or only the next cursor. */
+export function tableRange(page,size,count,total=null){
+ if(!count)return 'No matching records';
+ const first=(page-1)*size+1;
+ return 'Showing '+first+'–'+(first+count-1)+(total===null?'':' of '+total);
+}
+
+/** Only offer direct page jumps when the full matching count is known. */
+function pageJump(nav,label,page,pages,go){
+ let jump=nav.querySelector('select');
+ if(pages<=5){jump?.remove();return;}
+ if(!jump){
+  jump=dom('select',null,{'aria-label':'Go to page for '+label});
+  jump.addEventListener('change',()=>go(Number(jump.value)));
+  nav.append(jump);
+ }
+ if(jump.options.length!==pages){
+  jump.replaceChildren();
+  for(let i=1;i<=pages;i++)jump.append(dom('option','Page '+i,{value:String(i)}));
+ }
+ jump.value=String(page);
+}
 
 /**
  * Table with a client-side search over rows already loaded by the owner; it never fetches or authorizes data.
@@ -217,9 +241,13 @@ export function searchableTable(caption,headers,rows,options={}){
  const bar=dom('div',null,{class:'table-bar',hidden:simple});
  bar.append(dom('label',null,{class:'table-search'}),count);
  bar.querySelector('label').append(input);
+ const clearSearch=actionButton({label:'Clear search',variant:'quiet',onClick:()=>{
+  input.value='';page=1;apply();input.focus();
+ }});
+ bar.append(clearSearch);
  let page=saved.page||1,pageSize=saved.pageSize||TABLE_PAGE_SIZE,sortIndex=saved.sortIndex??options.sortColumn??-1,sortDirection=saved.sortDirection??options.sortDirection??'none';
  const sizeLabel=dom('label','Rows per page',{class:'table-page-size'}),sizeSelect=dom('select',null,{'aria-label':'Rows per page for '+caption});
- for(const size of [10,25,50])sizeSelect.append(dom('option',String(size),{value:String(size)}));sizeSelect.value=String(pageSize);
+ for(const size of TABLE_PAGE_SIZES)sizeSelect.append(dom('option',String(size),{value:String(size)}));sizeSelect.value=String(pageSize);
  sizeSelect.addEventListener('change',()=>{pageSize=Number(sizeSelect.value);page=1;apply();});sizeLabel.append(sizeSelect);
  const pager=pagination({label:caption,onPrevious:()=>{page--;apply();},onNext:()=>{page++;apply();}});
  pager.hidden=true;
@@ -267,6 +295,7 @@ export function searchableTable(caption,headers,rows,options={}){
  /** Filter by search text, then show only the current page of matches. */
  function apply(targetRow){
   const query=input.value.trim().toLowerCase();
+  clearSearch.hidden=!input.value;
   const matches=orderedRows(rowElements.filter(row=>{
    const match=!query||(texts.get(row)||'').includes(query);
    // Printing can include later pages without disclosing rows excluded by the search.
@@ -286,6 +315,7 @@ export function searchableTable(caption,headers,rows,options={}){
   const from=matches.length?start+1:0,to=start+visible.size;
   count.textContent=query?`Showing ${from}–${to} of ${matches.length} matching (${total} loaded)`:matches.length?`Showing ${from}–${to} of ${total} loaded`:`0 rows`;
   pager.hidden=matches.length<=pageSize;
+  pageJump(pager,caption,page,pages,value=>{page=value;apply();});
   pager.querySelector('.ui-pagination-status').textContent=`Page ${page} of ${pages}`;
   pager.querySelectorAll('button')[0].disabled=page<=1;
   pager.querySelectorAll('button')[1].disabled=page>=pages;
@@ -308,19 +338,41 @@ export function searchableTable(caption,headers,rows,options={}){
 }
 
 /** Render one page of an authorized server-backed table; the owner fetches and scopes every page. */
-export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[],rowHeader=false}={}){
+export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[],rowHeader=false,filters=[],validate,defaultOrder='asc',hasMore=false,pagerLabel=caption}={}){
  const wrap=dom('div',null,{class:'table-tools'}),form=dom('form',null,{class:'table-bar table-server-controls','aria-label':'Filter '+caption});
  const search=dom('input',null,{type:'search',maxlength:100,placeholder:'Search '+caption.toLowerCase(),'aria-label':'Search '+caption.toLowerCase()});search.value=state.query||'';
  const sort=dom('select',null,{'aria-label':'Sort '+caption});for(const item of sortOptions)sort.append(dom('option',item.label,{value:item.value}));sort.value=state.sort;
  const order=dom('select',null,{'aria-label':'Sort direction'});order.append(dom('option','Ascending',{value:'asc'}),dom('option','Descending',{value:'desc'}));order.value=state.order;
- const size=dom('select',null,{'aria-label':'Rows per page for '+caption});for(const n of [10,25,50])size.append(dom('option',String(n),{value:String(n)}));size.value=String(state.pageSize);
- const submit=dom('button','Search',{type:'submit'});form.append(search,sort,order,size,submit);
- form.addEventListener('submit',event=>{event.preventDefault();Object.assign(state,{query:search.value.trim(),sort:sort.value,order:order.value,pageSize:Number(size.value),page:1});onChange();});
- for(const control of [sort,order,size])control.addEventListener('change',()=>form.requestSubmit());
+ if(sortOptions[0]?.value===''){
+  order.disabled=!sort.value;
+  sort.addEventListener('change',()=>{order.disabled=!sort.value;if(!sort.value)order.value=defaultOrder;});
+ }
+ const size=dom('select',null,{'aria-label':'Rows per page for '+caption});for(const n of TABLE_PAGE_SIZES)size.append(dom('option',String(n),{value:String(n)}));size.value=String(state.pageSize);
+ const submit=actionButton({label:'Search',variant:'primary'});submit.type='submit';
+ const clear=actionButton({label:'Clear filters',onClick:()=>{
+  for(const {key} of filters)state[key]='';
+  Object.assign(state,{query:'',sort:sortOptions[0]?.value||'',order:defaultOrder,page:1});onChange();
+ }});
+ const actions=dom('div',null,{class:'ui-filter-actions'});actions.append(submit,clear);
+ form.append(formField('Search',search),...filters.map(item=>formField(item.label,item.control)),...(sortOptions.length?[formField('Sort by',sort),formField('Order',order)]:[]),formField('Rows per page',size),actions);
+ /** Keep a way back to the full list after a failed search, even if the text is deleted. */
+ function refreshClear(){
+  clear.hidden=!(state.query||search.value||filters.some(item=>item.control.value||state[item.key])||sortOptions.length&&(sort.value!==sortOptions[0].value||order.value!==defaultOrder));
+ }
+ refreshClear();form.addEventListener('input',refreshClear);
+ form.addEventListener('submit',event=>{
+  event.preventDefault();if(validate&&!validate())return;
+  for(const {key,control} of filters)state[key]=control.value;
+  Object.assign(state,{query:search.value.trim(),sort:sort.value,order:order.value,pageSize:Number(size.value),page:1});onChange();
+ });
+ for(const control of [sort,order,size,...filters.map(item=>item.control).filter(el=>el.tagName==='SELECT')])control.addEventListener('change',()=>form.requestSubmit());
  const scroll=dom('div',null,{class:'table-scroll table-scroll--remote'});scroll.append(dataTable(caption,headers,rows,{rowHeader}));
- const count=dom('p',total?`Showing ${(state.page-1)*state.pageSize+1}–${Math.min(state.page*state.pageSize,total)} of ${total}`:'No matching records',{class:'table-count',role:'status'});
- const pager=pagination({page:state.page,hasPrevious:state.page>1,hasNext:state.page*state.pageSize<total,label:caption,onPrevious:()=>{state.page--;onChange();},onNext:()=>{state.page++;onChange();}});
- pager.querySelector('.ui-pagination-status').textContent=`Page ${state.page} of ${Math.max(1,Math.ceil(total/state.pageSize))}`;
+ const count=dom('p',tableRange(state.page,state.pageSize,rows.length,total),{class:'table-count',role:'status'});
+ const pages=total==null?null:Math.max(1,Math.ceil(total/state.pageSize));
+ const next=pages===null?hasMore:state.page<pages;
+ const pager=pagination({page:state.page,pages,hasPrevious:state.page>1,hasNext:next,label:pagerLabel,
+  onPrevious:()=>{state.page--;onChange();},onNext:()=>{state.page++;onChange();},onPage:value=>{state.page=value;onChange();}});
+ pager.hidden=state.page===1&&!next;
  wrap.append(form,count,scroll,pager);return wrap;
 }
 
@@ -343,13 +395,18 @@ export function actionButton({label,onClick,className='',variant='secondary',cur
 }
 
 /** Render a compact, keyboard-accessible page navigator for server-backed lists. */
-export function pagination({page=1,hasPrevious=false,hasNext=false,onPrevious,onNext,label='Records'}={}){
+export function pagination({page=1,pages=null,onPage,hasPrevious=false,hasNext=false,onPrevious,onNext,label='Records'}={}){
  const nav=dom('nav',null,{class:'ui-pagination','aria-label':label+' pages'});
  const previous=actionButton({label:'Previous',iconName:'ArrowLeft',variant:'secondary',onClick:onPrevious});
  const next=actionButton({label:'Next',iconName:'ArrowRight',variant:'secondary',onClick:onNext});
  previous.disabled=!hasPrevious;next.disabled=!hasNext;
  const status=dom('span',`Page ${page}`,{class:'ui-pagination-status','aria-live':'polite'});
- nav.append(previous,status,next);return nav;
+ nav.append(previous,status,next);
+ if(pages&&onPage){
+  status.textContent='Page '+page+' of '+pages;
+  pageJump(nav,label,page,pages,onPage);
+ }
+ return nav;
 }
 
 /** Build one consistent selector for views whose content is owned by the caller. */
@@ -369,8 +426,40 @@ export function tabBar({label='Sections',items=[],selected=null,onChange}={}){
  select(selected);return{element,buttons,select};
 }
 
+/**
+ * Remember only list controls on this history entry. Never persist records,
+ * cursors, selections or drafts. Navigation and access changes start fresh.
+ */
+export function listMemory(scope){
+ const key=JSON.stringify(scope);
+ /** Ignore unrelated page state and restore only known, scalar controls. */
+ function read(name,defaults){
+  const values={...defaults};
+  if(!scope[1]||typeof history==='undefined')return values;
+  const memory=history.state?.schoolLists;
+  if(memory?.key!==key)return values;
+  for(const [field,initial] of Object.entries(defaults)){
+   const value=memory.views?.[name]?.[field];
+   if(typeof initial==='string'&&typeof value==='string'&&value.length<=100)values[field]=value;
+   if(field==='pageSize'&&TABLE_PAGE_SIZES.includes(value))values[field]=value;
+   if(field==='page'&&Number.isSafeInteger(value)&&value>0)values[field]=value;
+  }
+  return values;
+ }
+ /** Retain other controls on this entry when one table changes. */
+ function save(name,controls){
+  if(!scope[1]||typeof history==='undefined')return;
+  try{
+   const state=history.state,previous=state?.schoolLists;
+   const views=previous?.key===key?previous.views:{};
+   history.replaceState({...state,schoolLists:{key,views:{...views,[name]:controls}}},'');
+  }catch{/* History may be disabled or rate limited. Filters still work in memory. */}
+ }
+ return {read,save};
+}
+
 /** Switch between clearly labeled views while callers own lazy loading and cleanup. */
-export function viewPanels(groups,{label='Choose a view'}={}){
+export function viewPanels(groups,{label='Choose a view',onSelect}={}){
  const loaded=new Set();
  const panelId='view-panel-'+crypto.randomUUID();
  const panels=groups.map((group,index)=>{const panel=dom('section',null,{class:'ui-view-panel',id:panelId+'-'+index,role:'tabpanel','aria-label':group.label});panel.append(...group.nodes);panel.hidden=index!==0;return panel;});
@@ -382,7 +471,7 @@ export function viewPanels(groups,{label='Choose a view'}={}){
  async function open(index){
   if(!panels[index])return;
   panels.forEach((panel,i)=>{panel.hidden=i!==index;});
-  bar.select(String(index));
+  bar.select(String(index));onSelect?.(groups[index].label);
   if(groups[index].load&&!loaded.has(index)){loaded.add(index);try{await groups[index].load();}catch(error){loaded.delete(index);throw error;}}
  }
  return{nodes:[bar.element,...panels],open};
@@ -457,7 +546,7 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  if(statuses.length){const field=uiElement('label',{text:'Status',className:'ui-filter-status'});field.append(select);form.append(field);}
  // Sort and paging controls are secondary: they stay inline on wide screens and sit behind a toggle on phones.
  const more=uiElement('div',{className:'ui-filter-more'});
- const toggle=uiElement('button',{text:'Sort and rows per page',className:'ui-filter-more-toggle',attributes:{type:'button','aria-expanded':'false'}});
+ const toggle=uiElement('button',{text:extraFilters.some(item=>item.key==='sort')?'Sort and rows per page':'Rows per page',className:'ui-filter-more-toggle',attributes:{type:'button','aria-expanded':'false'}});
  toggle.addEventListener('click',()=>{const open=more.classList.toggle('is-open');toggle.setAttribute('aria-expanded',String(open));});
  more.append(toggle);
  const secondary=new Set(['sort','order','page_size']);
@@ -466,7 +555,13 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
   for(const option of filter.options||[])control.append(uiElement('option',{text:option.label,attributes:{value:option.value}}));
   control.value=filter.value||'';
   const field=uiElement('label',{text:filter.label,className:'ui-filter-status'});field.append(control);(secondary.has(filter.key)?more:form).append(field);
-  control.addEventListener('change',()=>{refreshClear();if(!busy)form.requestSubmit();});
+  control.addEventListener('change',()=>{
+   if(filter.key==='academic_year_id'){
+    const section=additional.find(item=>item.key==='section_id')?.control;
+    if(section)section.value='';
+   }
+   refreshClear();if(!busy)form.requestSubmit();
+  });
   return{key:filter.key,control};
  });
  const actions=uiElement('div',{className:'ui-filter-actions'});
@@ -493,5 +588,11 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  }
  form.addEventListener('submit',event=>{event.preventDefault();run(()=>onApply?.({q:searchDisabled?'':search.value.trim(),status:statuses.length?select.value:'',...Object.fromEntries(additional.map(item=>[item.key,item.control.value]))}));});
  clear.addEventListener('click',()=>run(()=>onClear?.()));
- return{element:form,focus:()=>{if(searchDisabled&&statuses.length)select.focus();else if(searchDisabled)apply.focus();else search.focus();},updateResults:({count=0,page=1,hasPagination=false})=>{result.textContent=`${count} ${count===1?'record':'records'}${hasPagination?` on page ${page}`:''}`;}};
+ return{element:form,focus:label=>{
+  const target=[...form.elements].find(el=>el.getAttribute('aria-label')===label&&el.offsetParent&&!el.disabled);
+  (target||(!searchDisabled?search:statuses.length?select:apply)).focus();
+ },updateResults:({count=0,page=1,pageSize=25,hasPagination=false,hasMore=false})=>{
+  result.textContent=hasPagination?tableRange(page,pageSize,count,hasMore?null:(page-1)*pageSize+count)+(hasMore?' · More available':''):`${count} ${count===1?'record':'records'}`;
+ }};
+
 }

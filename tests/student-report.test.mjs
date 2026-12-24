@@ -30,3 +30,12 @@ test('Student report summary compares actual years and preserves zero, absent an
  assert.deepEqual(summarizeStudentReport(selectStudentReport({years},{year:'new'})).trends,[]);
  assert.equal(summarizeStudentReport({years:[],results:[]}).average,null);
 });
+
+test('Intermediate changes survive transfers and out-of-order placements',()=>{
+ const years=[['2026',75],['2024',80],['2025',40],['2025',60]].map(([year,percent])=>({
+  academic_year_id:year,academic_year_label:year,effective_from:year+'-01-01',
+  results:[{subject_name:'Math',percent},{subject_name:'Math',percent:null}]
+ }));
+ const {trends}=summarizeStudentReport(selectStudentReport({years}));
+ assert.deepEqual(trends.map(row=>[row.from,row.to,row.change]),[['2024','2025',-30],['2025','2026',25]]);
+});

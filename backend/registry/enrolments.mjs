@@ -12,18 +12,26 @@ export function enrolmentInput(body){
 }
 /** Expose only the academic fields needed to select a placement in the actor's authorised school. */
 export async function enrolmentPlacementOptions(c,who,{token,tenant,query}){
- const school=query.get('school_id');
- if(!uuid.test(tenant)||!uuid.test(school??'')||[...query.keys()].length!==1)throw new AuthError('VALIDATION_FAILED',422);
+ const school=query.get('school_id'),start=query.get('effective_from');
+ if(!uuid.test(tenant)||!uuid.test(school??'')||query.getAll('school_id').length!==1||query.getAll('effective_from').length>1||start!==null&&!date(start)||[...query.keys()].some(k=>!['school_id','effective_from'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
  const state=await setupAuthority(c,token,tenant),scope={tenant_id:tenant,school_id:school};
  if(state.who.user_id!==who.user_id||state.who.organisation_status!=='active'||
   !['create','edit'].some(action=>setupCan(state,'enrolments',action,scope)))throw new AuthError('NOT_FOUND',404);
  const [years,programmes,grades,sections]=await Promise.all([
   c.query("SELECT id,label,starts_on::text,ends_on::text,status FROM app.academic_years WHERE tenant_id=$1 AND school_id=$2 ORDER BY starts_on DESC,id LIMIT 1001",[tenant,school]),
   c.query("SELECT id,name,status FROM app.programmes WHERE tenant_id=$1 AND school_id=$2 ORDER BY name,id LIMIT 1001",[tenant,school]),
-  c.query("SELECT id,name,programme_id FROM app.grades WHERE tenant_id=$1 AND school_id=$2 ORDER BY name,id LIMIT 1001",[tenant,school]),
-  c.query(`SELECT x.id,x.name,x.academic_year_id,x.grade_id,x.programme_id,x.status FROM app.sections x
+  c.query("SELECT id,name,programme_id,status FROM app.grades WHERE tenant_id=$1 AND school_id=$2 ORDER BY name,id LIMIT 1001",[tenant,school]),
+  c.query(`SELECT x.id,x.name,x.academic_year_id,x.grade_id,x.programme_id,x.status,x.capacity,
+    greatest(0,x.capacity-coalesce(used.seats,0))::int AS available
+   FROM app.sections x
+   LEFT JOIN (
+    SELECT section_id,count(*) AS seats FROM app.enrolments
+    WHERE tenant_id=$1 AND school_id=$2 AND status IN ('approved','scheduled','active')
+     AND ($3::date IS NULL OR effective_to IS NULL OR effective_to>=$3::date)
+    GROUP BY section_id
+   ) used ON used.section_id=x.id
    JOIN app.academic_years y ON y.tenant_id=x.tenant_id AND y.id=x.academic_year_id AND y.school_id=$2
-   WHERE x.tenant_id=$1 ORDER BY x.name,x.id LIMIT 1001`,[tenant,school])
+   WHERE x.tenant_id=$1 ORDER BY x.name,x.id LIMIT 1001`,[tenant,school,start])
  ]);
  if([years,programmes,grades,sections].some(result=>result.rows.length>1000))throw new AuthError('CONFLICT',409);
  return{years:years.rows,programmes:programmes.rows,grades:grades.rows,sections:sections.rows};
@@ -43,6 +51,7 @@ export async function enrolmentCommand(c,who,settings,args){
  await setupAuthority(c,token,tenant);
  await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,187442))',[canonical([tenant,who.user_id,'enrolments',action,key])]);
  let row=(await c.query('SELECT app.lock_enrolment_target($1,$2,$3) AS record',[token,tenant,id])).rows[0].record;
+ if(args.school&&row.school_id!==args.school)throw new AuthError('NOT_FOUND',404);
  const resource=await authority(c,who,args,row),operation='enrolments.'+action,digest=hash(canonical({table:'enrolments',action,id,body,version}));
  const previous=(await c.query('SELECT * FROM app.command_requests WHERE tenant_id=$1 AND actor_key=$2 AND operation=$3 AND key=$4 FOR UPDATE',[tenant,who.user_id,operation,key])).rows[0];
  if(previous&&!Buffer.from(previous.request_hash).equals(digest))throw new AuthError('CONFLICT',409);

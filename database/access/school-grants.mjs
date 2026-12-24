@@ -18,7 +18,7 @@ export async function grantSchoolDataAccess(client,q){
  await client.query('GRANT SELECT ON app.programmes,app.grades,app.sections,app.subjects TO '+q);
  await client.query('GRANT INSERT (tenant_id,school_id,code,name,status), UPDATE (code,name,status,updated_at,version) ON app.subjects TO '+q);
  await client.query('GRANT SELECT ON app.enrolments TO '+q);
- await client.query('GRANT SELECT,INSERT ON app.academic_rollover_batches,app.academic_rollover_items TO '+q);
+ await client.query('GRANT SELECT,INSERT ON app.academic_rollover_batches,app.academic_rollover_items,app.enrolment_batches TO '+q);
  await client.query('GRANT EXECUTE ON FUNCTION app.create_rollover_placement(text,uuid,uuid,uuid,uuid,date,date) TO '+q);
  await client.query('GRANT EXECUTE ON FUNCTION app.lock_enrolment_target(text,uuid,uuid),app.transition_enrolment(text,uuid,uuid,integer,text,date) TO '+q);
  await client.query('GRANT INSERT (tenant_id,school_id,code,name,parallel_allowed), UPDATE (name,updated_at,version) ON app.programmes TO '+q);
