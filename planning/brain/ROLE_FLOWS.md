@@ -34,6 +34,8 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Older notices, repeat lessons and marks entry
 
+- Staging release 26912c6 passed parent sign-in, child notice selection, Academic filter recovery on full reload and sign-out for North desktop and South mobile. The 50+ notice and grant withdrawal tests used local fixtures only. The Vercel family module matched the tested file byte for byte.
+
 - North and South desktop and phone runs delivered a new transaction between pages, verified disjoint pages and reloaded page two with the same child and filter. Withdrawing the guardian grant before Older notices cleared private panels and history controls. Keep the membership and permission checks separate from the type and student filter checks. An expired page resumes at the latest matching notices.
 
 

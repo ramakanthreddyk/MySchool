@@ -49,9 +49,11 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Deployed main 26912c6 manually to staging. Railway 302a06c4-8dea-45d4-a5b1-66892cd09957 replaced 552d69e2-7fd7-4888-a783-c88a84a0201f. Startup applied 12 migrations and verified 151 total. Vercel dpl_CU1o8HiFhLG2A7uu4oj4A6XcaykV replaced the 5pxited65 build. Both readiness checks and North desktop and South mobile parent reload checks passed. Automatic releases remain unverified.
+
 - Family notice reload recovery, concurrent delivery and mid-page permission checks passed both local school fixtures. The staging release includes migrations 0140–0151. See planning/brain/ROLE_FLOWS.md.
 
-- Local only. Family notice history and filters, repeat weekly lessons and marks navigation passed North and South fixture journeys. Apply migration 0151 and refresh runtime grants with the API at the next approved release. See planning/brain/ROLE_FLOWS.md.
+- Family notice history and filters, repeat weekly lessons and marks navigation passed North and South fixture journeys. Migration 0151 was applied on staging. See planning/brain/ROLE_FLOWS.md.
 
 - Local readiness filtering, repeated subject assignments, attendance corrections and Family notice controls passed North and South browser tests. See planning/brain/ROLE_FLOWS.md. No deployment or migration.
 
