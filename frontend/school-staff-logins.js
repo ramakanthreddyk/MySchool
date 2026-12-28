@@ -1,5 +1,5 @@
 import {notify} from './ui-feedback.js';
-import {dom as make,pageHeader,formField,passwordField,configureUsernameField} from './ui.js';
+import {dom as make,actionButton,pageHeader,formField,passwordField,configureUsernameField} from './ui.js';
 /** Generate a strong temporary password using browser cryptographic randomness. */
 function temporaryPassword(){
  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789_-!';
@@ -53,7 +53,7 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPass
   fields.username.value=base?base+'.'+suffix:'';
  });
  fields.username.addEventListener('input',()=>{fields.username.dataset.edited='true';});
- const submit=make('button','Create staff login',{type:'submit'}),retry=make('button','Retry the same staff login',{type:'button'});retry.hidden=true;form.append(submit,status);
+ const submit=make('button','Create staff login',{type:'submit'}),retry=actionButton({label:'Retry the same staff login',iconName:'Refresh'});retry.hidden=true;form.append(submit,status);
  const cards=make('div',null,{class:'staff-login-cards'}),createCard=make('section',null,{class:'staff-login-card','aria-labelledby':'staff-login-create-title'}),resetCard=make('section',null,{class:'staff-login-card','aria-labelledby':'staff-login-reset-title'});
  const createTitle=make('h4','Create a staff login',{id:'staff-login-create-title'});
  createCard.append(createTitle,make('p','Generate a temporary account. Share the temporary password securely; the person will replace it on first sign-in.',{class:'note'}),form,retry);
@@ -63,7 +63,7 @@ export function mountSchoolStaffLogins({root,client,tenantId,school,canResetPass
   if(type==='password'){addPassword(resetForm,resetFields,label);}else{const input=make('input',null,{name,type,maxLength:String(max),required:'required',autocomplete:'username'});resetFields[name]=input;resetForm.append(formField(label,input));}
  }
  configureUsernameField(fields.username);configureUsernameField(resetFields.username);
- const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=make('button','Retry the same password reset',{type:'button'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);
+ const resetSubmit=make('button','Reset staff password',{type:'submit'}),resetRetry=actionButton({label:'Retry the same password reset',iconName:'Refresh'});resetRetry.hidden=true;resetForm.append(resetSubmit,resetStatus);
  if(canResetPassword)resetCard.append(make('h4','Reset a staff password',{id:'staff-login-reset-title'}),make('p','Only a school-issued login that is still limited to this school can be reset. The new temporary password is required on first sign-in.',{class:'note'}),resetForm,resetRetry);
  else resetCard.append(make('h4','Password reset requires MFA',{id:'staff-login-reset-title'}),make('p','Staff password resets require a recently confirmed authenticator. Open Account settings, confirm your authenticator, then return here to reset a password.',{class:'note note--info'}));
  const current=()=>!disposed&&isCurrent();

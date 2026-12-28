@@ -1,3 +1,4 @@
+import {checkListActions} from './list-actions.mjs';
 import {prepareEnrolment} from '../helpers/enrolment-fixture.mjs';
 import {seedStudents} from '../helpers/student-fixture.mjs';
 import {assignModuleProfile} from '../helpers/setup-fixture.mjs';
@@ -110,6 +111,13 @@ for(const [name,width] of [['North',1280],['South',390]])test(name+' directory r
    await button('Clear filters').waitFor();
    if(!await field('Rows per page').isVisible())await button('Rows per page').click();
    await field('Rows per page').selectOption('10');
+   await checkListActions(page,title+' shortcuts');
+   await button('Back to filters').click();
+   assert.ok(await field('Search records').evaluate(el=>el===document.activeElement));
+   await pager.getByText('Next',{exact:true}).click();
+   await button('First page').click();
+   await pager.getByText('Page 1',{exact:true}).waitFor();
+   assert.equal(await field('Search records').inputValue(),query);
    await pager.getByText('Next',{exact:true}).click();
    /** A correct page number must also point to the final four matching records. */
    async function check(){
@@ -151,7 +159,42 @@ for(const [name,width] of [['North',1280],['South',390]])test(name+' directory r
     await page.getByText('4 drafts available.',{exact:true}).waitFor();
     await button('Select this page').click();
     await page.getByText('4 selected · 0 outside this page').waitFor();
+    // A stalled South read or a transient North outage should recover without resetting page two.
+    const routePattern='**/enrolments?*';
+    const reads=[];
+    let release;
+    const stalled=new Promise(resolve=>{release=resolve;});
+    await page.route(routePattern,async route=>{
+     reads.push(route.request().url());
+     if(reads.length>1)return route.continue();
+     if(name==='North')return route.fulfill({status:503,json:{code:'UNAVAILABLE'}});
+     await stalled;await route.abort().catch(()=>{});
+    });
+    try{
+     await button('Back to enrolments').click();
+     await check();
+     assert.equal(reads.length,2);assert.equal(reads[0],reads[1]);
+    }finally{release();await page.unroute(routePattern);}
+    const activationReads=[];
+    await page.route(routePattern,route=>{
+     activationReads.push(route.request().url());
+     return route.fulfill({status:503,json:{code:'UNAVAILABLE'}});
+    });
+    await button('Activate approved enrolments').click();
+    await button('Retry loading placements').waitFor({timeout:8000});
+    assert.equal(activationReads.length,2);
+    assert.equal(activationReads[0],activationReads[1]);
+    await page.unroute(routePattern);
+    assert.ok(await button('Retry loading placements').evaluate(el=>document.getElementById(el.getAttribute('aria-describedby'))?.textContent.includes('Could not load')));
+    await button('Retry loading placements').press('Enter');
+    await page.getByText('No approved placements are waiting for activation.').waitFor();
+    let denied=0;
+    await page.route(routePattern,route=>{denied++;return route.fulfill({status:403,json:{code:'FORBIDDEN'}});});
     await button('Back to enrolments').click();
+    await button('Retry loading').waitFor();
+    assert.equal(denied,1);assert.equal(await rows.count(),0);
+    await page.unroute(routePattern);
+    await button('Retry loading').click();
     await check();
     await button('Bulk review drafts').click();
     await page.getByText(/100 drafts available.*More available/).waitFor();
@@ -161,6 +204,21 @@ for(const [name,width] of [['North',1280],['South',390]])test(name+' directory r
     await page.getByText('25 selected · 0 outside this page').waitFor();
     await button('Clear selection').click();
     await button('Select 200 more matching from loaded rows').click();
+    await page.getByText('200 selected · 175 outside this page').waitFor();
+    const selectedLabel=await page.getByRole('checkbox',{name:/^Select .*REG-/}).first().getAttribute('aria-label');
+    await field('Find draft student').fill(selectedLabel.slice(7));
+    await button('Deselect 1 matching').click();
+    await page.getByText('199 selected · 199 outside this page').waitFor();
+    await button('Undo selection change').click();
+    await field('Find draft student').fill('');
+    await page.getByRole('navigation',{name:'Draft placements pages'}).getByRole('button',{name:'Next'}).click();
+    assert.ok(await page.evaluate(()=>document.activeElement.textContent.includes('26')));
+    await button('Back to selection tools').click();
+    assert.ok(await page.evaluate(()=>document.activeElement.textContent.includes('200 selected')));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await button('Clear selection').click();
+    assert.ok(await button('Review selected drafts').isDisabled());
+    await button('Undo selection change').click();
     await page.getByText('200 selected · 175 outside this page').waitFor();
     await button('Review selected drafts').click();
     assert.ok(await button('Approve 200 selected').isDisabled());

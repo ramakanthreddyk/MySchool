@@ -49,6 +49,95 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Family notice reload recovery, concurrent delivery and mid-page permission checks passed both local school fixtures. The staging release includes migrations 0140–0151. See planning/brain/ROLE_FLOWS.md.
+
+- Local only. Family notice history and filters, repeat weekly lessons and marks navigation passed North and South fixture journeys. Apply migration 0151 and refresh runtime grants with the API at the next approved release. See planning/brain/ROLE_FLOWS.md.
+
+- Local readiness filtering, repeated subject assignments, attendance corrections and Family notice controls passed North and South browser tests. See planning/brain/ROLE_FLOWS.md. No deployment or migration.
+
+- Local cashier and parent print controls recheck receipt status. Backdated reversal and draft linkage passed North and South desktop and mobile browser checks. Migration 0150 grants verified locally only. See planning/brain/ROLE_FLOWS.md.
+
+- Local migration 0150 and scoped draft outcomes distinguish recorded and discarded payments beyond the latest 200 receipts. Parent receipt history now pages. North and South local Chromium, upgrade, contract and strict type checks passed. No deployment. See planning/brain/ROLE_FLOWS.md.
+
+- Missing draft recovery and comparison retries passed two-tab North and South Chromium journeys at desktop and phone widths. Changes remain local. See planning/brain/ROLE_FLOWS.md.
+
+- Local cashier draft comparison, teacher invalid mark navigation and family fee retry passed eight North and South Chromium tests. See planning/brain/ROLE_FLOWS.md. No deployment or migration.
+
+- Finance client regeneration now preserves private payment drafts, credits, refunds, reversals and historical report types. Updated payment totals and stale draft protection passed local North and South desktop and mobile Chromium tests. No deployment or migration. See planning/brain/ROLE_FLOWS.md.
+
+- Local teaching assignment closure now previews cancellations and rejects changed timetables. North desktop and South phone browser journeys, saved configuration, move and replay checks passed. No deployment or migration. See planning/brain/ROLE_FLOWS.md.
+
+- Local presentation walkthrough improved teaching assignment confirmation, assessment review, completed roster controls, short fee summaries and parent receipt navigation. North and South synthetic Chromium checks passed. No deployment. See planning/brain/ROLE_FLOWS.md.
+
+- Local presentation review improved School Tools readiness checks and Family results on mobile and desktop. Chromium passed the connected academic release gate, Family panel and parent finance tests with isolated data. No deployment.
+
+- Local migration 0149 adds private server-side payment drafts, autosave, resume and discard. North and South desktop and phone fixtures passed. See planning/brain/ROLE_FLOWS.md. Nothing deployed.
+
+- Local ordinary payment allocation reaches beyond the 500-row statement. North and South desktop and phone fixtures passed with 521 outstanding fees. No migration or deployment. See planning/brain/ROLE_FLOWS.md.
+
+- Credit destination search now reaches beyond 500 charges. North and South phone and desktop journeys passed with 521 outstanding fees. No migration or deployment. See planning/brain/ROLE_FLOWS.md.
+
+- Rehearsed 0139 through 0148 on isolated staging copies. All eight payment records and allocations matched. Two simulated legacy full reversals and both browser journeys passed. See planning/brain/ROLE_FLOWS.md. No deployment or staging writes.
+
+- Local migration 0148 supports repeated partial credit reversals, remaining-balance checks and itemised parent receipts. North and South signed local desktop and phone fixtures passed. No deployment.
+
+- Local migration 0147 adds independent applied-credit reversals and an append-only audit trail. North and South desktop and phone fixtures passed. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local migration 0146 adds same-student credit application and printable credit receipts. North and South signed desktop and phone browser fixtures passed. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local migration 0145 and UI support opening credits, manual refunds, net balances and separate printable refund receipts. North and South desktop and phone fixtures passed. See planning/brain/ROLE_FLOWS.md. No deployment or external payment.
+
+- Partially paid opening charges can be adjusted locally with migration 0144. North and South signed browser fixtures verified the original charge and payment allocations survive corrections, reversals and settlement on phone and desktop. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Opening balance corrections and partial payment reversal flow implemented locally. Migration 0143 preserves correction history. See planning/brain/ROLE_FLOWS.md for finance permissions and parent receipt checks. No live data or deployment changes.
+
+- Parent historical marks and attendance, printable child report and balance refresh implemented locally. Tested carried-forward charges through cashier payment and parent receipt in both North and South fixtures. See planning/brain/ROLE_FLOWS.md. No release.
+
+- Local historical profile and printable report integration plus confirmed opening charges (migration 0142). See planning/brain/ROLE_FLOWS.md for duplicate protection and finance permissions. No deployment.
+
+- Local school history editor and per-placement CSV export added. See planning/brain/ROLE_FLOWS.md and migration 0141. Browser tests use isolated school fixtures. No release or live database change.
+
+- Historical enrolments implemented locally with migration 0140. See planning/brain/ROLE_FLOWS.md for the individual approval flow. No staging changes.
+
+- Responsive workspace layout updated locally for admin dashboards and forms, guardian and student profiles, teacher attendance and family cards. See planning/brain/ROLE_FLOWS.md for desktop and phone checks.
+
+- Local recovery and accessibility changes verified in Chromium. Both school previews passed across runs. Overnight login measured 3994 ms upstream after nearly 11 hours. See planning/brain/ROLE_FLOWS.md for separate network interruptions.
+
+- Local large-list page jumps and bounded academic filter reads verified in Chromium. Idle session expiry did not reproduce the historical login stall. Both school previews and South recovery checked. See planning/brain/ROLE_FLOWS.md.
+
+- Shared date correction for receipts, registers and parent histories. North and South previews passed. Local slow-login diagnostics extended after reviewing four historical gaps over one hour. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local keyboard and mobile accessibility pass. Both school previews, including forced membership recovery, and eight isolated browser checks passed. See planning/brain/ROLE_FLOWS.md for UTC login timings. No deployment.
+
+- Local only. Parent history filters survive refocus after fresh access checks. The mobile navigation trigger stays disabled until workspace recovery. Both school previews and seven browser checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local only. Both school previews passed after adding enrolment review read recovery, accessible menu reset and password remasking. Added pool and audit timing breakdown. See planning/brain/ROLE_FLOWS.md for login gap evidence and tests.
+
+- Local only. Railway confirmed a 30.465s upstream password response. Added duration-only diagnostics, a single 40s sign-in deadline, workspace focus restoration and mobile tab visibility. Both school previews passed using staging APIs. See planning/brain/ROLE_FLOWS.md for follow-up. No deployment.
+
+- Local tab recovery and interrupted sign-in changes, shared mobile control sizing and access feedback. Fifteen distinct local browser tests passed across runs. Final North and South previews passed for all three school roles. The original North password request timeout was observed but the server-side cause is unresolved. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local startup improvements remove duplicate configuration reads and overlap readiness with authentication availability checks. Transient reads recover without resubmitting passwords. Nine local browser tests and six North/South role previews passed. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local legacy component pass — staff decisions, permission changes, guardian records, receipts, printing, attendance and finance. See planning/brain/ROLE_FLOWS.md for browser evidence and limits. All six North/South role previews passed, including North teacher. North parent needed retries. No release.
+
+- Shared controls and list actions updated locally. See frontend/COMPONENTS.md and planning/brain/ROLE_FLOWS.md. Nine Chromium tests passed. North teacher QA preview blocked by HTTP 429, other five role previews passed. No deployment.
+
+- Local only — direct entry after ordinary home-page password login with one organisation, task search in mobile navigation and bottom close actions for parent histories. Six checks passed and both schools passed role previews after a South filter retry. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local mobile list improvements — directory filter and first-page shortcuts, teacher focus after paging and next-page actions below parent histories. Six browser tests and North/South role previews passed. No deployment.
+
+- Local only — enrolment return now recovers transient reads with filters intact. Teachers can jump to a single matching row with Enter. Parents can swap reversed history dates. Eleven browser checks passed across runs and both schools passed read-only role previews. See planning/brain/ROLE_FLOWS.md. No deployment.
+
+- Local changes improve keyboard access and rotation for the mobile drawer, teacher data entry and long school and student names. All 14 targeted local checks passed, including large finance history, directory returns and cross-role publication. Browser previews with existing North and South QA roles passed with a South admin retry. See planning/brain/ROLE_FLOWS.md. No push or deployment.
+
+- Local navigation improvements include phone menu search, shortcuts to unfinished attendance and results, and parent shortcuts for switching children and returning to filters. See planning/brain/ROLE_FLOWS.md. Ten targeted local checks passed across runs, including visibility after publication and access removal. Read-only mobile previews passed with North and South QA accounts for school admin, teacher and parent. No push, migration or deployment.
+
+- Local mobile UX improvements on 7d8f842 cover filtered deselection and page navigation for admins, an attendance exception picker for teachers, and calendar year shortcuts for parents. Ten isolated Chromium tests passed plus browser previews for Maple North and South. No deployment or schema change.
+
+- Local UX changes after 7d8f842 add one-step undo for school admin bulk selections, teacher bulk attendance and parent history resets. See planning/brain/ROLE_FLOWS.md for boundaries and test coverage. No migration or deployment.
+- Automatic deployment work paused at the owner’s request. A main-only staging environment exists on GitHub with the two Vercel project identifiers. No deployment tokens or release workflow were installed. Temporary authorization was cancelled.
+
 - Large approvals group up to ten commands per browser request. Independent serializable writes preserve seat ordering and recovery. Change selection retains the reason and resets confirmation. See planning/brain/ROLE_FLOWS.md. No new migration beyond the existing 0139. Release includes the earlier staging working tree, tests, contracts and deployment guide.
 
 - Staging release from the local main working tree based on cddd699, including the previously deferred app changes below. Railway 5bf9a722-f740-4ad4-afb7-4735e3ec81bd replaced c40a9e99-982a-4c83-a6e3-d2b09b0df79d. Initial target comparison failed once. Retry applied 0138 and 0139 and verified all 139 migrations. API readiness passed. Vercel dpl_EJDquJkoo697SYn8r74KwZYt368T replaced the hfh16qo1s build. Stable review asset matched local bytes after propagation. Manual CLI release, no Git push.
@@ -789,6 +878,44 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 </details>
 
 ## Next
+
+- At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
+
+- Check long multi-child histories after switching accounts in the same browser tab.
+
+- At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
+
+- Verify reviewer access before release and agree a retention period for abandoned drafts. Currently drafts remain until recorded or discarded.
+
+- Before release, verify manual refund permissions at each school and reconcile actual payouts separately. No automatic bank transfers.
+
+- After an authorised release, confirm existing guardian purpose grants and cashier access in each school before using real balances.
+
+- Before using carry-forward on real records, verify finance role access and reconcile source balances against existing fees. Confirm the independent reconciler and finance administrator have the expected permissions. Review zero corrections carefully because they close the opening.
+
+- Verify historical placement and archival entry on both staging schools after release, including the actual admin permissions. Keep CSV import out of scope.
+
+- Check remaining staff and finance editors for unnecessarily narrow layouts as those flows change. Keep expanded tables full width.
+
+- Compare no-header browser failures with connection and edge timing separately from slow successful requests. After an authorized release check the login phase diagnostics. Check physical mobile screen readers.
+
+- Correlate the next natural long-idle login with server phase timings when available. Check intermittent session and school list reads separately. Verify mobile assistive technology on devices.
+
+- After authorized rollout compare per-instance attempt gap and uptime with CPU and database timings. Keep physical mobile screen-reader checks open.
+
+- Compare a long-idle login with this UTC baseline and keep membership failures separate. Exercise keyboard and assistive technology on real mobile hardware.
+
+- Capture UTC start and finish for QA sign-ins to avoid attributing unrelated traffic to a school. Check mobile focus recovery with a physical keyboard and screen reader.
+
+- After an authorized release, compare slow login phase timings after long and short sign-in gaps. Check actual mobile keyboards and screen readers. Monitor South placement reads independently of approval writes.
+
+- If South return delays recur, capture context, list and label timings separately to isolate the slow request. Verify physical phone keyboard behavior, VoiceOver focus and native long option labels. Chromium viewport checks cover shorter screens and landscape layouts.
+
+- Check menu keyboard focus with a mobile screen reader, orientation changes with the virtual keyboard open, and long child names in the iOS picker. Preserve the current school's permissions and unfinished form edits.
+
+- Check mobile Safari date controls and keyboard navigation with a screen reader. Keep parent coverage labels accurate when testing partial histories. Use synthetic data for all attendance and approval writes.
+
+- Check keyboard focus and screen-reader announcements for the new undo controls outside Chromium. Keep undo limited to unsaved state.
 
 - Monitor database startup target comparison and staging latency. Measure 1,000-row throughput and memory use on isolated data. Monitor approval request durations before increasing group size. See planning/brain/ROLE_FLOWS.md.
 

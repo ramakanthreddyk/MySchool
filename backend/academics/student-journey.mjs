@@ -122,8 +122,16 @@ export async function studentJourney(c,who,{token,tenant,id:studentId}){
   if(!resultsByEnrolment.has(row.enrolment_id))resultsByEnrolment.set(row.enrolment_id,[]);
   resultsByEnrolment.get(row.enrolment_id).push(row);
  }
+ // Fetch only the latest academic fields for placements already authorized above.
+ const past=scoped.filter(e=>e.status==='ended').map(e=>e.id);
+ const archives=new Map(past.length?(await c.query(`SELECT DISTINCT ON (enrolment_id)
+  enrolment_id,snapshot->'marks' AS marks,snapshot->'attendance' AS attendance
+  FROM app.school_history WHERE tenant_id=$1 AND enrolment_id=ANY($2::uuid[])
+  ORDER BY enrolment_id,revision DESC`,[tenant,past])).rows.map(r=>[r.enrolment_id,r]):[]);
  const years=scoped.map(e=>{const rows=e.academics_available?resultsByEnrolment.get(e.id)??[]:[];
-  return{enrolment_id:e.id,school_id:e.school_id,academic_year_id:e.academic_year_id,section_id:e.section_id,effective_from:e.effective_from,effective_to:e.effective_to,academic_year_label:e.academic_year_label,grade_name:e.grade_name,section_name:e.section_name,status:e.status,
+  const archive=archives.get(e.id);
+  const marks=e.academics_available?archive?.marks:null,attendanceTotals=e.attendance_available?archive?.attendance:null;
+  return{...(marks?.length||attendanceTotals?{archive:{marks:marks||[],attendance:attendanceTotals||null}}:{}),enrolment_id:e.id,school_id:e.school_id,academic_year_id:e.academic_year_id,section_id:e.section_id,effective_from:e.effective_from,effective_to:e.effective_to,academic_year_label:e.academic_year_label,grade_name:e.grade_name,section_name:e.section_name,status:e.status,
    attendance_available:e.attendance_available,academics_available:e.academics_available,
    attendance:e.attendance_available?attendanceSummary(countsByEnrolment.get(e.id)??{}):null,subjects:bySubject(rows),class_tests:classTests(rows),results:reportResults(rows)};});
  const subjects=bySubject(results.rows),withScore=subjects.filter(s=>s.average_percent!==null);

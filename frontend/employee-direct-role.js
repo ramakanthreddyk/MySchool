@@ -96,7 +96,7 @@ export function mountEmployeeDirectRole({root,client,tenantId,school,isCurrent,o
      const reason=make('input',null,{required:'required',maxlength:'1000',autocomplete:'off',placeholder:'Why are you revoking this role?'});
      const controls=make('div',null,{class:'staff-revoke-actions'}),cancel=make('button','Cancel',{type:'button',class:'ui-action--quiet'});
      cancel.addEventListener('click',()=>{reason.value='';disclosure.open=false;summary.focus();});
-     controls.append(cancel,make('button','Revoke',{type:'submit',class:'btn--danger'}));
+     controls.append(cancel,make('button','Revoke',{type:'submit',class:'ui-action--danger'}));
      form.append(formField('Reason',reason),controls);
      form.addEventListener('submit',event=>{event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;attempt={action:'revoke',id:binding.id,etag:'"'+binding.version+'"',key:crypto.randomUUID(),body:{reason:reason.value.trim()}};run();});
      disclosure.append(summary,form);action=disclosure;

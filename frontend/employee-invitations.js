@@ -51,7 +51,7 @@ export function mountEmployeeInvitations({root,client,tenantId,school=null,verif
    if(item.status!=='pending'||school&&!access.can_revoke)continue;
    const form=make('form',null,{'aria-label':(school?'Revoke':'Accept')+' staff invitation '+item.staff_reference}),reason=field(form,'input',school?'Invitation revocation reason':'Acceptance reason',{required:'required',maxlength:'1000',autocomplete:'off'});
    if(!school)field(form,'input','I confirm this staff record belongs to my signed-in account',{type:'checkbox',required:'required'});
-   form.append(make('button',school?'Revoke pending invitation':'Accept staff invitation',{type:'submit'}));li.append(form);
+   form.append(make('button',school?'Revoke pending invitation':'Accept staff invitation',{type:'submit',class:school?'ui-action--danger':'ui-action--primary'}));li.append(form);
    form.addEventListener('submit',event=>{
     event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;
     if(!reason.value.trim()){status.textContent='Enter a reason to continue.';return;}

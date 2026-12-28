@@ -51,13 +51,12 @@ body{background:radial-gradient(circle at 86% 10%,#e9e5f5 0,transparent 34%),lin
 .workspace-actions:has(form){display:block;margin-top:24px;padding-top:0;border:0}
 .workspace-actions #local-identity:not([hidden]){min-width:0}
 .workspace-actions #local-identity form{max-width:none;gap:14px}
-.workspace-actions #local-identity form label{color:#3d435c;font-size:.86rem}
-.workspace-actions #local-identity form input{min-height:48px;padding:12px 14px;border-radius:10px;background:#fdfcff}
-.workspace-actions #local-identity form button{justify-self:stretch;width:100%;min-height:48px;margin-top:3px}
+.workspace-actions #local-identity form label{color:var(--ui-control-text);font-size:.86rem}
+.workspace-actions #local-identity form input{font-size:1rem}
+.workspace-actions #local-identity form>button{justify-self:stretch;width:100%}
 .workspace-actions #local-identity form [role="status"]:empty{display:none}
-.workspace-actions #local-identity form [role="status"]{margin:0;font-size:.84rem;color:#51458d}
-.workspace-actions #local-identity>button:hover,
-.workspace-actions #login{width:100%;min-height:48px}
+.workspace-actions #local-identity form [role="status"]{margin:0;font-size:.84rem;color:var(--ui-control-text)}
+.workspace-actions #login{width:100%}
 .workspace-card #selection:empty{display:none}
 .workspace-card #selection:not(:empty){margin-top:22px;padding-top:18px;border-top:1px solid #eeecf3}
 .workspace-card #selection>p:first-child{margin:0 0 14px;font-weight:650;color:#383d59}
@@ -97,10 +96,6 @@ body:not(.workspace-open):not(.platform-view) .entry-content{display:flex;flex-d
 body:not(.workspace-open):not(.platform-view) .workspace-card{width:100%;padding:38px 40px;border-radius:20px;box-shadow:0 22px 55px #29274412}
 body:not(.workspace-open):not(.platform-view) .workspace-card-heading h2{font-size:1.85rem}
 body:not(.workspace-open):not(.platform-view) .workspace-card-heading #account:not(:empty){padding:0;border:0;background:transparent}
-body:not(.workspace-open):not(.platform-view) .workspace-actions #local-identity form input{background:#fff}
-body:not(.workspace-open):not(.platform-view) .workspace-actions #local-identity form button{min-height:52px}
-body:not(.workspace-open):not(.platform-view) .workspace-actions #local-identity form>button[type=submit]{border:1px solid #514580;border-radius:10px;background:#514580;color:#fff;font-weight:700;cursor:pointer}
-body:not(.workspace-open):not(.platform-view) .workspace-actions #local-identity form>button[type=submit]:hover{border-color:#40366d;background:#40366d}
 body.signed-in-entry:not(.workspace-open):not(.platform-view) .entry-layout{display:block;max-width:900px;margin:0 auto;padding:54px 0 42px}
 body.signed-in-entry:not(.workspace-open):not(.platform-view) .welcome{display:block;min-height:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
 body.signed-in-entry:not(.workspace-open):not(.platform-view) .welcome .eyebrow{color:#6a58a9}
@@ -558,12 +553,12 @@ body.workspace-open .workspace-main.is-focused-setup #setup .setup-record-conten
  body.workspace-open #tenant-picker-slot{display:none}
  body.workspace-open #account-link{min-height:40px;width:40px;min-width:40px;padding:4px}
  .workspace-shell{display:block;min-height:calc(100vh - 58px)}
- .workspace-sidebar{position:fixed;z-index:60;top:0;bottom:0;left:0;width:min(292px,86vw);height:100dvh;min-height:0;transform:translateX(-102%);transition:transform .18s ease;box-shadow:16px 0 40px #11182730}
+ .workspace-sidebar{position:fixed;z-index:60;top:0;bottom:0;--drawer-width:min(292px,86vw);left:calc(-1 * var(--drawer-width));width:var(--drawer-width);height:100dvh;min-height:0;transition:transform var(--ui-motion);box-shadow:none}
  .workspace-sidebar-head{display:flex}
  .workspace-sidebar .workspace-nav-title{display:block}
  .workspace-sidebar nav[aria-label='Workspace sections']{display:grid}
  .workspace-sidebar .workspace-role-summary{display:grid}
- body.sidebar-drawer-open .workspace-sidebar{transform:translateX(0)}
+ body.sidebar-drawer-open .workspace-sidebar{transform:translateX(100%);box-shadow:16px 0 40px #11182730}
  .workspace-main{padding:12px 15px 28px}
  .workspace-mobile-bar{position:sticky;top:58px;z-index:10;display:flex;align-items:center;gap:10px;margin:-12px -15px 14px;padding:8px 15px;border-bottom:1px solid #e4e7ec;background:#fffffff2;backdrop-filter:blur(10px)}
  .workspace-menu-button{display:grid;place-items:center;width:36px;height:36px;padding:7px;border:1px solid #dfe3ea;border-radius:7px;background:#fff;color:#344054;cursor:pointer}
@@ -892,29 +887,6 @@ body.workspace-open .workspace-main.is-focused-setup #setup .setup-record-conten
   background: #f9f8fc;
   border-color: #e8e6f0;
   color: #534b8a;
-}
-
-/* Danger action buttons - for destructive actions */
-.btn--danger {
-  background: #c41c1c;
-  color: #ffffff;
-  border: 1px solid #c41c1c;
-  border-radius: 8px;
-  padding: 11px 16px;
-  min-height: 44px;
-  font-weight: 600;
-  font-size: 0.95rem;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.btn--danger:hover {
-  background: #a01818;
-  border-color: #a01818;
-  box-shadow: 0 4px 12px rgba(196, 28, 28, 0.2);
 }
 
 /* ============================================================================
@@ -1728,7 +1700,7 @@ body.workspace-open :is(table.data,table.ui-table) :is(th,td){padding:10px 12px}
 body.workspace-open :is(table.data,table.ui-table) thead th{background:#f4f4f8;color:#526078;font-size:.7rem}
 body.workspace-open :is(table.data,table.ui-table) tbody tr:nth-child(even):not([hidden]){background:#fff}
 body.workspace-open :is(table.data,table.ui-table) tbody tr:hover{background:#f5f3fb}
-.table-page-size{display:flex;align-items:center;gap:7px;margin-left:auto;color:#667085;font-size:.75rem;font-weight:500;white-space:nowrap}.table-page-size select{width:auto;min-height:32px;padding:4px 24px 4px 8px;font-size:.78rem}
+.table-page-size{display:flex;align-items:center;gap:7px;margin-left:auto;color:#667085;font-size:.75rem;font-weight:500;white-space:nowrap}
 @media(max-width:760px){.workspace-shell{display:block}.workspace-sidebar{width:min(292px,86vw)}.workspace-main{padding:12px 15px 28px}.workspace-drawer-close{margin-left:auto}.workspace-nav{gap:11px}body.sidebar-collapsed .workspace-brand-mark{display:grid}.table-page-size{margin-left:0}}
 @media(max-width:760px){.workspace-sidebar .workspace-school-context{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.workspace-sidebar .workspace-school-context select{width:100%;min-width:0}}
 

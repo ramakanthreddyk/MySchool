@@ -168,12 +168,22 @@ test('Manual timetable move cancels and replaces atomically, rejects conflicts a
   assert.equal(rows.rows.find(row=>row.id===first.data.id).status,'cancelled');
   assert.equal(rows.rows.find(row=>row.id===moved.data.id).status,'active','failed move rolls back cancellation');
   assert.equal(rows.rows.filter(row=>row.status==='active').length,2,'replay makes no duplicate');
-  for(const slot of [moved.data,second.data]){
-   const retired=await request(`timetable-slots/${slot.id}/commands/cancel`,{body:{},version:slot.version});
-   assert.equal(retired.status,200,JSON.stringify(retired.data));
-  }
-  const ended=await request(`teaching-assignments/${seed.assignment}/commands/end`,{body:{},version:1});
+  const endPath=`teaching-assignments/${seed.assignment}/commands/end`;
+  const closeWith=(ids,version=1,key=crypto.randomUUID())=>request(endPath,{body:{active_slot_ids:ids},version,key});
+  const ids=[moved.data.id,second.data.id];
+  assert.equal((await closeWith([first.data.id,second.data.id])).status,412,'moved lesson invalidates review even when count is unchanged');
+  assert.equal((await closeWith([second.data.id,second.data.id])).status,422);
+  assert.equal((await closeWith([],1)).status,412);
+  assert.equal((await request(endPath,{body:{},version:1})).status,412,'a missing review cannot cancel active lessons');
+  assert.equal((await closeWith(ids,2)).status,412,'assignment version must still match');
+  assert.equal((await savedCounts(f)).slots,2);
+  const endKey=crypto.randomUUID();
+  const ended=await closeWith(ids,1,endKey);
   assert.equal(ended.status,200,JSON.stringify(ended.data));
+  const repeated=await closeWith([...ids].reverse(),1,endKey);
+  assert.equal(repeated.status,200);
+  assert.deepEqual(repeated.data,ended.data);
+  assert.equal((await closeWith(ids)).status,412,'a second editor cannot close the same assignment');
   await f.admin(db=>db.query("UPDATE app.sections SET status='closed' WHERE tenant_id=$1 AND id=$2 AND status='active'",[tenantA,seed.section]));
   assert.equal((await savedCounts(f)).slots,0);
  }finally{await f.close();}

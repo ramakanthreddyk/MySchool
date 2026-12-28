@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {AuthError} from '../auth/store.mjs';
 import {canonical,hash} from '../auth/crypto.mjs';
-import {scopeMatches} from '../access/policy.mjs';
+import {scopeMatches,authorizeSchoolScoped} from '../access/policy.mjs';
 import {guardianPortalService} from '../portal/service.mjs';
 import {setupHistory} from '../setup/service.mjs';
 import {q,begin,staff,may,prior,lockCommand,claim,complete,replay,audit,schoolToday,guarded,closed,text,oneOf,id,day,money,toCents,fromCents,commandMeta,listLimit,isUuid} from '../phase1/kernel.mjs';
@@ -142,10 +142,12 @@ const assignmentOut=r=>({id:r.id,version:r.version,school_id:r.school_id,fee_ite
 const recordedPayments=`SELECT 1 FROM app.student_charges ch
  JOIN app.fee_payment_allocations al ON al.tenant_id=ch.tenant_id AND al.charge_id=ch.id
  JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id
- WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open' AND p.status='recorded'`;
+ WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open' AND p.status='recorded'
+ UNION ALL SELECT 1 FROM app.student_charges ch JOIN app.active_fee_credits t ON t.tenant_id=ch.tenant_id AND t.target_id=ch.id
+ WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id`;
 const ASSIGNMENT_SQL=`SELECT a.*,i.name AS fee_item_name,i.category,y.label AS academic_year_label,g.name AS grade_name,x.name AS section_name,coalesce(st.preferred_name,st.legal_name) AS student_name,
  (SELECT count(*) FROM app.student_charges ch WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open')::int AS charge_count,
- (SELECT coalesce(sum(ch.amount),0) FROM app.student_charges ch WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open') AS charged_total,
+ (SELECT coalesce(sum(ch.amount),0) FROM app.effective_student_charges ch WHERE ch.tenant_id=a.tenant_id AND ch.assignment_id=a.id AND ch.status='open') AS charged_total,
  EXISTS (${recordedPayments}) AS has_recorded_payments
  FROM app.fee_assignments a JOIN app.fee_items i ON i.tenant_id=a.tenant_id AND i.id=a.fee_item_id JOIN app.academic_years y ON y.tenant_id=a.tenant_id AND y.id=a.academic_year_id
  LEFT JOIN app.grades g ON g.tenant_id=a.tenant_id AND g.id=a.grade_id LEFT JOIN app.sections x ON x.tenant_id=a.tenant_id AND x.id=a.section_id LEFT JOIN app.students st ON st.tenant_id=a.tenant_id AND st.id=a.student_id`;
@@ -269,14 +271,14 @@ export async function feeAssignmentCommand(c,who,settings,args){
 
 /* ---------- student charges and statements ---------- */
 const CHARGE_SQL=`SELECT ch.*,coalesce(st.preferred_name,st.legal_name) AS student_name,st.local_reference AS student_reference,
- coalesce((SELECT sum(al.amount) FROM app.fee_payment_allocations al JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id WHERE al.tenant_id=ch.tenant_id AND al.charge_id=ch.id AND p.status='recorded'),0) AS paid
- FROM app.student_charges ch JOIN app.students st ON st.tenant_id=ch.tenant_id AND st.id=ch.student_id`;
+ coalesce((SELECT sum(al.amount) FROM app.fee_payment_allocations al JOIN app.fee_payments p ON p.tenant_id=al.tenant_id AND p.id=al.payment_id WHERE al.tenant_id=ch.tenant_id AND al.charge_id=ch.id AND p.status='recorded'),0)-ch.refunded+ch.transferred AS paid
+ FROM app.effective_student_charges ch JOIN app.students st ON st.tenant_id=ch.tenant_id AND st.id=ch.student_id`;
 /** Charge projection with paid/outstanding and a simple due-state against the school date. */
 function chargeOut(r,today){
  const outstanding=toCents(r.amount)-toCents(r.paid);
- const state=r.status==='cancelled'?'cancelled':outstanding<=0n?'paid':r.due_on<today?'overdue':toCents(r.paid)>0n?'partial':'due';
+ const state=r.status==='cancelled'?'cancelled':outstanding<0n?'credit':outstanding===0n?'paid':r.due_on<today?'overdue':toCents(r.paid)>0n?'partial':'due';
  return{id:r.id,version:r.version,school_id:r.school_id,student_id:r.student_id,student_name:r.student_name,fee_item_id:r.fee_item_id,assignment_id:r.assignment_id,category:r.category,description:r.description,period_label:r.period_label,
-  currency:r.currency,amount:s(r.amount),paid:fromCents(toCents(r.paid)),outstanding:fromCents(outstanding<0n?0n:outstanding),due_on:r.due_on,status:r.status,state,cancelled_reason:r.cancelled_reason};
+  currency:r.currency,amount:s(r.amount),paid:fromCents(toCents(r.paid)),...(outstanding<0n?{credit:fromCents(-outstanding)}:{}),outstanding:fromCents(r.status==='cancelled'||outstanding<0n?0n:outstanding),due_on:r.due_on,status:r.status,state,cancelled_reason:r.cancelled_reason};
 }
 /**
  * Page open accounts before calculating dues, so each student's charges are summed
@@ -293,15 +295,16 @@ async function rosterBalances(c,tenant,school,query){
    ${CHARGE_SQL} JOIN accounts a ON a.student_id=ch.student_id
    WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ch.status='open'
   ), balances AS (
-   SELECT student_id,student_name,student_reference,currency,sum(amount-paid) AS balance
-   FROM charges WHERE amount>paid GROUP BY student_id,student_name,student_reference,currency
+   SELECT student_id,student_name,student_reference,currency,sum(greatest(amount-paid,0)) AS balance,sum(greatest(paid-amount,0)) AS credit
+   FROM charges WHERE amount<>paid GROUP BY student_id,student_name,student_reference,currency
   )
   SELECT a.student_id,b.student_name,b.student_reference,
-   jsonb_object_agg(b.currency,b.balance::text) FILTER (WHERE b.currency IS NOT NULL) AS amounts
+   jsonb_object_agg(b.currency,b.balance::text) FILTER (WHERE b.balance>0) AS amounts,
+   jsonb_object_agg(b.currency,b.credit::text) FILTER (WHERE b.credit>0) AS credits
   FROM accounts a LEFT JOIN balances b USING(student_id)
   GROUP BY a.student_id,b.student_name,b.student_reference ORDER BY a.student_id`,[tenant,school,after,limit+1])).rows;
  const page=rows.slice(0,limit);
- return {data:page.filter(row=>row.amounts),next_student:rows.length>limit?page.at(-1).student_id:null};
+ return {data:page.filter(row=>row.amounts||row.credits).map(({credits,...row})=>credits?{...row,amounts:row.amounts||{},credits}:row),next_student:rows.length>limit?page.at(-1).student_id:null};
 }
 
 /** Keep school totals independent of the current search and return details only for the visible page. */
@@ -317,8 +320,8 @@ async function balanceDetails(c,tenant,school,query){
   GROUP BY al.charge_id
  ), charges AS (
   SELECT ch.*,coalesce(st.preferred_name,st.legal_name) AS student_name,st.local_reference AS student_reference,
-   coalesce(a.paid,0) AS paid
-  FROM app.student_charges ch JOIN app.students st ON st.tenant_id=ch.tenant_id AND st.id=ch.student_id
+   coalesce(a.paid,0)-ch.refunded+ch.transferred AS paid
+  FROM app.effective_student_charges ch JOIN app.students st ON st.tenant_id=ch.tenant_id AND st.id=ch.student_id
   LEFT JOIN allocations a ON a.charge_id=ch.id
   WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ch.status='open'
  ), unpaid AS MATERIALIZED (
@@ -340,7 +343,41 @@ async function balanceDetails(c,tenant,school,query){
 export async function chargeList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);
  if(query.has('view')){
-  const school=id(query.get('schoolId')),view=oneOf(query.get('view'),['roster','balances']);
+  const school=id(query.get('schoolId')),view=oneOf(query.get('view'),['roster','balances','credit-targets','payment-targets','payment-drafts']);
+  if(view==='payment-drafts'){
+   unknownKeys(query,['schoolId','view']);
+   staff(state,who,tenant,'student_charges','view',school);
+   staff(state,who,tenant,'fee_payments','record',school);
+   return {data:(await q(c,`SELECT d.student_id,d.updated_at,coalesce(s.preferred_name,s.legal_name) AS name,s.local_reference
+    FROM app.payment_drafts d JOIN app.students s ON s.tenant_id=d.tenant_id AND s.id=d.student_id AND s.school_id=d.school_id
+    WHERE d.tenant_id=$1 AND d.school_id=$2 AND d.actor_id=$3 ORDER BY d.updated_at DESC`,[tenant,school,who.user_id])).rows};
+  }
+  if(view==='payment-targets'){
+   unknownKeys(query,['schoolId','view','studentId','limit','offset','q']);
+   staff(state,who,tenant,'student_charges','view',school);
+   staff(state,who,tenant,'fee_payments','record',school);
+   const student=id(query.get('studentId'));
+   const payable=`SELECT id,description,period_label,category,due_on,currency,(amount-paid)::text AS outstanding
+    FROM (${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ch.student_id=$3
+     AND ch.status='open') fees WHERE amount>paid`;
+   return financeList(c,query,payable,[tenant,school,student],{},'due_on,id',
+    ['description','period_label','category','due_on','currency'],({matched,...row})=>row);
+  }
+  if(view==='credit-targets'){
+   unknownKeys(query,['schoolId','view','sourceId','limit','offset','q']);
+   staff(state,who,tenant,'student_charges','view',school);
+   staff(state,who,tenant,'fee_payments','record',school);
+   const source=id(query.get('sourceId'));
+   // Derive the account and currency from the authorised charge, never from a client-supplied student.
+   const eligible=`SELECT id,description,period_label,category,due_on,(amount-paid)::text AS outstanding
+    FROM (${CHARGE_SQL}
+     JOIN app.student_charges src ON src.tenant_id=ch.tenant_id AND src.school_id=ch.school_id
+      AND src.student_id=ch.student_id AND src.currency=ch.currency
+     WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND src.id=$3 AND src.status='open'
+      AND ch.status='open' AND ch.id<>src.id) fees WHERE amount>paid`;
+   return financeList(c,query,eligible,[tenant,school,source],{},'due_on,id',
+    ['description','period_label','category','due_on'],({matched,...row})=>row);
+  }
   staff(state,who,tenant,'student_charges','list',school);
   return view==='roster'?rosterBalances(c,tenant,school,query):balanceDetails(c,tenant,school,query);
  }
@@ -356,13 +393,104 @@ export async function chargeList(c,who,{token,tenant,query}){
  // The school-scoped collection exposes the reference so collectors can distinguish students with the same name.
  return{data:page.map(r=>({...chargeOut(r,today),student_reference:r.student_reference})),next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,d:last.due_on,id:last.id})).toString('base64url'):null};
 }
-/** Cancel one open charge that has no recorded payment (for example a wrongly mapped bus fee). */
+/** Require both cashier access and manual refund permission in this school. */
+function mayRefund(state,tenant,school){
+ return may(state,tenant,'fee_payments','record',school)&&may(state,tenant,'student_charges','view',school)&&
+  authorizeSchoolScoped(state.bindings,{permission:'refund_cases.confirm-manual',fieldPermission:'refund_cases.view',resource:{tenant_id:tenant,school_id:school},
+   authLevel:state.who.auth_level,relationship:true,workflow:true,policy:true,operationReady:true});
+}
+
+/** Only record a completed external refund. Idempotency and a unique school ledger reference protect retries. */
+async function refund(c,who,state,current,{tenant,version,body,key}){
+ if(!mayRefund(state,tenant,current.school_id))fail('NOT_FOUND',404);
+ closed(body,['amount','credit','reference']);
+ const amount=money(body.amount),credit=money(body.credit),reference=text(body.reference,100).trim();
+ if(!reference||toCents(amount)>toCents(credit))fail();
+ const previous=(await q(c,'SELECT * FROM app.opening_refunds WHERE tenant_id=$1 AND actor_id=$2 AND request_key=$3',[tenant,who.user_id,key])).rows[0];
+ if(previous){
+  if(previous.charge_id!==current.id||previous.reference!==reference||previous.amount!==amount||previous.credit_before!==credit)fail('CONFLICT',409);
+  return {id:previous.id,version:1};
+ }
+ if(current.version!==version||current.status!=='open'||toCents(current.paid)-toCents(current.amount)!==toCents(credit))fail('VERSION_MISMATCH',412);
+ const result=await guarded(()=>q(c,`INSERT INTO app.opening_refunds(tenant_id,charge_id,actor_id,request_key,amount,credit_before,reference)
+  VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,[tenant,current.id,who.user_id,key,amount,credit,reference]));
+ return {id:result.rows[0].id,version:1};
+}
+
+/** Move credit between open fees without issuing a new cash payment. */
+async function applyCredit(c,who,state,{tenant,id:source,version,key,body}){
+ closed(body,['target','credit','due','amount']);
+ const target=id(body.target),amount=money(body.amount),credit=money(body.credit),due=money(body.due);
+ if(source===target||toCents(amount)>toCents(credit)||toCents(amount)>toCents(due))fail();
+ const ids=[tenant,source,target];
+ await q(c,'SELECT id FROM app.student_charges WHERE tenant_id=$1 AND id IN ($2,$3) ORDER BY id FOR UPDATE',ids);
+ const rows=(await q(c,CHARGE_SQL+' WHERE ch.tenant_id=$1 AND ch.id IN ($2,$3)',ids)).rows;
+ const from=rows.find(r=>r.id===source),to=rows.find(r=>r.id===target);
+ if(!from||!to||from.student_id!==to.student_id||from.school_id!==to.school_id||from.currency!==to.currency)fail('NOT_FOUND',404);
+ staff(state,who,tenant,'fee_payments','record',from.school_id,{write:true});
+ if(!may(state,tenant,'student_charges','view',from.school_id))fail('NOT_FOUND',404);
+ const prior=(await q(c,'SELECT * FROM app.fee_credits WHERE tenant_id=$1 AND actor_id=$2 AND request_key=$3',[tenant,who.user_id,key])).rows[0];
+ if(prior){
+  if(prior.charge_id!==source||prior.target_id!==target||prior.amount!==amount||prior.credit_before!==credit||prior.due_before!==due)fail('CONFLICT',409);
+  return {id:prior.id,version:1};
+ }
+ if(from.status!=='open'||to.status!=='open'||from.version!==version||
+  toCents(from.paid)-toCents(from.amount)!==toCents(credit)||toCents(to.amount)-toCents(to.paid)!==toCents(due))fail('VERSION_MISMATCH',412);
+ const saved=await guarded(()=>q(c,`INSERT INTO app.fee_credits(tenant_id,charge_id,target_id,actor_id,request_key,amount,credit_before,due_before)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,[...ids,who.user_id,key,amount,credit,due]));
+ return {id:saved.rows[0].id,version:1};
+}
+
+/** A finance administrator or payment reviewer must independently verify the correction. */
+function mayReverseCredit(state,tenant,school){
+ return may(state,tenant,'student_charges','view',school)&&may(state,tenant,'fee_payments','view',school)&&
+  (may(state,tenant,'fee_payments','reverse',school)||(may(state,tenant,'student_charges','cancel',school)&&may(state,tenant,'fee_payments','record',school)));
+}
+
+/** Append a single compensating entry, retaining the original transfer and cash receipts. */
+async function reverseCredit(c,who,state,{tenant,id:source,version,key,body}){
+ closed(body,['transfer','reason','amount','remaining']);
+ const amount=money(body.amount),remaining=money(body.remaining);
+ if(toCents(amount)>toCents(remaining))fail();
+ const transfer=id(body.transfer),reason=text(body.reason,1000).trim();
+ if(!reason)fail();
+ const t=(await q(c,`SELECT t.*,ch.school_id FROM app.fee_credits t JOIN app.student_charges ch
+  ON ch.tenant_id=t.tenant_id AND ch.id=t.charge_id WHERE t.tenant_id=$1 AND t.id=$2 AND t.charge_id=$3`,[tenant,transfer,source])).rows[0];
+ if(!t||!mayReverseCredit(state,tenant,t.school_id))fail('NOT_FOUND',404);
+ if(may(state,tenant,'fee_payments','reverse',t.school_id))staff(state,who,tenant,'fee_payments','reverse',t.school_id,{write:true});
+ else staff(state,who,tenant,'student_charges','cancel',t.school_id,{write:true});
+ if(t.actor_id===who.user_id)fail('FORBIDDEN',403);
+ const ids=[tenant,source,t.target_id];
+ await q(c,'SELECT id FROM app.student_charges WHERE tenant_id=$1 AND id IN ($2,$3) ORDER BY id FOR UPDATE',ids);
+ const prior=(await q(c,'SELECT * FROM app.credit_reversals WHERE tenant_id=$1 AND actor_id=$2 AND request_key=$3',[tenant,who.user_id,key])).rows[0];
+ if(prior){
+  if(prior.actor_id!==who.user_id||prior.request_key!==key||prior.transfer_id!==transfer||prior.reason!==reason||prior.amount!==amount||prior.remaining_before!==remaining)fail('CONFLICT',409);
+  return {id:prior.id,version:1};
+ }
+ const rows=(await q(c,CHARGE_SQL+" WHERE ch.tenant_id=$1 AND ch.id IN ($2,$3) AND ch.status='open'",ids)).rows;
+ if(rows.length!==2||rows.find(r=>r.id===source).version!==version)fail('VERSION_MISMATCH',412);
+ const active=(await q(c,'SELECT amount FROM app.active_fee_credits WHERE tenant_id=$1 AND id=$2',[tenant,transfer])).rows[0];
+ if(!active)fail('CONFLICT',409);
+ if(toCents(active.amount)!==toCents(remaining))fail('VERSION_MISMATCH',412);
+ if(toCents(rows.find(r=>r.id===t.target_id).paid)<toCents(amount))fail('PREREQUISITES_NOT_MET',409);
+ const saved=await guarded(()=>q(c,`INSERT INTO app.credit_reversals(tenant_id,transfer_id,actor_id,request_key,reason,amount,remaining_before)
+  VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,[tenant,transfer,who.user_id,key,reason,amount,remaining]));
+ return {id:saved.rows[0].id,version:1};
+}
+
+/** Mutate one authorised charge under the same lock used for payment allocations. */
 export async function chargeCommand(c,who,settings,args){
  const {token,tenant,id:chargeId,action,key,version,correlationId,body}=args;
- commandMeta({tenant,key,version});if(action!=='cancel'||!isUuid(chargeId))fail('NOT_FOUND',404);
+ commandMeta({tenant,key,version});if(!['cancel','refund','apply-credit','reverse-credit'].includes(action)||!isUuid(chargeId))fail('NOT_FOUND',404);
  const state=await begin(c,token,tenant);
+ if(action==='reverse-credit')return reverseCredit(c,who,state,args);
+ if(action==='apply-credit')return applyCredit(c,who,state,args);
  await q(c,'SELECT 1 FROM app.student_charges WHERE tenant_id=$1 AND id=$2 FOR UPDATE',[tenant,chargeId]);
  const current=(await q(c,CHARGE_SQL+' WHERE ch.tenant_id=$1 AND ch.id=$2',[tenant,chargeId])).rows[0];if(!current)fail('NOT_FOUND',404);
+ if(action==='refund'){
+  staff(state,who,tenant,'fee_payments','record',current.school_id,{write:true});
+  return refund(c,who,state,current,args);
+ }
  staff(state,who,tenant,'student_charges','cancel',current.school_id,{write:true});
  closed(body,['reason']);const input={reason:text(body.reason,500)};
  const today=await schoolToday(c,tenant,current.school_id),operation='student_charges.cancel';
@@ -378,7 +506,8 @@ export async function chargeCommand(c,who,settings,args){
  await complete(c,tenant,command,'student_charges',result);return result;
 }
 /** One student's fee statement: charges by category with totals, plus payments when the actor may view them. */
-export async function feeStatement(c,who,{token,tenant,studentId,settings,correlationId}){
+export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,beforePaymentId=null,settings,correlationId}){
+ if((draftId!==null&&!isUuid(draftId))||(beforePaymentId!==null&&!isUuid(beforePaymentId)))fail();
  const state=await begin(c,token,tenant);if(!isUuid(studentId))fail('NOT_FOUND',404);
  const student=(await q(c,'SELECT id,version,school_id,coalesce(preferred_name,legal_name) AS display_name FROM app.students WHERE tenant_id=$1 AND id=$2',[tenant,studentId])).rows[0];
  if(!student)fail('NOT_FOUND',404);
@@ -390,31 +519,80 @@ export async function feeStatement(c,who,{token,tenant,studentId,settings,correl
  const {rows}=await q(c,`WITH ledger AS MATERIALIZED (
   ${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3
  ), summaries AS (
-  SELECT currency,category,sum(amount)::text AS amount,sum(paid)::text AS paid
+  SELECT currency,category,sum(amount)::text AS amount,sum(paid)::text AS paid,sum(greatest(paid-amount,0))::text AS credit,sum(refunded)::text AS refunded
   FROM ledger WHERE status='open' GROUP BY currency,category
  )
  SELECT (SELECT coalesce(jsonb_agg(to_jsonb(detail)||jsonb_build_object('amount',detail.amount::text,'paid',detail.paid::text)
   ORDER BY detail.due_on,detail.id),'[]'::jsonb)
-  FROM (SELECT * FROM ledger ORDER BY (status='open' AND paid<amount) DESC,due_on,id LIMIT 500) detail) AS details,
+  FROM (SELECT * FROM ledger ORDER BY (status='open' AND paid>amount) DESC,(status='open' AND paid<amount) DESC,due_on,id LIMIT 500) detail) AS details,
   (SELECT coalesce(jsonb_agg(to_jsonb(summary) ORDER BY currency,category),'[]'::jsonb) FROM summaries summary) AS summaries,
   (SELECT count(*)>500 FROM ledger) AS charges_truncated`,scope);
  const charges=rows[0].details.map(row=>chargeOut(row,today));
+ // A credit belongs to its charge. It must never silently settle another fee.
  const byCurrency=new Map();
+ const format=({amount,paid,credit,refunded})=>({amount:fromCents(amount),paid:fromCents(paid),outstanding:fromCents(amount-paid+credit),
+  ...(credit?{credit:fromCents(credit)}:{}),...(refunded?{refunded:fromCents(refunded)}:{})});
  const categories=rows[0].summaries.map(row=>{
-  const amount=toCents(row.amount),paid=toCents(row.paid);
-  const total=byCurrency.get(row.currency)??{amount:0n,paid:0n};
-  total.amount+=amount;total.paid+=paid;byCurrency.set(row.currency,total);
-  return{currency:row.currency,category:row.category,amount:fromCents(amount),paid:fromCents(paid),outstanding:fromCents(amount-paid)};
+  const values={amount:toCents(row.amount),paid:toCents(row.paid),credit:toCents(row.credit),refunded:toCents(row.refunded)};
+  const total=byCurrency.get(row.currency)??{amount:0n,paid:0n,credit:0n,refunded:0n};
+  for(const k of Object.keys(total))total[k]+=values[k];
+  byCurrency.set(row.currency,total);
+  return{currency:row.currency,category:row.category,...format(values)};
  });
- const currencyTotals=[...byCurrency].map(([currency,{amount,paid}])=>({currency,amount:fromCents(amount),paid:fromCents(paid),outstanding:fromCents(amount-paid)}));
+ const currencyTotals=[...byCurrency].map(([currency,total])=>({currency,...format(total)}));
  const totals=currencyTotals.length>1?null:currencyTotals.length===0?{amount:'0.00',paid:'0.00',outstanding:'0.00'}:
   {amount:currencyTotals[0].amount,paid:currencyTotals[0].paid,outstanding:currencyTotals[0].outstanding};
  const canPayments=family||may(state,tenant,'fee_payments','view',student.school_id);
- const payments=canPayments?(await q(c,'SELECT * FROM app.fee_payments WHERE tenant_id=$1 AND student_id=$2 ORDER BY received_on DESC,id LIMIT 200',[tenant,studentId])).rows.map(family?familyPayment:paymentOut):null;
+ // Page by the full stable ordering so equal payment dates cannot drop a receipt.
+ const payments=canPayments?(await q(c,`SELECT p.* FROM app.fee_payments p
+  WHERE p.tenant_id=$1 AND p.student_id=$2 AND p.school_id=$3
+   AND ($4::uuid IS NULL OR (p.received_on,p.created_at,p.id)<(
+    SELECT anchor.received_on,anchor.created_at,anchor.id FROM app.fee_payments anchor
+    WHERE anchor.tenant_id=$1 AND anchor.student_id=$2 AND anchor.school_id=$3 AND anchor.id=$4))
+  ORDER BY p.received_on DESC,p.created_at DESC,p.id DESC LIMIT 201`,[...scope,beforePaymentId])).rows.map(family?familyPayment:paymentOut):null;
+ const more=payments?.length>200;
+ if(more)payments.pop();
+ let draft,outcome;
+ if(!family&&may(state,tenant,'fee_payments','record',student.school_id)){
+  draft=(await q(c,'SELECT draft_id,revision,updated_at,payload FROM app.payment_drafts WHERE tenant_id=$1 AND student_id=$2 AND school_id=$3 AND actor_id=$4',[...scope,who.user_id])).rows[0];
+  if(draftId){
+   const row=(await q(c,`SELECT o.payment_id,p.receipt_number,p.status,p.received_on,p.currency,p.amount::text
+    FROM app.payment_draft_outcomes o LEFT JOIN app.fee_payments p
+    ON p.tenant_id=o.tenant_id AND p.school_id=o.school_id AND p.student_id=o.student_id AND p.id=o.payment_id
+    WHERE o.tenant_id=$1 AND o.student_id=$2 AND o.school_id=$3 AND o.actor_id=$4 AND o.draft_id=$5`,[...scope,who.user_id,draftId])).rows[0];
+   if(row)outcome=row.payment_id?{state:'recorded',...(canPayments&&row.receipt_number?{receipt:row}:{})}:{state:'discarded'};
+  }
+  if(draft){
+   const lines=draft.payload.allocations;
+   const live=(await q(c,CHARGE_SQL+' WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3 AND ch.id=ANY($4::uuid[])',[...scope,lines.map(a=>a.charge_id)])).rows;
+   draft.lines=live.map(row=>chargeOut(row,today));
+  }
+ }
+ const reviewer=!family&&mayReverseCredit(state,tenant,student.school_id);
+ const transfers=canPayments?(await q(c,`SELECT t.id,t.amount::text,t.recorded_at,ch.currency,ch.description AS source,ch.period_label AS source_period,
+  dest.description AS target,dest.period_label AS target_period,
+  coalesce((SELECT jsonb_agg(jsonb_build_object('id',r.id,'amount',coalesce(r.amount,t.amount)::text,'recorded_at',r.recorded_at
+    ${reviewer?",'reason',r.reason,'actor_id',r.actor_id":''}) ORDER BY r.recorded_at,r.id)
+    FROM app.credit_reversals r WHERE r.tenant_id=t.tenant_id AND r.transfer_id=t.id),'[]'::jsonb) AS reversals
+  ${reviewer?',ch.id AS source_id,ch.version AS source_version,t.actor_id':''}
+  FROM app.fee_credits t
+  JOIN app.student_charges ch ON ch.tenant_id=t.tenant_id AND ch.id=t.charge_id
+  JOIN app.student_charges dest ON dest.tenant_id=t.tenant_id AND dest.id=t.target_id
+  WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3 ORDER BY t.recorded_at DESC,t.id`,scope)).rows:[];
+ for(const t of transfers){
+  t.remaining=fromCents(t.reversals.reduce((left,r)=>left-toCents(r.amount),toCents(t.amount)));
+  const last=t.reversals.at(-1);
+  t.reversed_at=toCents(t.remaining)===0n?last?.recorded_at:null;
+  t.reversal_id=t.reversed_at?last.id:null;
+  if(reviewer)t.can_reverse=!t.reversed_at&&t.actor_id!==who.user_id;
+ }
+ const refunds=canPayments?(await q(c,`SELECT r.id,r.amount::text,r.recorded_at,ch.currency,ch.description,ch.period_label
+  FROM app.opening_refunds r JOIN app.student_charges ch ON ch.tenant_id=r.tenant_id AND ch.id=r.charge_id
+  WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3 ORDER BY r.recorded_at DESC,r.id`,scope)).rows:[];
  if(family){for(const charge of charges)charge.cancelled_reason=null;await familyFinancialAudit(c,settings,{tenant,user:who.user_id,table:'students',row:student,action:'family_fee_statement_view',correlationId,school:student.school_id});}
  return{student:{id:student.id,school_id:student.school_id,display_name:student.display_name},today,charges,
-  categories,totals,currency_totals:currencyTotals,charges_truncated:rows[0].charges_truncated,payments,
-  allowed_actions:{record_payment:!family&&may(state,tenant,'fee_payments','record',student.school_id),cancel_charge:!family&&may(state,tenant,'student_charges','cancel',student.school_id)}};
+  categories,totals,...(more?{next_payment:payments.at(-1).id}:{}),...(outcome?{draft_outcome:outcome}:{}),...(draft?{draft}:{}),...(transfers.length?{transfers}:{}),...(refunds.length?{refunds}:{}),currency_totals:currencyTotals,charges_truncated:rows[0].charges_truncated,payments,
+  allowed_actions:{...(!family&&mayRefund(state,tenant,student.school_id)?{refund:true}:{}),record_payment:!family&&may(state,tenant,'fee_payments','record',student.school_id),cancel_charge:!family&&may(state,tenant,'student_charges','cancel',student.school_id)}};
 }
 
 /* ---------- manual payments and receipts ---------- */
@@ -470,6 +648,42 @@ async function recoverPayment(c,who,{state,tenant,key,body}){
  }
  return{status:'not_recorded',receipt_id:null};
 }
+/** Compare the last saved revision so stale tabs cannot replace or post another draft. */
+async function editPaymentDraft(c,who,state,{tenant,action,body}){
+ const save=action==='save-draft';
+ closed(body,save?['student_id','revision','method','received_on','reference','note','allocations']:['student_id','revision']);
+ const student=id(body.student_id),revision=body.revision===null?null:id(body.revision);
+ const school=(await q(c,'SELECT school_id FROM app.students WHERE tenant_id=$1 AND id=$2',[tenant,student])).rows[0]?.school_id;
+ if(!school)fail('NOT_FOUND',404);
+ staff(state,who,tenant,'student_charges','view',school);
+ staff(state,who,tenant,'fee_payments','record',school,{write:true});
+ const keys=[tenant,who.user_id,student,school];
+ if(!save){
+  const gone=await q(c,'DELETE FROM app.payment_drafts WHERE tenant_id=$1 AND actor_id=$2 AND student_id=$3 AND school_id=$4 AND revision=$5 RETURNING draft_id',[...keys,revision]);
+  if(!gone.rows.length)fail('VERSION_MISMATCH',412);
+  await q(c,'INSERT INTO app.payment_draft_outcomes(tenant_id,actor_id,student_id,school_id,draft_id) VALUES($1,$2,$3,$4,$5)',[...keys,gone.rows[0].draft_id]);
+  return {discarded:true};
+ }
+ if(!Array.isArray(body.allocations)||!body.allocations.length||body.allocations.length>50)fail();
+ const allocations=body.allocations.map(a=>{
+  closed(a,['charge_id','amount','outstanding']);
+  return {charge_id:id(a.charge_id),amount:money(a.amount),outstanding:money(a.outstanding)};
+ });
+ const live=(await q(c,CHARGE_SQL+' WHERE ch.tenant_id=$1 AND ch.school_id=$2 AND ch.student_id=$3 AND ch.id=ANY($4::uuid[])',[tenant,school,student,allocations.map(a=>a.charge_id)])).rows;
+ if(live.length!==allocations.length||new Set(live.map(r=>r.currency)).size!==1)fail();
+ for(const a of allocations){
+  const r=live.find(row=>row.id===a.charge_id);
+  if(!r||r.status!=='open'||toCents(r.amount)-toCents(r.paid)!==toCents(a.outstanding)||toCents(a.amount)>toCents(a.outstanding))fail('PREREQUISITES_NOT_MET',409);
+ }
+ const payload={allocations,method:oneOf(body.method,paymentMethods),received_on:day(body.received_on),reference:text(body.reference,100,{optional:true}),note:text(body.note,500,{optional:true})};
+ const result=revision?await q(c,`UPDATE app.payment_drafts SET payload=$5,revision=gen_random_uuid(),updated_at=clock_timestamp()
+  WHERE tenant_id=$1 AND actor_id=$2 AND student_id=$3 AND school_id=$4 AND revision=$6 RETURNING draft_id,revision`,[...keys,payload,revision]):
+  await q(c,`INSERT INTO app.payment_drafts(tenant_id,actor_id,student_id,school_id,payload,revision)
+  VALUES($1,$2,$3,$4,$5,gen_random_uuid()) ON CONFLICT DO NOTHING RETURNING draft_id,revision`,[...keys,payload]);
+ if(!result.rows.length)fail('VERSION_MISMATCH',412);
+ return result.rows[0];
+}
+
 /**
  * Record a manual payment fully allocated to the student's open charges and issue the next school receipt
  * number, or reverse one (by a different staff member, with a reason). Amounts use exact decimal cents.
@@ -478,11 +692,13 @@ export async function paymentCommand(c,who,settings,args){
  const {token,tenant,id:paymentId,action,key,version,correlationId,body}=args;
  commandMeta({tenant,key,version},{versioned:action==='reverse'});
  const state=await begin(c,token,tenant),operation='fee_payments.'+action;
+ if(action==='save-draft'||action==='discard-draft')return editPaymentDraft(c,who,state,args);
  if(action==='recover')return recoverPayment(c,who,{state,tenant,key,body});
  if(action==='record'){
-  closed(body,['student_id','method','amount','received_on','reference','note','allocations'],['student_id','method','amount','received_on','allocations']);
+  closed(body,['student_id','method','amount','received_on','reference','note','allocations','draft_revision'],['student_id','method','amount','received_on','allocations']);
   const input={student_id:id(body.student_id),method:oneOf(body.method,paymentMethods),amount:money(body.amount),received_on:day(body.received_on),reference:text(body.reference,100,{optional:true}),note:text(body.note,500,{optional:true})};
   if(!Array.isArray(body.allocations)||body.allocations.length<1||body.allocations.length>50)fail();
+  if(body.draft_revision)input.draft_revision=id(body.draft_revision);
   input.allocations=body.allocations.map(a=>{closed(a,['charge_id','amount']);return{charge_id:id(a.charge_id),amount:money(a.amount)};});
   if(new Set(input.allocations.map(a=>a.charge_id)).size!==input.allocations.length||input.allocations.reduce((n,a)=>n+toCents(a.amount),0n)!==toCents(input.amount))fail();
   if(['cheque','bank_transfer','card_terminal'].includes(input.method)&&!input.reference)fail();
@@ -490,10 +706,17 @@ export async function paymentCommand(c,who,settings,args){
   staff(state,who,tenant,'fee_payments','record',student.school_id,{write:true});
   const {previous,digest}=await prior(c,{tenant,user:who.user_id,operation,key,body:{action,input}});
   if(previous)return replay(previous,'fee_payments',paymentOut(await loadPayment(c,tenant,previous.result_resource_id)));
+  const saved=(await q(c,'SELECT draft_id,revision,payload FROM app.payment_drafts WHERE tenant_id=$1 AND actor_id=$2 AND student_id=$3 AND school_id=$4 FOR UPDATE',[tenant,who.user_id,student.id,student.school_id])).rows[0];
+  if(saved?.revision!==input.draft_revision)fail('VERSION_MISMATCH',412);
+  if(saved)await q(c,'DELETE FROM app.payment_drafts WHERE tenant_id=$1 AND actor_id=$2 AND student_id=$3 AND revision=$4',[tenant,who.user_id,student.id,saved.revision]);
   const today=await schoolToday(c,tenant,student.school_id);if(input.received_on>today)fail('PREREQUISITES_NOT_MET',409);
   const charges=(await q(c,CHARGE_SQL+' WHERE ch.tenant_id=$1 AND ch.id=ANY($2::uuid[])',[tenant,input.allocations.map(a=>a.charge_id)])).rows;
   const byId=new Map(charges.map(ch=>[ch.id,ch]));
   for(const a of input.allocations){const ch=byId.get(a.charge_id);if(!ch||ch.student_id!==student.id)fail('NOT_FOUND',404);if(ch.status!=='open'||toCents(a.amount)>toCents(ch.amount)-toCents(ch.paid))fail('PREREQUISITES_NOT_MET',409);}
+  if(saved)for(const a of saved.payload.allocations){
+   const ch=byId.get(a.charge_id);
+   if(ch&&toCents(ch.amount)-toCents(ch.paid)!==toCents(a.outstanding))fail('VERSION_MISMATCH',412);
+  }
   const currencies=new Set(charges.map(ch=>ch.currency));if(currencies.size!==1)fail();
   const command=await claim(c,{tenant,user:who.user_id,operation,key,digest});
   const created=await guarded(async()=>{
@@ -503,6 +726,7 @@ export async function paymentCommand(c,who,settings,args){
    for(const a of input.allocations)await q(c,'INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount) VALUES($1,$2,$3,$4)',[tenant,p.id,a.charge_id,a.amount]);
    return p;
   });
+  if(saved)await q(c,'INSERT INTO app.payment_draft_outcomes(tenant_id,actor_id,student_id,school_id,draft_id,payment_id) VALUES($1,$2,$3,$4,$5,$6)',[tenant,who.user_id,student.id,student.school_id,saved.draft_id,created.id]);
   const result=paymentOut(await loadPayment(c,tenant,created.id));
   await audit(c,settings,{tenant,user:who.user_id,table:'fee_payments',action,row:result,fields:['student_id','method','amount','received_on','receipt_number','allocations'],correlationId,school:result.school_id});
   await complete(c,tenant,command,'fee_payments',result);return result;
@@ -515,6 +739,15 @@ export async function paymentCommand(c,who,settings,args){
  if(previous)return replay(previous,'fee_payments',paymentOut(current));
  if(current.version!==version)fail('VERSION_MISMATCH',412);
  if(current.status!=='recorded')fail('INVALID_TRANSITION',409);
+ // Do not remove the funding for a refund that has already been paid out.
+ // Serialize with refunds and corrections before reading the net paid amount.
+ await q(c,`SELECT ch.id FROM app.student_charges ch
+  JOIN app.fee_payment_allocations al ON al.tenant_id=ch.tenant_id AND al.charge_id=ch.id
+  WHERE ch.tenant_id=$1 AND al.payment_id=$2 ORDER BY ch.id FOR UPDATE OF ch`,[tenant,paymentId]);
+ const affected=(await q(c,`SELECT ch.*,al.amount AS reversing FROM (${CHARGE_SQL}) ch
+  JOIN app.fee_payment_allocations al ON al.tenant_id=ch.tenant_id AND al.charge_id=ch.id
+  WHERE ch.tenant_id=$1 AND al.payment_id=$2`,[tenant,paymentId])).rows;
+ if(affected.some(ch=>toCents(ch.reversing)>toCents(ch.paid)))fail('PREREQUISITES_NOT_MET',409);
  if(current.recorded_by_user_id===who.user_id)fail('FORBIDDEN',403);
  const command=await claim(c,{tenant,user:who.user_id,operation,key,digest});
  await guarded(()=>q(c,"UPDATE app.fee_payments SET status='reversed',reversed_by_user_id=$3,reversed_at=clock_timestamp(),reversal_reason=$4,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2",[tenant,paymentId,who.user_id,input.reason]));

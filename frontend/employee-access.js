@@ -1,4 +1,4 @@
-import {dom as make,formField,pageHeader,emptyState} from './ui.js';
+import {dom as make,actionButton,formField,pageHeader,emptyState} from './ui.js';
 
 /** Mount the independently policy-pinned staff role workflow. */
 export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSessionEnded}){
@@ -6,8 +6,8 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
  const controller=new AbortController();
  const open=make('button','Manage staff access — '+school.name,{type:'button'});
  const content=make('div'),status=make('p',null,{role:'status','aria-live':'polite'});
- const retry=make('button','Retry the same access request',{type:'button'});
- const reload=make('button','Reload reviewed school access',{type:'button'});
+ const retry=actionButton({label:'Retry the same access request',iconName:'Refresh'});
+ const reload=actionButton({label:'Reload reviewed school access',iconName:'Refresh'});
  retry.hidden=true;reload.hidden=true;root.append(open,content,retry,reload,status);
 
  /** Remove projected staff details whenever the school context is no longer current. */
@@ -53,7 +53,7 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
    if(data.can_revoke){
     const form=make('form',null,{'aria-label':'Revoke '+binding.role_name+' for '+binding.member_label});
     const reason=make('input',null,{required:'required',maxlength:'1000',autocomplete:'off'});
-    form.append(formField('Revocation reason',reason),make('button','Revoke school role',{type:'submit'}));item.append(form);
+    form.append(formField('Revocation reason',reason),make('button','Revoke school role',{type:'submit',class:'ui-action--danger'}));item.append(form);
     form.addEventListener('submit',event=>{
      event.preventDefault();if(!current()||busy||attempt||!form.reportValidity())return;
      attempt={action:'revoke',id:binding.id,etag:'"'+binding.version+'"',key:crypto.randomUUID(),body:{reason:reason.value.trim()}};
@@ -124,9 +124,9 @@ export function mountEmployeeAccess({root,client,tenantId,school,isCurrent,onSes
 /** Review one school's proposed account and role list without changing staff access. */
 export function mountStaffReviews({root,client,tenantId,school,verified,onOpenAccount,isCurrent,onSessionEnded}){
  const controller=new AbortController(),signal=controller.signal;
- const reload=make('button','Refresh reviews',{type:'button'}),status=make('p',null,{role:'status'}),content=make('div');
+ const reload=actionButton({label:'Refresh reviews',iconName:'Refresh'}),status=make('p',null,{role:'status'}),content=make('div');
  root.classList.add('staff-review');
- root.append(make('h3','Staff review — '+school.name),reload,status,content);
+ root.append(pageHeader({title:'Staff review — '+school.name,level:3}),reload,status,content);
  let attempt;
  /** Display the exact proposed scope, including each role's permissions. */
  function describe(parent,proposal){
@@ -151,8 +151,13 @@ export function mountStaffReviews({root,client,tenantId,school,verified,onOpenAc
  }
  /** Collect one reason for the transition selected by the user. */
  function actions(form,buttons,payload){
-  const note=make('input',null,{required:true,maxlength:500}),row=make('div',null,{class:'review-buttons'});
-  for(const [value,label] of buttons)row.append(make('button',label,{type:'submit',value}));
+  // Enter in a reason must never choose the first decision (Reject).
+  const note=make('textarea',null,{required:true,maxlength:500,rows:2}),row=make('div',null,{class:'review-buttons'});
+  for(const [value,label] of buttons){
+   const danger=['rejected','withdrawn'].includes(value);
+   const decision=actionButton({label,variant:danger?'danger':'primary',iconName:danger?'Close':'Check'});
+   decision.type='submit';decision.value=value;row.append(decision);
+  }
   form.append(formField('Reason',note),row);
   form.onsubmit=e=>{
    e.preventDefault();

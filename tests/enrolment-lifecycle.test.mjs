@@ -196,3 +196,37 @@ test('Bulk placement seat lookup respects the inclusive end date and validates t
   assert.equal((await author({id:url+seed.today+'&effective_from='+tomorrow})).status,422);
  }finally{await f.close();}
 });
+
+test('Past-year approval records history without billing, reactivation or changing the current placement',async()=>{
+ const f=await fixture({mfaAcrValues:['fixture:mfa']});
+ try{
+  const seed=await prepareEnrolment(f),send=transport(f,(await f.login()).session);
+  const reason={reason:'School onboarding review'};
+  const current=await send({body:seed.body});
+  assert.equal(current.status,201);
+  assert.equal((await send({id:current.data.id,action:'approve',version:1,body:reason})).status,200);
+  assert.equal((await send({id:current.data.id,action:'apply',version:2,body:reason})).status,200);
+  const history=await f.admin(async db=>{
+   const y=(await db.query("INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status) VALUES ($1,$2,'Prior fixture',current_date-500,current_date-150,'draft') RETURNING id,starts_on::text,ends_on::text",[tenantA,seed.school])).rows[0];
+   const section=(await db.query("INSERT INTO app.sections(tenant_id,academic_year_id,grade_id,programme_id,campus_id,name,capacity,status) SELECT tenant_id,$1,grade_id,programme_id,campus_id,'Prior class',capacity,'draft' FROM app.sections WHERE id=$2 RETURNING id",[y.id,seed.section])).rows[0];
+   return {...seed.body,academic_year_id:y.id,section_id:section.id,effective_from:y.starts_on,effective_to:y.ends_on,billable:false};
+  });
+  assert.equal((await send({body:{...history,billable:true}})).status,422);
+  assert.equal((await send({body:{...history,effective_to:null}})).status,422);
+  const draft=await send({body:history});
+  assert.equal(draft.status,201,JSON.stringify(draft.data));
+  const command={id:draft.data.id,action:'approve',version:1,body:reason,key:crypto.randomUUID()};
+  const saved=await send(command);
+  assert.equal(saved.status,200,JSON.stringify(saved.data));
+  assert.equal(saved.data.status,'ended');assert.equal(saved.data.billable,false);
+  assert.equal(saved.data.effective_to,history.effective_to);
+  const duplicate=await send({body:history});
+  if(duplicate.status===201){
+   const overlap=await send({...command,id:duplicate.data.id,key:crypto.randomUUID()});
+   assert.equal(overlap.status,409);
+  }else assert.equal(duplicate.status,409);
+  assert.deepEqual(await send(command),saved);
+  assert.equal((await send({id:current.data.id})).data.status,'active');
+  assert.equal((await f.admin(db=>db.query('SELECT status FROM app.students WHERE id=$1',[seed.student]))).rows[0].status,'active');
+ }finally{await f.close();}
+});

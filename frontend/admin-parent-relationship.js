@@ -50,7 +50,7 @@ export function mountAdminParentRelationship({root,client,tenantId,link,isCurren
   const approval=context.approval;
   if(approval?.status==='active'){
    root.append(element('p','Confirmed by an Organisation Admin. Parent access is active.',{role:'status'}));
-   const form=element('form',null,{'aria-label':'Revoke Parent–Student relationship'}),reason=element('input',null,{type:'text',required:'required',maxLength:'1000','aria-label':'Reason for revocation'}),confirm=element('input',null,{type:'checkbox',required:'required'}),status=element('p',null,{role:'status'}),submit=element('button','Revoke relationship',{type:'submit'});
+   const form=element('form',null,{'aria-label':'Revoke Parent–Student relationship'}),reason=element('input',null,{type:'text',required:'required',maxLength:'1000','aria-label':'Reason for revocation'}),confirm=element('input',null,{type:'checkbox',required:'required'}),status=element('p',null,{role:'status'}),submit=element('button','Revoke relationship',{type:'submit',class:'ui-action--danger'});
    const confirmation=element('label','I confirm this Parent must no longer see this Student');confirmation.prepend(confirm);
    form.append(formField('Reason for revocation',reason),confirmation,submit,status);root.append(form);
    bindDecision(form,{decision:'revoke',version:approval.version,body:()=>({confirm:true,reason:reason.value.trim()}),submit,status});

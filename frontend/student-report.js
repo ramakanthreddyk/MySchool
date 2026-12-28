@@ -93,6 +93,24 @@ function classHistory(years,{summary=false}={}){
 /** Keep omitted percentages distinct from actual zero values. */
 function percentage(value){return value==null?'—':value+'%';}
 
+/** Keep manual totals distinct from published results and daily registers. */
+export function archivedReport(years,subject='',family=false){
+ const rows=[],attendance=[];
+ for(const y of years){
+  if(!y.archive)continue;
+  const placement=y.academic_year_label+' · '+schoolClassLabel(y.grade_name,y.section_name);
+  const a=y.archive.attendance;
+  if(a)attendance.push([placement,String(a.present),String(a.held),(100*a.present/a.held).toFixed(1)+'%']);
+  for(const m of y.archive.marks||[])if(!subject||m.subject===subject)rows.push([placement,m.subject,m.score+' / '+m.maximum,(100*m.score/m.maximum).toFixed(1)+'%']);
+ }
+ const panel=element('section',null,{class:'student-report-panel','aria-label':'Historical records'});
+ if(!rows.length&&!attendance.length)return document.createDocumentFragment();
+ panel.append(element('h5','Historical records'),element('p',family?'From earlier school records. Shown separately from daily attendance and published results.':'Entered from previous school records. These figures are separate from published averages and daily registers.',{class:'note'}));
+ if(attendance.length)panel.append(dataTable('Historical attendance',['Year and class','Present','School days','Attendance'],attendance,{rowHeader:true}));
+ if(rows.length)panel.append(dataTable('Historical marks',['Year and class','Subject or exam','Marks','Score'],rows,{rowHeader:true}));
+ return panel;
+}
+
 /** Render a compact authorized academic journey with one focused detail view at a time. */
 export function renderStudentReport(root,journey,{summaryOnly=false,studentName='Student'}={}){
  const years=journey.years||[];
@@ -105,6 +123,7 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
    element('p',`Overall attendance ${percentage(journey.attendance?.rate_percent)} · Strengths (${thresholds.strength_percent}% or more): ${describe(strengths)||'None yet'} · Needs support (below ${thresholds.support_percent}%): ${describe(needsSupport)||'None'}`),
    years.length?classHistory(years,{summary:true}):emptyState({title:'No enrolments for this student',description:'The journey lists the classes this student has been enrolled in.',level:5})
   );
+  root.append(archivedReport(years));
   return;
  }
  root.replaceChildren(pageHeader({title:'Academic journey',description:'Current learning at a glance, with previous years available on request.',level:5}));
@@ -123,7 +142,7 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
  select('subject','Subject','All subjects',new Map());
  if(currentPlacement)controls.year.value=currentPlacement.academic_year_id;
  const reset=actionButton({label:'Reset',onClick:()=>{for(const control of Object.values(controls))control.value='';render();}});
- const print=actionButton({label:'Print or save PDF',variant:'quiet',onClick:()=>{printTitle.textContent=(journey.display_name||'Student')+' · '+new Date().toLocaleDateString();printReport(root);}});
+ const print=actionButton({label:'Print or save PDF',iconName:'Print',onClick:()=>{printTitle.textContent=(journey.display_name||'Student')+' · '+new Date().toLocaleDateString();printReport(root);}});
  const compare=actionButton({label:'Compare years',onClick:()=>{
   controls.year.value='';controls.section.value='';view='results';render();
   const details=output.querySelector('[data-year-trends]');
@@ -136,7 +155,7 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
   const matchingYears=years.filter(row=>!controls.year.value||row.academic_year_id===controls.year.value);
   const sections=new Map(matchingYears.map(row=>[row.section_id,schoolClassLabel(row.grade_name,row.section_name)+' · '+row.academic_year_label]));
   const subjectsInClass=new Set(matchingYears.filter(row=>!controls.section.value||row.section_id===controls.section.value)
-   .flatMap(row=>(row.results||[]).map(result=>result.subject_name)).filter(Boolean));
+   .flatMap(row=>[...(row.results||[]).map(result=>result.subject_name),...(row.archive?.marks||[]).map(m=>m.subject)]).filter(Boolean));
   for(const [control,choices] of [[controls.section,sections],[controls.subject,new Map([...subjectsInClass].sort().map(name=>[name,name]))]]){
    const previous=control.value;
    control.replaceChildren(control.options[0]);
@@ -144,7 +163,7 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
    control.value=choices.has(previous)?previous:'';
   }
   controls.subject.disabled=!subjectsInClass.size;
-  const selected=selectStudentReport(journey,Object.fromEntries(Object.entries(controls).map(([key,control])=>[key,control.value]))),summary=summarizeStudentReport(selected),panels=new Map(),tabs=tabBar({label:'Academic report views',items:[{value:'overview',label:'Overview'},{value:'attendance',label:'Attendance'},{value:'results',label:'Results'}],selected:view,onChange:value=>{view=value;for(const [key,panel]of panels)panel.hidden=key!==view;}});
+  const selected=selectStudentReport(journey,Object.fromEntries(Object.entries(controls).map(([key,control])=>[key,control.value]))),summary=summarizeStudentReport(selected),panels=new Map(),tabs=tabBar({label:'Academic report views',items:[{value:'overview',label:'Report summary'},{value:'attendance',label:'Attendance'},{value:'results',label:'Results'}],selected:view,onChange:value=>{view=value;for(const [key,panel]of panels)panel.hidden=key!==view;}});
   const current=selected.years.filter(year=>year.status==='active')[0]||selected.years.at(-1),placement=element('div',null,{class:'student-current-placement'});
   if(current)placement.append(element('strong',schoolClassLabel(current.grade_name,current.section_name)),element('span',current.academic_year_label));
   const cards=element('dl',null,{class:'student-report-highlights','aria-label':'Selected academic summary'});
@@ -184,7 +203,7 @@ export function renderStudentReport(root,journey,{summaryOnly=false,studentName=
 
   }
   panels.set('overview',overviewPanel);panels.set('attendance',attendancePanel);panels.set('results',resultsPanel);for(const [key,panel]of panels){panel.id='student-report-'+key;panel.hidden=key!==view;}tabs.buttons.forEach((button,index)=>button.setAttribute('aria-controls',[...panels.values()][index].id));
-  output.replaceChildren(tabs.element,...panels.values());
+  output.replaceChildren(tabs.element,...panels.values(),archivedReport(selected.years,controls.subject.value));
  }
  render();
  /** Open a dashboard metric with the same all-years scope as the overview. */

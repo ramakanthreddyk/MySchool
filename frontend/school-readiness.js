@@ -1,4 +1,5 @@
 import {dom as make,pageHeader,actionButton} from './ui.js';
+import {readScheduleRows,responseItems} from './school-dashboard-data.js';
 import {setupPath} from './setup-routing.js';
 import {workspacePath} from './workspace-routing.js';
 import {setupAllowed} from './setup.js';
@@ -6,7 +7,7 @@ import {setupAllowed} from './setup.js';
 /** Show the school records and authority gates needed before Teacher and Student work can begin. */
 export function mountSchoolReadiness({root,client,tenantId,school,context,isCurrent,onSessionEnded}){
  let disposed=false,revision=0,controller=null;
- const heading=pageHeader({title:'School readiness',description:'Complete these steps in order to prepare this school for Teachers and Students.',level:4});
+ const heading=pageHeader({title:'School readiness',description:'Check what is ready and see which steps still need attention.',level:4});
  const summary=make('div',null,{class:'school-readiness-summary'});
  const summaryCount=make('strong','Checking readiness…',{class:'school-readiness-count'});
  const summaryHint=make('span','8 setup checks',{class:'school-readiness-hint'});
@@ -15,24 +16,37 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
  progress.append(progressFill);summary.append(summaryCount,summaryHint,progress);
  const list=make('ol',null,{class:'school-readiness-list','aria-label':'School readiness checklist'});
  const status=make('p',null,{role:'status','aria-live':'polite'});
- const refresh=actionButton({label:'Refresh readiness',variant:'quiet',onClick:load});
- root.append(heading,summary,list,refresh,status);
+ const refresh=actionButton({label:'Refresh readiness',iconName:'Refresh',variant:'quiet',onClick:load});
+ const filter=actionButton({label:'Hide completed checks',variant:'quiet',onClick:()=>{
+  const compact=list.classList.toggle('pending-only');
+  filter.querySelector('span').textContent=compact?'Show all checks':'Hide completed checks';
+ }});
+ filter.hidden=true;
+ root.append(heading,summary,filter,list,refresh,status);
  /** Route setup actions through the existing guarded setup parser. */
  const setup=table=>table==='schools'?setupPath(table,tenantId,{recordId:school.id}):setupPath(table,tenantId,{schoolId:school.id});
  const staff=workspacePath(tenantId,{view:'users',schoolId:school.id});
  const schedule=workspacePath(tenantId,{view:'staff',schoolId:school.id,panel:'schedule'});
- const ownerNote='This step needs access you do not have yet. Ask your platform administrator to review this school’s permissions.';
- let readyCount=0;
- /** Present one bounded status without displaying transport or database diagnostics. */
- function step(label,ready,description,href=null,action='Open setup'){
-  const item=make('li',null,{class:'school-readiness-step '+(ready?'is-ready':'needs-action')});
-  const marker=make('span',ready?'✓':'!',{class:'school-readiness-marker','aria-hidden':'true'});
-  const copy=make('div',null,{class:'school-readiness-copy'}),title=make('strong',label),badge=make('span',ready?'Ready':'Needs action',{class:'school-readiness-state'});
-  if(ready)readyCount++;
-  copy.append(title,badge);
-  if(!ready){copy.append(make('p',description));if(href)copy.append(make('a',action,{href,class:'ui-action ui-action--quiet'}));}
-  item.append(marker,copy);
-  list.append(item);
+ let readyCount=0,restricted=0,failed=0;
+ /** An unavailable check is not evidence of missing setup. */
+ function step(label,ready,description,href,action,dependencies,accessHint,limited=false){
+  const unavailable=dependencies.filter(check=>check.status==='rejected'||check.value==null);
+  const error=unavailable.some(check=>check.status==='rejected'&&![403,404].includes(check.reason?.status));
+  const unknown=error||limited||unavailable.length>0;
+  const state=error?'Check failed':unknown?'Access needed':ready?'Ready':'Needs action';
+  const item=make('li',null,{class:'school-readiness-step '+(unknown?'unverified':ready?'is-ready':'needs-action')});
+  const marker=make('span',unknown?'?':ready?'✓':'!',{class:'school-readiness-marker','aria-hidden':'true'});
+  const copy=make('div',null,{class:'school-readiness-copy'});
+  copy.append(make('strong',label),make('span',state,{class:'school-readiness-state'}));
+  if(unknown){
+   if(error)failed++;else restricted++;
+   copy.append(make('p',error?'Could not load this check. Select Refresh readiness to try again.':accessHint));
+  }else if(ready)readyCount++;
+  else{
+   copy.append(make('p',description));
+   if(href)copy.append(make('a',action,{href,class:'ui-action ui-action--quiet'}));
+  }
+  item.append(marker,copy);list.append(item);
  }
  /** Treat an access refusal as an authority prerequisite, never as an empty school record. */
  function result(settled){return settled.status==='fulfilled'?settled.value:null;}
@@ -40,7 +54,7 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
  async function load(){
   if(disposed||!isCurrent())return;
   controller?.abort();controller=new AbortController();const stamp=++revision,signal=controller.signal;
-  refresh.disabled=true;status.textContent='Checking school readiness…';summaryCount.textContent='Checking readiness…';summaryHint.textContent='8 setup checks';progress.setAttribute('aria-valuenow','0');progressFill.style.width='0%';list.replaceChildren();readyCount=0;
+  filter.disabled=true;refresh.disabled=true;status.textContent='Checking school readiness…';summaryCount.textContent='Checking readiness…';summaryHint.textContent='8 setup checks';progress.setAttribute('aria-valuenow','0');progressFill.style.width='0%';list.replaceChildren();readyCount=restricted=failed=0;
   /** Avoid requesting data that the current school scope cannot list. */
   const canList=table=>setupAllowed(context,table,'list',{school_id:school.id});
   /** Only request operational lists when the same scoped binding permits them. */
@@ -49,14 +63,14 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   const canReadTeaching=['assessments.list','assessments.view','attendance_sessions.list','attendance_sessions.view'].every(canOperate);
   const tasks=[
    ()=>setupAllowed(context,'schools','view',{school_id:school.id})?client.setupView(tenantId,'schools',school.id):Promise.resolve(null),
-   ()=>canList('academic_years')?client.setupList(tenantId,'academic_years',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
-   ()=>canList('grades')?client.setupList(tenantId,'grades',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
-   ()=>canList('sections')?client.setupList(tenantId,'sections',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
-   ()=>canList('enrolments')?client.setupList(tenantId,'enrolments',{school_id:school.id,limit:'25'},{signal}):Promise.resolve(null),
+   ()=>canList('academic_years')?client.setupList(tenantId,'academic_years',{school_id:school.id,status:'active',limit:'1'},{signal}):Promise.resolve(null),
+   ()=>canList('grades')?client.setupList(tenantId,'grades',{school_id:school.id,status:'active',limit:'1'},{signal}):Promise.resolve(null),
+   ()=>canList('sections')?client.setupList(tenantId,'sections',{school_id:school.id,status:'active',limit:'1'},{signal}):Promise.resolve(null),
+   ()=>canList('enrolments')?client.setupList(tenantId,'enrolments',{school_id:school.id,status:'active',limit:'1'},{signal}):Promise.resolve(null),
    ()=>canOperate('role_bindings.view')?client.employeeManagement(tenantId,school.id,{signal}):Promise.resolve(null),
    ()=>canReadTeaching?client.phase1List(tenantId,'teacher_subjects',{schoolId:school.id},{signal}):Promise.resolve(null),
-   ()=>canReadTeaching?client.phase1List(tenantId,'teaching_assignments',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null),
-   ()=>canReadTeaching?client.phase1List(tenantId,'timetable_slots',{schoolId:school.id,limit:'25'},{signal}):Promise.resolve(null)
+   ()=>canReadTeaching?readScheduleRows(client,tenantId,'teaching_assignments',{schoolId:school.id},signal):Promise.resolve(null),
+   ()=>canReadTeaching?readScheduleRows(client,tenantId,'timetable_slots',{schoolId:school.id},signal):Promise.resolve(null)
   ];
   const checks=[];
   for(let i=0;i<tasks.length;i+=3){if(disposed||!isCurrent()||stamp!==revision)return;checks.push(...await Promise.allSettled(tasks.slice(i,i+3).map(task=>task())));}
@@ -64,7 +78,7 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   if(checks.some(check=>check.status==='rejected'&&check.reason?.status===401)){onSessionEnded();return;}
   const [schoolView,years,grades,sections,enrolments,management,subjects,assignments,slots]=checks.map(result);
   /** Read bounded collection responses from the generated client. */
-  const items=value=>Array.isArray(value?.items)?value.items:Array.isArray(value?.data)?value.data:[];
+  const items=responseItems;
   /** Count only operational records rather than Draft historical rows. */
   const active=value=>items(value).filter(item=>item.status==='active');
   const yearReady=active(years).length>0,sectionReady=active(sections).length>0;
@@ -73,19 +87,32 @@ export function mountSchoolReadiness({root,client,tenantId,school,context,isCurr
   const assignedRole=management?.bindings?.some(binding=>management.roles?.some(role=>role.id===binding.role_id&&role.template_key==='teacher'))??false;
   const assignmentsReady=assignments?.assignment_scope==='school'&&active(assignments).length>0;
   const schoolStatus=schoolView?.record?.status||school.status;
-  step('School activation',schoolStatus==='active',schoolStatus==='draft'||schoolStatus==='closing'?'Open the school record to activate it after its campus and Draft year are configured.':ownerNote,setup('schools'),'Open school record','The school is active.');
-  step('Academic year',yearReady,years?canActivateYear?'Open the Draft year and activate it after checking its term dates. If this organisation has bound an independent calendar policy, its approval must still be current.':`The year is Draft. An authorised Platform Admin or setup owner must assign academic-year activation authority to the permitted Organisation Admin role. ${ownerNote}`:ownerNote,setup('academic_years'),'Open academic years','An academic year is active.');
-  step('Grades and sections',active(grades).length>0&&sectionReady,grades&&sections?yearReady?'Open the Draft section and change its status to Active after checking its grade, campus and capacity.':'Activate the academic year before activating the Draft section.':'A setup owner must make academic structure available before classes can open.',setup('sections'),'Open sections','A grade and section are active.');
-  step('Teacher role',roleReady,management?'Select an eligible Teacher role for this school in Manage staff. If none exists, ask a setup owner to provision one.':ownerNote,staff,'Manage staff','An eligible Teacher role is selected for this school.');
-  step('Staff access',assignedRole,management?'Issue a staff login, complete its first password change, then assign the selected Teacher role.':ownerNote,staff,'Manage staff','A staff account has the Teacher role.');
-  step('Teaching subject and assignment',items(subjects).length>0&&assignmentsReady,subjects&&assignments?items(subjects).length===0?'No active subject exists. Ask a setup owner to provision school subjects and the required teaching setup authority.':'Assign the Teacher to a subject and active section. If this action is unavailable, ask a setup owner to review teaching setup authority.':ownerNote,schedule,'Open teaching assignments','An active subject and teaching assignment exist.');
-  step('Enrolled students',active(enrolments).length>0,enrolments?'Register a Student and apply an approved enrolment to an active section.':ownerNote,setup('enrolments'),'Open enrolments','An active enrolment exists.');
-  step('Weekly timetable',assignments?.assignment_scope==='school'&&active(slots).length>0,slots?'Add a timetable slot for an active teaching assignment.':ownerNote,schedule,'Open timetable','An active timetable slot exists.');
-  summaryCount.textContent=readyCount+' of 8 checks complete';
-  summaryHint.textContent=readyCount===8?'Ready for operations':8-readyCount+' need'+(8-readyCount===1?'s':'')+' attention';
+  const limited=assignments!=null&&assignments.assignment_scope!=='school';
+  step('School activation',schoolStatus==='active','Check the campus and academic year before activating the school.',setup('schools'),'Open school record',
+   schoolStatus==='active'?[]:[checks[0]],'Ask the organisation owner to confirm the school is active.');
+  step('Academic year',yearReady,canActivateYear?'Create or open a year, check its term dates and activate it.':'Ask an authorised administrator to activate the year.',
+   setup('academic_years'),'Open academic years',[checks[1]],'Ask the calendar administrator to confirm the active year.');
+  const gradeReady=active(grades).length>0;
+  step('Grades and sections',gradeReady&&sectionReady,!gradeReady?'Add or activate a grade before creating a section.':yearReady?'Check the grade, campus and capacity, then activate the section.':'Check the academic year before activating the section.',
+   gradeReady?setup('sections'):setup('grades'),gradeReady?'Open sections':'Open grades',[checks[2],checks[3]],'Ask the academic administrator to check grades and sections.');
+  step('Teacher role',roleReady,'Select a teacher role for this school.',staff,'Manage staff',[checks[5]],'Ask the staff administrator to confirm which teacher role this school uses.');
+  step('Staff access',assignedRole,'Assign the teacher role to a staff account.',staff,'Manage staff',[checks[5]],'Ask the staff administrator to check whether a teacher has access.');
+  step('Teaching subject and assignment',items(subjects).length>0&&assignmentsReady,items(subjects).length?'Assign a teacher to a subject and an active section.':'Set up a subject before assigning a teacher.',
+   schedule,'Open teaching assignments',[checks[6],checks[7]],'Ask the timetable administrator to confirm teaching assignments for the whole school.',limited);
+  step('Enrolled students',active(enrolments).length>0,'Apply an approved enrolment to an active section.',setup('enrolments'),'Open enrolments',
+   [checks[4]],'Ask the registrar to check for active enrolments.');
+  step('Weekly timetable',assignmentsReady&&active(slots).length>0,assignmentsReady?'Add a lesson for an active teaching assignment.':'Assign a teacher before adding weekly lessons.',
+   schedule,'Open timetable',[checks[7],checks[8]],'Ask the timetable administrator to check weekly lessons for the whole school.',limited);
+  const outstanding=8-readyCount-restricted-failed;
+  summaryCount.textContent=readyCount+' of 8 checks confirmed';
+  summaryHint.textContent=[outstanding&&outstanding+(outstanding===1?' needs action':' need action'),restricted&&restricted+(restricted===1?' requires access':' require access'),failed&&failed+' failed'].filter(Boolean).join(' · ')||'Ready for classes';
   progress.setAttribute('aria-valuenow',String(readyCount));
+  progress.setAttribute('aria-valuetext',summaryCount.textContent);
   progressFill.style.width=(readyCount/8*100)+'%';
-  status.textContent=readyCount===8?'School is ready for Teacher and Student operations.':8-readyCount+' setup check'+(8-readyCount===1?' still needs':'s still need')+' attention before Teacher and Student operations.';
+  status.textContent=failed?'Refresh readiness to retry failed checks.':restricted?'Checks you cannot view may already be complete.':readyCount===8?'School setup is complete.':'';
+  filter.disabled=false;
+  filter.hidden=readyCount===0||readyCount===8;
+  if(filter.hidden){list.classList.remove('pending-only');filter.querySelector('span').textContent='Hide completed checks';}
   refresh.disabled=false;
  }
  load();

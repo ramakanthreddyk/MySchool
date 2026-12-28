@@ -1,4 +1,4 @@
-import {dom as make,formField as field,searchableTable as table,serverTable,emptyState,actionButton,statusBadge,icon,tidyClassLabel} from './ui.js';
+import {dom as make,formField as field,searchableTable as table,serverTable,emptyState,listActions,actionButton,statusBadge,icon,tidyClassLabel,dateRangeFeedback,offerRetry} from './ui.js';
 import {setupPath} from './setup-routing.js';
 import {readPagedSchoolRows} from './school-dashboard-data.js';
 
@@ -49,12 +49,12 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
 
  /** Show saved registers across dates without changing the daily register-generation workflow. */
  async function loadHistory(){
-  heading.hidden=true;
+  heading.querySelector('.attendance-form-wrapper')?.remove();heading.hidden=true;
   const current=++revision;loadController?.abort();loadController=new AbortController();const signal=loadController.signal;
   list.replaceChildren(make('p','Loading registers…',{role:'status'}));help.hidden=true;
   const data=await read(parent=>client.phase1List(tenantId,'attendance_sessions',{schoolId:school.id,from:historyState.from,to:historyState.to,sectionId:historyState.section,status:historyState.status,q:historyState.query,sort:historyState.sort,order:historyState.order,limit:String(historyState.pageSize),offset:String((historyState.page-1)*historyState.pageSize)},{signal:AbortSignal.any([parent,signal])}));
   if(current!==revision||!isCurrent())return;
-  if(!data){if(list.isConnected)list.replaceChildren(emptyState({title:'Registers could not be loaded',description:'Try again to load the current list.',action:{label:'Retry',onClick:loadHistory}}));return;}
+  if(!data){if(list.isConnected){list.replaceChildren(emptyState({title:'Registers could not be loaded',description:'Try again to load the current list.',action:{label:'Retry',onClick:loadHistory}}));offerRetry(list.querySelector('button'),list.querySelector('p'));}return;}
   if(historyState.page>1&&(historyState.page-1)*historyState.pageSize>=data.total){historyState.page=Math.max(1,Math.ceil(data.total/historyState.pageSize));return loadHistory();}
   list.replaceChildren();
   const historyClasses=(data.history_classes||[]).map(item=>({value:item.id,label:tidyClassLabel(item.label)}));
@@ -63,19 +63,20 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   from.value=historyState.from;to.value=historyState.to;
   const filters=[{key:'section',label:'Class / section',control:section},{key:'status',label:'Status',control:status},
    {key:'from',label:'From',control:from},{key:'to',label:'To',control:to}];
-  /** Validate dates before applying any search, status or sort change. */
+  const dateFeedback=dateRangeFeedback(from,to,'attendance');
+  /** Keep the current register list intact until the date range is valid. */
   function validate(){
-   if(!from.value||!to.value||from.value<=to.value)return true;
-   to.setCustomValidity('End date must not precede start date.');to.reportValidity();to.setCustomValidity('');return false;
+   if(dateFeedback.check())return true;
+   to.focus();return false;
   }
   list.append(actionButton({label:'Back to daily attendance',onClick:()=>{historyMode=false;load();}}));
   if(data.history_classes_truncated)list.append(make('p','Some classes are not listed in the filter. Search by class name to find their registers.',{class:'note note--warning'}));
-  list.append(serverTable('Attendance registers',['Class','Date','Status','Students','Action'],data.data.map(row=>[tidyClassLabel(row.class_label),row.local_date,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{rowHeader:true,state:historyState,total:data.total,onChange:loadHistory,filters,validate,defaultOrder:'desc',sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
+  list.append(serverTable('Attendance registers',['Class','Date','Status','Students','Action'],data.data.map(row=>[tidyClassLabel(row.class_label),row.local_date,statusBadge(row.status),row.roster_count,actionButton({label:'View register',ariaLabel:'View '+tidyClassLabel(row.class_label)+' on '+row.local_date,onClick:()=>session(row.id)})]),{rowHeader:true,state:historyState,total:data.total,onChange:loadHistory,filters,validate,dateFeedback,defaultOrder:'desc',sortOptions:[{value:'date',label:'Date'},{value:'class',label:'Class'},{value:'status',label:'Status'},{value:'students',label:'Students'}]}));
  }
 
  /** Clear stale content and ignore superseded date requests before they can replace the selected day's totals. */
  async function load(){
-  heading.hidden=false;
+  heading.querySelector('.attendance-form-wrapper')?.remove();heading.hidden=false;
   if(!filter.reportValidity())return;
   const current=++revision;loadController?.abort();loadController=new AbortController();const localSignal=loadController.signal,selectedDay=day.value;
   list.replaceChildren(make('p','Loading daily attendance…',{role:'status'}));help.hidden=true;
@@ -87,6 +88,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   if(current!==revision||!isCurrent())return;
   if(!result||result.data.length!==result.total||new Set(result.data.map(row=>row.id)).size!==result.data.length){
    list.replaceChildren(emptyState({title:'Daily attendance could not be loaded',description:'Reload the full list before opening a register.',action:{label:'Retry',onClick:load}}));
+   offerRetry(list.querySelector('button'),list.querySelector('p'));
    return;
   }
   list.replaceChildren();
@@ -103,7 +105,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    const openRegister=actionButton({label:'Open daily register',iconName:'Attendance'});
    openRegister.type='submit';
    form.append(field('Class / section',section),openRegister);
-   const wrapper=make('div',null,{class:'attendance-form-wrapper'});wrapper.append(form);list.append(wrapper);
+   const wrapper=make('div',null,{class:'attendance-form-wrapper'});wrapper.append(form);heading.insertBefore(wrapper,actions);
    form.addEventListener('submit',event=>{event.preventDefault();if(form.reportValidity())openClass(section.value);});
   }
   const daily=registers.filter(item=>item.kind==='daily'),classRows=daily.map(item=>({classId:item.section_id,name:item.class_label||item.section_name,record:item}));
@@ -139,7 +141,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
 
  /** Keep marking, saving and submitting in one roster with the next required action made explicit. */
  async function session(id,focusSubmit=false){
-  heading.hidden=true;help.hidden=true;
+  heading.querySelector('.attendance-form-wrapper')?.remove();heading.hidden=true;help.hidden=true;
   const current=++revision;loadController?.abort();
   const back=actionButton({label:historyMode?'Back to register history':'Back to classes',iconName:'ArrowLeft',onClick:()=>{
    if(!canLeave())return;
@@ -150,6 +152,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   if(current!==revision||!isCurrent())return;
   if(!got){
    list.replaceChildren(back,emptyState({title:'Register could not be loaded',action:{label:'Retry',onClick:()=>session(id,focusSubmit)}}));
+   offerRetry(list.querySelector('.ui-empty-state button'),list.querySelector('.ui-empty-state h4'));
    return;
   }
   const s=got.record,etag=got.etag||'"'+s.version+'"',codes=[{value:'present',label:'Present'},{value:'absent',label:'Absent'},{value:'late',label:'Late'},{value:'authorised_leave',label:'Leave'}];
@@ -162,42 +165,92 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
   const hint=make('p',statusMsg,{class:'note note--status'});list.append(hint);
   let submit;
   if(s.allowed_actions.mark){
-   const form=make('form',null,{'aria-label':'Mark attendance',class:'attendance-mark-form'}),inputs=[],all=actionButton({label:'Mark all present',iconName:'Check',variant:'secondary',onClick:()=>{for(const {code} of inputs)if(!code.value)code.value='present';changed();}});
+   // Only revert blanks filled by the most recent bulk action. Individual corrections win.
+   const filled=new Set();
+   const undo=actionButton({label:'Undo bulk present',variant:'quiet',onClick:()=>{
+    for(const code of filled)if(code.value==='present')code.value='';
+    filled.clear();changed();all.focus();
+   }});
+   const form=make('form',null,{'aria-label':'Mark attendance',class:'attendance-mark-form'}),inputs=[],all=actionButton({label:'Mark all present',iconName:'Check',variant:'secondary',onClick:()=>{filled.clear();for(const {code} of inputs)if(!code.value){filled.add(code);code.value='present';}changed();undo.focus();}});
    // A late-minutes error can be on a different page or hidden by the roster search.
    form.noValidate=true;
-   form.addEventListener('keydown',event=>{
-    if(event.key==='Enter'&&event.target.type==='search')event.preventDefault();
-   });
-   form.append(all);
+   form.append(all,undo);
    const rosterTable=table('Mark attendance',['Student','Status','Minutes late'],s.roster.map(row=>{
-    const code=choose('Attendance for '+row.display_name,codes,{required:false,value:row.entry?.code==='unknown'?'':row.entry?.code||''}),late=make('input',null,{type:'number',min:1,max:600,inputmode:'numeric','aria-label':'Minutes late for '+row.display_name});late.value=row.entry?.minutes_late??'';late.disabled=code.value!=='late';inputs.push({row,code,late});code.addEventListener('change',()=>{late.disabled=code.value!=='late';if(late.disabled)late.value='';changed();});late.addEventListener('input',changed);return[row.display_name,code,late];
-   }),{rowHeader:true});rosterTable.querySelector('table').classList.add('attendance-mark-table');form.append(rosterTable);
+    const code=choose('Attendance for '+row.display_name,codes,{required:false,value:row.entry?.code==='unknown'?'':row.entry?.code||''}),late=make('input',null,{type:'number',min:1,max:600,inputmode:'numeric',enterkeyhint:'next','aria-label':'Minutes late for '+row.display_name});late.value=row.entry?.minutes_late??'';late.disabled=code.value!=='late';inputs.push({row,code,late});code.addEventListener('change',()=>{filled.delete(code);late.disabled=code.value!=='late';if(late.disabled)late.value='';changed();});late.addEventListener('input',changed);return[row.display_name,code,late];
+   }),{rowHeader:true,entrySelector:'select'});rosterTable.querySelector('table').classList.add('attendance-mark-table');form.append(rosterTable);
    const save=make('button','Save attendance',{type:'submit',class:saved?'ui-action ui-action--secondary':'ui-action ui-action--primary'});form.append(save);list.append(form);
    /** A saved mark cannot be erased by omitting the student from a partial save. */
    for(const {row,code} of inputs){
     if(row.entry&&row.entry.code!=='unknown')code.options[0].disabled=true;
    }
-   const nextBlank=actionButton({label:'Next unmarked student',onClick:()=>{
+   /** Optional minutes can stay blank, but invalid entries must be reachable across pages. */
+   const invalidMinutes=item=>item.code.value==='late'&&!item.late.validity.valid;
+   const nextBlank=actionButton({label:'Next unmarked student',iconName:'ArrowRight',onClick:()=>{
+    const invalid=inputs.find(invalidMinutes);
+    if(invalid){rosterTable.revealRow(invalid.late);invalid.late.focus();return;}
     const item=inputs.find(item=>!item.code.value);
     if(item){rosterTable.revealRow(item.code);item.code.focus();}
    }});
+   const resume=actionButton({label:'Continue attendance',iconName:'ArrowRight',onClick:()=>nextBlank.click()});
+   if(inputs.length>10)rosterTable.after(listActions('Attendance shortcuts',resume));
    const progress=make('p',null,{'aria-live':'polite'});
-   all.after(nextBlank,progress);
+   // Point to the actual form field so a review never overwrites unsaved marks.
+   const exceptions=make('select',null,{'aria-label':'Review attendance exceptions'});
+   const review=field('Review absences, late arrivals and leave',exceptions);
+   exceptions.addEventListener('change',()=>{
+    if(!exceptions.value)return;
+    const item=inputs[Number(exceptions.value)];
+    exceptions.value='';
+    rosterTable.revealRow(item.code);
+    item.code.focus({preventScroll:true});item.code.scrollIntoView({block:'center'});
+   });
+   all.after(nextBlank,progress,review);
+   const prompt=make('option','Choose a student',{value:''});
+   exceptions.append(prompt);
+   const nameCounts=new Map();
+   for(const {row} of inputs)nameCounts.set(row.display_name,(nameCounts.get(row.display_name)||0)+1);
+   function updatePrompt(){
+    const count=exceptions.options.length-1;
+    review.hidden=!count;
+    prompt.textContent='Choose a student ('+count+')';
+   }
+   // Update only the edited student. The original roster index is independent of display sorting.
+   inputs.forEach(({code,row},index)=>{
+    const label=row.display_name+(nameCounts.get(row.display_name)>1?' (row '+(index+1)+')':'');
+    let option;
+    function syncException(){
+     if(!code.value||code.value==='present'){option?.remove();option=null;return;}
+     if(!option){
+      option=make('option',null,{value:String(index)});
+      const following=Number(exceptions.lastElementChild.value)>index&&Array.from(exceptions.options).find(o=>o.value&&Number(o.value)>index);
+      exceptions.insertBefore(option,following||null);
+     }
+     option.textContent=code.selectedOptions[0].textContent+' · '+label;
+    }
+    syncException();
+    code.addEventListener('change',()=>{syncException();updatePrompt();});
+   });
+   updatePrompt();
    // Enter on a status or minutes field must not submit a partially marked register.
    form.addEventListener('keydown',event=>{
     if(event.key!=='Enter'||event.isComposing)return;
     const item=inputs.find(entry=>entry.code===event.target||entry.late===event.target);
     if(!item)return;
     event.preventDefault();
-    if(item.code.value==='late'&&!item.late.value){item.late.focus();return;}
+    if(invalidMinutes(item)){item.late.focus();item.late.reportValidity();return;}
+    if(event.target===item.code&&item.code.value==='late'&&!item.late.value){item.late.focus();return;}
     if(!nextBlank.disabled)nextBlank.click();
     else save.focus();
    });
    /** Never overwrite individual marks, including those outside the current page. */
    function updateBulkAction(){
     const remaining=inputs.filter(item=>!item.code.value).length;
-    progress.textContent=(inputs.length-remaining)+' of '+inputs.length+' students marked · '+remaining+' remaining';
-    nextBlank.disabled=all.disabled=remaining===0;
+    const errors=inputs.filter(invalidMinutes).length;
+    progress.textContent=(inputs.length-remaining-errors)+' of '+inputs.length+' students marked · '+(remaining+errors)+' remaining'+(errors?' · Check minutes late (1–600 or blank)':'');
+    nextBlank.querySelector('span').textContent=errors?'Fix minutes late':'Next unmarked student';
+    resume.hidden=nextBlank.hidden=nextBlank.disabled=remaining+errors===0;
+    undo.hidden=!filled.size;
+    all.disabled=remaining===0;
     all.querySelector('span').textContent=remaining===0?'Everyone marked':remaining===inputs.length?'Mark all present':'Mark remaining '+remaining+' present';
    }
    updateBulkAction();
@@ -219,7 +272,7 @@ export async function renderSchoolAttendance({root,client,tenantId,school,permis
    /** Partial saves are allowed; only students with a chosen status are sent. Submit still requires every student. */
    form.addEventListener('submit',event=>{
     event.preventDefault();
-    const invalid=inputs.find(({code,late})=>code.value==='late'&&!late.validity.valid);
+    const invalid=inputs.find(invalidMinutes);
     if(invalid){
      hint.textContent='Enter 1 to 600 minutes late for '+invalid.row.display_name+', or leave minutes blank.';
      rosterTable.revealRow(invalid.late);invalid.late.focus();invalid.late.reportValidity();return;

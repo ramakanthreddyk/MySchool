@@ -1,3 +1,6 @@
+import {adjustmentReceipts} from './ui.js';
+import {mountSchoolHistory} from './school-history.js';
+import {readSession} from './api/session-client.js';
 import {mountBatchHistory} from './enrolment-history.js';
 import {mountEnrolmentReview} from './enrolment-review.js';
 import {mountStudentImport} from './student-import.js';
@@ -13,8 +16,8 @@ import {mountEnrolmentLifecycle} from './enrolment-lifecycle.js';
 import {mountAcademicRollover} from './academic-rollover.js';
 import {mountParentLogin} from './parent-login.js';
 import {mountAdminParentRelationship} from './admin-parent-relationship.js';
-import {renderStudentReport,selectStudentReport,summarizeStudentReport} from './student-report.js';
-import {listMemory,calendarToday,shiftCalendarDate,TABLE_PAGE_SIZES,recordFilterToolbar,actionButton,statusBadge,dom as element,pageHeader,emptyState,icon,tableShell,dataTable,searchableTable,rowActions,pagination,tabBar,schoolClassLabel,tidyClassLabel} from './ui.js';
+import {archivedReport,renderStudentReport,selectStudentReport,summarizeStudentReport} from './student-report.js';
+import {listMemory,calendarToday,shiftCalendarDate,TABLE_PAGE_SIZES,recordFilterToolbar,listActions,actionButton,statusBadge,dom as element,pageHeader,emptyState,icon,tableShell,dataTable,searchableTable,rowActions,pagination,tabBar,schoolClassLabel,tidyClassLabel,offerRetry} from './ui.js';
 
 /** Choose fields that help staff scan each setup list without exposing related records by ID. */
 const tableColumns={
@@ -75,16 +78,16 @@ const setupDescriptions={
  schools:'Create a school, then select it above to set up its calendar, classes, people and accounting.',
  accounting_entities:'Organisation-level accounting owners. Assign an active campus and charge category to an entity before billing.',
  campuses:'A school location used by class sections and campus accounting assignments.',
- academic_years:'Set the school’s year dates, add terms while it is a draft, then activate it when the reviewed calendar is ready. Enrolments need an active year.',
+ academic_years:'Set the school’s year dates, add terms while it is a draft, then activate it when the reviewed calendar is ready. For historical enrolments, leave the past year in draft.',
  terms:'Add terms while the year is in draft. Activate the year first, then activate each term.',
  programmes:'A programme groups the classes in one course of study, for example Primary or CBSE.',
  grades:'Create a class once, then add its sections here. A section is the group students join, such as Class 6 A.',
  sections:'A section is one class group for one academic year, such as Class 6 A. Add it from Classes & sections so the grade and programme are already selected.',
  subjects:'Create the subjects taught by this school. Teaching assignments connect a subject to a Teacher and class after the subject is active.',
- students:'Student records belong to this school. Use Enrolments to place a student in a section and active academic year.',
+ students:'Student records belong to this school. Use Enrolments to add a current or past class.',
  guardians:'Guardians are organisation records. Use Guardian links to connect one to a student.',
  guardian_links:'A link records a student’s guardian relationship. Pending refers to independent verification. Open the link to check or confirm Parent access separately.',
- enrolments:'Choose the student, academic year and class section. The programme is taken from the class. An authorised administrator then approves and applies the placement.',
+ enrolments:'Choose the student, academic year and class section. The programme is taken from the class. For a past year, save the year and section as drafts first. Open the ended enrolment after approval to enter school history.',
  campus_accounting_assignments:'Connect an active campus to an organisation accounting entity for a charge category and future start date.'
 };
 const sectionNameHint='Only the section letter, for example A. The grade you pick sets the class number, so Grade 6 with A is shown as Grade 6 / Section A.';
@@ -129,9 +132,10 @@ function sectionHeaderCopy(table){
 }
 
 export function mountSetup({root,client,tenantId,context,initialSchoolId=null,isCurrent,onContext=()=>{},onSessionEnded=()=>{}}){
+ let returnController=null;
  let disposed=false,revision=0,activeTable=null,schoolId=null,navSchoolId=initialSchoolId,lifecycleDisposer=null,profileAbort=null,filterToolbar=null,lastContextSyncAt=Date.now();
  /** Release placement listeners and private drafts before rendering another setup context. */
- function clearLifecycle(){profileAbort?.abort();profileAbort=null;for(const panel of content.querySelectorAll('.student-profile-summary [aria-busy="true"]'))panel.removeAttribute('aria-busy');lifecycleDisposer?.();lifecycleDisposer=null;}
+ function clearLifecycle(){returnController?.abort();returnController=null;profileAbort?.abort();profileAbort=null;for(const panel of content.querySelectorAll('.student-profile-summary [aria-busy="true"]'))panel.removeAttribute('aria-busy');lifecycleDisposer?.();lifecycleDisposer=null;}
  const filters=new Map();
  /** Separate list state by member, current grants, school and parent record. */
  const directoryMemory=()=>listMemory([tenantId,context.membership_id,context.access_version,context.entitlement_version,'directory']);
@@ -147,6 +151,10 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
  };
  /** A school day follows the school clock even when the admin is abroad. */
  const schoolDay=id=>calendarToday(context.schools?.find(school=>school.id===id)?.timezone||'UTC');
+ /** Use the school's calendar boundary for completed years. */
+ const isPastYear=year=>Boolean(year?.ends_on&&year.ends_on<schoolDay(schoolId));
+ /** Past placements do not need a live calendar. */
+ const placementYear=year=>year.status==='active'||year.status==='draft'&&isPastYear(year);
  const current=n=>!disposed&&isCurrent()&&n===revision;
  const nav=element('nav',null,{class:'setup-module-nav','aria-label':'School setup sections'}),content=element('div',null,{class:'setup-record-content'}),message=element('p',null,{class:'setup-message',role:'status','aria-live':'polite'}),main=element('div',null,{class:'setup-main'});
  root.hidden=false;root.classList.add('setup-workspace');main.append(message,content);let heading=pageHeader({...sectionHeaderCopy(null),className:'setup-page-header'});root.replaceChildren(heading,nav,main);
@@ -166,32 +174,41 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
  const editable=(table,row)=>table==='subjects'?['active','retired'].includes(row.status):['sections','enrolments'].includes(table)?row.status==='draft':academicSetup.includes(table)?row.status==='active':table==='guardian_links'?row.status==='pending'&&!!row.student_id&&!!row.guardian_id:table==='guardians'?row.status==='active'&&row.legal_name!==undefined&&row.contact_visibility!==undefined:table==='students'?row.status!=='merged':['academic_years','terms'].includes(table)?row.status==='draft':!row.status||['draft','active'].includes(row.status);
  const canList=(table,parent)=>[{},...(context.bindings||[]).map(b=>({school_id:b.school_id,...(!['academic_years','terms','students'].includes(table)?{campus_id:b.campus_id,entity_id:b.entity_id}:{})}))].some(r=>(!parent||r.school_id===parent||r.school_id===null||r.school_id===undefined)&&allowed(table,'list',parent?{...r,school_id:parent}:r));
  /** Read all permitted class/year filter choices so roster filters use actual school records. */
- async function collectFilterChoices(table,parent,n){
+ async function collectFilterChoices(table,parent,n,signal){
   const items=[];let cursor=null;
-  do{const page=await client.setupList(tenantId,table,{limit:'100',...(parent?{school_id:parent}:{}),...(cursor?{cursor}:{})});if(!current(n))return null;items.push(...page.items);cursor=page.next_cursor;if(items.length>1000)throw Error('Filter choice limit');}while(cursor);
+  do{
+   const query={limit:'100',...(parent?{school_id:parent}:{}),...(cursor?{cursor}:{})};
+   const page=await readSession(attempt=>client.setupList(tenantId,table,query,{signal:attempt}),{
+    current:()=>current(n),signal
+   });
+   if(!current(n))return null;
+   items.push(...page.items);
+   cursor=page.next_cursor;
+   if(items.length>1000)throw Error('Filter choice limit');
+  }while(cursor);
   return items;
  }
  /** Load the permitted lookup lists for the given tables as id-keyed maps; a table the user cannot read yields null so rows fall back to a neutral label. */
- async function lookupMaps(tables,parent,n){
-  const lists=await Promise.all(tables.map(t=>canList(t,parent)?collectFilterChoices(t,parent,n).catch(()=>null):null));
+ async function lookupMaps(tables,parent,n,signal){
+  const lists=await Promise.all(tables.map(t=>canList(t,parent)?collectFilterChoices(t,parent,n,signal).catch(()=>null):null));
   if(!current(n))return null;
   return Object.fromEntries(tables.map((t,i)=>[t,lists[i]&&new Map(lists[i].map(item=>[item.id,item]))]));
  }
  /** Resolve only the distinct people referenced by the requested rows, under normal list permissions. */
- async function peopleForRows(resource,parent,items,n){
+ async function peopleForRows(resource,parent,items,n,signal){
   const field=resource==='students'?'student_id':'guardian_id';
   const ids=[...new Set(items.map(item=>item[field]).filter(Boolean))],people=[];
   for(let start=0;start<ids.length;start+=50){
-   const result=await client.setupList(tenantId,resource,{limit:'50',ids:ids.slice(start,start+50).join(','),...(parent?{school_id:parent}:{})});
+   const result=await client.setupList(tenantId,resource,{limit:'50',ids:ids.slice(start,start+50).join(','),...(parent?{school_id:parent}:{})},{signal});
    if(!current(n))return [];
    people.push(...result.items);
   }
   return people;
  }
  /** Keep school references independent of the size of the student roster. */
- async function enrolmentLabels(parent,n,items){
-  const [maps,students]=await Promise.all([lookupMaps(['grades','sections','academic_years'],parent,n),
-   canList('students',parent)?peopleForRows('students',parent,items,n).catch(()=>[]):[]]);
+ async function enrolmentLabels(parent,n,items,signal){
+  const [maps,students]=await Promise.all([lookupMaps(['grades','sections','academic_years'],parent,n,signal),
+   canList('students',parent)?peopleForRows('students',parent,items,n,signal).catch(()=>[]):[]]);
   return maps&&{students:new Map(students.map(s=>[s.id,s])),grades:maps.grades,sections:maps.sections,years:maps.academic_years};
  }
  const routeFor=(table,parent)=>setupMeta[table].route.replace(':tenantId',tenantId).replace(':schoolId',parent||'');
@@ -214,9 +231,9 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
  }
  const showError=(error,{saving=false}={})=>{if(error.status===401){onSessionEnded();return;}message.textContent=error.status===403||error.status===404?'Current access or approved setup is unavailable. Check your school role or ask your administrator.':error.status===422?'Some values are invalid or outside the related record’s dates. Review your entries.':error.status===412?'This record changed. Your draft is kept; reload the current record before saving.':error.code==='DEPENDENT_CHANGE_REQUIRED'?'This change is currently unavailable. Contact your administrator.':error.code==='POLICY_NOT_APPROVED'?'This change is unavailable under the school’s current approved settings. Contact your administrator.':error.code==='CAPACITY_EXCEEDED'&&activeTable==='schools'?'The school limit for this organisation has been reached. Ask a platform administrator to review the assigned plan.':error.code==='CAPACITY_EXCEEDED'?'The configured capacity has been reached. Ask your administrator to review it.':error.code==='CONFLICT'&&activeTable==='subjects'?'This subject conflicts with an existing record. Check that its code is unique in this school.':error.code==='CONFLICT'?'This request conflicts with existing data. Check unique values or retry details.':saving?'Save could not be confirmed. Retry the same details to confirm the result.':'Records could not be loaded. Retry when the connection returns.';};
   const closePrivateForm=table=>{content.replaceChildren();if(table==='students')content.append(actionButton({label:'Back to students',onClick:()=>load(table,schoolId)}));const name=table==='guardian_links'?'guardian link':table==='guardians'?'guardian':table==='students'?'student':'academic record';message.textContent='Current access changed. This '+name+' form has closed.';};
- async function refreshContext(n,{force=true}={}){
+ async function refreshContext(n,{force=true,read=fn=>fn()}={}){
   if(!force&&Date.now()-lastContextSyncAt<4000)return true;
-  const fresh=await client.accessContext(tenantId);if(!current(n))return false;
+  const fresh=await read(signal=>client.accessContext(tenantId,{signal}));if(!current(n))return false;
   context=fresh;lastContextSyncAt=Date.now();onContext(fresh);renderNav();return true;
  }
  function button(text,action){const b=element('button',text,{type:'button'});b.addEventListener('click',action);return b;}
@@ -281,7 +298,9 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table==='sections'){choices.grade_id=await collect('grades',{school_id:schoolId});choices.academic_year_id=await collect('academic_years',{school_id:schoolId});choices.campus_id=await collect('campuses',{school_id:schoolId});}
    if(table==='enrolments'){
     const [students,placement]=await Promise.all([people('student_id','students',{school_id:schoolId}),client.enrolmentPlacementOptions(tenantId,schoolId)]);
-    choices.student_id=students;choices.academic_year_id=placement.years;choices.programme_id=placement.programmes;choices.grade_id=placement.grades;choices.section_id=placement.sections.filter(section=>section.status==='active');
+    if(defaults.pastOnly)placement.years=placement.years.filter(isPastYear);
+    const pastYears=new Set(placement.years.filter(isPastYear).map(year=>year.id));
+    choices.student_id=students;choices.academic_year_id=placement.years;choices.programme_id=placement.programmes;choices.grade_id=placement.grades;choices.section_id=placement.sections.filter(section=>section.status==='active'||section.status==='draft'&&pastYears.has(section.academic_year_id));
    }
    if(table==='guardian_links'){
     choices.student_id=await people('student_id','students',{school_id:schoolId});
@@ -293,14 +312,14 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   loadingForm.remove();
   if(!row){
    /** Match create-form prerequisites to the relationship states accepted by the backend. */
-   const usable=(field,choice)=>field==='academic_year_id'?table==='terms'?choice.status==='draft':table==='enrolments'?choice.status==='active':['draft','active'].includes(choice.status):table==='guardian_links'?choice.legal_name!==undefined&&(field==='student_id'?choice.status!=='merged':choice.status==='active'):table==='enrolments'&&field==='student_id'?['prospect','active','inactive'].includes(choice.status)&&!choice.merged_into_id:choice.status==='active';
+   const usable=(field,choice)=>table==='enrolments'&&field==='section_id'?true:field==='academic_year_id'?table==='terms'?choice.status==='draft':table==='enrolments'?placementYear(choice):['draft','active'].includes(choice.status):table==='guardian_links'?choice.legal_name!==undefined&&(field==='student_id'?choice.status!=='merged':choice.status==='active'):table==='enrolments'&&field==='student_id'?['prospect','active','inactive'].includes(choice.status)&&!choice.merged_into_id:choice.status==='active';
    const required={terms:['academic_year_id'],grades:['programme_id'],sections:['academic_year_id','programme_id','grade_id','campus_id'],enrolments:['student_id','programme_id','academic_year_id','section_id'],campus_accounting_assignments:['campus_id','accounting_entity_id'],guardian_links:['student_id','guardian_id']}[table]||[];
    const missing=required.filter(field=>{if(directories.has(field))return false;const selectedYear=table==='terms'&&field==='academic_year_id'?selectedAcademicYear():null;return !choices[field]?.some(choice=>usable(field,choice)&&(!selectedYear||choice.id===selectedYear));});
    if(missing.length){
     const target={academic_year_id:'academic_years',programme_id:'programmes',grade_id:'grades',campus_id:'campuses',student_id:'students',section_id:'sections',accounting_entity_id:'accounting_entities',guardian_id:'guardians'};
     const guardianReview=table==='guardian_links'&&context.auth_level==='basic'&&missing.includes('guardian_id');
     content.append(pageHeader({title:guardianReview?'Confirm account access first':'Set up related records first',description:guardianReview?'A guardian without a verified link to this school needs an authenticator-confirmed session before the first relationship can be created. Open Account settings and confirm your authenticator, then return here.':table==='terms'&&selectedAcademicYear()?'The selected academic year is not available as a draft. Terms can only be added to a draft year.':'Required before you can create this '+singular[table]+': '+missing.map(field=>labels[field]).join(', ')+'. Add the missing records, then return here.',level:3}));
-    if(table==='enrolments'&&missing.includes('section_id'))content.append(element('p','Open Classes & sections, choose View sections and activate a section for the academic year before enrolling a student.'));
+    if(table==='enrolments'&&missing.includes('section_id'))content.append(element('p','Add a section in Classes & sections. Activate it for current enrolments or leave it in draft for a past year.'));
     if(guardianReview)content.append(button('Open Account settings',()=>document.querySelector('#account-link')?.click()));
     for(const field of missing){if(guardianReview&&field==='guardian_id')continue;const related=target[field],parent=related==='accounting_entities'?null:schoolId;if(canList(related,parent))content.append(button('Open '+names[related],()=>open(related,parent)));}
     content.append(button('Back to '+names[table],()=>load(table,schoolId)));
@@ -318,10 +337,11 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    shortcutDefaults.campus_id=mainCampus?.id||null;
    shortcutDefaults.capacity=30;
   }
-  const action=row?'edit':'create',formTitle=shortcutSection?'Add a section':(row?'Edit ':'Create ')+singular[table],editor=element('form',null,{'aria-label':formTitle}),inputs=new Map(),timezoneErrors=new Map(),fieldsets=new Map();
+  const action=row?'edit':'create',formTitle=shortcutSection?'Add a section':(row?'Edit ':'Create ')+singular[table],editor=element('form',null,{class:'setup-editor','aria-label':formTitle}),inputs=new Map(),timezoneErrors=new Map(),fieldsets=new Map();
   const errorSummary=element('p',null,{class:'setup-message setup-form-errors',role:'alert'});
   /** Build unambiguous labels for class-related setup choices. */
   const choiceLabel=(field,choice)=>{
+   if(field==='academic_year_id'&&isPastYear(choice))return choice.label+' · Past year';
    if(['students','enrolments','guardian_links'].includes(table)&&field==='student_id'){
     const name=choice.preferred_name||choice.legal_name||'Student';return choice.local_reference?name+' ('+choice.local_reference+')':name;
    }
@@ -400,10 +420,11 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     input=element('select',null,{id,name:field.name,required:'required'});input.append(element('option','Choose '+labels[field.name].toLowerCase(),{value:''}));
     /** Keep linked academic years at states accepted by the backend relationship rules. */
     const choiceAllowed=choice=>{
+     if(table==='enrolments'&&field.name==='section_id')return true;
      if(table==='guardian_links')return choice.legal_name!==undefined&&(field.name==='student_id'?choice.status!=='merged':choice.status==='active');
      if(row&&choice.id===row[field.name])return true;
      if(table==='enrolments'&&field.name==='student_id')return ['prospect','active','inactive'].includes(choice.status)&&!choice.merged_into_id;
-     if(field.name==='academic_year_id')return table==='sections'?['draft','active'].includes(choice.status):table==='enrolments'?choice.status==='active':choice.status==='draft';
+     if(field.name==='academic_year_id')return table==='sections'?['draft','active'].includes(choice.status):table==='enrolments'?placementYear(choice):choice.status==='draft';
      return choice.status==='active';
     };
     for(const choice of choices[field.name].filter(choiceAllowed))input.append(element('option',choiceLabel(field.name,choice),{value:choice.id}));
@@ -469,6 +490,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   }
   if(table==='enrolments'){
    const programme=inputs.get('programme_id'),year=inputs.get('academic_year_id'),section=inputs.get('section_id');
+   if(defaults.pastOnly&&year.options.length===2)year.selectedIndex=1;
    const start=inputs.get('effective_from'),end=inputs.get('effective_to');
    const guidance=element('span','',{class:'ui-field-hint',id:section.id+'-availability','aria-live':'polite'});
    section.closest('label').append(guidance);
@@ -479,7 +501,8 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     if(!row)programme.value=selected?.programme_id||'';
    };
    /** Preserve user-entered dates while keeping defaults within the selected year. */
-   let startEdited=Boolean(row);
+   const billing=inputs.get('billable');
+   let startEdited=Boolean(row),previousPast=false,liveBilling=billing.value;
    const syncEnd=()=>{end.min=start.value||start.min;};
    start.addEventListener('input',()=>{startEdited=true;syncEnd();});
    /** Only choose a section automatically when there is no ambiguity. */
@@ -494,7 +517,19 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      ?'No active sections for this year. Choose another year or activate a section in Classes & sections.':'';
     start.min=selectedYear?.starts_on||'';
     start.max=end.max=selectedYear?.ends_on||'';
-    if(selectedYear&&!startEdited){
+    const past=isPastYear(selectedYear);
+    if(past){
+     if(!previousPast)liveBilling=billing.value;
+     billing.value='false';
+     if(!row){start.value=start.min;end.value=end.max;}
+     guidance.textContent=available.length?'Confirm both dates. Approval saves an ended enrolment without changing the current class or charging fees.':'Create a section for this past year in Classes & sections. Leave it in draft.';
+    }else if(previousPast){
+     billing.value=liveBilling;
+     if(!row){startEdited=false;end.value='';}
+    }
+    previousPast=past;
+    billing.disabled=end.required=past;
+    if(selectedYear&&!past&&!startEdited){
      const today=schoolDay(schoolId);
      start.value=today<start.min?start.min:today>start.max?'':today;
     }
@@ -505,7 +540,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    year.addEventListener('change',filterSections);section.addEventListener('change',syncProgramme);filterSections();
   }
   if(table==='programmes')editor.append(element('p','Classes in this programme share one learning path.',{class:'note'}));
-  if(table==='sections')editor.append(element('p','After saving, activate the section before approving enrolments.',{class:'note'}));
+  if(table==='sections')editor.append(element('p','Activate the section for current enrolments. For a past year, leave it in draft.',{class:'note'}));
   if(row&&(table==='campuses'||table==='accounting_entities'))editor.append(element('p',table==='campuses'?'Moving a campus requires a separate reviewed migration.':'Changing currency requires a separate reviewed migration.',{class:'note'}));
   const contacts=table==='guardians'&&contactAllowed(action)?contactEditor(editor,element,button):null;
   /** Load only contacts this editor is authorised to check, and discard stale responses. */
@@ -595,7 +630,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     input.setCustomValidity(text);error.textContent=text;if(invalid)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
    }
    if(table==='enrolments'&&!row&&inputs.get('academic_year_id').value&&!inputs.get('section_id').value&&inputs.get('section_id').disabled){
-    message.textContent='Choose a year with an active section before saving.';
+    message.textContent='Add a section for this year before saving. Current sections must be active.';
     inputs.get('academic_year_id').focus();return;
    }
    if(!editor.reportValidity()){
@@ -714,10 +749,13 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    const recordInfo=element('dl',null,{class:'record-details'});
    const timestampFields=['created_at','updated_at'];
    for(const field of [...setupMeta[table].readFields.filter(f=>!timestampFields.includes(f)),...setupMeta[table].readFields.filter(f=>timestampFields.includes(f))]){if(field==='id'||field==='tenant_id'||field==='scope_school_ids'||field==='version'||table==='guardian_links'&&['authority_evidence_id','verified_by_user_id'].includes(field)||table==='students'&&['photo_asset_id','merged_into_id'].includes(field))continue;const value=row[field];if(value===undefined)continue;
-    let display=resolved[field]||(value===null||value===''?'Not provided':typeof value==='boolean'?value?'Yes':'No':field==='status'?String(value).replace(/^./,c=>c.toUpperCase()):String(value));
+    let display=resolved[field]||(value===null||value===''?'Not provided':typeof value==='boolean'?value?'Yes':'No':String(value));
     if(timestampFields.includes(field)&&value){const date=new Date(value);display=Number.isNaN(date.getTime())?'Date unavailable':new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(date);}
     const target=table==='students'&&timestampFields.includes(field)?recordInfo:values;
-    target.append(element('dt',labels[field]||field.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase())),element('dd',display));}
+    const description=element('dd');
+    description.append(field==='status'&&value?statusBadge(value):String(display));
+    target.append(element('dt',labels[field]||field.replaceAll('_',' ').replace(/^./,s=>s.toUpperCase())),description);
+   }
    if(table==='students'&&editable(table,row)&&allowed(table,'edit',r))content.querySelector('.ui-page-header').append(actionButton({label:'Edit student',onClick:()=>edit(table,id)}));
    if(table!=='students')content.append(values);
    if(table==='enrolments'&&row.student_id&&allowed('students','view',{school_id:row.school_id}))
@@ -730,6 +768,10 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table==='students')await appendStudentProfile(row,n,values,recordInfo);
    if(table==='academic_years'&&canList('terms',row.school_id))content.append(actionButton({label:'View terms for this year',onClick:()=>open('terms',row.school_id,{yearId:row.id})}));
    if(table==='enrolments'){
+    if(row.status==='ended'&&setupAllowed(context,table,'edit',r)){
+     const archive=element('section');content.append(archive);
+     mountSchoolHistory(archive,body=>client.schoolHistory(tenantId,id,body),row,resolved,()=>current(n));
+    }
     if(canEnableBilling(row)&&resolved.student_id&&resolved.student_id!=='Restricted or unavailable')billingControl(row,fresh.etag,resolved,n,confirmBilling);
     const actions=['approve','apply','end'].filter(a=>(a==='approve'?row.status==='draft':a==='apply'?row.status==='approved':['scheduled','active'].includes(row.status))&&setupAllowed(context,table,a,r));
     if(actions.length){
@@ -754,7 +796,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    }
    if(table==='guardian_links'&&row.student_id&&row.guardian_id&&context.bindings.some(b=>b.role_key==='owner'&&b.scope_kind==='organisation')&&['pending','verified','active'].includes(row.status)){
     const adminApproval=element('section',null,{'aria-label':'Organisation Admin relationship confirmation'});content.append(adminApproval);
-    mountAdminParentRelationship({root:adminApproval,client,tenantId,link:row,isCurrent:()=>current(n),onChanged:()=>detail(table,id),onSessionEnded,onAccessLost:()=>{if(current(n)){adminApproval.replaceChildren();message.textContent='Parent relationship access changed. Reopen the record to continue.';}}});
+    mountAdminParentRelationship({root:adminApproval,client,tenantId,link:row,isCurrent:()=>current(n),onChanged:()=>detail(table,id),onSessionEnded,onAccessLost:()=>{if(current(n)){adminApproval.remove();message.textContent='Parent relationship confirmation is unavailable with your current access.';}}});
    }
    if(table==='guardian_links'&&row.status!=='pending'&&row.student_id&&row.guardian_id&&['mfa','strong'].includes(context.auth_level)&&context.bindings.some(b=>b.scope_kind==='organisation'&&['guardian_access_grants.view','guardian_access_grants.view.restricted','guardians.view.account','guardian_links.view.personal'].every(k=>b.permission_keys.includes(k)))){
     const access=element('section',null,{'aria-label':'Guardian family access'});content.append(access);mountGuardianPurposes({root:access,client,tenantId,linkId:row.id,isCurrent:()=>current(n),onSessionEnded,onAccessLost:()=>{if(current(n)){content.replaceChildren();message.textContent='Current family access authority changed. Reopen this record to continue.';}}});
@@ -764,7 +806,11 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      const parentLogin=element('section',null,{'aria-label':'Parent login'});content.append(parentLogin);
      lifecycleDisposer=mountParentLogin({root:parentLogin,client,tenantId,guardian:row,schools:context.schools,isCurrent:()=>current(n),onSessionEnded,onAccessLost:()=>{if(current(n)){parentLogin.replaceChildren();message.textContent='Parent login access changed. Reopen this guardian to continue.';}}});
     }
-    const section=element('section',null,{'aria-label':'Guardian contact details'});section.append(pageHeader({title:'Contact details',level:4}));content.append(section);
+    const section=element('section',null,{'aria-label':'Guardian contact details'});
+    section.append(pageHeader({title:'Contact details',level:4}));
+    const overview=element('div',null,{class:'guardian-overview'});
+    values.replaceWith(overview);
+    overview.append(values,section);
     const invitationContacts=[];let cursor=null,count=0;do{const data=await client.guardianContacts(tenantId,id,{limit:'100',...(cursor?{cursor}:{})});if(!current(n))return;for(const contact of data.items){if(contact.value&&contact.verified_at)invitationContacts.push(contact);count++;section.append(element('p',(contact.value||'Restricted contact details')+' · '+contact.kind+' · '+contact.purpose+(contact.verified_at?' · Verified':' · Awaiting verification')));
      if(contact.value&&!contact.verified_at&&contact.channel_allowed===false&&['mfa','strong'].includes(context.auth_level)&&setupAllowed(context,'guardians','verify-contact',{},true)&&context.bindings.some(b=>b.scope_kind==='organisation'&&b.permission_keys.includes('guardian_contacts.view.personal'))){
       const controls=element('section',null,{'aria-label':'Contact evidence and verification'});section.append(controls);const open=button('Review contact evidence',()=>{
@@ -787,10 +833,10 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   }catch(error){if(current(n)){content.removeAttribute('aria-busy');content.replaceChildren(back);showError(error);content.append(button('Retry loading',()=>detail(table,id)));}}
  }
  /** Keep the selected school and student when starting an enrolment from either entry point. */
- function startEnrolment(student){
+ function startEnrolment(student,pastOnly=false){
   activeTable='enrolments';entries=renderNav();
   history.pushState({},'',routeFor('enrolments',schoolId)+'/new?student_id='+encodeURIComponent(student.id));
-  form('enrolments',undefined,undefined,{student_id:student.id});
+  form('enrolments',undefined,undefined,{student_id:student.id,pastOnly});
  }
  /** Append the authorized student's profile and keep each data domain independently recoverable. */
  async function appendStudentProfile(student,n,details,recordInfo){
@@ -822,6 +868,8 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   const placementActions=element('div',null,{class:'student-next-steps'});
   if(student.status==='prospect'&&allowed('enrolments','create',{school_id:student.school_id}))
    nextSteps.append(actionButton({label:'Enrol this student',onClick:()=>startEnrolment(student)}));
+  if(['active','inactive'].includes(student.status)&&allowed('enrolments','create',{school_id:student.school_id}))
+   nextSteps.append(actionButton({label:'Add a past enrolment',onClick:()=>startEnrolment(student,true)}));
   if(canList('enrolments',student.school_id))nextSteps.append(actionButton({label:'Manage placements',onClick:()=>open('enrolments',student.school_id)}));
   overview.append(placementActions,snapshot,element('p','All years · Select a summary to explore details. Marks include published scores only.',{class:'note'}),subjects,nextSteps,details);
   if(recordInfo.childElementCount){
@@ -912,11 +960,13 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     }
     if(scored.length>4)subjects.append(more);
    }
+   snapshot.after(archivedReport(journey.years||[]));
    const active=(journey.years||[]).filter(year=>year.status==='active');
    placementActions.replaceChildren();
-   for(const year of active){
+   for(const year of journey.years||[]){
+    if(!['active','ended'].includes(year.status))continue;
     if(year.school_id!==student.school_id||!year.enrolment_id||!allowed('enrolments','view',resourceFor('enrolments',year,student.school_id)))continue;
-    placementActions.append(actionButton({label:'Open placement · '+schoolClassLabel(year.grade_name,year.section_name)+' · '+year.academic_year_label,onClick:()=>{
+    placementActions.append(actionButton({label:(year.status==='ended'?'Past placement · ':'Open placement · ')+schoolClassLabel(year.grade_name,year.section_name)+' · '+year.academic_year_label,onClick:()=>{
      activeTable='enrolments';entries=renderNav();
      history.pushState({},'',routeFor('enrolments',student.school_id)+'/'+year.enrolment_id);
      detail('enrolments',year.enrolment_id);
@@ -927,7 +977,11 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   /** Fetch only the selected profile domain and discard stale responses after navigation or retry. */
   async function loadProfile({academics=true,fees=true,guardians=true}={}){
    profileAbort?.abort();const controller=new AbortController();profileAbort=controller;
-   if(academics)academicPanel.setAttribute('aria-busy','true');if(fees)feePanel.setAttribute('aria-busy','true');if(guardians)guardianPanel.setAttribute('aria-busy','true');
+   if(academics){
+    overview.querySelector('[aria-label="Historical records"]')?.remove();
+    academicPanel.setAttribute('aria-busy','true');
+   }
+   if(fees)feePanel.setAttribute('aria-busy','true');if(guardians)guardianPanel.setAttribute('aria-busy','true');
    const requests=[];
    if(academics)requests.push(['academics',()=>client.phase1View(tenantId,'student-journeys',id,{signal:controller.signal})]);
    if(fees)requests.push(['fees',()=>client.feeStatement(tenantId,id,{signal:controller.signal})]);
@@ -947,12 +1001,15 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     if(domain==='academics'){academicPanel.removeAttribute('aria-busy');renderJourney(result.value);continue;}
     const feesData=result.value.record||result.value;feePanel.replaceChildren(pageHeader({title:'Fee statement',level:5}));
     feePanel.removeAttribute('aria-busy');
-    metrics.balance.textContent=feesData.currency_totals.map(total=>total.currency+' '+total.outstanding).join(' · ')||'No charges';
+    metrics.balance.textContent=feesData.currency_totals.map(total=>total.currency+' '+total.outstanding+(total.credit?' · Credit '+total.credit:'')).join(' · ')||'No charges';
     for(const total of feesData.currency_totals){
      const summary=element('div',null,{class:'student-fee-summary'});
      summary.append(element('strong',total.currency),element('span','Total '+total.amount),element('span','Paid '+total.paid),element('span','Outstanding '+total.outstanding));
+     if(total.credit)summary.append(element('strong','Credit '+total.currency+' '+total.credit));
+     if(total.refunded)summary.append(element('span','Refunded '+total.currency+' '+total.refunded));
      feePanel.append(summary);
     }
+    feePanel.append(adjustmentReceipts(feesData));
     if(feesData.charges_truncated)feePanel.append(element('p','Showing up to 500 charges, with outstanding charges prioritised. Balances include all charges.',{class:'note'}));
     feePanel.append(element('p','School-wide fee statement for this student. Academic report filters do not change financial records.'));
     if(feesData.charges?.length){
@@ -1005,7 +1062,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     on.min=schoolDay(schoolId);
     on.max=[row.ends_on,shiftCalendarDate(on.min,365)].sort()[0];
     blocked=row.ends_on<on.min;
-    if(blocked)checks.append(element('p','This year has ended. Check the year dates before activating.'));
+    if(blocked)checks.append(element('p','This year has ended. Leave it in draft and add sections to record past enrolments.'));
     if(!canList('terms',schoolId)){checks.append(element('p','An administrator with term access must verify the draft terms.'));return;}
     blocked=true;
     const page=await client.setupList(tenantId,'terms',{school_id:schoolId,academic_year_id:row.id,limit:'100'});
@@ -1104,9 +1161,22 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
   const viewKey=filterKey(table,parent);
   if(content.dataset.view!==viewKey){content.replaceChildren();content.dataset.view=viewKey;}
   setSectionHeader(table);
-  message.textContent='';
+  const returning=restore&&table==='enrolments';
+  const controller=returning?(returnController=new AbortController()):null;
+  message.textContent=returning?'Returning to enrolments…':'';
+  // Bound the two required GETs. Never replay a write, an access denial or a superseded view.
+  async function read(fetchPage){
+   if(!controller)return fetchPage();
+   const attempt=ms=>fetchPage(AbortSignal.any([controller.signal,AbortSignal.timeout(ms)]));
+   try{return await attempt(4000);}
+   catch(error){
+    if(controller.signal.aborted||!current(n)||!(error.name==='TimeoutError'||error instanceof TypeError||[408,502,503,504].includes(error.status)))throw error;
+    message.textContent='Enrolments are taking longer than usual. Retrying…';
+    return attempt(6000);
+   }
+  }
   try{
-   if(!await refreshContext(n,{force:false})){if(current(n))content.removeAttribute('aria-busy');return;}
+   if(!await refreshContext(n,{force:false,read})){if(current(n))content.removeAttribute('aria-busy');return;}
    if(!canList(table,parent)){filterToolbar=null;content.replaceChildren();content.removeAttribute('aria-busy');message.textContent='No current access to this setup module.';return;}
    const rolloverParams=new URLSearchParams(location.search),rolloverSchool=rolloverParams.get('rolloverSchool');
    if(table==='academic_years'&&rolloverSchool&&rolloverSchool===parent&&context.schools.some(s=>s.id===rolloverSchool)&&canPromote(rolloverSchool)){
@@ -1152,7 +1222,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     const years=await collectFilterChoices('academic_years',parent,n);if(!current(n))return;
     const matches=years.filter(year=>academicYearState(year,day)===selected.status&&(!selected.q||year.label.toLowerCase().includes(selected.q.toLowerCase()))),start=(page-1)*pageSize;
     data={items:matches.slice(start,start+pageSize),next_cursor:start+pageSize<matches.length?'next':null};
-   }else data=await client.setupList(tenantId,table,{limit:String(pageSize),...(page>1?{page:String(page)}:{}),...(selected.q?{q:selected.q}:{}),...(selected.status?{status:selected.status}:{}),...(parent?{school_id:parent}:{}),...(table==='students'&&selected.academic_year_id?{academic_year_id:selected.academic_year_id}:{}),...(table==='students'&&selected.section_id?{section_id:selected.section_id}:{}),...(table==='students'&&selected.sort?{sort:selected.sort,order:selected.order||'asc'}:{}),...(yearFilter?{academic_year_id:yearFilter}:{}),...(gradeFilter?{grade_id:gradeFilter}:{})});if(!current(n))return;
+   }else data=await read(signal=>client.setupList(tenantId,table,{limit:String(pageSize),...(page>1?{page:String(page)}:{}),...(selected.q?{q:selected.q}:{}),...(selected.status?{status:selected.status}:{}),...(parent?{school_id:parent}:{}),...(table==='students'&&selected.academic_year_id?{academic_year_id:selected.academic_year_id}:{}),...(table==='students'&&selected.section_id?{section_id:selected.section_id}:{}),...(table==='students'&&selected.sort?{sort:selected.sort,order:selected.order||'asc'}:{}),...(yearFilter?{academic_year_id:yearFilter}:{}),...(gradeFilter?{grade_id:gradeFilter}:{})},{signal}));if(!current(n))return;
    if(page>1&&!data.items.length){
     return load(table,parent,{page:fallback?1:page-1,paging:true,fallback:true,noticeText:table==='students'?'The student list changed. Showing an earlier page.':'The list changed. Showing an earlier page.'});
    }
@@ -1176,9 +1246,9 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      const stamp=++revision;
      lifecycleDisposer=mountEnrolmentReview({root:content,client,tenantId,schoolId:parent,ids,activate,recovery,pageOnly,today:schoolDay(parent),
       onActivate:canActivatePlacements&&!activate?approved=>reviewPlacements(approved,stamp,true):null,current:()=>current(stamp),onSessionEnded,
-      onActiveList:()=>showPlacements('active'),onBack:()=>table==='enrolments'?backToList(table):open('enrolments',parent),readLabels:async items=>{
-       if(!['create','edit'].some(action=>allowed('enrolments',action,{school_id:parent})))return enrolmentLabels(parent,stamp,items);
-       const [students,choices]=await Promise.all([peopleForRows('students',parent,items,stamp),client.enrolmentPlacementOptions(tenantId,parent)]);
+      onActiveList:()=>showPlacements('active'),onBack:()=>table==='enrolments'?backToList(table):open('enrolments',parent),readLabels:async(items,signal)=>{
+       if(!['create','edit'].some(action=>allowed('enrolments',action,{school_id:parent})))return enrolmentLabels(parent,stamp,items,signal);
+       const [students,choices]=await Promise.all([peopleForRows('students',parent,items,stamp,signal),client.enrolmentPlacementOptions(tenantId,parent,undefined,signal)]);
        /** Join only placement labels returned for this school. */
        const index=items=>new Map(items.map(r=>[r.id,r]));
        return {students:index(students||[]),years:index(choices.years),grades:index(choices.grades),sections:index(choices.sections)};
@@ -1296,7 +1366,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     }
    }
    if(table==='enrolments'&&data.items.length){
-    const labels=await enrolmentLabels(parent,n,data.items);if(!current(n))return;
+    const labels=await enrolmentLabels(parent,n,data.items,controller?AbortSignal.any([controller.signal,AbortSignal.timeout(6000)]):undefined);if(!current(n))return;
     for(const row of data.items){
      row._studentLabel=personName(labels?.students?.get(row.student_id));
      const section=labels?.sections?.get(row.section_id),grade=section&&labels?.grades?.get(section.grade_id);
@@ -1353,6 +1423,14 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     body.append(item);
    }
    content.querySelector('[data-pagination]')?.remove();
+   content.querySelector('[data-list-shortcuts]')?.remove();
+   if(filterToolbar&&content.contains(filterToolbar.element)&&(data.items.length>5||page>1)){
+    const shortcuts=listActions(names[table]+' shortcuts',
+     actionButton({label:'Back to filters',iconName:'ArrowUp',onClick:()=>filterToolbar.focus('Search records')}));
+    shortcuts.dataset.listShortcuts='true';
+    if(page>1)shortcuts.append(actionButton({label:'First page',iconName:'FirstPage',onClick:()=>load(table,parent,{page:1,paging:true})}));
+    content.append(shortcuts);
+   }
 
    if(data.next_cursor||page>1){const nav=pagination({label:names[table],page,hasPrevious:page>1,hasNext:Boolean(data.next_cursor),onPrevious:()=>load(table,parent,{page:page-1,paging:true}),onNext:()=>load(table,parent,{page:page+1,paging:true})});nav.dataset.pagination='true';content.append(nav);}
    filterToolbar?.updateResults({count:data.items.length,page,pageSize,hasMore:Boolean(data.next_cursor),hasPagination:Boolean(data.next_cursor||page>1)});
@@ -1366,7 +1444,8 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
     list.tabIndex=-1;list.focus({preventScroll:true});list.scrollIntoView({block:'start'});
    }
    message.textContent=returnId&&!returned?'This record is no longer on this page. Check the current filters and sort order.':noticeText;
-  }catch(error){if(current(n)){content.removeAttribute('aria-busy');if(error.status===403||error.status===404||table==='guardian_links'||academicSetup.includes(table)){content.replaceChildren();}showError(error);const retry=button('Retry loading',()=>load(table,parent,{page,paging}));retry.dataset.setupRetry='true';content.append(retry);}}
+  }catch(error){if(current(n)){content.removeAttribute('aria-busy');if(error.status===403||error.status===404||table==='guardian_links'||academicSetup.includes(table)){content.replaceChildren();}showError(error);const retry=actionButton({label:'Retry loading',iconName:'Refresh',onClick:()=>load(table,parent,{page,paging,restore})});
+   retry.dataset.setupRetry='true';content.append(retry);offerRetry(retry,message);}}
  }
  /** Read the records behind each setup step; a null entry means the list is not allowed or unavailable. */
  async function setupProgress(school,token){

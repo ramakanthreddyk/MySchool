@@ -14,6 +14,40 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
    const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(origin);const login=page.getByRole('form',{name:'Username and password sign-in',exact:true});await login.waitFor();
    assert.equal(await page.locator('#login').isVisible(),desktop);
+   const submit=login.getByRole('button',{name:'Sign in with password',exact:true});
+   assert.ok(await submit.evaluate(el=>{
+    const style=getComputedStyle(el),probe=document.createElement('span');
+    probe.style.color='var(--ui-accent)';el.append(probe);
+    const accent=getComputedStyle(probe).color;probe.remove();
+    return style.backgroundColor===accent&&style.borderRadius==='8px'&&el.offsetHeight>=44;
+   }));
+   assert.ok(await login.getByLabel('Password',{exact:true}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
+   const secretField=login.getByLabel('Password',{exact:true});
+   await login.getByRole('button',{name:'Show password',exact:true}).click();
+   assert.equal(await secretField.getAttribute('type'),'text');
+   await login.getByLabel('Username',{exact:true}).focus();
+   assert.equal(await secretField.getAttribute('type'),'password');
+   // A different session must never count as the result of this sign-in.
+   if(!desktop){
+    await page.evaluate(()=>{
+     const send=window.fetch;
+     window.fetch=async(...args)=>{
+      const path=new URL(args[0],location.href).pathname;
+      if(path==='/auth/password/login')throw new DOMException('Timeout','TimeoutError');
+      if(path==='/api/v1/me'){
+       window.fetch=send;
+       return Response.json({username:'different-account'});
+      }
+      return send(...args);
+     };
+    });
+    await login.getByLabel('Username',{exact:true}).fill(f.login);
+    await login.getByLabel('Password',{exact:true}).fill('synthetic');
+    await submit.click();
+    await login.getByText(/could not confirm sign-in/).waitFor();
+    assert.equal(await login.getByLabel('Password',{exact:true}).inputValue(),'');
+    assert.equal(await page.locator('.workspace-shell').count(),0);
+   }
    await login.getByLabel('Username',{exact:true}).fill('  '+f.login+'  ');await login.getByLabel('Password',{exact:true}).fill('wrong');await login.getByRole('button',{name:'Sign in with password',exact:true}).click();
    await login.getByText('Sign-in details could not be verified.',{exact:true}).waitFor();assert.equal(await login.getByLabel('Password',{exact:true}).inputValue(),'');
    await login.getByLabel('Password',{exact:true}).fill(f.temporary);await login.getByRole('button',{name:'Sign in with password',exact:true}).click();
@@ -33,7 +67,10 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
    const next=crypto.randomBytes(24).toString('base64url');await replace.getByLabel('New password',{exact:true}).fill(next);await replace.getByLabel('Confirm new password',{exact:true}).fill(next);await replace.getByRole('button',{name:'Save new password',exact:true}).click();
    if(desktop){
     await page.getByText('Your account could not be loaded. Please try again shortly.',{exact:true}).waitFor();assert.equal(await login.isVisible(),false);
-    await page.unroute('**/api/v1/me/memberships');await page.getByRole('button',{name:'Try again',exact:true}).click();
+    const retry=page.getByRole('button',{name:'Try again',exact:true});
+    assert.equal(await retry.getAttribute('aria-describedby'),'status');
+    assert.ok(await retry.evaluate(el=>document.activeElement===el));
+    await page.unroute('**/api/v1/me/memberships');await page.keyboard.press('Enter');
    }
    await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();assert.equal(await page.locator('#local-identity input[type=password]').evaluateAll(fields=>fields.every(field=>field.value==='')),true);
    await page.locator('#account-link').click();await page.getByRole('button',{name:'Change password',exact:true}).click();const own=page.getByRole('form',{name:'Change your password',exact:true});await own.waitFor();
@@ -59,8 +96,53 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
     if(!await page.locator('#account-menu').evaluate(el=>el.open))await page.locator('#account-link').click();await page.locator('#logout').click();
    }
    await login.waitFor();assert.equal(await page.locator('#tenants button').count(),0);assert.equal(await login.getByLabel('Username',{exact:true}).inputValue(),'');
+   let configs=0,logins=0,reads=0,ready=0;
+   page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(path==='/config.json')configs++;
+    if(path==='/auth/password/login'&&req.method()==='POST')logins++;
+   });
+   await page.route('**/health/ready',route=>{
+    ready++;
+    if(ready!==1)return route.continue();
+    return route.fulfill({status:503,body:'{}'});
+   });
+   await page.goto(origin);await login.waitFor();
+   assert.equal(ready,2);assert.equal(configs,1);
+   // Drop only the response, after the real password endpoint has set the cookie.
+   if(desktop)await page.evaluate(()=>{
+    const send=window.fetch;
+    window.fetch=async(...args)=>{
+     const response=await send(...args);
+     if(response.url.endsWith('/auth/password/login')&&response.ok){
+      window.fetch=send;window.lostResponse=true;
+      throw new TypeError('Synthetic interrupted response');
+     }
+     return response;
+    };
+   });
+   await page.route('**/api/v1/me/memberships',route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    reads++;
+    if(desktop&&reads===1)return; // Simulate a connection that never responds.
+    if(!desktop&&reads<=2)return route.fulfill({status:503,body:'{}'});
+    return route.continue();
+   });
    await login.getByLabel('Username',{exact:true}).fill('  '+f.login+'  ');await login.getByLabel('Password',{exact:true}).fill(newest);await login.getByRole('button',{name:'Sign in with password',exact:true}).click();
-   try{await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();}catch(error){throw new Error('Local re-login UI: '+(await page.locator('body').innerText()),{cause:error});}
+   let recoveryProbes=0;
+   if(!desktop){
+    await page.getByRole('button',{name:'Try again',exact:true}).waitFor();
+    page.on('request',request=>{
+     if(['/auth/status','/health/ready'].includes(new URL(request.url()).pathname))recoveryProbes++;
+    });
+    await page.getByRole('button',{name:'Try again',exact:true}).click();
+    assert.equal(await login.isVisible(),false);
+   }
+   await page.locator('.header-organisation strong').filter({hasText:'Tenant A'}).waitFor({state:'attached'});
+   assert.equal(await page.locator('#tenants .tenant-tile').count(),0);
+   if(desktop)assert.equal(await page.evaluate(()=>window.lostResponse),true);
+   assert.equal(logins,1);assert.equal(reads,desktop?2:3);
+   assert.equal(configs,desktop?2:3);assert.equal(recoveryProbes,0);
    assert.deepEqual(errors,[]);await context.close();
   }finally{await browser?.close();web.kill();if(web.exitCode===null)await new Promise(resolve=>web.once('exit',resolve));await f.close();}
  }

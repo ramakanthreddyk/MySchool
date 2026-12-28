@@ -28,8 +28,27 @@ test('Desktop and phone browser: managed login, tenant display, revocation and l
    const context=await browser.newContext({viewport,hasTouch});const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
    await routeFixtureLogin(page,f);
    await page.route('https://fixture.example.test/issuer/logout*',route=>route.fulfill({status:302,headers:{Location:origin+'/'},body:''}));
-   await page.route('**/health/ready',route=>route.fulfill({status:503,body:'{}'}));
+   let attempts=0,overlap=false;
+   const authStarted=page.waitForRequest('**/auth/status');
+   await page.route('**/health/ready',async route=>{
+    if(++attempts===1)overlap=await Promise.race([authStarted.then(()=>true),new Promise(resolve=>setTimeout(()=>resolve(false),2000))]);
+    await route.fulfill({status:503,body:'{}'});
+   });
    await page.goto(origin+'/select-tenant');await page.locator('#retry').waitFor({state:'visible'});
+   assert.ok(overlap);assert.equal(attempts,2);
+   const recovered=await page.evaluate(async()=>{
+    const {apiClient}=await import('/api-client.js');
+    const {readSession}=await import('/api/session-client.js');
+    const original=window.fetch;
+    let calls=0;
+    try{
+     window.fetch=async()=>new Response(++calls===1?'{"items":':'{"items":[]}');
+     const api=apiClient(location.origin);
+     const data=await readSession(signal=>api.memberships({signal}),{current:()=>true});
+     return {calls,data};
+    }finally{window.fetch=original;}
+   });
+   assert.deepEqual(recovered,{calls:2,data:{items:[]}});
    assert.match(await page.locator('#status').textContent(),/workspace is temporarily unavailable/);
    assert.equal(await page.locator('#retry').textContent(),'Try again');
    await page.unroute('**/health/ready');await page.locator('#retry').click();
@@ -42,6 +61,66 @@ test('Desktop and phone browser: managed login, tenant display, revocation and l
    await page.locator('#tenants button').click();
    const schoolBreadcrumb=page.getByRole('navigation',{name:'Breadcrumb'}).getByText('Scope school A',{exact:true});
    await schoolBreadcrumb.waitFor();
+   let checks=0;
+   await page.route('**/access-context',route=>{
+    if(route.request().method()!=='GET')return route.continue();
+    if(++checks<=2)return route.fulfill({status:503,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true'},json:{}});
+    return route.continue();
+   });
+   const control=page.locator('#selection').locator('button:visible,a:visible').last();
+   await control.focus();
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   const resume=page.getByRole('button',{name:'Check access again'});
+   await resume.waitFor({timeout:8000});
+   assert.equal(checks,2);
+   const menu=page.locator('.masthead .workspace-menu-button');
+   assert.ok(await menu.isDisabled());
+   assert.equal(await schoolBreadcrumb.isVisible(),false);
+   await resume.click();
+   await schoolBreadcrumb.waitFor();
+   assert.equal(checks,3);
+   assert.ok(await menu.isEnabled());
+   assert.ok(await control.evaluate(el=>document.activeElement===el));
+   await page.unroute('**/access-context');
+   if(label!=='desktop'){
+    await page.evaluate(async()=>{
+     const {pagination}=await import('/ui.js');
+     const pager=pagination({label:'Large history',page:1,pages:25000,onPage:value=>pager.dataset.selected=String(value)});
+     document.body.append(pager);
+    });
+    const pager=page.getByRole('navigation',{name:'Large history pages'});
+    const jump=pager.getByLabel('Go to page for Large history',{exact:true});
+    assert.equal(await jump.getAttribute('inputmode'),'numeric');
+    assert.equal(await pager.locator('option').count(),0);
+    await jump.fill('0');await jump.press('Enter');
+    assert.equal(await jump.getAttribute('aria-invalid'),'true');
+    await jump.fill('25000');
+    await pager.getByRole('button',{name:'Go to entered page for Large history'}).click();
+    assert.equal(await pager.getAttribute('data-selected'),'25000');
+    assert.ok(await pager.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await pager.evaluate(el=>el.remove());
+    const visible=await page.evaluate(async()=>{
+     const {tabBar}=await import('/ui.js');
+     const {element,buttons,select}=tabBar({items:['Overview','Attendance','Payments','Results'].map(value=>({value,label:value})),selected:'Results'});
+     element.style.width='260px';
+     document.body.append(element);
+     const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+     const inside=button=>{
+      const bounds=element.getBoundingClientRect(),tab=button.getBoundingClientRect();
+      return tab.left>=bounds.left-1&&tab.right<=bounds.right+1;
+     };
+     await frame();
+     const mounted=inside(buttons[3]);
+     element.style.width='180px';
+     await frame();
+     const resized=inside(buttons[3]);
+     select('Overview');
+     const switched=inside(buttons[0]);
+     element.remove();
+     return [mounted,resized,switched];
+    });
+    assert.deepEqual(visible,[true,true,true]);
+   }
    assert.equal(await page.getByText('Scope school B',{exact:true}).count(),0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    assert.equal(await page.evaluate(()=>document.cookie.includes('myschool_session')),false);assert.equal(await page.evaluate(()=>localStorage.length),0);

@@ -1187,6 +1187,34 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "studentId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "purpose",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "academic",
+                "transaction"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "cursor",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -212973,6 +213001,88 @@
                 "other"
               ]
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "roster",
+                "balances",
+                "credit-targets",
+                "payment-targets",
+                "payment-drafts"
+              ]
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "afterStudent",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "timing",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "all",
+                "today",
+                "overdue",
+                "upcoming"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -212981,7 +213091,23 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Phase1ChargeList"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Phase1ChargeList"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PaymentDraftList"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FeeAllocationTargets"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StudentBalancePage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OutstandingFeePage"
+                    }
+                  ]
                 }
               }
             }
@@ -213067,7 +213193,8 @@
           "G-FIELD",
           "G-CAPABILITY"
         ],
-        "x-transaction": "Current scoped read; no existence disclosure outside the school binding"
+        "x-transaction": "Current scoped read; no existence disclosure outside the school binding",
+        "description": "Default charges, roster balances (roster), outstanding details (balances), private drafts (payment-drafts), or payable fees (payment-targets with studentId, credit-targets with sourceId). Draft and target views require charge visibility and payment recording authority."
       }
     },
     "/api/v1/tenants/{tenantId}/student-charges/{id}": {
@@ -213473,6 +213600,24 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "draftId",
+            "description": "Check a specific private draft independently of receipt ordering.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforePaymentId",
+            "description": "Continue the receipt history from next_payment. Statement totals are unchanged.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -214055,6 +214200,842 @@
           "G-CAPABILITY"
         ],
         "x-transaction": "Current scoped read; no existence disclosure outside the school binding"
+      }
+    },
+    "/api/v1/tenants/{tenantId}/fee-payments/commands/save-draft": {
+      "post": {
+        "operationId": "fee_payments_save_draft",
+        "tags": [
+          "F08"
+        ],
+        "summary": "Save a private payment allocation draft",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "MySchool"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoritative Phase 1 owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDraftSaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "fee_payments.record",
+        "x-capability": "payments.fee_payments.record",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY",
+          "G-RETRY"
+        ],
+        "x-transaction": "Private draft revision check and update without a ledger write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentDraftSaveInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/fee-payments/commands/discard-draft": {
+      "post": {
+        "operationId": "fee_payments_discard_draft",
+        "tags": [
+          "F08"
+        ],
+        "summary": "Discard a private payment allocation draft",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "MySchool"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoritative Phase 1 owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentDraftDiscarded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "fee_payments.record",
+        "x-capability": "payments.fee_payments.record",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY",
+          "G-RETRY"
+        ],
+        "x-transaction": "Private draft revision check and update without a ledger write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentDraftDiscardInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/student-charges/{id}/commands/refund": {
+      "post": {
+        "operationId": "student_charges_refund",
+        "tags": [
+          "F07"
+        ],
+        "summary": "Record a completed refund of student credit",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "MySchool"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoritative Phase 1 owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditAdjustmentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "fee_payments.record",
+        "x-capability": "payments.fee_payments.record",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY",
+          "G-RETRY"
+        ],
+        "x-transaction": "Version checked, idempotent student credit adjustment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditRefundInput"
+              }
+            }
+          }
+        },
+        "description": "Requires payment recording and school-scoped manual refund confirmation authority."
+      }
+    },
+    "/api/v1/tenants/{tenantId}/student-charges/{id}/commands/apply-credit": {
+      "post": {
+        "operationId": "student_charges_apply_credit",
+        "tags": [
+          "F07"
+        ],
+        "summary": "Apply available credit to another fee for the same student",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "MySchool"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoritative Phase 1 owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditAdjustmentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "fee_payments.record",
+        "x-capability": "payments.fee_payments.record",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY",
+          "G-RETRY"
+        ],
+        "x-transaction": "Version checked, idempotent student credit adjustment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditApplyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tenants/{tenantId}/student-charges/{id}/commands/reverse-credit": {
+      "post": {
+        "operationId": "student_charges_reverse_credit",
+        "tags": [
+          "F07"
+        ],
+        "summary": "Reverse all or part of a credit allocation",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Requested-With",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "MySchool"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]*\"$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoritative Phase 1 owner result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditAdjustmentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Safe current-access denial, validation failure or conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-permission": "student_charges.cancel",
+        "x-capability": "fees.student_charges.cancel",
+        "x-guards": [
+          "G-SESSION",
+          "G-MEMBERSHIP",
+          "G-CONTEXT",
+          "G-ACTION",
+          "G-FIELD",
+          "G-CAPABILITY",
+          "G-RETRY"
+        ],
+        "x-transaction": "Version checked, idempotent student credit adjustment",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditReverseInput"
+              }
+            }
+          }
+        },
+        "description": "Requires charge and payment visibility plus either payment reversal or both charge cancellation and payment recording authority. The original actor cannot reverse the transfer."
       }
     },
     "/api/v1/tenants/{tenantId}/fee-payments/commands/recover": {
@@ -217314,7 +218295,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TeacherAssignmentEndInput"
+                "$ref": "#/components/schemas/TimetableSlotCancelInput"
               }
             }
           }
@@ -218569,7 +219550,10 @@
             }
           },
           "next_cursor": {
-            "type": "null"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -311331,7 +312315,8 @@
               "overdue",
               "partial",
               "due",
-              "cancelled"
+              "cancelled",
+              "credit"
             ]
           },
           "cancelled_reason": {
@@ -311340,6 +312325,10 @@
               "null"
             ],
             "maxLength": 500
+          },
+          "credit": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
           }
         }
       },
@@ -311356,6 +312345,12 @@
             "items": {
               "$ref": "#/components/schemas/Phase1Charge"
             }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -311669,6 +312664,10 @@
                 }
               }
             }
+          },
+          "draft_revision": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -312041,6 +313040,692 @@
           }
         }
       },
+      "PaymentDraftPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "received_on",
+          "reference",
+          "note",
+          "allocations"
+        ],
+        "properties": {
+          "method": {
+            "enum": [
+              "cash",
+              "bank_transfer",
+              "cheque",
+              "card_terminal",
+              "other"
+            ]
+          },
+          "received_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "charge_id",
+                "amount",
+                "outstanding"
+              ],
+              "properties": {
+                "charge_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+                },
+                "outstanding": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        }
+      },
+      "PaymentDraft": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "updated_at",
+          "payload",
+          "lines",
+          "draft_id"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PaymentDraftPayload"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Phase1Charge"
+            }
+          },
+          "draft_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PaymentDraftSaveInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "student_id",
+          "revision",
+          "method",
+          "received_on",
+          "reference",
+          "note",
+          "allocations"
+        ],
+        "properties": {
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "enum": [
+              "cash",
+              "bank_transfer",
+              "cheque",
+              "card_terminal",
+              "other"
+            ]
+          },
+          "received_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "charge_id",
+                "amount",
+                "outstanding"
+              ],
+              "properties": {
+                "charge_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+                },
+                "outstanding": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        }
+      },
+      "PaymentDraftDiscardInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "student_id",
+          "revision"
+        ],
+        "properties": {
+          "student_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PaymentDraftSaved": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "draft_id"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draft_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "PaymentDraftDiscarded": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "discarded"
+        ],
+        "properties": {
+          "discarded": {
+            "const": true
+          }
+        }
+      },
+      "CreditReversal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "amount",
+          "recorded_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreditTransfer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "amount",
+          "recorded_at",
+          "currency",
+          "source",
+          "source_period",
+          "target",
+          "target_period",
+          "reversed_at",
+          "reversal_id",
+          "remaining",
+          "reversals"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_period": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "target_period": {
+            "type": "string"
+          },
+          "reversed_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reversal_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_reverse": {
+            "type": "boolean"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_version": {
+            "type": "integer"
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remaining": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "reversals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditReversal"
+            }
+          }
+        }
+      },
+      "CreditRefund": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "amount",
+          "recorded_at",
+          "currency",
+          "description",
+          "period_label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "period_label": {
+            "type": "string"
+          }
+        }
+      },
+      "CreditRefundInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credit",
+          "amount",
+          "reference"
+        ],
+        "properties": {
+          "credit": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "CreditApplyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "credit",
+          "amount",
+          "due",
+          "target"
+        ],
+        "properties": {
+          "credit": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "due": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "target": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreditReverseInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "transfer",
+          "remaining",
+          "amount",
+          "reason"
+        ],
+        "properties": {
+          "transfer": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remaining": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        }
+      },
+      "CreditAdjustmentResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          }
+        }
+      },
+      "PaymentDraftList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "student_id",
+                "updated_at",
+                "name",
+                "local_reference"
+              ],
+              "properties": {
+                "student_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "local_reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "FeeAllocationTargets": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "total",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "description",
+                "period_label",
+                "category",
+                "due_on",
+                "outstanding"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "due_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "outstanding": {
+                  "type": "string",
+                  "pattern": "^[0-9]{1,9}(?:\\.[0-9]{1,2})?$"
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "has_more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StudentBalancePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "next_student"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "student_id",
+                "student_name",
+                "student_reference",
+                "amounts"
+              ],
+              "properties": {
+                "student_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "student_name": {
+                  "type": "string"
+                },
+                "student_reference": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "amounts": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "credits": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "next_student": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "OutstandingFeePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "total",
+          "has_more",
+          "summary"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Phase1Charge"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amounts",
+                  "count"
+                ],
+                "properties": {
+                  "amounts": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "Phase1FeeStatement": {
         "type": "object",
         "additionalProperties": false,
@@ -312131,6 +313816,14 @@
                 "outstanding": {
                   "type": "string",
                   "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                },
+                "credit": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                },
+                "refunded": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
                 }
               }
             }
@@ -312155,6 +313848,14 @@
                     "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
                   },
                   "outstanding": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  },
+                  "credit": {
+                    "type": "string",
+                    "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                  },
+                  "refunded": {
                     "type": "string",
                     "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
                   }
@@ -312192,6 +313893,14 @@
                 "outstanding": {
                   "type": "string",
                   "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                },
+                "credit": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
+                },
+                "refunded": {
+                  "type": "string",
+                  "pattern": "^-?[0-9]{1,12}(?:\\.[0-9]{1,2})?$"
                 }
               }
             }
@@ -312226,6 +313935,81 @@
               },
               "cancel_charge": {
                 "type": "boolean"
+              },
+              "refund": {
+                "type": "boolean"
+              }
+            }
+          },
+          "draft": {
+            "$ref": "#/components/schemas/PaymentDraft"
+          },
+          "transfers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditTransfer"
+            }
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditRefund"
+            }
+          },
+          "next_payment": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "draft_outcome": {
+            "type": "object",
+            "description": "Terminal outcome for this cashier and draft only. Receipt details require payment viewing permission.",
+            "additionalProperties": false,
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "discarded",
+                  "recorded"
+                ]
+              },
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "payment_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "receipt_number": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "recorded",
+                      "reversed"
+                    ]
+                  },
+                  "received_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "payment_id",
+                  "receipt_number",
+                  "status",
+                  "received_on",
+                  "amount",
+                  "currency"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -312945,6 +314729,21 @@
         ]
       },
       "TeacherAssignmentEndInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active_slot_ids": {
+            "type": "array",
+            "description": "All active lesson IDs reviewed before ending the assignment. Omission means no active lessons. A changed set returns 412.",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "TimetableSlotCancelInput": {
         "type": "object",
         "additionalProperties": false,
         "properties": {}

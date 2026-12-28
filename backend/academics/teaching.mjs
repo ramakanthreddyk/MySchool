@@ -112,7 +112,9 @@ export async function teacherSubjects(c,who,{token,tenant,query}){
 export async function assignmentCommand(c,who,settings,args){
  const {token,tenant,id:assignmentId,action,key,version,correlationId}=args,create=action==='create';
  commandMeta({tenant,key,version},{versioned:!create});
- const input=create?closed(args.body,['school_id','staff_binding_id','academic_year_id','section_id','subject_id','starts_on']):closed(args.body,[]);
+ const input=create?closed(args.body,['school_id','staff_binding_id','academic_year_id','section_id','subject_id','starts_on']):closed(args.body,['active_slot_ids'],[]);
+ const expected=create?undefined:input.active_slot_ids;
+ if(expected!==undefined&&(!Array.isArray(expected)||!expected.every(isUuid)||new Set(expected).size!==expected.length))throw new AuthError('VALIDATION_FAILED',422);
  const state=await begin(c,token,tenant),operation=ASSIGNMENT+'.'+action;
  let current=null,school;
  if(create){
@@ -122,10 +124,23 @@ export async function assignmentCommand(c,who,settings,args){
   current=(await q(c,'SELECT * FROM app.teacher_assignments WHERE tenant_id=$1 AND id=$2 FOR UPDATE',[tenant,assignmentId])).rows[0];
   if(!current)throw new AuthError('NOT_FOUND',404);school=current.school_id;assignmentManager(state,tenant,who.user_id,school,true);
  }
- const commandBody=create?{...input,starts_on:day(input.starts_on),school_id:school,staff_binding_id:id(input.staff_binding_id),academic_year_id:id(input.academic_year_id),section_id:id(input.section_id),subject_id:id(input.subject_id)}:{id:assignmentId,version};
+ const commandBody=create?{...input,starts_on:day(input.starts_on),school_id:school,staff_binding_id:id(input.staff_binding_id),academic_year_id:id(input.academic_year_id),section_id:id(input.section_id),subject_id:id(input.subject_id)}:{id:assignmentId,version,...(expected===undefined?{}:{active_slot_ids:[...expected].sort()})};
  const {previous,digest}=await prior(c,{tenant,user:who.user_id,operation,key,body:{action,commandBody}});
  if(previous){const row=(await q(c,'SELECT id,version,school_id,status FROM app.teacher_assignments WHERE tenant_id=$1 AND id=$2',[tenant,previous.result_resource_id])).rows[0];return replay(previous,ASSIGNMENT,receiptRow(row));}
  if(!create&&current.version!==version)throw new AuthError('VERSION_MISMATCH',412);
+ // Slots are immutable. Moves cancel the old ID and create a new one. The
+ // assignment lock blocks inserts while we lock and compare the reviewed set.
+ if(!create){
+  const reviewed=new Set(expected??[]);
+  let active;
+  try{
+   active=(await q(c,"SELECT id FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND assignment_id=$2 AND status='active' ORDER BY id FOR UPDATE NOWAIT",[tenant,assignmentId])).rows;
+  }catch(error){
+   if(error.code==='55P03')throw new AuthError('VERSION_MISMATCH',412);
+   throw error;
+  }
+  if(active.length!==reviewed.size||active.some(slot=>!reviewed.has(slot.id)))throw new AuthError('VERSION_MISMATCH',412);
+ }
  const command=await claim(c,{tenant,user:who.user_id,operation,key,digest});
  const row=receiptRow(await guarded(async()=>{
   if(create)return(await q(c,`INSERT INTO app.teacher_assignments(tenant_id,school_id,staff_binding_id,academic_year_id,section_id,subject_id,starts_on,assigned_by_membership_id)

@@ -1,3 +1,4 @@
+import {readSession} from './api/session-client.js';
 import {apiClient} from './api-client.js';
 import {mountLocalIdentity} from './local-identity.js';
 import {setupRoute} from './setup-routing.js';
@@ -44,7 +45,11 @@ function renderAccountIdentity(me){
  platformRoleLabels=me.platform_roles.map(key=>({operations:'Platform Admin',security:'Platform Security',commercial:'Platform Commercial',support:'Platform Support',catalogue_approver:'Catalogue Approver'})[key]||roleLabel(key));
  renderAccountRoles(null,null);
 }
-function unavailable(message='Your workspace is temporarily unavailable. Please try again shortly.'){notice.hidden=false;status.textContent=message;retry.hidden=false;}
+function unavailable(message='Your workspace is temporarily unavailable. Please try again shortly.',resumeLogin=false){retry.dataset.resumeLogin=String(resumeLogin);notice.hidden=false;status.textContent=message;retry.disabled=false;retry.hidden=false;
+ retry.setAttribute('aria-describedby',status.id);
+ // Recover keyboard focus only when the interrupted screen has already removed its controls.
+ if(document.activeElement===document.body)retry.focus();
+}
 const pendingLogoutStorage='myschool.pendingLogout';
 function readPendingLogout(){try{const key=sessionStorage.getItem(pendingLogoutStorage);return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key||'')?key:null;}catch{return null;}}
 function savePendingLogout(key){try{if(key)sessionStorage.setItem(pendingLogoutStorage,key);else sessionStorage.removeItem(pendingLogoutStorage);}catch{}}
@@ -74,7 +79,7 @@ function restorePendingRoute(){
   history.replaceState({},'',target.pathname+target.search+target.hash);publishSessionChange();
  }catch{}
 }
-const localIdentity=mountLocalIdentity({root:localIdentityRoot,client:()=>client,onSignedIn:()=>session(),onSessionChanged:publishSessionChange});
+const localIdentity=mountLocalIdentity({root:localIdentityRoot,client:()=>client,onSignedIn:step=>session(++epoch,step==='login'),onSessionChanged:publishSessionChange});
 let recentAuthDialog=null;
 let disposeRecentAuth=null;
 /** Confirm recent password proof without leaving or clearing the active Platform Admin form. */
@@ -127,17 +132,31 @@ function showPendingLogout(){
  accessHeading.textContent='Sign out';logout.hidden=false;logout.textContent='Retry sign out';
  account.textContent='Sign-out could not be confirmed. Retry when your connection is available.';
 }
-async function session(current=++epoch){
+function entryReader(current){
+ return get=>readSession(get,{
+  current:()=>current===epoch&&!signingOut&&!logoutKey,
+  onRetry:()=>{if(!sessionSnapshot&&notice.hidden)account.textContent='Connection interrupted. Trying again…';}
+ });
+}
+async function readConfig(signal){
+ const response=await fetch('/config.json',{cache:'no-store',signal});
+ if(!response.ok)throw Object.assign(Error('Configuration unavailable'),{status:response.status});
+ return response.json();
+}
+async function session(current=++epoch,passwordLogin=false,entryConfig=null){
  if(signingOut||current!==epoch)return null;
  clearPrivate();
  if(logoutKey){showPendingLogout();return null;}
  login.hidden=true;notice.hidden=true;retry.hidden=true;
  try{
-  // A tab opened before Family was enabled must refresh availability after sign-in.
-  const runtimeResponse=await fetch('/config.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!runtimeResponse.ok)throw Error('Runtime configuration unavailable');
-  const runtime=await runtimeResponse.json();if(current!==epoch)return null;
+  const read=entryReader(current);
+  account.textContent=passwordLogin?'Opening your workspace…':'Checking your session…';
+  // Reuse config only within this check. A later login still loads fresh flags.
+  const runtime=entryConfig||await read(readConfig);if(current!==epoch)return null;
   familyPortalEnabled=runtime.familyPortalEnabled===true;
-  const me=await client.me(),memberships=await client.memberships();if(current!==epoch)return null;restorePendingRoute();login.hidden=true;logout.hidden=false;settingsRoot.hidden=false;accountMenu.hidden=false;settingsAuth.replaceChildren(localIdentityRoot,logout);if(localEnabled&&me.password_available)localIdentity.signedIn({authLevel:me.auth_level});
+  const me=await read(signal=>client.me({signal}));if(current!==epoch)return null;
+  const memberships=await read(signal=>client.memberships({signal}));if(current!==epoch)return null;
+  account.textContent='';restorePendingRoute();login.hidden=true;logout.hidden=false;settingsRoot.hidden=false;accountMenu.hidden=false;settingsAuth.replaceChildren(localIdentityRoot,logout);if(localEnabled&&me.password_available)localIdentity.signedIn({authLevel:me.auth_level});
   sessionSnapshot=JSON.stringify({me,memberships});
   renderAccountIdentity(me);
   const platformOperator=me.platform_roles.some(role=>['operations','security'].includes(role));
@@ -164,48 +183,70 @@ async function session(current=++epoch){
   }
   const deepTenant=setupRoute(location.pathname)?.tenantId||familyRoute(location.pathname)?.tenantId||workspaceRoute(location.pathname)?.tenantId||/^\/tenants\/([0-9a-f-]{36})\/select-school$/.exec(location.pathname)?.[1];
   let target=deepTenant||selectedTenantId,initialContext=null;
+  // Only skip the chooser for a normal password login at the home page.
+  // showContext still loads fresh permissions. Keep explicit selection and deep links intact.
+  if(passwordLogin&&location.pathname==='/'&&!target&&!platformOperator&&memberships.length===1){
+   selectedTenantId=target=memberships[0].tenant_id;
+  }
   // A parent with one organisation should land with their children, without a school picker.
   if(!target&&memberships.length===1&&!platformOperator&&familyPortalEnabled){
-   initialContext=await client.accessContext(memberships[0].tenant_id);if(current!==epoch)return null;
+   initialContext=await read(signal=>client.accessContext(memberships[0].tenant_id,{signal}));if(current!==epoch)return null;
    if(initialContext.permission_keys.includes('portal.children')&&initialContext.permission_keys.every(key=>key.startsWith('portal.'))){target=memberships[0].tenant_id;selectedTenantId=target;}
   }
   if(!target&&!showPlatformOnboarding){setEntryCopy(true,memberships.length>0);accessHeading.textContent=memberships.length?'Choose an organisation':'No organisations available';}
   for(const m of memberships){const button=actionButton({label:m.tenant_name,className:'tenant-tile',ariaLabel:m.tenant_name});button.dataset.monogram=m.tenant_name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'S';if(target===m.tenant_id){button.classList.add('is-selected');button.setAttribute('aria-current','true');}button.addEventListener('click',async()=>{selectedTenantId=m.tenant_id;const next=++epoch;clearPrivate();await session(next);});tenants.append(button);}
-  if(target){const member=memberships.find(m=>m.tenant_id===target);if(member){workspaceCard.removeAttribute('aria-busy');accessHeading.textContent='School workspace';account.textContent='';renderOrganisationSwitcher(memberships,member);await workspace.showContext(member,current,initialContext);}else{selectedTenantId=null;selection.textContent='No current access to this organisation.';}}
+  if(target){const member=memberships.find(m=>m.tenant_id===target);if(member){workspaceCard.removeAttribute('aria-busy');accessHeading.textContent='School workspace';account.textContent='';renderOrganisationSwitcher(memberships,member);await workspace.showContext(member,current,initialContext,read);}else{selectedTenantId=null;selection.textContent='No current access to this organisation.';}}
   return{me,memberships};
  }catch(error){
   if(current!==epoch)return null;
   clearPrivate();
   if(error.status===401)showSignIn();
-  else{setEntryCopy(false);accessHeading.textContent='Your workspace';unavailable('Your account could not be loaded. Please try again shortly.');}
+  else{setEntryCopy(false);accessHeading.textContent='Your workspace';unavailable('Your account could not be loaded. Please try again shortly.',passwordLogin);}
   return null;
  }
 }
-async function check(forceProbe=true){
+async function check(forceProbe=true,resumeLogin=false){
  if(signingOut)return;const current=++epoch;
  const finish=beginActivity();
  workspaceCard.setAttribute('aria-busy','true');retry.disabled=true;retry.hidden=true;notice.hidden=true;clearPrivate();accessHeading.textContent='Your workspace';login.hidden=true;account.textContent='';
  try{
   if(logoutKey&&client){showPendingLogout();return;}
+  let runtime=null;
   if(forceProbe||!client||!authStatusLoaded){
-   const config=await fetch('/config.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!config.ok)throw Error();const runtime=await config.json();if(current!==epoch)return;baseUrl=runtime.backendUrl===''?window.location.origin:runtime.backendUrl;familyPortalEnabled=runtime.familyPortalEnabled===true;client=apiClient(baseUrl);
+   const read=entryReader(current);
+   account.textContent='Connecting to MySchool…';
+   runtime=await read(readConfig);if(current!==epoch)return;
+   baseUrl=runtime.backendUrl===''?window.location.origin:runtime.backendUrl;
+   familyPortalEnabled=runtime.familyPortalEnabled===true;client=apiClient(baseUrl);
    if(logoutKey){showPendingLogout();return;}
-   const ready=await fetch(baseUrl+'/health/ready',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(current!==epoch)return;if(!ready.ok){account.textContent='';unavailable();return;}
+   const api=client,readyUrl=baseUrl+'/health/ready';
+   const [,auth]=await Promise.all([
+    read(async signal=>{
+     const response=await fetch(readyUrl,{cache:'no-store',signal});
+     if(!response.ok)throw Object.assign(Error('Service unavailable'),{status:response.status});
+     // Finish the small readiness body before the deadline aborts its stream.
+     await response.text();
+    }),
+    read(signal=>api.authStatus({signal}))
+   ]);
+   if(current!==epoch)return;
    account.textContent='';
-   const auth=await client.authStatus();if(current!==epoch)return;
    passwordOnly=auth.password_only===true;authStatusLoaded=auth.enabled;localEnabled=auth.local_enabled===true;oidcEnabled=auth.oidc_enabled!==false;
    if(!auth.enabled){account.textContent='Sign-in is not available yet. Please contact your administrator.';return;}
   }else account.textContent='';
-  await session(current);
- }catch{if(current===epoch){account.textContent='';unavailable();}}finally{finish();if(current===epoch){workspaceCard.removeAttribute('aria-busy');retry.disabled=false;}}
+  await session(current,resumeLogin,runtime);
+ }catch{if(current===epoch){account.textContent='';unavailable(undefined,resumeLogin);}}finally{finish();if(current===epoch){workspaceCard.removeAttribute('aria-busy');retry.disabled=false;}}
 }
 /** Revalidate entry pages that do not have a school workspace to recheck on focus. */
 async function revalidateSession(){
  if(signingOut||logoutKey||disposeOnboarding||!sessionSnapshot||revalidatingEpoch===epoch)return;
  const current=epoch;revalidatingEpoch=current;
  try{
-  if(await workspace.revalidate()||current!==epoch)return;
-  const me=await client.me(),memberships=await client.memberships();
+  if(await workspace.revalidate(revalidateSession)||current!==epoch)return;
+  const read=entryReader(current);
+  const me=await read(signal=>client.me({signal}));
+  if(current!==epoch)return;
+  const memberships=await read(signal=>client.memberships({signal}));
   if(current===epoch&&JSON.stringify({me,memberships})!==sessionSnapshot){selectedTenantId=null;check(false);}
  }catch(error){
   if(current!==epoch)return;
@@ -230,7 +271,12 @@ logout.addEventListener('click',async()=>{
  else showSignIn();
  account.textContent=message;
 });
-retry.addEventListener('click',check);
+retry.prepend(icon('Refresh'));
+retry.addEventListener('click',()=>{
+ // After accepted credentials only refresh the session and its permissions. Initial startup still probes both services.
+ const resume=retry.dataset.resumeLogin==='true';
+ check(!resume,resume);
+});
 /** Dismiss account controls and restore keyboard focus to their trigger. */
 accountMenu.addEventListener('keydown',event=>{if(event.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountLink.focus();}});
 /** Dismiss the account popover when the user continues elsewhere. */

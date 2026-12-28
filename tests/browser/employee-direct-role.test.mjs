@@ -39,6 +39,7 @@ test('Organisation admin directly manages school roles from the staff settings p
    catch(error){throw new Error(`${error.message}\nBrowser errors: ${errors.join(' | ')}\nPage: ${await page.locator('body').innerText()}`);}
    await page.locator('#login').click();
    await page.locator('#tenants button').waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();
+   if(label==='phone')await page.getByRole('button',{name:'Open navigation'}).click();
    await page.getByLabel('Active school').selectOption({label:'Fixture school'});
    if(label==='phone')await page.getByRole('button',{name:'Open navigation'}).click();
    await page.getByRole('button',{name:'School tools'}).click();

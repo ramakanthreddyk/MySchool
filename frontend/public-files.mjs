@@ -19,6 +19,7 @@ files['/family-routing.js']='family-routing.js';
 files['/enrolment-lifecycle.js']='enrolment-lifecycle.js';
 files['/academic-rollover.js']='academic-rollover.js';
 files['/student-import.js']='student-import.js';
+files['/school-history.js']='school-history.js';
 files['/enrolment-review.js']='enrolment-review.js';
 files['/enrolment-history.js']='enrolment-history.js';
 files['/local-identity.js']='local-identity.js';

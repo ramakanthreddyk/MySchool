@@ -7,14 +7,15 @@ import {purposeGrantService} from '../../backend/registry/purpose-grants.mjs';
 import {guardianPortalService} from '../../backend/portal/service.mjs';
 import {encodeReceipt} from '../../backend/commands/receipts.mjs';
 const profile={schema_version:1,profile:'guardian_purpose_grant_v1',required_auth:'mfa',purposes:['academic','attendance'],review_days:7,maximum_days:30};
-export async function preparePurposeFixture(f){
- const base=await seedGuardianLinks(f),parents=await linkParents(f,base);
+export async function preparePurposeFixture(f,{guardians=null,student=null}={}){
+ const base=await seedGuardianLinks(f,{guardians}),parents=await linkParents(f,base);
+ if(student)parents.student_id=student;
  const keys=['guardian_access_grants.grant','guardian_access_grants.revoke','guardian_access_grants.view','guardian_access_grants.view.restricted','guardians.view.account','guardian_links.view','guardian_links.view.personal','students.view','students.view.personal','guardians.view','guardians.view.personal'];
  const binding=await setupBinding(f,{keys,template:'safeguarding_reviewer'});
  const {session}=await f.login();
  return f.admin(async db=>{
   await db.exec('CREATE ROLE purpose_runtime NOSUPERUSER NOBYPASSRLS NOINHERIT');await grantEvidence(db,'purpose_runtime');
-  await db.exec('GRANT SELECT ON app.enrolments,app.academic_years,app.sections,app.grades,app.schools TO purpose_runtime');
+  await db.exec('GRANT SELECT ON app.enrolments,app.academic_years,app.sections,app.grades,app.schools,app.school_history TO purpose_runtime');
   await db.query("UPDATE app.sessions SET auth_level='mfa' WHERE user_id=$1",[f.user]); // Isolated trusted MFA fixture only.
   for(const action of ['grant','revoke','view']){
    const cap=(await db.query("INSERT INTO app.capability_definitions(key,module,action,protected_continuity,dependency_manifest) VALUES($1,'F03',$2,false,$3) RETURNING id",['students.guardian_access_grants.'+action,action,{schema_version:1,kind:'manifest',entries:[]}])).rows[0].id;

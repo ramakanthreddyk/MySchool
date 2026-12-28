@@ -17,13 +17,27 @@ submit/next action, `secondary` for reversible navigation or cancel actions,
 and `quiet` for low-emphasis controls such as password visibility. Do not add
 page-local button dimensions.
 
+## Interaction patterns
+
+- Indigo marks the main action and selected tabs. Use outlined controls for movement, quiet controls for dismissal and semantic colours for status. Pair a status icon with its text using `statusBadge`.
+- Use `listActions(label, ...buttons)` below long lists. Put the next step first, then return or filter actions, then a quiet close. Supply an accessible group name. Use `actionButton` with ArrowRight, ArrowUp, FirstPage or Close. Keep handlers in the owning view.
+- Use the same 44px minimum and 8px control corners across roles. Let controls wrap on narrow screens. Use `--ui-motion` for state changes and respect reduced motion. Avoid animating a closed drawer on rotation.
+- Exercise `checkListActions` in browser tests when adding a new list. Check keyboard focus, long labels and empty or completed states.
+
+## Decisions, printing and recovery
+
+- Use the outlined danger variant for the final revoke, withdraw, reject or reverse action. A disclosure that only opens a form stays secondary. Give each action a specific verb. Keep the existing permission, confirmation, concurrency and retry checks.
+- When a single reason applies to more than one decision, use a labelled textarea and explicit submit buttons. Enter inside the reason adds a line. Do not let implicit submission choose a decision.
+- Use `printButton(label, onClick)` for print commands and `receiptActions(box, label, onReturn)` for a single receipt. Bind printing to the authorised record. Return focus to the initiating row and keep its filters. Loading errors should offer a retry in the panel. Never retry writes by replaying a click.
+- Use the Refresh icon on explicit reload and retry actions, Search on search actions and Close on clear actions. For status fields use `statusBadge` and check that text still describes the state without colour. Keep dates, grades and amounts as values.
+
 ## Components
 
 | Export | Use |
 | --- | --- |
 | `dom(tag, text, attributes)` | Text-safe native elements with shared control/form/feedback classes. Boolean native attributes retain native behavior; ARIA false remains the string `false`. |
 | `pageHeader({title, description, kicker, level})` | Page/section heading. Use level 2 for pages, 3 or 4 for sections, and 5 for nested record details. |
-| `actionButton({label, onClick, variant, ariaLabel})` | Button action; defaults to type button. Variants: primary, secondary, quiet. |
+| `actionButton({label, onClick, variant, ariaLabel})` | Use primary for the next action, secondary for navigation, quiet for dismissal and danger for destructive actions. Defaults to type button. |
 | `formField(label, control, {hint})` | Visible control label with an optional linked hint. The caller owns required/validation rules. |
 | `passwordField(label, options)` | Password input with an accessible, non-persistent show/hide control and optional hint. |
 | `tableShell(caption, headers, options)` | Captioned native table with a shared header and empty body for permission-scoped lists that render incrementally. |
@@ -104,3 +118,11 @@ same table renderer. Generated API clients and routing modules remain separate.
 
 Record the exact pages visually verified and any suite results in `STATUS.md`;
 component adoption alone does not establish that every owner workflow works.
+
+## Startup and sign-in
+
+Use the shared primary button, 16px input text and password visibility control at entry. The form status announces sign-in. The workspace status shows the connection and session checks. Use the shared Refresh icon and Try again button when startup is unavailable. A retry after a confirmed password submission must check the existing session without submitting credentials again. Keep role selection and permission checks intact.
+
+## Returning to a tab
+
+Use the shared status message and a labelled Refresh action for a failed access check. Keep private panels hidden until access is confirmed. Use the existing authenticated session without repeating a credential submission. A network interruption and a permission denial must remain distinct. Use the shared control height for the phone menu, close button, account trigger and filter disclosures.

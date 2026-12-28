@@ -1,4 +1,5 @@
-import {searchableTable,dom,formField,pageHeader,dataTable,actionButton,pagination,tableRange,TABLE_PAGE_SIZES} from './ui.js';
+import {readSession} from './api/session-client.js';
+import {searchableTable,dom,formField,pageHeader,dataTable,actionButton,pagination,tableRange,TABLE_PAGE_SIZES,offerRetry} from './ui.js';
 
 /** Keep the selected placement versions in memory and submit only explicitly reviewed placements. */
 export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly=false,recovery=null,activate=false,today,onActivate,onActiveList,current,readLabels,onBack,onSessionEnded}){
@@ -17,7 +18,7 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
  root.replaceChildren(pageHeader({title,level:3,description}),back,status,main);
  /** Discard names and stop the queue immediately on navigation or access loss. */
  function dispose(){
-  disposed=true;reviewReason='';controller.abort();records=[];selected.clear();attempt=null;root.replaceChildren();
+  disposed=true;reviewReason='';controller.abort();records=[];beforeBulk=null;selected.clear();attempt=null;root.replaceChildren();
  }
  /** Do not retain private tables when a previously accessible source disappears. */
  function denied(error){
@@ -33,20 +34,27 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
  const remaining=actionButton({label:'Load remaining placements',onClick:()=>start(true)});
  const loaders=dom('div',null,{class:'setup-form-actions'});
  loaders.append(more,remaining);
+ /** Replay only a single GET with the same scope and cursor. Never replay a decision. */
+ function readPage(query){
+  return readSession(signal=>client.setupList(tenantId,'enrolments',query,{signal}),{
+   signal:controller.signal,current:live,
+   onRetry:()=>{status.textContent='Connection interrupted. Retrying '+stage+' placements…';}
+  });
+ }
  /** Bound school-wide reads. Imported and recovered batches retain their exact scope. */
  async function placements(){
   const items=[];
   if(scope){
    const requested=[...scope];
    for(let i=0;i<requested.length;i+=50){
-    const data=await client.setupList(tenantId,'enrolments',{school_id:schoolId,limit:'50',ids:requested.slice(i,i+50).join(',')});
+    const data=await readPage({school_id:schoolId,limit:'50',ids:requested.slice(i,i+50).join(',')});
     if(!live())return [];
     for(const row of data.items)if(row.school_id===schoolId&&row.status===stage&&scope.has(row.id))items.push(row);
    }
    return {items};
   }
   {
-   const data=await client.setupList(tenantId,'enrolments',{school_id:schoolId,status:stage,limit:'100',...(cursor?{cursor}:{})});
+   const data=await readPage({school_id:schoolId,status:stage,limit:'100',...(cursor?{cursor}:{})});
    if(!live())return [];
    for(const row of data.items)if(row.school_id===schoolId&&row.status===stage)items.push(row);
    return {items,cursor:data.next_cursor};
@@ -59,15 +67,36 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
  const list=dom('div'),controls=dom('div',null,{class:'setup-form-actions'});
  const next=actionButton({label:activate?'Review for activation':'Review selected drafts',onClick:confirmSelection,variant:'primary'});
  const count=dom('p',null,{role:'status'});
- const clear=actionButton({label:'Clear selection',onClick:()=>{selected.clear();render();}});
- const select=actionButton({label:'Select this page',onClick:()=>{for(const r of visible())if(!r.blocked)selected.add(r);render();}});
+ // Keep a single snapshot in this review only. A later manual choice supersedes it.
+ let beforeBulk=null;
+ function rememberSelection(){beforeBulk=new Set(selected);}
+ const undo=actionButton({label:'Undo selection change',variant:'quiet',onClick:()=>{
+  if(!beforeBulk)return;
+  selected.clear();
+  for(const row of beforeBulk)selected.add(row);
+  beforeBulk=null;render();count.tabIndex=-1;count.focus();
+ }});
+ const clear=actionButton({label:'Clear selection',onClick:()=>{rememberSelection();selected.clear();render();}});
+ const select=actionButton({label:'Select this page',onClick:()=>{rememberSelection();for(const r of visible())if(!r.blocked)selected.add(r);render();}});
  const actions=dom('div',null,{class:'setup-form-actions'});const matching=actionButton({label:'Select matching',onClick:()=>{
   const rows=matches().filter(r=>!r.blocked&&!selected.has(r));
   if(rows.length+selected.size>1000)return;
+  rememberSelection();
   for(const row of rows)selected.add(row);
   render();
  }});
- actions.append(select,matching,clear,next);
+ // Remove only the matching subset. Preserve other classes and the existing undo step.
+ const remove=actionButton({label:'Deselect matches',onClick:()=>{
+  rememberSelection();
+  for(const row of matches())selected.delete(row);
+  render();count.focus();
+ }});
+ count.tabIndex=-1;
+ actions.append(select,matching,remove,clear,undo,next);
+ main.classList.add('placement-review');
+ const returnToActions=actionButton({label:'Back to selection tools',variant:'quiet',onClick:()=>{
+  count.focus({preventScroll:true});count.scrollIntoView({block:'center'});
+ }});
  for(const n of TABLE_PAGE_SIZES)sizes.append(dom('option',String(n),{value:String(n)}));
  sizes.value=String(size);
  controls.append(formField('Find '+stage+' student',search),formField('Filter '+stage+' class',group),...(activate?[formField('Activation readiness',readiness)]:[]),formField('Rows per page',sizes));
@@ -78,38 +107,48 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
   return records.filter(r=>(!activate||readiness.value==='all'||(readiness.value==='ready')===!r.blocked)&&(!group.value||r.section_id===group.value)&&r.student.toLowerCase().includes(term));
  }
  /** A page action never includes a placement hidden by search or pagination. */
- function visible(){return matches().slice((page-1)*size,page*size);}
+ function visible(rows=matches()){return rows.slice((page-1)*size,page*size);}
  /** Show dates and billing in both the selection and final review. */
  function values(r){return [r.student,r.label,r.effective_from+' – '+(r.effective_to||'Open'),r.billable?'Yes':'No'];}
  const headers=['Student','Class and year','Dates','Billable'];
  /** Require at least one selection before entering the read-only check. */
- function totals(){
-  const slice=visible(),shown=slice.filter(r=>selected.has(r)).length;
+ function totals(filtered=matches()){
+  const slice=visible(filtered),shown=slice.filter(r=>selected.has(r)).length;
   count.textContent=selected.size+' selected · '+(selected.size-shown)+' outside this page';
-  const available=matches().filter(r=>!r.blocked&&!selected.has(r)).length;
+  const included=filtered.filter(row=>selected.has(row)).length;
+  remove.hidden=!included||included===selected.size;
+  remove.disabled=loading;
+  remove.textContent='Deselect '+included+' matching';
+  const available=filtered.filter(r=>!r.blocked&&!selected.has(r)).length;
   matching.textContent='Select '+available+' more matching'+(cursor?' from loaded rows':'');
   matching.disabled=loading||!available||available+selected.size>1000;
   if(available+selected.size>1000)count.textContent+=' · Narrow the filter or select a page. Maximum 1,000 per batch.';
   const tooMany=selected.size>1000;
   if(tooMany)count.textContent+=' · Select up to 1,000 placements per batch.';
+  undo.hidden=!beforeBulk;
   clear.disabled=!selected.size;next.disabled=loading||!selected.size||tooMany;select.disabled=loading||slice.filter(r=>!r.blocked&&!selected.has(r)).length+selected.size>1000||slice.every(r=>r.blocked||selected.has(r));
  }
  /** Rebuild only the current page. */
  function render(){
   const rows=matches(),pages=Math.max(1,Math.ceil(rows.length/size));
   page=Math.min(page,pages);
-  const slice=visible();
+  const slice=visible(rows);
   list.replaceChildren(dom('p',rows.length?tableRange(page,size,slice.length,rows.length):'No matching '+stage+' placements.'));
   if(slice.length)list.append(dataTable(caption,['Select',...headers],slice.map(r=>{
    if(r.blocked)return [r.blocked,...values(r)];
    const field=dom('input',null,{type:'checkbox','aria-label':'Select '+r.student,checked:selected.has(r)});
-   field.addEventListener('change',()=>{if(field.checked&&selected.size>=1000){field.checked=false;count.textContent='Maximum 1,000 selected. Clear a selection first.';return;}if(field.checked)selected.add(r);else selected.delete(r);totals();});
+   field.addEventListener('change',()=>{if(field.checked&&selected.size>=1000){field.checked=false;count.textContent='Maximum 1,000 selected. Clear a selection first.';return;}beforeBulk=null;if(field.checked)selected.add(r);else selected.delete(r);totals();});
    return [field,...values(r)];
   })));
   /** Update the page without losing selections made in other classes. */
-  const go=n=>{page=n;render();};
+  const go=n=>{
+   page=n;render();
+   const range=list.firstElementChild;
+   range.tabIndex=-1;range.focus({preventScroll:true});range.scrollIntoView({block:'center'});
+  };
   if(pages>1)list.append(pagination({label:caption,page,pages,onPage:go,hasPrevious:page>1,hasNext:page<pages,onPrevious:()=>go(page-1),onNext:()=>go(page+1)}));
-  totals();
+  if(slice.length>5)list.append(returnToActions);
+  totals(rows);
  }
  /** Restore the selection without silently adding drafts. */
  function choose(){main.replaceChildren(loaders,controls,count,actions,list);render();}
@@ -210,6 +249,7 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
  /** Only offer identifiable placements with current school-scoped directory access. */
  async function start(all=false){
   if(loading||busy)return;
+  main.querySelector('[data-placement-retry]')?.remove();
   loading=more.disabled=remaining.disabled=true;
   totals();
   try{
@@ -218,7 +258,7 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
    const result=await placements();
    const items=result.items;
    if(!live())return;
-   const labels=await readLabels(items);
+   const labels=items.length?await readLabels(items,controller.signal):{};
    if(!live())return;
    const original=new Map(recovery?.plan.items.map((r,i)=>[r.id,{version:r.version,index:i}]));
    for(const row of items){
@@ -230,6 +270,8 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
     const student=labels.students?.get(row.student_id),section=labels.sections?.get(row.section_id);
     const grade=labels.grades?.get(section?.grade_id),year=labels.years?.get(row.academic_year_id);
     if(!student?.local_reference||!student.legal_name||!section||!grade||!year||section.academic_year_id!==year.id)continue;
+    // Historical approvals end immediately and have no activation step.
+    if(!activate&&year.ends_on<today)row.blocked='Open this past enrolment for individual review';
     if(activate){
      if(!row.effective_from||row.effective_to&&row.effective_to<today)row.blocked='Check expired or missing dates';
      else if(row.effective_from>today)row.blocked='Starts '+row.effective_from;
@@ -245,7 +287,7 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
    loaders.hidden=!cursor;
    const missing=(scope?.size??examined)-records.length;
    const ready=records.filter(row=>!row.blocked).length;
-   const summary=activate?ready+' ready to activate. '+(records.length-ready)+' unavailable today.':records.length+(records.length===1?' draft available.':' drafts available.');
+   const summary=activate?ready+' ready to activate. '+(records.length-ready)+' unavailable today.':ready+(ready===1?' draft available.':' drafts available.')+(records.length>ready?' Review past enrolments individually.':'');
    status.textContent=summary+(cursor?' More available. Filters and selection cover loaded rows only.':'')+(missing?' '+missing+' unavailable or changed. Check individual placements.':'');
    const previous=group.value;
    group.replaceChildren(dom('option','All classes',{value:''}));
@@ -255,8 +297,10 @@ export function mountEnrolmentReview({root,client,tenantId,schoolId,ids,pageOnly
    else if(activate&&!missing)main.append(dom('p','No approved placements are waiting for activation.'));
   }catch(error){
    if(live()&&!denied(error)){
-    status.textContent='Could not load placements. Reopen Enrolments to try again.';
-    main.replaceChildren();
+    status.textContent='Could not load '+stage+' placements.'+(examined?' Retry to continue from the last loaded page.':'');
+    const retry=actionButton({label:'Retry loading placements',onClick:()=>start(all)});
+    retry.dataset.placementRetry='';
+    main.replaceChildren(retry);offerRetry(retry,status);
    }
   }finally{
    loading=more.disabled=remaining.disabled=false;

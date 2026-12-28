@@ -23,8 +23,8 @@ const resources={
  'timetable-configuration':{list:timetableConfigurationView,command:timetableConfigurationSave,collection:['save'],label:'timetable configuration'},
  'fee-items':{list:feeItemList,view:feeItemView,command:feeItemCommand,create:true,item:['edit','retire'],label:'fee'},
  'fee-assignments':{list:feeAssignmentList,view:feeAssignmentView,command:feeAssignmentCommand,create:true,collection:['preview'],item:['generate','cancel'],label:'fee'},
- 'student-charges':{list:chargeList,command:chargeCommand,item:['cancel'],label:'fee'},
- 'fee-payments':{list:paymentList,view:paymentView,command:paymentCommand,create:true,createAction:'record',collection:['recover'],item:['reverse'],label:'payment'},
+ 'student-charges':{list:chargeList,command:chargeCommand,item:['cancel','refund','apply-credit','reverse-credit'],label:'fee'},
+ 'fee-payments':{list:paymentList,view:paymentView,command:paymentCommand,create:true,createAction:'record',collection:['recover','save-draft','discard-draft'],item:['reverse'],label:'payment'},
  'student-journeys':{view:studentJourney,label:'student journey'}
 };
 const pattern=/^\/api\/v1\/tenants\/([^/]+)\/(attendance-sessions|assessments|teaching-assignments|teacher-candidates|teacher-subjects|timetable-slots|timetable-generation|timetable-configuration|fee-items|fee-assignments|student-charges|fee-payments|fee-statements|student-journeys)(?:\/(?!commands(?:\/|$))([^/]+))?(?:\/commands\/([a-z-]+))?$/;
@@ -59,8 +59,8 @@ export function phase1Http({store,settings}){
    if(req.method==='GET'){
     if(command)throw new AuthError('METHOD_NOT_ALLOWED',405);
     if(segment==='fee-statements'){
-     if(!id||[...url.searchParams.keys()].length)throw new AuthError(id?'VALIDATION_FAILED':'NOT_FOUND',id?422:404);
-     send(200,await run((c,who)=>feeStatement(c,who,{token,tenant,studentId:id,settings,correlationId})));return true;
+     if(!id||[...url.searchParams.keys()].some(k=>!['draftId','beforePaymentId'].includes(k)||url.searchParams.getAll(k).length!==1))throw new AuthError(id?'VALIDATION_FAILED':'NOT_FOUND',id?422:404);
+     send(200,await run((c,who)=>feeStatement(c,who,{token,tenant,studentId:id,draftId:url.searchParams.get("draftId"),beforePaymentId:url.searchParams.get("beforePaymentId"),settings,correlationId})));return true;
     }
     if(id){
      if(!spec.view)throw new AuthError('NOT_FOUND',404);

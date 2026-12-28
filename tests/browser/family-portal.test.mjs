@@ -1,3 +1,4 @@
+import {checkListActions} from './list-actions.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -16,9 +17,10 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    const page=await browser.newPage({viewport});await page.goto(origin+'/');
    await page.evaluate(async()=>{
     const {mountFamilyPortal}=await import('/family-portal.js');const root=document.createElement('section');root.id='family-test';document.body.append(root);
-    window.familyMode='success';
+    window.familyMode='success';window.childReads=0;
     /** Offer one more page so the same visible control covers cursor handling and access expiry. */
     const history=(first,second)=>async(_tenant,_child,{cursor,limit})=>{
+     if(window.failHistory>0){window.failHistory--;throw {status:503};}
      if(window.familyMode==='archive'){
       const offset=Number(cursor||0);
       if(offset===1000&&window.holdReport)await new Promise(resolve=>{window.resumeReport=resolve;});
@@ -34,7 +36,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      if(window.familyMode==='long'){
       const offset=Number(cursor||0);
       if(offset===650)await new Promise(resolve=>{window.resumeHistory=resolve;});
-      if(window.failOlder&&offset===600){window.failOlder=false;throw{status:503};}
+      if(window.failOlder&&offset===600){window.failOlder--;throw{status:503};}
       const items=Array.from({length:Math.min(50,721-offset)},(_,i)=>{
        const n=offset+i,date=new Date(Date.UTC(2026,9,1-n)).toISOString().slice(0,10);
        return first.code?{local_date:date,code:n%2?'late':'absent'}:{...first,title:'Exam '+n,assessed_on:date,subject:n%2?'Science':'Mathematics'};
@@ -44,41 +46,63 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      return{items:[cursor?second:first],next_cursor:cursor?null:'second-page'};
     };
     const result={assessed_on:'2026-10-01',subject:'Mathematics',title:'Class 6 Quarterly Exam',max_mark:'100.00',mark:null,absent:false,grade_label:'A1',remark:null,published_at:'2026-10-02T09:00:00.000Z'};
-    window.disposeFamily=mountFamilyPortal({root,tenantId:'fixture',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;},client:{
-     portalChildren:async()=>{if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'synthetic-child',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
+    window.disposeFamily=mountFamilyPortal({root,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;},client:{
+     portalNotices:async()=>({items:window.familyMode==='siblings'?[{title:'Class trip',body:'Bring lunch',student_id:'child-South'}]:[]}),
+     portalChildren:async()=>{if(++window.childReads===1)throw{status:503};if(window.familyMode==='siblings')return{items:['North','South'].map(s=>({id:'child-'+s,display_name:'LongName'.repeat(12),school_name:s})),next_cursor:null};if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'20000000-0000-0000-0000-000000000001',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
      portalChildOverview:async()=>({child:{display_name:'Synthetic family child',school_name:'Demo school'}}),
-     portalResults:history(result,{...result,title:'Earlier fixture result',mark:'25.00'}),
+     portalResults:history(result,{...result,title:'Earlier fixture result',mark:'25.00',remark:'Thoughtful reasoning'}),
      portalAttendance:history({local_date:'2026-10-01',code:'absent'},{local_date:'2026-09-30',code:'late'})
     }});
    });
-   await page.getByRole('heading',{name:'Synthetic family child',exact:true}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    await page.getByRole('button',{name:'View published results',exact:true}).click();await page.getByRole('heading',{name:'Published results',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'Synthetic family child',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.childReads),2);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const card=page.locator('#family-test .ui-family-list>.record').first();
+    const placement=await card.locator('.ui-family-placement').boundingBox();
+    const actions=await card.locator('.ui-record-actions').boundingBox();
+    if(label==='desktop')assert.ok(actions.x>=placement.x+placement.width);
+    else assert.ok(actions.y>=placement.y+placement.height);
+    await page.evaluate(()=>{window.failHistory=2;});
+    await page.getByRole('button',{name:'View published results',exact:true}).click();
+    const retry=page.getByRole('button',{name:'Retry results',exact:true});
+    await retry.waitFor({timeout:8000});
+    assert.ok(await retry.evaluate(el=>el.getBoundingClientRect().height>=44&&document.getElementById(el.getAttribute('aria-describedby'))?.role==='alert'));
+    await retry.press('Enter');
+    await page.getByRole('heading',{name:'Published results',exact:true}).waitFor();
     const resultsText=await page.locator('#family-test').innerText();
     assert.equal(resultsText.includes('Class 6 Quarterly Exam'),true);
     assert.equal(resultsText.includes('A1'),true);
     assert.equal(resultsText.includes('null /'),false);
    const resultsNext=page.getByRole('button',{name:'Load older results',exact:true});
    await page.getByLabel('Subject',{exact:true}).selectOption('Mathematics');
+   await page.getByLabel('Results from').fill('2024-01-01');
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   assert.equal(await page.getByLabel('Subject',{exact:true}).inputValue(),'Mathematics');
+   assert.equal(await page.getByLabel('Results from').inputValue(),'2024-01-01');
+   await page.getByLabel('Results from').fill('');
+   assert.equal(await page.getByRole('columnheader',{name:'Remark',exact:true}).count(),0);
    await resultsNext.click();
    assert.equal(await page.getByLabel('Subject',{exact:true}).inputValue(),'Mathematics');
    const results=page.getByRole('table',{name:'Published results for Synthetic family child',exact:true});
    await results.getByText('Earlier fixture result',{exact:true}).waitFor();
+   await results.getByText('Thoughtful reasoning',{exact:true}).waitFor({timeout:4000});
    assert.equal(await results.getByText('Class 6 Quarterly Exam',{exact:true}).count(),1);
    const attendanceToggle=page.getByRole('button',{name:'View attendance history',exact:true});
    const attendanceNext=page.getByRole('button',{name:'Load older attendance',exact:true});
    await attendanceToggle.click();
    await attendanceNext.click();
    const attendance=page.getByRole('table',{name:'Attendance for Synthetic family child',exact:true});
-   await attendance.getByText('late',{exact:true}).waitFor();
-   assert.equal(await attendance.getByText('absent',{exact:true}).count(),1);
+   await attendance.locator('.ui-status--warning').getByText('Late',{exact:true}).waitFor();
+   assert.equal(await attendance.locator('.ui-status--danger').getByText('Absent',{exact:true}).count(),1);
    await page.getByLabel('Attendance status').selectOption('absent');
-   assert.equal(await attendance.getByText('late',{exact:true}).count(),0);
+   assert.equal(await attendance.locator('.ui-status--warning').getByText('Late',{exact:true}).count(),0);
    await page.getByText('1 of 2 loaded · 1 absent').waitFor();
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   assert.equal(await page.getByLabel('Attendance status').inputValue(),'absent');
+   assert.equal(await results.count(),0);
    await page.getByRole('button',{name:'Hide attendance history',exact:true}).click();
    await attendanceToggle.click();
    await page.evaluate(()=>{window.familyMode='long';});
    await page.getByRole('button',{name:'Refresh children'}).click();
-   await attendanceToggle.click();
+   await attendance.waitFor();
    await page.getByRole('button',{name:'View published results'}).click();
    for(const [domain,filter,value,historyTable,older] of [
     ['Attendance','Attendance status','absent',attendance,attendanceNext],
@@ -89,7 +113,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     await page.getByLabel(domain+' to').fill('2025-02-10');
     await older.click();
     await page.getByText('No matches yet. Load older records or change the filters.').waitFor();
-    await page.evaluate(()=>{window.failOlder=true;});
+    await page.evaluate(()=>{window.failOlder=2;});
     const searchOlder=page.getByRole('button',{name:'Search older dates'});
     await searchOlder.click();
     await page.getByText('Older records could not be loaded. Your filters are kept. Try again.').waitFor();
@@ -98,11 +122,27 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     await page.getByText('All records for these dates are loaded.').waitFor();
     await historyTable.getByText('2025-02-08',{exact:true}).waitFor();
     assert.equal(await historyTable.locator('tbody tr').count(),2);
+    await page.getByRole('button',{name:'Reset '+domain.toLowerCase()+' filters'}).click();
+    await page.getByRole('button',{name:'Undo '+domain.toLowerCase()+' reset'}).click();
+    assert.equal(await page.getByLabel(filter,{exact:true}).inputValue(),value);
+    assert.equal(await historyTable.locator('tbody tr').count(),2);
     await page.getByLabel(domain+' from').fill('2026-07-01');
     await page.getByText('Choose a start date on or before the end date.').waitFor();
+    for(const suffix of [' from',' to']){
+     assert.ok(await page.getByLabel(domain+suffix).evaluate(el=>el.getAttribute('aria-invalid')==='true'&&document.getElementById(el.getAttribute('aria-describedby'))?.role==='alert'));
+    }
+    await page.getByRole('button',{name:'Swap '+domain.toLowerCase()+' dates'}).click();
+    assert.equal(await page.getByLabel(domain+' from').getAttribute('aria-invalid'),null);
+    assert.equal(await page.getByLabel(domain+' from').inputValue(),'2025-02-10');
+    assert.equal(await page.getByLabel(domain+' to').inputValue(),'2026-07-01');
+    assert.equal(await page.getByLabel(filter,{exact:true}).inputValue(),value);
     await page.getByRole('button',{name:'Reset '+domain.toLowerCase()+' filters'}).click();
     const pager=page.getByRole('navigation',{name:domain+' pages'});
     await pager.getByText('Page 1 of 33').waitFor();
+    await checkListActions(page,domain+' shortcuts');
+    await page.getByRole('button',{name:'Next '+domain.toLowerCase()+' page',exact:true}).click();
+    await pager.getByText('Page 2 of 33').waitFor();
+    assert.ok(await pager.evaluate(el=>el.contains(document.activeElement)));
     await page.getByLabel(domain+' page',{exact:true}).selectOption('30');
     await older.click();
     await page.waitForFunction(()=>typeof window.resumeHistory==='function');
@@ -111,13 +151,34 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     await pager.getByText('Page 31 of 35').waitFor();
     await older.click();
     await pager.getByText('Page 31 of 37').waitFor();
+    await page.getByRole('button',{name:'Back to '+domain.toLowerCase()+' filters'}).click();
+    assert.ok(await page.getByLabel(filter,{exact:true}).evaluate(el=>el===document.activeElement));
+    await pager.getByText('Page 31 of 37').waitFor();
+    const year=page.getByLabel(domain+' calendar year',{exact:true});
+    await year.selectOption('2025');
+    assert.equal(await page.getByLabel(domain+' from').inputValue(),'2025-01-01');
+    assert.equal(await page.getByLabel(domain+' to').inputValue(),'2025-12-31');
+    await pager.getByText('Page 1 of 19').waitFor();
+    await page.getByLabel(filter,{exact:true}).selectOption(value);
+    await year.selectOption('2026');
+    assert.equal(await page.getByLabel(filter,{exact:true}).inputValue(),value);
+    await page.getByLabel(domain+' from').fill('2026-02-01');
+    assert.equal(await year.inputValue(),'custom');
+    await year.selectOption('');
+    assert.equal(await page.getByLabel(domain+' from').inputValue(),'');
+    await page.getByRole('button',{name:'Reset '+domain.toLowerCase()+' filters'}).click();
     await page.getByLabel(domain+' page',{exact:true}).selectOption('36');
     assert.equal(await historyTable.locator('tbody tr').count(),1);
+    await page.getByRole('button',{name:'Reset '+domain.toLowerCase()+' filters'}).click();
+    await pager.getByText('Page 1 of 37').waitFor();
+    await page.getByRole('button',{name:'Undo '+domain.toLowerCase()+' reset'}).click();
+    await pager.getByText('Page 37 of 37').waitFor();
     await pager.getByRole('button',{name:'Previous'}).click();
     assert.equal(await historyTable.locator('tbody tr').count(),20);
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   await page.getByRole('button',{name:'Hide attendance history'}).click();
+   await page.getByRole('button',{name:'Close attendance history'}).click();
+   assert.ok(await attendanceToggle.evaluate(el=>el===document.activeElement));
    await attendanceToggle.click();
    await page.evaluate(()=>{window.familyMode='archive';});
    await page.getByRole('button',{name:'Refresh children'}).click();
@@ -125,14 +186,15 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     ['Attendance',attendanceToggle,attendance,1],
     ['Results',page.getByRole('button',{name:'View published results'}),results,3]
    ]){
-    await toggle.click();
+    if(domain==='Attendance')await attendance.waitFor();else await toggle.click();
     await page.getByLabel(domain+' from').fill('2018-12-12');
     await page.getByLabel(domain+' to').fill('2018-12-12');
     await page.getByRole('button',{name:'Search older dates'}).click();
     assert.equal(await historyTable.locator('tbody tr').count(),count);
     await page.getByRole('button',{name:'Reset '+domain.toLowerCase()+' filters'}).click();
     await page.getByRole('button',{name:'Load older '+domain.toLowerCase()}).click();
-    await page.getByLabel(domain+' page',{exact:true}).selectOption('155');
+    const pageNumber=page.getByLabel('Go to page for '+domain,{exact:true});
+    await pageNumber.fill('156');await pageNumber.press('Enter');
     assert.equal(await historyTable.locator('tbody tr').count(),1);
    }
    await page.evaluate(()=>{window.holdReport=true;window.failReport=true;});
@@ -148,7 +210,8 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    await report.getByText(/Loading stopped after 1200 results/).waitFor();
    assert.equal(await print.count(),0);
    await report.getByRole('button',{name:'Resume report'}).click();
-   await report.getByLabel('Report page').selectOption('3100');
+   await report.getByLabel('Go to page for Report',{exact:true}).fill('156');
+   await report.getByRole('button',{name:'Go to entered page for Report'}).click();
    await report.getByText('Archived exam 3100',{exact:true}).waitFor();
    assert.equal(await report.locator('tbody tr').count(),1);
    await page.evaluate(()=>{window.print=()=>{
@@ -169,7 +232,27 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.equal(await attendance.count(),0);
    assert.equal(await report.count(),0);
     await page.evaluate(()=>{window.familyMode='denied';window.dispatchEvent(new Event('focus'));});await page.getByText('Your family access changed. Contact the school if you need help.',{exact:true}).waitFor();assert.equal(await page.getByText('Synthetic family child',{exact:true}).count(),0);
+   await page.evaluate(()=>{window.familyMode='siblings';});
+   await page.getByRole('button',{name:'Refresh children',exact:true}).click();
+   const jump=page.getByLabel('Jump to child',{exact:true});
+   const trip=page.getByRole('article',{name:'Class trip',exact:true});
+   await trip.getByText('LongName'.repeat(12)+' · South',{exact:true}).waitFor({timeout:5000});
+   await page.getByRole('button',{name:'Refresh notices',exact:true}).click();
+   await trip.getByText('Bring lunch',{exact:true}).waitFor({timeout:5000});
+   await jump.selectOption({label:'South · '+'LongName'.repeat(12)});
+   if(label==='phone'){
+    for(const size of [{width:844,height:390},{width:320,height:420},viewport]){
+     await page.setViewportSize(size);
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+   }
+   assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('South')));
+   await page.getByRole('button',{name:'Back to child list'}).last().click();
+   assert.ok(await jump.evaluate(el=>el===document.activeElement));
+   await jump.selectOption({label:'North · '+'LongName'.repeat(12)});
+   assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('North')));
    await page.evaluate(()=>{window.familyMode='empty';});await page.getByRole('button',{name:'Refresh children',exact:true}).click();await page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
+   assert.equal(await jump.count(),0);
    await page.screenshot({path:`planning/brain/ui-audit-2026-10-28/family-empty-${label}.png`,fullPage:true});
    await page.evaluate(()=>{window.familyMode='expired';});await page.getByRole('button',{name:'Refresh children',exact:true}).click();await page.waitForFunction(()=>window.familyEnded===true);
    await page.evaluate(()=>window.disposeFamily());assert.equal(await page.locator('#family-test').textContent(),'');await page.close();

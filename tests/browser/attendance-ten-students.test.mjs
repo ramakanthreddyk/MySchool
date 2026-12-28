@@ -1,3 +1,4 @@
+import {checkListActions} from './list-actions.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -24,6 +25,7 @@ for(const size of [10,32])test(size+' synthetic students can be marked, saved an
  const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin});let web,browser;
  try{
   const seed=await prepareEnrolment(f),names=randomDemoNames(size),attendanceKeys=phase1Actions.attendance_sessions.map(action=>'attendance_sessions.'+action);
+  names[7]='LongSurname'.repeat(8);
   await browserSetupPrerequisites(f,{profile:'complete'});
   await setupBinding(f,{template:'attendance_admin',keys:attendanceKeys,kind:'school',school:seed.school});
   const academicKeys=['assessments.list','assessments.view','assessments.create','assessments.enter-results'];
@@ -63,6 +65,10 @@ for(const size of [10,32])test(size+' synthetic students can be marked, saved an
   assert.equal(await roster.getByRole('row').count(),11,'ten students plus the header row should be visible');
   if(size>10){
    await page.setViewportSize({width:390,height:844});
+   const nav=register.locator('.ui-pagination');
+   await nav.getByText('Next',{exact:true}).click();
+   assert.ok(await register.locator('.table-count').evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().top<innerHeight));
+   await nav.getByText('Previous',{exact:true}).click();
    for(let i=0;i<10;i++)await roster.getByRole('combobox').nth(i).selectOption('present');
    await roster.getByRole('combobox').nth(9).press('Enter');
    await register.getByText('Page 2 of 4').waitFor();
@@ -72,24 +78,64 @@ for(const size of [10,32])test(size+' synthetic students can be marked, saved an
   }
   const late=register.getByRole('combobox',{name:new RegExp(names[7],'i')});
   const minutes=register.getByLabel('Minutes late for '+names[7],{exact:true});
-  await late.selectOption('late');await minutes.fill('5');
+  await late.selectOption('late');
+  await minutes.fill('601');
+  await minutes.press('Enter');
+  assert.ok(await minutes.evaluate(el=>el===document.activeElement));
+  await register.getByRole('searchbox').fill(names[0]);
+  await register.getByRole('button',{name:'Fix minutes late'}).click({timeout:5000});
+  assert.ok(await minutes.evaluate(el=>el===document.activeElement));
+  await minutes.fill('');
+  await minutes.press('Enter');
+  assert.ok(await register.evaluate(el=>el.contains(document.activeElement)&&document.activeElement.tagName==='SELECT'));
+  await register.getByRole('searchbox').fill(names[7]);
+  await minutes.fill('5');
+  if(size>10){
+   await minutes.focus();
+   for(const viewport of [{width:390,height:330},{width:844,height:390},{width:390,height:844}]){
+    await page.setViewportSize(viewport);
+    assert.equal(await minutes.inputValue(),'5');
+    assert.ok(await minutes.evaluate(el=>el===document.activeElement));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   }
+  }
   const search=register.getByRole('searchbox');
   await search.fill(names[7]);
-  await register.getByRole('button',{name:'Next unmarked student'}).click();
+  await search.press('Enter');
+  assert.ok(await late.evaluate(el=>el===document.activeElement));
+  if(size>10)await checkListActions(register,'Attendance shortcuts');
+  await register.getByRole('button',{name:size>10?'Continue attendance':'Next unmarked student'}).click();
   assert.equal(await search.inputValue(),'');
   assert.equal(await register.evaluate(form=>form.contains(document.activeElement)&&document.activeElement.tagName==='SELECT'&&!document.activeElement.value),true);
+  const blankLabels=await roster.getByRole('combobox').evaluateAll(fields=>fields.filter(field=>!field.value).map(field=>field.getAttribute('aria-label')));
+  assert.ok(blankLabels.length>=2);
+  await register.getByRole('button',{name:/^Mark remaining .* present$/}).click();
+  const correction=roster.getByLabel(blankLabels[0],{exact:true});
+  await correction.selectOption('absent');
+  await register.getByRole('button',{name:'Undo bulk present'}).click();
+  assert.equal(await correction.inputValue(),'absent');
+  assert.equal(await roster.getByLabel(blankLabels[1],{exact:true}).inputValue(),'');
+  await correction.selectOption('present');
   await register.getByRole('button',{name:/^Mark remaining .* present$/}).click();
   if(size>10)await search.fill(names[7]);
   assert.equal(await late.inputValue(),'late');
   assert.equal(await minutes.inputValue(),'5');
   assert.equal(await register.getByRole('button',{name:'Everyone marked'}).isDisabled(),true);
+  assert.ok(await register.getByRole('button',{name:'Next unmarked student'}).isHidden());
   const codes=['present','present','present','present','present','absent','absent','late','late','authorised_leave'];
   for(const [index,name]of names.slice(0,10).entries()){
    if(size>10)await search.fill(name);
    await register.getByRole('combobox',{name:new RegExp(name,'i')}).selectOption(codes[index]);
    if(codes[index]==='late')await register.getByLabel('Minutes late for '+name,{exact:true}).fill(index===7?'5':'12');
   }
-  await search.fill('');
+  await search.fill(names[0]);
+  const review=register.getByLabel('Review attendance exceptions',{exact:true});
+  assert.equal(await review.locator('option').count(),6);
+  await review.selectOption({label:'Late · '+names[7]});
+  assert.equal(await search.inputValue(),'');
+  assert.ok(await late.evaluate(el=>el===document.activeElement));
+  assert.equal(await minutes.inputValue(),'5');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await register.getByText(size+' of '+size+' students marked · 0 remaining').waitFor();
   await register.getByRole('button',{name:'Save attendance',exact:true}).click();
   await page.getByRole('region',{name:'Notifications'}).getByText('Attendance saved successfully.',{exact:true}).waitFor();
@@ -115,6 +161,7 @@ for(const size of [10,32])test(size+' synthetic students can be marked, saved an
   await attendanceDay.fill(seed.today);await attendanceDay.press('Tab');await classRow.getByText('Submitted',{exact:true}).waitFor();
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,JSON.stringify(await page.evaluate(()=>({documentWidth:document.documentElement.scrollWidth,width:innerWidth,scrolls:[...document.querySelectorAll('.table-scroll')].map(element=>({width:element.clientWidth,scroll:element.scrollWidth,overflow:getComputedStyle(element).overflow,style:element.getAttribute('style')}))}))));
+  assert.ok(await page.locator('.workspace-sidebar').evaluate(el=>el.getBoundingClientRect().right<=1),'closed drawer must not slide across the register on rotation');
   if(size===10)await page.locator('.operations-view').screenshot({path:'planning/brain/evidence/attendance-class-summary-phone.png'});
   await root.getByRole('button',{name:/View attendance for Grade \/ Section Demo attendance class|View attendance for Demo attendance class/}).click();await root.getByRole('table',{name:'Attendance',exact:true}).waitFor();
   assert.equal((await f.admin(db=>db.query('SELECT count(*)::int AS n FROM app.attendance_sessions WHERE tenant_id=$1 AND section_id=$2',[tenantA,demoSection]))).rows[0].n,1);
@@ -137,13 +184,41 @@ for(const size of [10,32])test(size+' synthetic students can be marked, saved an
    await form.getByRole('button',{name:'Create assessment'}).click();
    const marks=root.getByRole('form',{name:'Enter results'});
    await marks.waitFor({timeout:6000});
-   await marks.getByLabel(/^Mark for/).first().focus();
+   const lookup=marks.getByRole('searchbox');
+   await lookup.fill('Demo');await lookup.press('Enter');
+   assert.ok(await lookup.evaluate(el=>el===document.activeElement));
+   await lookup.fill(names[7]);await lookup.press('Enter');
+   assert.ok(await marks.getByLabel(new RegExp('Mark for '+names[7])).evaluate(el=>el===document.activeElement));
+   await lookup.fill('');
+   const fields=marks.getByLabel(/^Mark for/);
+   await fields.nth(1).fill('0');
+   await fields.first().press('Enter');
+   assert.ok(await fields.nth(2).evaluate(el=>el===document.activeElement));
+   await fields.nth(1).fill('');
+   await checkListActions(marks,'Marking shortcuts');
+   await marks.getByRole('button',{name:'Continue marking'}).click();
+   assert.ok(await marks.getByLabel(/^Mark for/).first().evaluate(el=>el===document.activeElement));
    for(let i=0;i<size;i++){
     const focused=page.locator('input[inputmode="decimal"]:focus');
+    if(i===0){
+     await focused.fill('99999',{timeout:3000});
+     await focused.press('Enter');
+     assert.equal(await focused.inputValue(),'99999');
+     await marks.getByRole('button',{name:'Fix invalid mark'}).click({timeout:3000});
+     assert.equal(await focused.inputValue(),'99999');
+    }
     await focused.fill(String(i),{timeout:3000});
+    if(i===3){
+     await page.setViewportSize({width:844,height:390});
+     assert.equal(await focused.inputValue(),'3');
+     await page.setViewportSize({width:390,height:320});
+     assert.equal(await focused.inputValue(),'3');
+     await page.setViewportSize({width:390,height:844});
+    }
     await focused.press('Enter');
    }
    await marks.getByText('32 of 32 students marked · 0 remaining').waitFor({timeout:5000});
+   assert.ok(await marks.getByRole('button',{name:'Continue marking'}).isHidden());
    const save=marks.getByRole('button',{name:'Save results'});
    assert.ok(await save.evaluate(el=>el===document.activeElement));
    await save.click();

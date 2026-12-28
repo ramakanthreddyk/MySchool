@@ -91,7 +91,7 @@ export function mountAccountInvitations({root,client,tenantId,guardian,contacts,
     const item=make('div');
     item.append(make('p','Invitation '+(i+1)+' · '+row.status+' · expires '+new Date(row.expires_at).toLocaleString()));
     if(row.status!=='revoked'&&row.revocable){
-     const revoke=make('button','Revoke invitation',{type:'button'});
+     const revoke=make('button','Revoke invitation',{type:'button',class:'ui-action--danger'});
      revoke.addEventListener('click',()=>{
       if(busy||attempt||!state.current()||!reason.reportValidity())return;
       attempt={kind:'revoke',id:row.id,body:{reason:reason.value},key:crypto.randomUUID(),etag:'"'+row.version+'"'};
@@ -169,7 +169,7 @@ export function mountAccountRevocation({root,client,tenantId,guardian,isCurrent,
   if(busy||attempt||!state.current())return;busy=true;lock(true);list.replaceChildren();status.textContent='';
   try{const data=await client.accountBindings(tenantId,guardian.id,{signal:state.signal});if(!state.current())return;
    for(const row of data.items){const item=make('section',null,{'aria-label':'Guardian account binding'});item.append(make('p','Account label: '+(row.account_label||'Unnamed account')),make('p',row.status==='revoked'?'Revoked':'Active binding'));
-    if(row.status==='active'){const button=make('button','Revoke this account binding',{type:'button'});button.addEventListener('click',()=>{if(busy||attempt||!state.current()||!reason.reportValidity())return;attempt={id:row.id,body:{reason:reason.value},key:crypto.randomUUID(),etag:'"'+row.version+'"'};run();});item.append(button);}list.append(item);
+    if(row.status==='active'){const button=make('button','Revoke this account binding',{type:'button',class:'ui-action--danger'});button.addEventListener('click',()=>{if(busy||attempt||!state.current()||!reason.reportValidity())return;attempt={id:row.id,body:{reason:reason.value},key:crypto.randomUUID(),etag:'"'+row.version+'"'};run();});item.append(button);}list.append(item);
    }
    if(!data.items.length)list.append(emptyState({title:'No account bindings',description:'No guardian account bindings are available for this record.',level:5}));
   }catch(e){state.failure(e,status,{read:true});}finally{if(state.current()){busy=false;lock(false);}}

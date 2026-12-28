@@ -1,7 +1,8 @@
+import {adjustmentReceipts,offerRetry} from './ui.js';
 import {setupPath} from './setup-routing.js';
 import {renderSchoolAttendance,rosterBatches} from './school-attendance.js';
 import {notify} from './ui-feedback.js';
-import {listMemory,TABLE_PAGE_SIZES,tableRange,calendarToday,shiftCalendarDate,printReport,dom as make,formField as field,searchableTable as table,dataTable,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,actionButton,statusBadge,schoolClassLabel,tidyClassLabel} from './ui.js';
+import {listMemory,TABLE_PAGE_SIZES,tableRange,calendarToday,shiftCalendarDate,printButton,receiptActions,printReport,dom as make,formField as field,searchableTable as table,dataTable,serverTable,pageHeader,emptyState,icon,viewPanels,pagination,listActions,actionButton,statusBadge,schoolClassLabel,tidyClassLabel,dateRangeFeedback} from './ui.js';
 import {readPagedSchoolRows,readScheduleRows,responseItems} from './school-dashboard-data.js';
 import {renderTimetableAdmin} from './timetable-admin.js';
 import {summariseResults} from './analysis-results.js';
@@ -72,7 +73,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   ['payments','Payments and receipts',financeReadable('fee_payments')||can('fee_payments.record')&&can('fee_payments.view'),renderPayments],
   ['analysis','Analysis',can('assessments.list')||can('attendance_sessions.list'),renderAnalysis]
  ].filter(a=>a[2]);
- const status=make('p',null,{role:'status','aria-live':'polite'}),retry=make('button','Retry the same request',{type:'button',hidden:true});
+ const status=make('p',null,{role:'status','aria-live':'polite'}),retry=actionButton({label:'Retry the same request',iconName:'Refresh'});retry.hidden=true;
  const recoveryStatus=make('p',null,{role:'status','aria-live':'polite',hidden:true});
  const recover=actionButton({label:'Check unconfirmed payment',onClick:recoverPayment});recover.hidden=true;
  const hub=make('div',null,{class:'operations-hub','aria-label':'School tools work areas'}),back=make('button','Back to all work areas',{type:'button',class:'operations-back',hidden:true,'aria-label':'Back to all work areas'});
@@ -96,7 +97,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  const current=stamp=>!disposed&&isCurrent()&&stamp===generation;
  /** Avoid storing personal draft data while allowing the browser to warn on a reload. */
  function needsWarning(){
-  return !disposed&&((attempt&&!attempt.preview)||view.querySelector('[data-unsaved-results],[data-unsaved-attendance]'));
+  return !disposed&&((attempt&&!attempt.preview)||view.querySelector('[data-unsaved-results],[data-unsaved-attendance],[data-unsaved-payment]'));
  }
  /** Check again at navigation time because a form may already have been replaced. */
  function beforeUnload(event){if(needsWarning()){event.preventDefault();event.returnValue=true;}}
@@ -106,7 +107,7 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
   else window.removeEventListener('beforeunload',beforeUnload);
  }
  const draftObserver=new MutationObserver(syncWarning);
- draftObserver.observe(view,{subtree:true,childList:true,attributeFilter:['data-unsaved-results','data-unsaved-attendance']});
+ draftObserver.observe(view,{subtree:true,childList:true,attributeFilter:['data-unsaved-results','data-unsaved-attendance','data-unsaved-payment']});
  /** A pending write must stay recoverable even after its form is removed. */
  function setAttempt(next){
   attempt=next;
@@ -117,6 +118,11 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
  /** Keep the original write and its retry controls in the current school until it is resolved. */
  function canLeave(){
   if(recovering)return false;
+  const pending=view.querySelector('[data-unsaved-payment]');
+  if(!attempt&&pending){
+   if(!window.confirm('Leave without saving the latest payment edits? Any previously saved draft will remain.'))return false;
+   pending.removeAttribute('data-unsaved-payment');
+  }
   if(!attempt&&view.querySelector('[data-unsaved-results]')){
    if(!window.confirm('Discard unsaved marks and remarks?'))return false;
    view.querySelector('[data-unsaved-results]').removeAttribute('data-unsaved-results');
@@ -257,10 +263,17 @@ function gradeSelect(label,value=''){const s=make('select',null,{'aria-label':la
    const code=failed(error,stamp,{writeFailure:true});
    if(!current(stamp))return;
    a.onError?.(status.textContent);
+   if(code===412&&a.onDraftConflict){
+    status.textContent='Payment not recorded. Review the draft before continuing.';
+    await a.onDraftConflict();return;
+   }
    if(code===409||code===412||a.earlierBatchSaved&&[400,422].includes(code)){
-    const message=a.earlierBatchSaved?'Earlier batches were saved. The latest batch was rejected. Review the reloaded roster before continuing.':code===409&&a.conflictMessage?a.conflictMessage:status.textContent;
+    const message=a.earlierBatchSaved?'Earlier batches were saved. The latest batch was rejected. Review the reloaded roster before continuing.':code===412&&a.staleMessage?a.staleMessage:code===409&&a.conflictMessage?a.conflictMessage:status.textContent;
     await (a.reload||show)();
-    if(current(stamp))status.textContent=message;
+    if(current(stamp)){
+     status.textContent=message;
+     if(code===412&&a.staleMessage){status.tabIndex=-1;status.focus();}
+    }
    }
    else if(!code&&![401,403,404].includes(error.status)){retry.hidden=false;status.textContent='The change could not be confirmed. Retry the same request to confirm its outcome.';}
   }finally{busy=false;back.disabled=false;if(!disposed&&!renderPending&&!readsPending)view.removeAttribute('aria-busy');if(storedPaymentKey)refreshRecovery();}
@@ -321,7 +334,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   * Refresh stale data when the window regains focus. Skipped while the user is inside the panel or a
   * write is pending, so a re-render never detaches a control mid-click or wipes a half-filled form.
   */
- function onFocus(){if(!tab||busy||recovering||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement)||view.querySelector('[data-unsaved-attendance],[data-unsaved-results]'))return;show();}
+ function onFocus(){if(!tab||busy||recovering||attempt||renderPending||readsPending||Date.now()-loadedAt<STALE_MS||view.contains(document.activeElement)||view.querySelector('[data-unsaved-attendance],[data-unsaved-results],[data-payment-draft]'))return;show();}
  back.addEventListener('click',showHub);
  window.addEventListener('focus',onFocus);
 
@@ -343,6 +356,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
   const timetable=make('section',null,{'aria-label':'Weekly timetable'});
   const scheduleViews=viewPanels([{label:'Timetable',nodes:[timetable]},{label:'Teachers & subjects',nodes:[teaching]},{label:'Attendance & exams',nodes:[filter,list]}],{label:'Schedule views'});
   view.append(...scheduleViews.nodes);
+  let repeatAssignment=null,repeatLesson=null;
   async function load(){
    if(from.value>to.value){status.textContent='From date must be on or before To date.';return;}
    teaching.replaceChildren();
@@ -357,10 +371,40 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
       section.replaceChildren(make('option','All assigned classes',{value:''}),...[...classes].map(([value,name])=>make('option',name,{value})));
       if(classes.has(selected))section.value=selected;
      }
+     const slots=await readSchedulePages('timetable_slots');
+     if(!current(referenceStamp))return;
+     const weekdayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+     const byAssignment=new Map();
+     for(const slot of slots?.data||[]){
+      if(slot.status!=='active')continue;
+      if(!byAssignment.has(slot.assignment_id))byAssignment.set(slot.assignment_id,[]);
+      byAssignment.get(slot.assignment_id).push(slot);
+     }
+     const clock=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
      const assignmentRows=rows.map(row=>{
-       const end=canManageTeaching&&schoolAssignmentScope?make('button','End',{type:'button','aria-label':'End assignment for '+row.legal_name+' — '+row.section_name+' '+row.subject_name,disabled:row.stored_status!=='active'}):'—';
-       if(end!=='—')end.addEventListener('click',()=>write({resource:'teaching_assignments',action:'end',id:row.id,etag:'"'+row.version+'"',body:{},done:'Teaching assignment ended.',reload:load},load));
-      return[row.legal_name,(r?.sections||[]).find(item=>item.value===row.section_id)?.class_label||schoolClassLabel(row.grade_name,row.section_name),row.subject_name,row.starts_on,row.ends_on||'—',row.stored_status==='active'&&row.status!=='active'?'Access ended · close assignment':label(row.status),end];
+       const end=canManageTeaching&&schoolAssignmentScope?make('button','End',{type:'button',class:'ui-action--danger','aria-label':'End assignment for '+row.legal_name+' — '+row.section_name+' '+row.subject_name,disabled:!slots||row.stored_status!=='active'}):'—';
+       if(end!=='—')end.addEventListener('click',()=>{
+        const body=make('div');
+        const affected=(byAssignment.get(row.id)||[]).sort((a,b)=>a.weekday-b.weekday||a.start_minute-b.start_minute);
+        const confirm=actionButton({label:'End assignment',variant:'danger',onClick:()=>{
+         dialog.close();
+         write({resource:'teaching_assignments',action:'end',id:row.id,etag:'"'+row.version+'"',body:{active_slot_ids:affected.map(slot=>slot.id)},
+          done:affected.length?'Teaching assignment ended and weekly lessons cancelled.':'Teaching assignment ended.',
+          staleMessage:'The assignment or timetable changed. We couldn’t end this assignment. Review the latest schedule before trying again.',reload:load},load);
+        }});
+        body.append(make('p','End '+row.legal_name+'’s assignment for '+row.subject_name+' in '+schoolClassLabel(row.grade_name,row.section_name)+'?'));
+        if(affected.length){
+         body.append(make('p',affected.length===1?'This will cancel 1 weekly lesson.':'This will cancel '+affected.length+' weekly lessons.'));
+         const lessons=make('ul');
+         for(const slot of affected)lessons.append(make('li',weekdayNames[slot.weekday-1]+' · '+clock(slot.start_minute)+'–'+clock(slot.end_minute)));
+         body.append(lessons);
+        }else body.append(make('p','No active weekly lessons will be cancelled.'));
+        body.append(confirm);
+        const dialog=formDialog('End teaching assignment?',body);
+        dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+        teaching.append(dialog);dialog.showModal();
+       });
+      return[row.legal_name,(r?.sections||[]).find(item=>item.value===row.section_id)?.class_label||schoolClassLabel(row.grade_name,row.section_name),row.subject_name,row.starts_on,row.ends_on||'—',row.stored_status==='active'&&row.status!=='active'?'Access ended · close assignment':statusBadge(row.status),end];
      });
      const assignmentTable=table('Teaching assignments',['Teacher','Class','Subject','From','To','Status','Action'],assignmentRows);
      teaching.append(pageHeader({title:'Teaching assignments',level:5}));
@@ -375,18 +419,32 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        const form=make('form',null,{class:'operations-form-grid','aria-label':'Assign a teacher'});
        form.append(field('Teacher',employee),field('Class / section',sectionChoice),field('Subject',subjectChoice),field('Starts on',starts),make('button','Assign teacher',{type:'submit'}));
        teaching.append(form);
+       if(repeatAssignment){
+        const previous=repeatAssignment;repeatAssignment=null;
+        employee.value=previous.staff_binding_id;sectionChoice.value=previous.section_id;
+        if(employee.value&&sectionChoice.value){
+         starts.value=previous.starts_on;
+         form.append(actionButton({label:'Clear assignment fields',variant:'quiet',onClick:()=>{
+          employee.value=sectionChoice.value=subjectChoice.value='';starts.value=today();employee.focus();
+         }}));
+         subjectChoice.focus();
+        }else employee.value=sectionChoice.value='';
+       }
        form.addEventListener('submit',event=>{
         event.preventDefault();if(!form.reportValidity())return;
         const selectedSection=(r?.sections||[]).find(item=>item.value===sectionChoice.value);
         if(!selectedSection?.academic_year_id){status.textContent='The selected class has no academic year.';return;}
-        write({resource:'teaching_assignments',action:'create',body:{school_id:school.id,staff_binding_id:employee.value,academic_year_id:selectedSection.academic_year_id,section_id:sectionChoice.value,subject_id:subjectChoice.value,starts_on:starts.value},done:'Teacher assigned.',reload:load},load);
+        const body={school_id:school.id,staff_binding_id:employee.value,academic_year_id:selectedSection.academic_year_id,section_id:sectionChoice.value,subject_id:subjectChoice.value,starts_on:starts.value};
+        write({resource:'teaching_assignments',action:'create',body,done:'Teacher assigned.',reload:load},()=>{
+         // Only repeat confirmed selections within this school and schedule screen.
+         repeatAssignment=body;return load();
+        });
        });
       }
      }
+     if(!slots&&canManageTeaching&&schoolAssignmentScope)teaching.append(make('p','Reload the schedule to check weekly lessons before ending an assignment.',{role:'alert'}));
      teaching.append(assignmentTable);
-     const slots=await readSchedulePages('timetable_slots');
      if(slots){
-      const weekdayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
       const scopedSections=new Set(rows.map(item=>item.section_id));
       const sectionLabels=new Map((r?.sections||[]).filter(item=>schoolAssignmentScope||scopedSections.has(item.value)).map(item=>[item.value,item.class_label]));
       const activeSlotCount=(slots.data||[]).filter(slot=>slot.status==='active'&&slot.assignment_status==='active').length;
@@ -399,6 +457,14 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
        const start=make('input',null,{type:'time',required:true}),end=make('input',null,{type:'time',required:true});
        const form=make('form',null,{class:'inline','aria-label':'Add a weekly timetable slot'});
        const addLesson=make('details',null,{class:'timetable-add-lesson'});
+       if(repeatLesson&&activeAssignments.some(row=>row.id===repeatLesson.assignment)){
+        const previous=repeatLesson;
+        timetable.append(actionButton({label:'Repeat lesson on another day',variant:'quiet',onClick:()=>{
+         addLesson.open=true;assignment.value=previous.assignment;start.value=previous.start;end.value=previous.end;
+         weekday.value='';weekday.focus();
+        }}));
+       }
+       repeatLesson=null;
        form.append(field('Teacher, class and subject',assignment),field('Day',weekday),field('Starts',start),field('Ends',end),make('button','Add lesson',{type:'submit'}));
        addLesson.append(make('summary','Add a single lesson'),form);timetable.append(addLesson);
        form.addEventListener('submit',event=>{
@@ -406,7 +472,8 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
         const minutes=value=>{const [hours,mins]=value.split(':').map(Number);return hours*60+mins;};
         const startMinute=minutes(start.value),endMinute=minutes(end.value);
         if(endMinute<=startMinute){status.textContent='End time must be after start time.';return;}
-        write({resource:'timetable_slots',action:'create',body:{assignment_id:assignment.value,weekday:Number(weekday.value),start_minute:startMinute,end_minute:endMinute},done:'Timetable slot added.',conflictMessage:'The lesson could not be added. Check for overlapping lessons or a changed teaching assignment, then try again.',reload:load},load);
+        const previous={assignment:assignment.value,start:start.value,end:end.value};
+        write({resource:'timetable_slots',action:'create',body:{assignment_id:assignment.value,weekday:Number(weekday.value),start_minute:startMinute,end_minute:endMinute},done:'Timetable slot added.',conflictMessage:'The lesson could not be added. Check for overlapping lessons or a changed teaching assignment, then try again.',reload:load},()=>{repeatLesson=previous;return load();});
        });
       }
      }
@@ -415,15 +482,15 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const entries=[];
    if(can('attendance_sessions.list')){
     const sessions=await read(signal=>reportRows('attendance_sessions',{sectionId:section.value,from:from.value,to:to.value},signal));
-    if(sessions)for(const row of sessions)entries.push({kind:'Attendance',date:row.local_date,section:row.section_name||'—',title:row.kind==='session'?'Lesson session register':'Daily register',status:label(row.status)});
+    if(sessions)for(const row of sessions)entries.push({kind:'Attendance',date:row.local_date,section:row.section_name||'—',title:row.kind==='session'?'Lesson session register':'Daily register',status:statusBadge(row.status)});
    }
    if(can('assessments.list')){
     const assessments=await read(signal=>reportRows('assessments',{sectionId:section.value,from:from.value,to:to.value},signal));
-    if(assessments)for(const row of assessments)entries.push({kind:'Assessment',date:row.assessed_on,section:row.section_name||'—',title:row.title,status:label(row.status)});
+    if(assessments)for(const row of assessments)entries.push({kind:'Assessment',date:row.assessed_on,section:row.section_name||'—',title:row.title,status:statusBadge(row.status)});
    }
    entries.sort((a,b)=>a.date===b.date?a.kind.localeCompare(b.kind):a.date.localeCompare(b.date));
    list.replaceChildren(entries.length?table('Schedule and workload',['Type','Date','Class','Item','Status'],entries.map(e=>[e.kind,e.date,e.section,e.title,e.status])):emptyState({title:'No schedule items in this range',description:'Try another date range or class filter.',level:5}));
-   const print=make('button','Print schedule view',{type:'button'});print.addEventListener('click',()=>printReport(list));list.append(print);
+   const print=printButton('Print schedule view',()=>printReport(list));list.append(print);
    status.textContent='Schedule is current.';
   }
   filter.addEventListener('submit',e=>{e.preventDefault();if(filter.reportValidity())load();});
@@ -519,7 +586,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    else if(acts['enter-results']){
     const rows=[],form=make('form',null,{'aria-label':'Enter results',class:'assessment-results-form'}),resultStatus=make('p',null,{class:'op-dialog-status',role:'alert'});
     // Admission number tells apart students who share a display name; the API keys saves on student_id.
-    const marksTable=table('Results',['Student','Mark (max '+a.max_mark+')','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who+' (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}),{rowHeader:true});marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(make('p','Enter a mark or grade, or mark the student absent. Save results when you are ready for review.',{class:'note'}),marksTable);
+    const marksTable=table('Results',['Student','Mark (max '+a.max_mark+')','Absent','Grade / GPA','Remark'],a.roster.map(r=>{const who=r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name;const mark=make('input',null,{inputmode:'decimal',enterkeyhint:'next',min:'0',max:String(a.max_mark),step:'0.01',pattern:'[0-9]{1,5}(\\.[0-9]{1,2})?','aria-label':'Mark for '+who+' (maximum '+a.max_mark+')'}),absent=make('input',null,{type:'checkbox','aria-label':'Absent: '+who}),grade=gradeSelect('Grade/GPA for '+who,r.result?.grade_label??''),remark=make('input',null,{maxlength:500,'aria-label':'Remark for '+who});mark.value=r.result?.mark??'';absent.checked=!!r.result?.absent;remark.value=r.result?.remark??'';rows.push({r,mark,absent,grade,remark});return[who,mark,absent,grade,remark];}),{rowHeader:true,entrySelector:'input[inputmode=decimal]:enabled,input[type=checkbox]'});marksTable.querySelector('table').classList.add('assessment-marks-table');form.append(make('p','Enter a mark or grade, or mark the student absent. Save results when you are ready for review.',{class:'note'}),marksTable);
     // Validate the complete paste before touching any row, even on another page.
     const bulk=make('details'),paste=make('textarea',null,{rows:4,autocomplete:'off',spellcheck:'false'});
     const apply=make('button','Fill blank marks',{type:'button'}),feedback=make('p',null,{role:'status'});
@@ -527,12 +594,17 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     form.prepend(bulk);
     const progress=make('p',null,{'aria-live':'polite'});
     /** Keep grade-only and absent entries out of the unfinished queue. */
+    const byMark=new Map(rows.map(row=>[row.mark,row]));
     const missing=row=>!row.absent.checked&&!row.mark.value&&!row.grade.value;
-    const nextBlank=actionButton({label:'Next unmarked student',onClick:()=>{
-     const row=rows.find(missing);
+    /** Use the same rule for progress, keyboard navigation and submission. */
+    const invalidMark=row=>!row.absent.checked&&row.mark.value!==''&&(!row.mark.validity.valid||Number(row.mark.value)>Number(a.max_mark));
+    const nextBlank=actionButton({label:'Next unmarked student',iconName:'ArrowRight',onClick:()=>{
+     const row=rows.find(invalidMark)||rows.find(missing);
      if(row){marksTable.revealRow(row.mark);row.mark.focus();}
     }});
     marksTable.before(progress,nextBlank);
+    const resume=actionButton({label:'Continue marking',iconName:'ArrowRight',onClick:()=>nextBlank.click()});
+    if(rows.length>10)marksTable.after(listActions('Marking shortcuts',resume));
     const initial=rows.map(({mark,grade,absent,remark})=>[mark.value,grade.value,absent.checked,remark.value]);
     /** A reverted field or a roster search should not trigger a discard warning. */
     function trackChanges(){
@@ -544,21 +616,24 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
     form.addEventListener('change',trackChanges);
     /** Count the entire roster, including filtered or paginated rows. */
     function refreshCount(){
-     const count=rows.filter(x=>x.absent.checked||x.mark.value!==''||x.grade.value).length;
-     nextBlank.disabled=count===rows.length;
-     progress.textContent=count+' of '+rows.length+' students marked · '+(rows.length-count)+' remaining';
+     const errors=rows.filter(invalidMark);
+     const count=rows.length-rows.filter(missing).length-errors.length;
+     nextBlank.querySelector('span').textContent=errors.length?'Fix invalid mark':'Next unmarked student';
+     resume.hidden=nextBlank.hidden=nextBlank.disabled=count===rows.length;
+     progress.textContent=count+' of '+rows.length+' students marked · '+(rows.length-count)+' remaining'+(errors.length?' · '+errors.length+' outside the allowed range or format':'');
     }
     for(const row of rows){
      const sync=()=>{row.mark.disabled=row.absent.checked;refreshCount();};
      row.mark.disabled=row.absent.checked;
      row.absent.addEventListener('change',sync);
-     row.mark.addEventListener('input',refreshCount);
+     row.mark.addEventListener('input',()=>{resultStatus.textContent='';refreshCount();});
      row.grade.addEventListener('change',refreshCount);
      row.mark.addEventListener('keydown',event=>{
       if(event.key!=='Enter'||event.isComposing)return;
       event.preventDefault();
+      if(invalidMark(row)){resultStatus.textContent='Enter a mark from 0 to '+a.max_mark+' with up to two decimal places.';return;}
       const visible=Array.from(marksTable.querySelectorAll('tr:not([hidden]) input[inputmode="decimal"]:enabled'));
-      const next=visible[visible.indexOf(row.mark)+1];
+      const next=visible.slice(visible.indexOf(row.mark)+1).find(input=>missing(byMark.get(input)));
       if(next){next.focus();return;}
       // At the page boundary, continue with missing marks instead of jumping straight to Save.
       const pending=rows.find(item=>item!==row&&missing(item));
@@ -598,7 +673,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      if(paste.value.trim()){
       bulk.open=true;feedback.textContent='Fill the blank marks or clear the pasted rows before saving.';paste.focus();return;
      }
-     const invalid=rows.find(x=>!x.absent.checked&&x.mark.value!==''&&(!x.mark.validity.valid||Number(x.mark.value)>Number(a.max_mark)));
+     const invalid=rows.find(invalidMark);
      if(invalid){resultStatus.textContent=`${invalid.r.display_name}: mark must be between 0 and ${a.max_mark}, with up to two decimal places.`;marksTable.revealRow(invalid.mark);invalid.mark.focus();return;}
      const incomplete=rows.find(row=>missing(row)&&(row.r.result||row.remark.value.trim()));
      if(incomplete){
@@ -617,7 +692,19 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      resultStatus.textContent='';
      write({resource:'assessments',action:'enter-results',id:a.id,etag,body,remaining,done:'Results saved.',reload,onError:message=>{resultStatus.textContent=message||'Could not save results. Review the marks and try again.';}},reload);
     });
-   }   else list.append(table('Results',['Student','Mark','Grade / GPA','Remark'],a.roster.map(r=>[r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name,r.result?resultMark(r.result.mark,r.result.absent):'—',r.result?resultGrade(r.result.grade_label):'—',r.result?.remark??'—'])));
+   }else{
+    const hasGrade=a.roster.some(r=>r.result?.grade_label?.trim());
+    const hasRemark=a.roster.some(r=>r.result?.remark?.trim());
+    const complete=r=>r.result?.absent||r.result?.mark!=null||Boolean(r.result?.grade_label?.trim());
+    const marked=a.roster.filter(complete).length;
+    const absent=a.roster.filter(r=>r.result?.absent).length;
+    list.append(make('p',marked+' of '+a.roster.length+' students marked · '+absent+' absent · '+(a.roster.length-marked)+' remaining',{class:'note'}),
+     table('Results',['Student','Mark',...(hasGrade?['Grade / GPA']:[]),...(hasRemark?['Remark']:[])],a.roster.map(r=>[
+      r.local_reference?r.display_name+' ('+r.local_reference+')':r.display_name,
+      complete(r)?resultMark(r.result.mark,r.result.absent):'Unmarked',
+      ...(hasGrade?[resultGrade(r.result?.grade_label)]:[]),...(hasRemark?[r.result?.remark??'—']:[])
+     ])));
+   }
    /** Prevent an edit or approval from reloading over unsaved marks. */
    function resultsPending(){
     if(!list.querySelector('[data-unsaved-results]'))return false;
@@ -906,7 +993,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    itemRows.replaceChildren(serverTable('Fee items',['Name','Category','Amount','Status',...(canManageItems?['Actions']:[])],data.data.map(i=>{const cell=make('div',null,{class:'row-actions'});
     if(i.status==='active'&&can('fee_items.edit')){const amt=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?',required:true,'aria-label':'New amount for '+i.name});amt.value=i.amount;const f=make('form',null,{class:'inline','aria-label':'Change amount for '+i.name});f.append(amt,make('button','Update amount',{type:'submit'}));f.addEventListener('submit',async e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_items',action:'edit',id:i.id,etag:'"'+i.version+'"',body:{amount:amt.value},done:'Fee item updated. Existing charges keep their original amount.',reload:loadItems},loadItems);});cell.append(f);}
     if(i.status==='active'&&can('fee_items.retire')){const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to retire '+i.name});const f=make('form',null,{class:'inline','aria-label':'Retire '+i.name});f.append(reason,make('button','Retire',{type:'submit'}));f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_items',action:'retire',id:i.id,etag:'"'+i.version+'"',body:{reason:reason.value},done:'Fee item retired.',reload:loadItems},async()=>{await loadItems();await loadMaps();});});cell.append(f);}
-    const row=[i.name,label(i.category),money(i.currency,i.amount),label(i.status)];if(canManageItems)row.push(collapseRowActions(i.name,cell));return row;}),inventoryControls(itemState,data,loadItems)));
+    const row=[i.name,label(i.category),money(i.currency,i.amount),statusBadge(i.status)];if(canManageItems)row.push(collapseRowActions(i.name,cell));return row;}),inventoryControls(itemState,data,loadItems)));
    items.append(itemRows);
   }
   /** Build assignment controls only on demand, independently of the history page. */
@@ -995,13 +1082,13 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
      else{
       const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to cancel '+a.fee_item_name});
       const f=make('form',null,{class:'inline','aria-label':'Cancel mapping '+a.fee_item_name});
-      f.append(reason,make('button','Cancel mapping and charges',{type:'submit'}));
+      f.append(reason,make('button','Cancel mapping and charges',{type:'submit',class:'ui-action--danger'}));
       f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;write({resource:'fee_assignments',action:'cancel',id:a.id,etag,body:{reason:reason.value},prerequisiteMessage:paymentMessage,done:'Mapping and charges cancelled.',reload:loadMaps},async()=>{await loadMaps();await loadDues();});});
       cell.append(f);
      }
     }
     const target=a.target_kind==='academic_year'?'Whole year':a.grade_name||a.section_name||a.student_name||label(a.target_kind);
-    return[a.fee_item_name,a.academic_year_label,target,a.period_label,a.due_on,a.charge_count+' ('+money(a.currency,a.charged_total)+')',label(a.status),collapseRowActions(a.fee_item_name,cell)];}),inventoryControls(mapState,data,loadMaps)));
+    return[a.fee_item_name,a.academic_year_label,target,a.period_label,a.due_on,a.charge_count+' ('+money(a.currency,a.charged_total)+')',statusBadge(a.status),collapseRowActions(a.fee_item_name,cell)];}),inventoryControls(mapState,data,loadMaps)));
    maps.append(mappingRows);
   }
   /** Separate school-wide totals from the current page of unpaid charges. */
@@ -1013,7 +1100,7 @@ function show(){const area=areas.find(a=>a[0]===tab);if(!area)return;++generatio
    const revision=++balanceRevision,valid=()=>revision===balanceRevision&&current(referenceStamp);
    const page=await financePage('student_charges',balanceState,{view:'balances',timing:balanceState.timing||undefined},valid);
    if(!valid())return;
-   if(!page){dues.replaceChildren(actionButton({label:'Retry loading balances',onClick:loadDues}));return;}
+   if(!page){dues.replaceChildren(actionButton({label:'Retry loading balances',iconName:'Refresh',onClick:loadDues}));return;}
    const {summary}=page;
    const message=summary?'School outstanding: '+Object.entries(summary.amounts).sort().map(([cur,amount])=>money(cur,amount)).join(' · ')+
     ' across '+summary.count+(summary.count===1?' charge.':' charges.'):balanceState.query||balanceState.timing?'No matching outstanding charges.':'No outstanding dues.';
@@ -1095,7 +1182,7 @@ function withIcon(heading,iconName){
   for(const value of TABLE_PAGE_SIZES)size.append(make('option',String(value),{value:String(value)}));
   size.value='25';
   const balance=make('select',null,{'aria-label':'Balance'});
-  balance.append(make('option','All balances',{value:''}),make('option','Outstanding only',{value:'outstanding'}),make('option','No outstanding dues',{value:'clear'}));
+  balance.append(make('option','All balances',{value:''}),make('option','Outstanding only',{value:'outstanding'}),make('option','With credit',{value:'credit'}),make('option','No outstanding dues',{value:'clear'}));
   const rosterSort=financeSelect('Sort students',{'':'Default order',display_name:'Student',local_reference:'Reference',className:'Class / section',...(canSeeDues&&{dues:'Outstanding by currency'})},'');
   const rosterOrder=financeSelect('Sort direction',{asc:'Ascending',desc:'Descending'},'asc');
   const rosterFields={search,section,size,balance,rosterSort,rosterOrder,from,to};
@@ -1104,15 +1191,16 @@ function withIcon(heading,iconName){
    if(!control.options||Array.from(control.options).some(option=>option.value===saved))control.value=saved;
   }
   rosterOrder.disabled=!rosterSort.value;
-  const resetRoster=actionButton({label:'Clear filters',onClick:()=>{
+  const resetRoster=actionButton({label:'Clear filters',iconName:'Close',onClick:()=>{
    rosterSort.value='';rosterOrder.value='asc';rosterOrder.disabled=true;section.value=search.value=balance.value='';from.value=shiftCalendarDate(todayIso,-30);to.value=todayIso;
    renderRoster();search.focus();
   }});
   if(r?.sections?.length&&r?.enrolments)filter.append(field('Class / section',section));
   filter.prepend(field('Search',search));
-  if(canSeeDues&&r?.students)filter.append(field('Balance',balance));
+  if(canSeeDues)filter.append(field('Balance',balance));
   const rosterActions=make('div',null,{class:'roster-actions'});
   rosterActions.append(submitAction('Search','Search'),resetRoster);
+  if(canSeeDues)rosterActions.append(actionButton({label:'Refresh balances',iconName:'Refresh',onClick:refreshBalances}));
   filter.append(field('Sort by',rosterSort),field('Order',rosterOrder),field('Report from',from),field('Report to',to),field('Rows per page',size),rosterActions);
   const recent=financeReadable('fee_payments')&&memory.read('paymentTab',{label:''}).label==='Recent payments';
   const paymentViews=canSeeRoster?viewPanels([
@@ -1121,6 +1209,23 @@ function withIcon(heading,iconName){
    financeReadable('fee_payments')&&{label:'Recent payments',iconName:'Payments',nodes:[listBox]}
   ].filter(Boolean),{label:'Payment views',onSelect:label=>memory.save('paymentTab',{label})}):null;
   view.append(pageHeader({title:'Payments and receipts',level:4,className:'ui-visually-hidden'}),...(canSeeStatement&&!canSeeDues&&!r?.students?[refHelp()]:[]),...(paymentViews?.nodes??[listBox,receiptBox]));
+
+  const draftsBox=make('section',null,{'aria-label':'Saved payment drafts'});
+  let draftRead=0;
+  /** Fetch only this signed-in administrator's draft list for the selected school. */
+  async function refreshDrafts(){
+   if(!canSeeStatement||!can('fee_payments.record'))return;
+   const turn=++draftRead;
+   const result=await read(signal=>client.phase1List(tenantId,'student_charges',{view:'payment-drafts',schoolId:school.id},{signal}));
+   if(turn!==draftRead||!current(referenceStamp)||!result)return;
+   draftsBox.replaceChildren();
+   if(!result.data?.length)return;
+   draftsBox.append(make('h5','Saved payment drafts'));
+   for(const row of result.data)draftsBox.append(actionButton({label:'Resume draft · '+row.name+(row.local_reference?' · '+row.local_reference:''),
+    onClick:()=>{if(!busy&&canLeave()){paymentViews?.open(1);student.value=row.student_id;statement(row.student_id);}}}));
+  }
+  view.prepend(draftsBox);
+  refreshDrafts();
 
   const sectionNames=new Map((r?.sections||[]).map(s=>[s.value,s.label]));
   const selectedStudents=new Set();
@@ -1172,6 +1277,7 @@ function withIcon(heading,iconName){
   function placedOn(placements,date){
    return placements?.some(entry=>(!entry.effective_from||entry.effective_from<=date)&&(!entry.effective_to||entry.effective_to>=date));
   }
+  let creditsByStudent=new Map();
   let duesByStudent=null,duesRead=null,duesRevision=0,rosterPage=1;
   /** Refresh the current roster after a payment, reversal or cancellation. */
   async function refreshBalances(){
@@ -1199,14 +1305,15 @@ function withIcon(heading,iconName){
   }
   /** Student and currency aggregates are sufficient for sorting and bulk exports. */
   async function collectBalances(revision){
-   const map=new Map(),names=new Map();
+   const map=new Map(),names=new Map(),credits=new Map();
    let afterStudent;
    do{
     const data=await read(signal=>client.phase1List(tenantId,'student_charges',{schoolId:school.id,view:'roster',limit:'200',afterStudent},{signal}));
     if(!data||revision!==duesRevision||!current(referenceStamp))return null;
     for(const row of data.data){
      if(!r?.students&&row.student_name)names.set(row.student_id,{value:row.student_id,display_name:row.student_name,local_reference:row.student_reference});
-     map.set(row.student_id,new Map(Object.entries(row.amounts).map(([currency,value])=>[currency,toCents(value)])));
+     if(row.credits)credits.set(row.student_id,row.credits);
+     if(Object.keys(row.amounts).length)map.set(row.student_id,new Map(Object.entries(row.amounts).map(([currency,value])=>[currency,toCents(value)])));
     }
     afterStudent=data.next_student;
    }while(afterStudent);
@@ -1216,7 +1323,7 @@ function withIcon(heading,iconName){
     student.replaceChildren(make('option','Choose student',{value:''}),...studentsWithDues.map(row=>make('option',row.local_reference?row.display_name+' ('+row.local_reference+')':row.display_name,{value:row.value})));
     student.value=studentsWithDues.some(row=>row.value===selected)?selected:'';
    }
-   duesByStudent=map;
+   creditsByStudent=credits;duesByStudent=map;
    return map;
   }
 
@@ -1224,9 +1331,10 @@ function withIcon(heading,iconName){
   function studentDues(dueMap,id){
    if(!canSeeDues)return 'Unavailable';
    const totals=dueMap.get(id);
-   if(!totals?.size)return '0.00';
-   return [...totals].sort(([left],[right])=>left.localeCompare(right))
-    .map(([currency,cents])=>money(currency,fromCents(cents))).join(' · ');
+   const values=[...(totals||[])].sort(([left],[right])=>left.localeCompare(right))
+    .map(([currency,cents])=>money(currency,fromCents(cents)));
+   for(const [currency,credit] of Object.entries(creditsByStudent.get(id)||{}))values.push('Credit '+money(currency,credit));
+   return values.join(' · ')||'0.00';
   }
 
   function filteredStudents(){
@@ -1277,7 +1385,7 @@ function withIcon(heading,iconName){
     return[st.display_name||st.label,st.local_reference||'—',classLabel,dueText,from.value||'—',to.value||'—'];
    });
    const actions=make('div',null,{class:'quick-links'});
-   const print=make('button','Print queue',{type:'button'});print.addEventListener('click',()=>printReport(queueBox));
+   const print=printButton('Print queue',()=>printReport(queueBox));
    const clear=make('button','Clear selected',{type:'button'});clear.addEventListener('click',()=>clearRosterSelection(students,dueMap));
    actions.append(print,clear);
    queueBox.append(make('p',`${chosen.length} selected students ready for class-level printing.`,{class:'note'}),table('Bulk print queue',['Student','Reference','Class/section','Outstanding dues','From','To'],rows),actions);
@@ -1346,7 +1454,7 @@ function withIcon(heading,iconName){
     return [st.display_name||st.label,st.local_reference||'—',classLabel,canReadAttendance?`${attendance.present}/${attendance.late}/${attendance.absent}`:'—',canReadResults?String(progress.count):'—',avg,dueText];
    });
    const actions=make('div',null,{class:'quick-links'});
-   const print=make('button','Print class packet',{type:'button'});print.addEventListener('click',()=>printReport(packetBox));
+   const print=printButton('Print class packet',()=>printReport(packetBox));
    const exportPacket=make('button','Export packet CSV',{type:'button'});exportPacket.addEventListener('click',()=>{
     const lines=[['Student','Reference','Class/section','Attendance P/L/A','Published assessments','Average score (%)','Outstanding dues'].map(csvEscape).join(',')].concat(summaryRows.map(row=>row.map(csvEscape).join(',')));
     const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'});
@@ -1383,7 +1491,7 @@ function withIcon(heading,iconName){
     make('p',`Date range: ${start||'Start'} to ${end||'Today'} · Present ${counts.present} · Late ${counts.late} · Absent ${counts.absent} · Excused ${counts.authorised_leave}`),
     rows.length?table('Attendance history',['Date','Class','Status','Minutes late'],rows):emptyState({title:'No attendance entries for this student',description:'No submitted daily attendance entries matched the selected dates and available placements.',level:5})
    );
-   const print=make('button','Print attendance report',{type:'button'});print.addEventListener('click',()=>printReport(reportBox));reportBox.append(print);
+   const print=printButton('Print attendance report',()=>printReport(reportBox));reportBox.append(print);
   }
 
   async function progressReport(st){
@@ -1410,7 +1518,7 @@ function withIcon(heading,iconName){
     make('p',`Date range: ${start||'Start'} to ${end||'Today'}`),
     rows.length?table('Assessment results',['Date','Class','Subject','Assessment','Mark','Grade','Status'],rows):emptyState({title:'No assessment results for this student',description:'No assessment results matched the selected dates and available placements.',level:5})
    );
-   const print=make('button','Print progress report',{type:'button'});print.addEventListener('click',()=>printReport(reportBox));reportBox.append(print);
+   const print=printButton('Print progress report',()=>printReport(reportBox));reportBox.append(print);
   }
 
   /** Multi-year journey for one student: attendance, subject averages, class tests and strengths. */
@@ -1438,10 +1546,10 @@ function withIcon(heading,iconName){
    const dueMap=await loadOutstandingDuesByStudent();
    if(!current(referenceStamp)||revision!==rosterRevision)return false;
    if(!dueMap){
-    rosterBox.replaceChildren(actionButton({label:'Retry loading balances',onClick:()=>renderRoster(requestedPage)}));
+    rosterBox.replaceChildren(actionButton({label:'Retry loading balances',iconName:'Refresh',onClick:()=>renderRoster(requestedPage)}));
     return false;
    }
-   const students=filteredStudents().filter(st=>!balance.value||dueMap.has(st.value)===(balance.value==='outstanding'));
+   const students=filteredStudents().filter(st=>balance.value==='credit'?creditsByStudent.has(st.value):!balance.value||dueMap.has(st.value)===(balance.value==='outstanding'));
    if(rosterSort.value==='dues'&&canSeeDues){
     const currencies=[...new Set(students.flatMap(st=>[...(dueMap.get(st.value)?.keys()||[])]))].sort();
     students.sort((a,b)=>{
@@ -1459,7 +1567,7 @@ function withIcon(heading,iconName){
    rosterPage=page;
    const start=(page-1)*pageSize,shown=students.slice(start,start+pageSize);
    resetRoster.hidden=!(rosterSort.value||section.value||search.value||balance.value||from.value!==shiftCalendarDate(todayIso,-30)||to.value!==todayIso);
-   rosterBox.replaceChildren(make('h5',r?.students?'Students by class':'Students with outstanding fees'));
+   rosterBox.replaceChildren(make('h5',r?.students?'Students by class':'Students with outstanding fees or credit'));
    const tools=make('div',null,{class:'quick-links'});
    rosterChecks.clear();
    const selectVisible=iconButton('Select this page','Check');
@@ -1538,11 +1646,12 @@ function withIcon(heading,iconName){
   }
 
   /** Replace previous actions immediately while the selected student's statement loads. */
-  async function statement(id){
+  async function statement(id,verifiedStatement=null){
+   if(!busy&&statementBox.querySelector('[data-unsaved-payment]')&&!canLeave())return false;
    const selection=++paymentSelection;
    receiptBox.replaceChildren();reportBox.replaceChildren();
    statementBox.replaceChildren(make('p','Loading fee statement…',{role:'status'}));
-   const s=await readPaymentSelection(selection,signal=>client.feeStatement(tenantId,id,{signal}));
+   const s=verifiedStatement??await readPaymentSelection(selection,signal=>client.feeStatement(tenantId,id,{signal}));
    if(selection!==paymentSelection||!current(referenceStamp))return false;
    if(!s){statementBox.replaceChildren();return false;}
    statementBox.replaceChildren(withIcon(make('h5','Fee statement — '+s.student.display_name),'Fees'));
@@ -1551,20 +1660,150 @@ function withIcon(heading,iconName){
     const card=make('div',null,{class:'fee-balance-card'});
     card.append(make('span',total.currency+' balance',{class:'fee-balance-currency'}),make('strong',money(total.currency,total.outstanding),{class:'fee-balance-outstanding'}));
     card.append(make('span','Charged '+money(total.currency,total.amount)+' · Paid '+money(total.currency,total.paid),{class:'fee-balance-detail'}));
+    if(total.credit)card.append(make('strong','Available credit: '+money(total.currency,total.credit)));
+    if(total.refunded)card.append(make('span','Refunded: '+money(total.currency,total.refunded)+' · Paid total excludes refunds'));
     balanceSummary.append(card);
    }
    if(s.currency_totals.length)statementBox.append(balanceSummary);
+   statementBox.append(adjustmentReceipts(s,(entry,t)=>{
+    for(const r of t.reversals||[])if(r.reason)entry.append(make('p','Staff reversal reason ('+money(t.currency,r.amount)+'): '+r.reason));
+    if(!t.can_reverse)return;
+    const form=make('form',null,{class:'inline','aria-label':'Reverse credit'});
+    const reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'});
+    const amount=make('input',null,{type:'number',min:'0.01',step:'0.01',max:t.remaining,required:true});
+    const preview=make('p',null,{role:'status'});
+    const update=()=>{
+     if(!amount.validity.valid){preview.textContent='Enter up to '+money(t.currency,t.remaining);return;}
+     const returned=Number(amount.value).toFixed(2);
+     preview.textContent='Still applied after reversal: '+money(t.currency,formatCents(toCents(t.remaining)-toCents(returned)))+
+      ' · Credit restored: '+money(t.currency,returned)+' · '+t.target+' balance increases by '+money(t.currency,returned);
+    };
+    reason.addEventListener('input',()=>reason.setCustomValidity(reason.value.trim()?'':'Enter a reason for reversing this credit.'));
+    amount.value=t.remaining;
+    amount.addEventListener('input',update);update();
+    form.append(make('p','Return credit from '+t.target+' to '+t.source+'. No money changes hands.'),
+     field('Amount to reverse ('+t.currency+')',amount),preview,
+     field('Private reversal reason',reason),submitAction('Reverse credit','Undo','danger'));
+    form.addEventListener('submit',event=>{
+     event.preventDefault();
+     if(!form.reportValidity()||!reason.value.trim())return;
+     const refresh=()=>selection===paymentSelection?statement(id):undefined;
+     write({resource:'student_charges',action:'reverse-credit',id:t.source_id,etag:'"'+t.source_version+'"',
+      body:{transfer:t.id,amount:Number(amount.value).toFixed(2),remaining:t.remaining,reason:reason.value.trim()},done:'Credit reversal recorded.',reload:refresh},
+      async()=>{if(canSeeDues)await refreshBalances();return refresh();});
+    });
+    entry.append(form);
+   }));
+   if(s.allowed_actions.record_payment)for(const charge of s.charges.filter(c=>c.credit)){
+    const visible=s.charges.filter(c=>c.currency===charge.currency&&c.id!==charge.id&&Number(c.outstanding)>0);
+    if(!visible.length&&!s.charges_truncated)continue;
+    const details=make('details'),form=make('form',null,{'aria-label':'Apply credit',class:'inline'});
+    details.append(make('summary','Apply credit · '+money(charge.currency,charge.credit)+' · '+charge.period_label),
+     make('p','From '+charge.description+' · '+charge.period_label+' for '+s.student.display_name));
+    const select=make('select',null,{required:true}),amount=make('input',null,{type:'number',min:'0.01',step:'0.01',required:true});
+    const preview=make('p',null,{role:'status'}),submit=submitAction('Apply credit','Receipt');
+    const search=make('input',null,{type:'search',maxlength:100,placeholder:'Fee, period, category or date'});
+    const info=make('p',null,{role:'status'});
+    let targets=[],offset=0,revision=0,timer;
+    const size=20,remote=s.charges_truncated||visible.length>size;
+    const selected=()=>targets.find(t=>t.id===select.value);
+    const update=()=>{
+     const target=selected();
+     submit.disabled=!target||!amount.validity.valid;
+     preview.textContent=!target?'':amount.validity.valid?'Remaining credit: '+money(charge.currency,(charge.credit-amount.value).toFixed(2))+
+      ' · Still due: '+money(charge.currency,(target.outstanding-amount.value).toFixed(2)):'Enter up to '+money(charge.currency,amount.max);
+    };
+    const choose=()=>{
+     const target=selected();
+     amount.disabled=!target;
+     amount.max=target?Math.min(Number(charge.credit),Number(target.outstanding)).toFixed(2):'';
+     amount.value=amount.max;update();
+    };
+    const pager=make('div');
+    const retry=actionButton({label:'Retry fee search',onClick:()=>load(offset)});
+    /** Clear the old target immediately and ignore results from earlier searches. */
+    const load=(start,delay=0)=>{
+     clearTimeout(timer);
+     const request=++revision;
+     offset=Math.max(0,start);
+     targets=[];select.replaceChildren();choose();
+     select.disabled=true;pager.replaceChildren();
+     retry.hidden=true;
+     info.textContent='Finding outstanding fees…';
+     timer=setTimeout(async()=>{
+      if(selection!==paymentSelection||!details.isConnected)return;
+      const page=remote?await readPaymentSelection(selection,signal=>client.phase1List(tenantId,'student_charges',
+       {schoolId:school.id,view:'credit-targets',sourceId:charge.id,q:search.value.trim(),limit:size,offset},{signal})):
+       {data:visible,total:visible.length};
+      if(request!==revision||selection!==paymentSelection||!details.isConnected)return;
+      if(!page){info.textContent='Could not load fees.';retry.hidden=false;return;}
+      if(!page.data.length&&offset)return load(0);
+      targets=page.data;
+      if(page.total>size)pager.append(pagination({label:'Outstanding fees',page:1+offset/size,pages:Math.ceil(page.total/size),
+       hasPrevious:offset>0,hasNext:page.has_more,onPrevious:()=>load(offset-size),onNext:()=>load(offset+size),onPage:n=>load((n-1)*size)}));
+      select.disabled=!targets.length;
+      info.textContent=targets.length?tableRange(1+offset/size,size,targets.length,page.total):'No matching outstanding fees.';
+      if(targets.length!==1)select.append(make('option','Choose a fee',{value:''}));
+      for(const t of targets)select.append(make('option',t.description+' · '+t.period_label+' · due '+t.due_on+' · '+money(charge.currency,t.outstanding),{value:t.id}));
+      choose();
+     },delay);
+    };
+    if(remote){
+     details.append(field('Search outstanding fees',search),info,pager,retry);
+     search.addEventListener('input',()=>load(0,250));
+     search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();load(0);}});
+    }
+    details.addEventListener('toggle',()=>{if(details.open&&!revision)load(0);});
+    select.addEventListener('change',choose);amount.addEventListener('input',update);
+    form.append(field('Outstanding fee',select),field('Credit amount ('+charge.currency+')',amount),preview,submit);
+    details.append(form);choose();
+    form.addEventListener('submit',event=>{
+     event.preventDefault();
+     const target=selected();
+     if(!target||!form.reportValidity())return;
+     const refresh=()=>selection===paymentSelection?statement(id):undefined;
+     write({resource:'student_charges',action:'apply-credit',id:charge.id,etag:'"'+charge.version+'"',
+      body:{credit:charge.credit,amount:Number(amount.value).toFixed(2),target:target.id,due:target.outstanding},
+      done:'Credit applied.',reload:refresh},async()=>{await refreshBalances();return refresh();});
+    });
+    statementBox.append(details);
+   }
+   if(s.allowed_actions.refund)for(const charge of s.charges.filter(c=>c.credit)){
+    const details=make('details'),form=make('form',null,{'aria-label':'Record refund',class:'inline'});
+    details.append(make('summary','Record refund · '+money(charge.currency,charge.credit)+' credit'),
+     make('p','Record money already returned outside MySchool. This does not transfer money or alter original receipts.'),form);
+    const amount=make('input',null,{type:'number',min:'0.01',step:'0.01',max:charge.credit,required:true});
+    const ref=make('input',null,{required:true,maxlength:100,autocomplete:'off'});
+    const returned=make('input',null,{type:'checkbox',required:true});
+    const preview=make('p',null,{role:'status'});
+    ref.addEventListener('input',()=>ref.setCustomValidity(ref.value.trim()?'':'Enter the reference for the completed refund.'));
+    amount.value=charge.credit;
+    const update=()=>{preview.textContent=amount.validity.valid?'Remaining credit: '+money(charge.currency,(Number(charge.credit)-Number(amount.value)).toFixed(2)):'Enter an amount up to '+money(charge.currency,charge.credit);};
+    amount.addEventListener('input',update);update();
+    form.append(field('Refund amount ('+charge.currency+')',amount),field('Unique refund reference',ref),
+     field('I confirm the money has been returned',returned),preview,submitAction('Record refund','Receipt'));
+    form.addEventListener('submit',event=>{
+     event.preventDefault();
+     if(!form.reportValidity()||!ref.value.trim())return;
+     const refresh=()=>selection===paymentSelection?statement(id):undefined;
+     write({resource:'student_charges',action:'refund',id:charge.id,etag:'"'+charge.version+'"',
+      body:{credit:charge.credit,amount:Number(amount.value).toFixed(2),reference:ref.value.trim()},
+      done:'Refund recorded.',reload:refresh},async()=>{await refreshBalances();return refresh();});
+    });
+    statementBox.append(details);
+   }
    if(!s.currency_totals.length)statementBox.append(make('p','No charges on the current balance.'));
    if(s.charges_truncated)statementBox.append(make('p','Showing up to 500 charges, with outstanding charges prioritised. Balances include all charges.',{class:'note'}));
-  const printStatement=iconButton('Print fee statement','Print');printStatement.addEventListener('click',()=>printReport(statementBox));statementBox.append(printStatement);
-   if(s.categories.length)statementBox.append(table('By category',['Category','Currency','Amount','Paid','Outstanding'],s.categories.map(c=>[label(c.category),c.currency,c.amount,c.paid,c.outstanding])));
+  const printStatement=printButton('Print fee statement',()=>printReport(statementBox));statementBox.append(printStatement);
+   if(s.categories.length)statementBox.append((s.categories.length>10?table:dataTable)('By category',['Category','Currency','Amount','Paid','Outstanding'],s.categories.map(c=>[label(c.category),c.currency,c.amount,c.paid,c.outstanding])));
    const open=s.charges.filter(c=>c.status==='open'&&c.outstanding!=='0.00'),allocations=[];
-   statementBox.append(table('Individual charges',['Fee','Period','Due','Amount','Paid','Outstanding','State',...(s.allowed_actions.record_payment?['Amount in next payment']:[])],s.charges.map(c=>{
+   const remotePayment=s.charges_truncated&&s.allowed_actions.record_payment&&s.currency_totals.some(t=>Number(t.outstanding)>0);
+   statementBox.append(table('Individual charges',['Fee','Period','Due','Amount','Paid','Outstanding','State',...(s.allowed_actions.record_payment&&!remotePayment?['Amount in next payment']:[])],s.charges.map(c=>{
     const row=[c.description,c.period_label,c.due_on,money(c.currency,c.amount),c.paid,c.outstanding,label(c.state)];
     if(s.allowed_actions.cancel_charge&&c.status==='open'&&c.paid==='0.00'){
      const reason=make('input',null,{required:true,maxlength:500,'aria-label':'Reason to cancel '+c.description});
      const form=make('form',null,{class:'inline','aria-label':'Cancel charge '+c.description});
-     form.append(reason,submitAction('Cancel charge','Close','secondary'));
+     form.append(reason,submitAction('Cancel charge','Close','danger'));
      form.addEventListener('submit',event=>{
       event.preventDefault();if(!form.reportValidity())return;
       const selectionAtSubmit=paymentSelection;
@@ -1576,7 +1815,7 @@ function withIcon(heading,iconName){
      });
      row[6]=make('div',null,{class:'row-actions'});row[6].append(make('span',label(c.state)),form);
     }
-    if(s.allowed_actions.record_payment){
+    if(s.allowed_actions.record_payment&&!remotePayment){
      if(open.includes(c)){
       const pay=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?','aria-label':'Amount to pay for '+c.description});
       allocations.push({c,pay});row.push(pay);
@@ -1584,16 +1823,18 @@ function withIcon(heading,iconName){
     }
     return row;
    })));
-   if(s.allowed_actions.record_payment&&open.length){
+   if(s.allowed_actions.record_payment&&(open.length||remotePayment||s.draft)){
     const method=choose('Payment method',[{value:'cash',label:'Cash'},{value:'bank_transfer',label:'Bank transfer'},{value:'cheque',label:'Cheque'},{value:'card_terminal',label:'Card terminal'},{value:'other',label:'Other'}],{value:'cash'}),on=make('input',null,{type:'date',required:true}),ref=make('input',null,{maxlength:100}),note=make('input',null,{maxlength:500});on.value=today();
     const paymentStatus=make('p',null,{role:'alert'});
     on.value=on.max=s.today;
     /** Reflect the receipt reference required by each payment method. */
     function updateReference(){
      ref.required=['bank_transfer','cheque','card_terminal'].includes(method.value);
+     referenceHint.hidden=!ref.required;
     }
+    const referenceHint=make('span','Required for this payment method',{class:'note'});
     method.addEventListener('change',updateReference);updateReference();
-    statementBox.append(make('p','Each student can pay at their own pace. Enter a partial amount for one or more charges below; one receipt can be allocated across them. Leave an amount blank when it is not included in this receipt.',{class:'note'}));
+    if(!remotePayment)statementBox.append(make('p','Each student can pay at their own pace. Enter a partial amount for one or more charges below; one receipt can be allocated across them. Leave an amount blank when it is not included in this receipt.',{class:'note'}));
     const currencies=[...new Set(open.map(charge=>charge.currency))].sort();
     const paymentCurrency=choose('Currency to fill',currencies.map(code=>({value:code,label:code})),{required:false,value:currencies.length===1?currencies[0]:''});
     const paymentMaximum=10_000_000_000n;
@@ -1602,6 +1843,7 @@ function withIcon(heading,iconName){
     const full=make('button',fillsAll?'Pay all outstanding':'Fill next payment',{type:'button'});
     full.addEventListener('click',()=>{
      if(!paymentCurrency.value){paymentStatus.textContent='Choose one currency to fill the payment.';paymentCurrency.focus();return;}
+     if(allocations.some(({pay})=>pay.value!=='')&&!window.confirm('Replace the amounts you entered with the suggested payment?'))return;
      let count=0,remaining=paymentMaximum;
      for(const {c,pay} of allocations){
       pay.value='';
@@ -1609,11 +1851,288 @@ function withIcon(heading,iconName){
       const amount=toCents(c.outstanding),filled=amount<=remaining?amount:remaining;
       pay.value=formatCents(filled);remaining-=filled;count++;
      }
+     scheduleSave();
      paymentStatus.textContent=fillsAll?'':`Filled ${count} charge allocations in ${paymentCurrency.value}. Review them before recording this payment.`;
     });
-    const form=make('form',null,{class:'inline','aria-label':'Record a payment',novalidate:''});form.append(...(currencies.length>1?[field('Currency to fill',paymentCurrency)]:[]),full,field('Method',method),field('Received on',on),field('Reference',ref),field('Note',note),submitAction('Record payment and issue receipt','Payments'),paymentStatus);statementBox.append(disclose('Record a payment',form));
+    const form=make('form',null,{class:'inline','aria-label':'Record a payment',novalidate:''});form.append(...(remotePayment?[]:currencies.length>1?[field('Currency to fill',paymentCurrency),full]:[full]),field('Method',method),field('Received on',on),field('Reference',ref),field('Note',note),submitAction('Record payment and issue receipt','Payments'),paymentStatus);const paymentPanel=disclose('Record a payment',form);
+    ref.closest('label').after(referenceHint);
+    statementBox.append(paymentPanel);
+    let draftId=s.draft?.draft_id,revision=s.draft?.revision??null,saveTimer,saving=null,edits=0,restoring=false;
+    const draftStatus=make('p',null,{role:'status'});
+    const save=actionButton({label:'Save draft',onClick:()=>persist()});
+    const discard=actionButton({label:'Discard draft',onClick:async()=>{
+     if(saving||busy||attempt||!window.confirm('Discard this payment draft and all its allocations?'))return;
+     clearTimeout(saveTimer);
+     if(revision){
+      discard.disabled=save.disabled=true;
+      try{
+       const result=await client.phase1Command(tenantId,'fee_payments','discard-draft',{student_id:id,revision},{key:crypto.randomUUID(),signal:controller.signal});
+       if(!result.record?.discarded)throw Error();
+      }catch(error){discard.disabled=save.disabled=false;if(error.status===412){await compareDraft();return;}if([401,403,404].includes(error.status)){if(current(referenceStamp))failed(error,referenceStamp);return;}draftStatus.textContent='Could not discard this draft. Reopen the statement to check the latest version.';return;}
+     }
+     paymentPanel.removeAttribute('data-unsaved-payment');
+     refreshDrafts();if(statementBox.contains(paymentPanel))statement(id);
+    }});
+    discard.hidden=!revision;
+    const conflict=make('div',null,{hidden:true,tabindex:'-1',role:'region','aria-label':'Payment draft conflict'});
+    paymentPanel.append(save,discard,draftStatus,conflict);
+    /** Keep the cashier's live controls intact until they deliberately choose a revision. */
+    async function compareDraft(replace=false){
+     if(!paymentPanel.isConnected||selection!==paymentSelection)return;
+     clearTimeout(saveTimer);
+     const start=edits;
+     conflict.hidden=false;paymentPanel.open=true;
+     save.disabled=discard.disabled=true;
+     paymentPanel.setAttribute('data-unsaved-payment','');
+     draftStatus.textContent='Autosave paused. Your entries are still in this tab.';
+     conflict.replaceChildren(make('p','Checking the saved draft…'));
+     const latest=await readPaymentSelection(selection,signal=>client.feeStatement(tenantId,id,{signal,draftId}));
+     if(!paymentPanel.isConnected||selection!==paymentSelection)return;
+     if(!latest){
+      const message=make('p','Could not check the latest draft and receipts. Your entries are unchanged. Retry before recording a payment.',{role:'alert'});
+      const retry=actionButton({label:'Retry draft comparison',iconName:'Refresh',onClick:()=>compareDraft()});
+      conflict.replaceChildren(message,retry);offerRetry(retry,message);retry.focus();return;
+     }
+     status.textContent='';
+     refreshDrafts();
+     const saved=latest.draft,outcome=latest.draft_outcome;
+     const posted=outcome?.state==='recorded';
+     const discarded=outcome?.state==='discarded';
+     // Never discard edits typed during a read or load a revision the cashier has not reviewed.
+     if(replace&&start===edits&&replace.revision===(saved?.revision??null)){
+      paymentPanel.removeAttribute('data-unsaved-payment');
+      await statement(id,latest);return;
+     }
+     const loadSaved=actionButton({label:saved?'Use saved draft':'Reload current statement',onClick:()=>{
+      if(!window.confirm('Replace the entries in this tab with the current statement?'))return;
+      compareDraft({revision:saved?.revision??null});
+     }});
+     conflict.replaceChildren(make('strong',posted?'This draft was recorded as a payment.':discarded?'This draft was discarded.':saved?'Another tab saved a different draft.':'The draft outcome could not be verified.'));
+     if(replace)conflict.append(make('p','Something changed while checking. Review the latest details before continuing.'));
+     if(posted){
+      const receipt=outcome.receipt;
+      conflict.append(make('p',receipt?[receipt.receipt_number,receipt.received_on,money(receipt.currency,receipt.amount),label(receipt.status)].join(' · '):'Ask a colleague with receipt access for the payment details.'));
+      if(receipt?.status==='reversed')conflict.append(make('p','The original payment has since been reversed.'));
+      if(saved)conflict.append(make('p','A separate draft is now saved for this student.'));
+     }else if(!saved){
+      const recent=latest.payments;
+      conflict.append(make('p',!recent?'Ask a colleague with receipt access to check for a payment before continuing.':
+       recent.length?'Check recent receipts before starting again.':'No receipts appear on the current statement.'));
+      if(recent?.length){
+       const receipts=make('ul',null,{'aria-label':'Receipts to check'});
+       for(const row of recent.slice(0,5)){
+        receipts.append(make('li',[row.receipt_number,row.received_on,money(row.currency,row.amount),label(row.status)].join(' · ')));
+       }
+       conflict.append(receipts);
+      }
+     }
+     if(saved){
+      const data=saved.payload;
+      conflict.append(make('p',[label(data.method),data.received_on,data.reference,data.note].filter(Boolean).join(' · ')));
+      const lines=make('ul');
+      for(const line of data.allocations){
+       const fee=saved.lines.find(item=>item.id===line.charge_id);
+       lines.append(make('li',fee?fee.description+' · '+fee.period_label+' · '+money(fee.currency,line.amount):'Unavailable fee · '+line.amount));
+      }
+      conflict.append(lines);
+     }
+     if(latest.allowed_actions.record_payment&&!posted&&(saved&&!discarded||discarded&&!saved&&latest.payments)){
+      const keep=actionButton({label:saved?'Save my entries instead':'Save as new draft',onClick:()=>{
+       if(!window.confirm(saved?'Replace the saved draft with the entries in this tab? No payment will be recorded.':'Have you checked the receipts? Save these entries as a new draft without recording a payment?'))return;
+       draftId=saved?.draft_id;revision=saved?.revision??null;
+       conflict.hidden=true;conflict.replaceChildren();save.disabled=discard.disabled=false;
+       paymentPanel.setAttribute('data-stale-payment','');
+       persist();
+      }});
+      conflict.append(keep);
+     }
+     conflict.append(loadSaved,actionButton({label:'Check again',onClick:()=>compareDraft()}));conflict.focus();
+    }
+    /** Save valid lines only as a complete revision. Never issue a receipt from autosave. */
+    async function persist(){
+     clearTimeout(saveTimer);
+     if(saving||busy||attempt||!paymentPanel.isConnected||save.disabled)return;
+     const chosen=allocations.filter(({pay})=>pay.value!=='');
+     if(!chosen.length||chosen.length>50||!on.value||new Set(chosen.map(({c})=>c.currency)).size!==1||
+        chosen.some(({pay,c})=>!pay.validity.valid||toCents(pay.value)<=0n||toCents(pay.value)>toCents(c.outstanding))){
+      draftStatus.textContent='Draft not saved. Enter valid amounts for 1–50 fees in one currency, or discard the draft.';return;
+     }
+     if(chosen.reduce((sum,{pay})=>sum+toCents(pay.value),0n)>paymentMaximum){
+      draftStatus.textContent='Draft not saved. Reduce the amount or split this payment.';return;
+     }
+     const stamp=edits;
+     const body={student_id:id,revision,method:method.value,received_on:on.value,reference:ref.value.trim()||null,note:note.value.trim()||null,
+      allocations:chosen.map(({pay,c})=>({charge_id:c.id,amount:formatCents(toCents(pay.value)),outstanding:c.outstanding}))};
+     draftStatus.textContent='Saving draft…';save.disabled=discard.disabled=true;
+     saving=client.phase1Command(tenantId,'fee_payments','save-draft',body,{key:crypto.randomUUID(),signal:controller.signal});
+     try{
+      const result=await saving;
+      if(!result.record?.revision)throw Error();
+      draftId=result.record.draft_id;revision=result.record.revision;
+      if(!paymentPanel.isConnected)return;
+      if(stamp===edits){
+       paymentPanel.removeAttribute('data-unsaved-payment');paymentPanel.removeAttribute('data-stale-payment');
+       if(paymentPanel.querySelector('[data-omitted-fees]'))paymentStatus.textContent='';
+       paymentPanel.querySelector('[data-omitted-fees]')?.remove();
+       draftStatus.textContent='Draft saved. No payment recorded.';
+      }
+      refreshDrafts();
+     }catch(error){
+      if([401,403,404].includes(error.status)){if(current(referenceStamp))failed(error,referenceStamp);return;}
+      if(error.status===412){await compareDraft();return;}
+      draftStatus.textContent=error.status===409?'Draft or balance changed. Reopen the statement to review it.':'Draft could not be saved. Check the amounts and retry.';
+     }finally{
+      saving=null;save.disabled=discard.disabled=!conflict.hidden;
+      if(stamp!==edits&&paymentPanel.isConnected)scheduleSave();
+     }
+    }
+    /** Protect the pending edits until the server confirms the latest revision. */
+    function scheduleSave(){
+     if(restoring||busy||attempt||!paymentPanel.isConnected)return;
+     edits++;clearTimeout(saveTimer);discard.hidden=false;
+     paymentPanel.setAttribute('data-unsaved-payment','');
+     if(!conflict.hidden)return;
+     // A changed fee must never disappear from a saved draft on a background timer.
+     if(paymentPanel.hasAttribute('data-stale-payment')){
+      draftStatus.textContent='Autosave paused. Review the changed fees and select Save draft.';return;
+     }
+     draftStatus.textContent='Unsaved payment changes';
+     saveTimer=setTimeout(persist,900);
+    }
+    for(const control of [method,on,ref,note])control.addEventListener('input',scheduleSave);
+    for(const {pay} of allocations)pay.addEventListener('input',scheduleSave);
+    /** Show the receipt total across all pages, including restored allocations. */
+    function receiptTotal(){
+     const selected=allocations.filter(({pay})=>pay.value!=='');
+     if(!selected.length)return 'No fees selected';
+     if(selected.length>50)return 'Select no more than 50 fees per payment.';
+     if(new Set(selected.map(({c})=>c.currency)).size>1)return 'Record a separate payment for each currency.';
+     if(selected.some(({c,pay})=>!pay.validity.valid||toCents(pay.value)<=0n||toCents(pay.value)>toCents(c.outstanding)))return 'Check the selected amounts.';
+     const total=selected.reduce((n,{pay})=>n+toCents(pay.value),0n);
+     return total>paymentMaximum?'The total exceeds the maximum for a single payment.':selected.length+' selected · '+money(selected[0].c.currency,formatCents(total));
+    }
+    if(!remotePayment){
+     const total=make('p',receiptTotal(),{role:'status',class:'total'});
+     form.before(total);
+     /** Hidden table pages still contribute to the payment. */
+     const refreshTotal=()=>{total.textContent=receiptTotal();};
+     for(const {pay} of allocations)pay.addEventListener('input',refreshTotal);
+     full.addEventListener('click',refreshTotal);
+    }
+    let restoreLine,showRestored;
+    if(remotePayment){
+     const picker=make('section',null,{'aria-label':'Allocate payment'});
+     const search=make('input',null,{type:'search',maxlength:100,placeholder:'Fee, period, category, date or currency'});
+     const summary=make('p',null,{role:'status',class:'total'}),results=make('div'),range=make('p',null,{role:'status'});
+     const size=20;
+     let request=0,timer,offset=0,reviewing=false;
+     const review=actionButton({label:'Review selected fees',onClick:()=>{
+      reviewing=true;clearTimeout(timer);request++;render(allocations.slice());refresh();
+     }});
+     const back=actionButton({label:'Back to fee search',onClick:()=>load(offset)});
+     const retry=actionButton({label:'Retry fee search',onClick:()=>load(offset)});
+     picker.append(make('p','Search all outstanding fees. Amounts stay selected across pages. Each receipt covers up to 50 fees in one currency.'),
+      field('Search fees to pay',search),summary,review,back,range,results);
+     paymentPanel.insertBefore(picker,form);
+     /** Keep a running receipt total independent of the current result page. */
+     function refresh(){
+      picker.toggleAttribute('data-payment-draft',allocations.length>0);
+      review.hidden=reviewing;review.disabled=!allocations.length;back.hidden=!reviewing;
+      summary.textContent=receiptTotal();
+     }
+     /** One input per selected charge prevents duplicate allocations on a return visit. */
+     function line(c){
+      const previous=allocations.find(item=>item.c.id===c.id);
+      if(previous){previous.c=c;return previous;}
+      const pay=make('input',null,{inputmode:'decimal',pattern:'[0-9]{1,9}(\\.[0-9]{1,2})?',maxlength:12,'aria-label':'Amount to pay for '+c.description+' · '+c.period_label});
+      const item={c,pay};
+      pay.addEventListener('input',()=>{
+       const index=allocations.indexOf(item);
+       if(pay.value&&index<0)allocations.push(item);
+       if(!pay.value&&index>=0)allocations.splice(index,1);
+       paymentStatus.textContent='';refresh();scheduleSave();
+      });
+      return item;
+     }
+     /** Reuse the responsive table and pager for every payment result page. */
+     function render(items,total){
+      range.textContent=reviewing?'Selected fees':items.length?tableRange(1+offset/size,size,items.length,total):'No matching outstanding fees.';
+      results.replaceChildren();
+      if(!items.length)return;
+      if(!reviewing){
+       for(const currency of new Set(items.map(({c})=>c.currency))){
+        results.append(actionButton({label:'Fill this page · '+currency,onClick:()=>{
+         if(allocations.some(({c,pay})=>c.currency!==currency||!pay.validity.valid||toCents(pay.value)>toCents(c.outstanding))){
+          paymentStatus.textContent='Check selected amounts and use one currency per payment.';return;
+         }
+         let remaining=allocations.reduce((n,{pay})=>n-toCents(pay.value),paymentMaximum);
+         let count=0;
+         for(const {c,pay} of items){
+          if(allocations.length>=50||remaining<=0n)break;
+          if(pay.value||c.currency!==currency)continue;
+          const value=toCents(c.outstanding)<remaining?toCents(c.outstanding):remaining;
+          pay.value=formatCents(value);pay.dispatchEvent(new Event('input'));remaining-=value;count++;
+         }
+         paymentStatus.textContent=count?'Filled '+count+' more fees. Review selected fees before recording.':'No more fees can be added from this page.';
+        }}));
+       }
+      }
+      results.append(dataTable('Payment allocations',['Fee','Period','Due','Outstanding','Pay'],items.map(({c,pay})=>
+       [c.description,c.period_label,c.due_on,money(c.currency,c.outstanding),pay])));
+      if(!reviewing&&total>size)results.append(pagination({label:'Fees to pay',page:1+offset/size,pages:Math.ceil(total/size),
+       hasPrevious:offset>0,hasNext:offset+size<total,onPrevious:()=>load(offset-size),onNext:()=>load(offset+size),onPage:n=>load((n-1)*size)}));
+     }
+     /** Discard superseded searches without dropping any selected payment lines. */
+     function load(start,delay=0){
+      clearTimeout(timer);const token=++request;
+      reviewing=false;offset=Math.max(0,start);refresh();
+      range.textContent='Finding outstanding fees…';results.replaceChildren();
+      timer=setTimeout(async()=>{
+       if(!picker.isConnected||paymentSelection!==selection)return;
+       const page=await readPaymentSelection(selection,signal=>client.phase1List(tenantId,'student_charges',
+        {view:'payment-targets',schoolId:school.id,studentId:id,q:search.value.trim(),offset,limit:size},{signal}));
+       if(request!==token||selection!==paymentSelection||!picker.isConnected)return;
+       if(!page){range.textContent='Could not load fees.';results.append(retry);return;}
+       if(offset&&!page.data.length)return load(0);
+       render(page.data.map(line),page.total);refresh();
+      },delay);
+     }
+     search.addEventListener('input',()=>load(0,250));
+     search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();load(0);}});
+     restoreLine=c=>line(c).pay;
+     showRestored=()=>review.click();
+     paymentPanel.addEventListener('toggle',()=>{if(paymentPanel.open&&!request)load(0);});
+     refresh();
+    }
+    if(s.draft){
+     restoring=true;
+     const data=s.draft.payload;
+     method.value=data.method;on.value=data.received_on;ref.value=data.reference||'';note.value=data.note||'';updateReference();
+     const omitted=[];
+     for(const a of data.allocations){
+      const c=s.draft.lines.find(entry=>entry.id===a.charge_id);
+      if(!c||c.status!=='open'||toCents(c.outstanding)!==toCents(a.outstanding)){
+       omitted.push(c?c.description+' · '+c.period_label+' · Now due '+money(c.currency,c.outstanding):'A fee is no longer available.');continue;
+      }
+      const pay=restoreLine?restoreLine(c):allocations.find(item=>item.c.id===c.id)?.pay;
+      if(!pay){omitted.push(c.description+' · '+c.period_label);continue;}
+      pay.value=a.amount;pay.dispatchEvent(new Event('input'));
+     }
+     restoring=false;
+     paymentPanel.open=true;
+     draftStatus.textContent='Draft restored. Review before recording.';
+     if(omitted.length){
+      const warning=make('div',null,{role:'alert','data-omitted-fees':''});
+      const lines=make('ul');
+      for(const fee of omitted)lines.append(make('li',fee));
+      warning.append(make('p','We left out the following fees because they changed. Review the balances, then save the updated draft or discard it.'),lines);
+      form.before(warning);paymentPanel.setAttribute('data-stale-payment','');
+     }
+     if(remotePayment&&allocations.length)showRestored();
+    }
     form.addEventListener('submit',e=>{
      e.preventDefault();paymentStatus.textContent='';
+     if(!conflict.hidden){conflict.focus();return;}
      const reference=ref.value.trim(),paymentNote=note.value.trim();
      if(ref.required&&!reference){paymentStatus.textContent='Enter a payment reference for this method.';ref.focus();return;}
      if(on.value>s.today){paymentStatus.textContent='Received on must be today or earlier.';on.focus();return;}
@@ -1634,15 +2153,19 @@ function withIcon(heading,iconName){
      const cents=selected.reduce((sum,{pay})=>sum+toCents(pay.value),0n);
      if(cents>paymentMaximum){paymentStatus.textContent='The total exceeds the maximum for a single payment.';return;}
      const lines=selected.map(({c,pay})=>({charge_id:c.id,amount:formatCents(toCents(pay.value))}));
+     if(paymentPanel.hasAttribute('data-stale-payment')){paymentStatus.textContent='Review and save the updated draft first.';return;}
+     clearTimeout(saveTimer);
+     if(saving){paymentStatus.textContent='Wait for the draft to finish saving, then record the payment.';return;}
      const selectedAtSubmit=paymentSelection;
-     write({resource:'fee_payments',action:'record',body:{student_id:s.student.id,method:method.value,amount:formatCents(cents),received_on:on.value,reference:reference||null,note:paymentNote||null,allocations:lines},done:'Payment recorded.',reload:()=>selectedAtSubmit===paymentSelection?statement(id):undefined},async p=>{
+     write({resource:'fee_payments',action:'record',body:{student_id:s.student.id,...(revision?{draft_revision:revision}:{}),method:method.value,amount:formatCents(cents),received_on:on.value,reference:reference||null,note:paymentNote||null,allocations:lines},done:'Payment recorded.',onDraftConflict:compareDraft,reload:()=>selectedAtSubmit===paymentSelection?statement(id):undefined},async p=>{
+      paymentPanel.removeAttribute('data-unsaved-payment');refreshDrafts();
       await refreshBalances();
       if(selectedAtSubmit===paymentSelection&&await statement(id))await receipt(p.id,id);
       await loadList();
      });
     });
    }
-   if(s.payments)statementBox.append(table('Payments',['Receipt','Date','Method','Amount','Status','View'],s.payments.map(p=>{const b=iconButton('View receipt','Receipt',{ariaLabel:'View receipt '+p.receipt_number});b.addEventListener('click',()=>receipt(p.id,id));return[p.receipt_number,p.received_on,label(p.method),money(p.currency,p.amount),label(p.status),b];})));
+   if(s.payments)statementBox.append(table('Payments',['Receipt','Date','Method','Amount','Status','View'],s.payments.map(p=>{const b=iconButton('View receipt','Receipt',{ariaLabel:'View receipt '+p.receipt_number});b.addEventListener('click',()=>receipt(p.id,id,b));return[p.receipt_number,p.received_on,label(p.method),money(p.currency,p.amount),statusBadge(p.status),b];})));
    if(financeReadable('fee_payments')){
     statementBox.append(actionButton({label:'Browse all receipts for this student',onClick:()=>{
      paymentHistoryStudent={id,name:s.student.display_name};paymentHistoryPage=1;receiptSearch=receiptSort='';receiptOrder='asc';paymentHistoryNumber=receiptFrom=receiptTo='';
@@ -1653,7 +2176,8 @@ function withIcon(heading,iconName){
    return true;
   }
   /** Keep a statement beside its own receipt and remove unrelated financial actions. */
-  async function receipt(id,statementStudent=null){
+  async function receipt(id,statementStudent=null,source=null){
+   if(!statementStudent&&!busy&&statementBox.querySelector('[data-unsaved-payment]')&&!canLeave())return;
    const selection=++paymentSelection;
    paymentViews?.open(1);
    if(!statementStudent){statementBox.replaceChildren();student.value='';}
@@ -1662,10 +2186,28 @@ function withIcon(heading,iconName){
    if(selection!==paymentSelection||!current(referenceStamp))return;
    if(!got){receiptBox.replaceChildren();return;}
    const p=got.record;   receiptBox.replaceChildren(withIcon(make('h5','Receipt '+p.receipt_number+(p.status==='reversed'?' (reversed)':'')),'Receipt'),make('p',(p.school_name||school.name)+' · '+p.student_name+' · '+p.received_on+' · '+label(p.method)+(p.reference?' · ref '+p.reference:'')),
-    table('Receipt lines',['Fee','Category','Period','Amount'],p.allocations.map(a=>[a.description,label(a.category),a.period_label,money(p.currency,a.amount)])),make('p','Total received: '+money(p.currency,p.amount),{class:'total'}));
-   const print=iconButton('Print receipt','Print');print.addEventListener('click',()=>printReport(receiptBox));receiptBox.append(print);
-   if(p.status==='reversed')receiptBox.append(make('p','Reversed: '+(p.reversal_reason||'')));
-   if(p.allowed_actions.reverse){const reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'}),f=make('form',null,{class:'inline','aria-label':'Reverse payment '+p.receipt_number});f.append(field('Reversal reason',reason),submitAction('Reverse payment','Undo','secondary'));receiptBox.append(f);
+    table('Receipt lines',['Fee','Category','Period','Amount'],p.allocations.map(a=>[a.description,label(a.category),a.period_label,money(p.currency,a.amount)])),make('p',(p.status==='reversed'?'Reversed amount: ':'Total received: ')+money(p.currency,p.amount),{class:'total'}));
+   receiptBox.append(receiptActions(receiptBox,'Print receipt',source?()=>{
+    if(selection!==paymentSelection||!current(referenceStamp))return;
+    if(!statementStudent)paymentViews?.open(2);
+    if(source.isConnected)source.focus();
+    else listBox.querySelector('input[type=search]')?.focus();
+   }:null,async()=>{
+    const fresh=await readPaymentSelection(selection,signal=>client.phase1View(tenantId,'fee_payments',id,{signal}));
+    if(!current(referenceStamp)||selection!==paymentSelection)return false;
+    if(!fresh)throw Error('Receipt unavailable');
+    if(fresh.record.status===p.status)return true;
+    // Do not replace unfinished allocations while refreshing a reversed receipt.
+    if(statementStudent&&!statementBox.querySelector('[data-unsaved-payment]')){
+     if(await statement(statementStudent))await receipt(id,statementStudent,source);
+    }else await receipt(id,statementStudent,source);
+    return false;
+   }));
+   if(canSeeStatement&&!statementStudent)receiptBox.append(actionButton({label:'Open student statement',onClick:()=>{
+    if(selection===paymentSelection&&!busy&&canLeave())statement(p.student_id);
+   }}));
+   if(p.status==='reversed')receiptBox.append(make('p','Reversed: '+(p.reversal_reason||'')),make('p','This payment no longer counts toward fees. For a correction, record the correct amount in the student statement to issue a new receipt.',{class:'note'}));
+   if(p.allowed_actions.reverse){const reason=make('input',null,{required:true,maxlength:1000,autocomplete:'off'}),f=make('form',null,{class:'inline','aria-label':'Reverse payment '+p.receipt_number});f.append(field('Reversal reason',reason),submitAction('Reverse payment','Undo','danger'));receiptBox.append(f);
     f.addEventListener('submit',e=>{
      e.preventDefault();if(!f.reportValidity())return;
      write({resource:'fee_payments',action:'reverse',id:p.id,etag:got.etag||'"'+p.version+'"',body:{reason:reason.value},done:'Payment reversed.',reload:()=>selection===paymentSelection?receipt(id,statementStudent):undefined},async()=>{
@@ -1693,12 +2235,13 @@ function withIcon(heading,iconName){
    order.disabled=!receiptSort;
    sort.addEventListener('change',()=>{if(!sort.value)order.value='asc';historyFilter.requestSubmit();});
    order.addEventListener('change',()=>historyFilter.requestSubmit());
-   const clear=actionButton({label:'Clear filters',onClick:()=>{
+   const clear=actionButton({label:'Clear filters',iconName:'Close',onClick:()=>{
     receiptSearch=receiptSort='';receiptOrder='asc';paymentHistoryNumber=receiptFrom=receiptTo='';paymentHistoryStudent=null;paymentHistoryPage=1;loadList();
    }});
    const actions=make('div',null,{class:'roster-actions'});
    actions.append(submitAction('Find receipt','Search'),clear);
-   historyFilter.append(field('Search payments',search),field('Receipt number',number),field('From',start),field('To',end),field('Sort by',sort),field('Order',order),field('Rows per page',rows),actions);
+   const dates=dateRangeFeedback(start,end,'receipt');
+   historyFilter.append(field('Search payments',search),field('Receipt number',number),field('From',start),field('To',end),field('Sort by',sort),field('Order',order),field('Rows per page',rows),actions,dates.panel);
    /** Preserve reset when the user clears the input but the previous search is still applied. */
    function showReset(){
     clear.hidden=!(receiptSearch||search.value||receiptSort||paymentHistoryStudent||paymentHistoryNumber||receiptFrom||receiptTo||number.value||start.value||end.value);
@@ -1707,9 +2250,7 @@ function withIcon(heading,iconName){
    rows.addEventListener('change',()=>historyFilter.requestSubmit());
    historyFilter.addEventListener('submit',event=>{
     event.preventDefault();
-    if(start.value&&end.value&&start.value>end.value){
-     end.setCustomValidity('End date must not precede start date.');end.reportValidity();end.setCustomValidity('');return;
-    }
+    if(!dates.check()){end.focus();return;}
     receiptSearch=search.value.trim();receiptSort=sort.value;receiptOrder=order.value;receiptFrom=start.value;receiptTo=end.value;receiptSize=Number(rows.value);
     paymentHistoryNumber=number.value.trim();paymentHistoryPage=1;loadList();
    });
@@ -1725,12 +2266,12 @@ function withIcon(heading,iconName){
     studentId:paymentHistoryStudent?.id,receiptNumber:paymentHistoryNumber,from:receiptFrom,to:receiptTo
    },()=>revision===paymentHistoryRevision&&current(referenceStamp));
    if(revision!==paymentHistoryRevision||!current(referenceStamp))return;
-   if(!data){results.replaceChildren(actionButton({label:'Retry loading receipts',onClick:loadList}));return;}
+   if(!data){results.replaceChildren(actionButton({label:'Retry loading receipts',iconName:'Refresh',onClick:loadList}));return;}
    results.replaceChildren();
    page=paymentHistoryPage=history.page;
    if(data.data.length)results.append(make('p',tableRange(page,pageSize,data.data.length,data.total??(data.has_more?null:(page-1)*pageSize+data.data.length)),{class:'table-count',role:'status'}),dataTable('Payment history',['Receipt','Date','Student','Method','Amount','Status','View'],data.data.map(p=>{
-    const button=iconButton('View','Receipt',{ariaLabel:'View receipt '+p.receipt_number});button.addEventListener('click',()=>receipt(p.id));
-    return[p.receipt_number,p.received_on,p.student_name,label(p.method),money(p.currency,p.amount),label(p.status),button];
+    const button=iconButton('View','Receipt',{ariaLabel:'View receipt '+p.receipt_number});button.addEventListener('click',()=>receipt(p.id,null,button));
+    return[p.receipt_number,p.received_on,p.student_name,label(p.method),money(p.currency,p.amount),statusBadge(p.status),button];
    })));
    else results.append(emptyState({title:'No matching receipts',description:'Check the search, receipt number and date range, or clear the filters.',level:5,iconName:'Payments'}));
    if(page>1||data.has_more)results.append(pagination({label:'Payment history',page,pages:data.total?Math.ceil(data.total/pageSize):null,onPage:value=>{paymentHistoryPage=value;loadList();},hasPrevious:page>1,hasNext:data.has_more,

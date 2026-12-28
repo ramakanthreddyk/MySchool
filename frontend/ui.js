@@ -99,6 +99,8 @@ const ICONS={
  Analysis:['M3 3v16a2 2 0 0 0 2 2h16','M18 17V9','M13 17V5','M8 17v-3'],
  Tools:[rect(2,7,20,14,2),'M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'],
  Family:['M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8','M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
+ ArrowUp:['M12 20V4','M5 11l7-7 7 7'],
+ FirstPage:['M5 5v14','M18 5l-7 7 7 7'],
  ArrowRight:['M5 12h14','M12 5l7 7-7 7'],
  ArrowLeft:['M12 19l-7-7 7-7','M19 12H5'],
  ChevronDown:['M6 9l6 6 6-6'],
@@ -174,6 +176,11 @@ export function passwordField(text,{name,autocomplete='current-password',require
   input.focus();
  });
  const control=dom('span',null,{class:'ui-password-control'});control.append(input,toggle);
+ toggle.addEventListener('mousedown',event=>event.preventDefault());
+ // Keep Show/Hide usable by keyboard while masking a revealed value on leaving the field.
+ control.addEventListener('focusout',event=>{
+  if(input.type==='text'&&!control.contains(event.relatedTarget))setVisible(false);
+ });
  const field=formField(text,control,{hint});
  return{field,input,toggle,setVisible};
 }
@@ -206,9 +213,37 @@ export function tableRange(page,size,count,total=null){
  return 'Showing '+first+'–'+(first+count-1)+(total===null?'':' of '+total);
 }
 
+let jumpId=0;
 /** Only offer direct page jumps when the full matching count is known. */
 function pageJump(nav,label,page,pages,go){
+ nav.querySelector('.ui-jump')?.remove();
  let jump=nav.querySelector('select');
+ if(pages>100){
+  jump?.remove();
+  const group=dom('div',null,{class:'ui-jump'});
+  const input=dom('input',null,{type:'text',inputmode:'numeric',enterkeyhint:'go',autocomplete:'off','aria-label':'Go to page for '+label});
+  input.value=String(page);
+  const error=dom('span',null,{role:'alert',class:'ui-jump-error'});
+  error.id='page-error-'+(++jumpId);
+  input.setAttribute('aria-describedby',error.id);
+  /** Validate before navigation, without submitting an enclosing edit form. */
+  function navigate(){
+   const value=input.value.trim(),target=Number(value);
+   if(!/^\d+$/.test(value)||!Number.isSafeInteger(target)||target<1||target>pages){
+    input.setAttribute('aria-invalid','true');
+    error.textContent='Enter a page from 1 to '+pages+'.';
+    input.focus();input.select();return;
+   }
+   if(target!==page)go(target);
+  }
+  input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');error.textContent='';});
+  input.addEventListener('keydown',event=>{
+   if(event.key==='Enter'&&!event.isComposing){event.preventDefault();event.stopPropagation();navigate();}
+  });
+  input.addEventListener('focus',()=>input.select());
+  group.append(input,actionButton({label:'Go',ariaLabel:'Go to entered page for '+label,onClick:navigate}),error);
+  nav.append(group);return;
+ }
  if(pages<=5){jump?.remove();return;}
  if(!jump){
   jump=dom('select',null,{'aria-label':'Go to page for '+label});
@@ -249,7 +284,15 @@ export function searchableTable(caption,headers,rows,options={}){
  const sizeLabel=dom('label','Rows per page',{class:'table-page-size'}),sizeSelect=dom('select',null,{'aria-label':'Rows per page for '+caption});
  for(const size of TABLE_PAGE_SIZES)sizeSelect.append(dom('option',String(size),{value:String(size)}));sizeSelect.value=String(pageSize);
  sizeSelect.addEventListener('change',()=>{pageSize=Number(sizeSelect.value);page=1;apply();});sizeLabel.append(sizeSelect);
- const pager=pagination({label:caption,onPrevious:()=>{page--;apply();},onNext:()=>{page++;apply();}});
+ function openPage(value){
+  page=value;apply();
+  scroll.scrollTop=0;
+  if(options.entrySelector||window.matchMedia('(max-width:760px)').matches){
+   count.tabIndex=-1;count.focus({preventScroll:true});
+   count.scrollIntoView({block:'center'});
+  }
+ }
+ const pager=pagination({label:caption,onPrevious:()=>openPage(page-1),onNext:()=>openPage(page+1)});
  pager.hidden=true;
  const sortButtons=headers.map((label,index)=>{
   const th=table.tHead.rows[0].cells[index],button=dom('button',null,{type:'button',class:'ui-table-sort','aria-label':'Sort by '+label});
@@ -315,7 +358,7 @@ export function searchableTable(caption,headers,rows,options={}){
   const from=matches.length?start+1:0,to=start+visible.size;
   count.textContent=query?`Showing ${from}–${to} of ${matches.length} matching (${total} loaded)`:matches.length?`Showing ${from}–${to} of ${total} loaded`:`0 rows`;
   pager.hidden=matches.length<=pageSize;
-  pageJump(pager,caption,page,pages,value=>{page=value;apply();});
+  pageJump(pager,caption,page,pages,openPage);
   pager.querySelector('.ui-pagination-status').textContent=`Page ${page} of ${pages}`;
   pager.querySelectorAll('button')[0].disabled=page<=1;
   pager.querySelectorAll('button')[1].disabled=page>=pages;
@@ -327,6 +370,17 @@ export function searchableTable(caption,headers,rows,options={}){
   if(!texts.get(row).includes(input.value.trim().toLowerCase()))input.value='';
   apply(row);
  };
+ // In editable rosters Enter in search must never submit a partially filled form.
+ if(options.entrySelector){
+  input.enterKeyHint='next';
+  input.addEventListener('keydown',event=>{
+   if(event.key!=='Enter'||event.isComposing)return;
+   event.preventDefault();
+   if(!input.value.trim())return;
+   const found=rowElements.filter(row=>row.hasAttribute('data-print-match'));
+   if(found.length===1)found[0].querySelector(options.entrySelector)?.focus();
+  });
+ }
  input.addEventListener('input',()=>{page=1;apply();});
  bar.append(sizeLabel);
  wrap.append(bar);
@@ -337,8 +391,41 @@ export function searchableTable(caption,headers,rows,options={}){
  return wrap;
 }
 
+let dateRangeId=0;
+/** Share accessible range errors without submitting a corrected search on the user's behalf. */
+export function dateRangeFeedback(from,to,label,onSwap){
+ const id='range-note-'+(++dateRangeId);
+ const message=dom('p',null,{role:'alert',id});
+ const swap=actionButton({label:'Swap '+label+' dates',onClick:()=>{
+  [from.value,to.value]=[to.value,from.value];
+  check();onSwap?.();from.focus();
+ }});
+ const panel=dom('div',null,{class:'ui-date-feedback'});
+ panel.append(message,swap);
+ /** Keep the explanation attached to both fields until the range is usable. */
+ function check(){
+  const invalid=Boolean(from.value&&to.value&&from.value>to.value);
+  panel.hidden=!invalid;
+  if(invalid&&!message.textContent)message.textContent='Choose a start date on or before the end date.';
+  if(!invalid)message.textContent='';
+  for(const field of [from,to]){
+   if(invalid){
+    field.setAttribute('aria-invalid','true');
+    field.setAttribute('aria-describedby',id);
+   }else{
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-describedby');
+   }
+  }
+  return !invalid;
+ }
+ for(const field of [from,to])field.addEventListener('input',check);
+ check();
+ return {panel,check};
+}
+
 /** Render one page of an authorized server-backed table; the owner fetches and scopes every page. */
-export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[],rowHeader=false,filters=[],validate,defaultOrder='asc',hasMore=false,pagerLabel=caption}={}){
+export function serverTable(caption,headers,rows,{state,total,onChange,sortOptions=[],rowHeader=false,filters=[],validate,dateFeedback,defaultOrder='asc',hasMore=false,pagerLabel=caption}={}){
  const wrap=dom('div',null,{class:'table-tools'}),form=dom('form',null,{class:'table-bar table-server-controls','aria-label':'Filter '+caption});
  const search=dom('input',null,{type:'search',maxlength:100,placeholder:'Search '+caption.toLowerCase(),'aria-label':'Search '+caption.toLowerCase()});search.value=state.query||'';
  const sort=dom('select',null,{'aria-label':'Sort '+caption});for(const item of sortOptions)sort.append(dom('option',item.label,{value:item.value}));sort.value=state.sort;
@@ -348,8 +435,8 @@ export function serverTable(caption,headers,rows,{state,total,onChange,sortOptio
   sort.addEventListener('change',()=>{order.disabled=!sort.value;if(!sort.value)order.value=defaultOrder;});
  }
  const size=dom('select',null,{'aria-label':'Rows per page for '+caption});for(const n of TABLE_PAGE_SIZES)size.append(dom('option',String(n),{value:String(n)}));size.value=String(state.pageSize);
- const submit=actionButton({label:'Search',variant:'primary'});submit.type='submit';
- const clear=actionButton({label:'Clear filters',onClick:()=>{
+ const submit=actionButton({label:'Search',iconName:'Search',variant:'primary'});submit.type='submit';
+ const clear=actionButton({label:'Clear filters',iconName:'Close',onClick:()=>{
   for(const {key} of filters)state[key]='';
   Object.assign(state,{query:'',sort:sortOptions[0]?.value||'',order:defaultOrder,page:1});onChange();
  }});
@@ -359,6 +446,7 @@ export function serverTable(caption,headers,rows,{state,total,onChange,sortOptio
  function refreshClear(){
   clear.hidden=!(state.query||search.value||filters.some(item=>item.control.value||state[item.key])||sortOptions.length&&(sort.value!==sortOptions[0].value||order.value!==defaultOrder));
  }
+ if(dateFeedback)form.append(dateFeedback.panel);
  refreshClear();form.addEventListener('input',refreshClear);
  form.addEventListener('submit',event=>{
   event.preventDefault();if(validate&&!validate())return;
@@ -385,6 +473,15 @@ export function emptyState({title='No records yet',description,action,level=4,ic
  return state;
 }
 
+let retryId=0;
+/** Connect a retry to its explanation without pulling focus away from another task. */
+export function offerRetry(button,message){
+ if(!message.id)message.id='read-error-'+(++retryId);
+ button.setAttribute('aria-describedby',message.id);
+ button.classList.add('ui-read-retry');
+ if(document.activeElement===document.body&&button.isConnected)button.focus();
+}
+
 export function actionButton({label,onClick,className='',variant='secondary',current=false,ariaLabel,iconName,iconOnly=false}={}){
  const button=uiElement('button',{className:['ui-action','ui-action--'+variant,className,iconOnly?'ui-action--icon':''].filter(Boolean).join(' '),attributes:{type:'button','aria-label':iconOnly?(ariaLabel||label):ariaLabel,...(iconOnly?{title:ariaLabel||label}:{})}});
  if(iconName){const glyph=icon(iconName);glyph.classList.add('ui-icon--'+String(iconName).toLowerCase());button.append(glyph);}
@@ -392,6 +489,41 @@ export function actionButton({label,onClick,className='',variant='secondary',cur
  if(current){button.classList.add('is-active');button.setAttribute('aria-current','page');}
  if(typeof onClick==='function')button.addEventListener('click',onClick);
  return button;
+}
+
+/** Group list shortcuts without changing their event handlers or tab order. */
+export function listActions(label,...buttons){
+ const group=dom('div',null,{class:'ui-list-actions',role:'group','aria-label':label});
+ group.append(...buttons);
+ return group;
+}
+
+export function printButton(label,onClick){
+ return actionButton({label,iconName:'Print',onClick});
+}
+
+/** Keep the printed scope and return destination specific to the open receipt. */
+export function receiptActions(box,label,onReturn,verify){
+ const message=dom('span',null,{role:'status',hidden:true});
+ const print=printButton(label,async()=>{
+  if(print.disabled)return;
+  print.disabled=true;
+  message.hidden=false;message.textContent='Checking receipt…';
+  try{
+   if(verify&&!await verify())return;
+   if(!print.isConnected||!box.contains(print))return;
+   message.hidden=true;message.textContent='';
+   printReport(box);
+  }catch{
+   message.textContent='Could not verify or print this receipt. Please try again.';
+  }finally{
+   print.disabled=false;
+   if(message.textContent==='Checking receipt…')message.hidden=true;
+  }
+ });
+ const actions=listActions('Receipt actions',print,message);
+ if(onReturn)actions.append(actionButton({label:'Back to payments',iconName:'ArrowLeft',onClick:onReturn}));
+ return actions;
 }
 
 /** Render a compact, keyboard-accessible page navigator for server-backed lists. */
@@ -417,7 +549,20 @@ export function tabBar({label='Sections',items=[],selected=null,onChange}={}){
   button.dataset.value=item.value;button.setAttribute('role','tab');element.append(button);return button;
  });
  /** Synchronize selection after a route change without triggering another navigation. */
- function select(value){buttons.forEach((button,index)=>{const active=items[index].value===value;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;button.classList.toggle('is-active',active);});}
+ function select(value){
+  buttons.forEach((button,index)=>{const active=items[index].value===value;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;button.classList.toggle('is-active',active);});
+  revealTab();
+ }
+ /** Shift only the strip so a restored tab cannot displace the current form. */
+ function revealTab(){
+  if(!element.isConnected||element.scrollWidth<=element.clientWidth)return;
+  const active=buttons.find(button=>button.tabIndex===0);
+  if(!active)return;
+  const strip=element.getBoundingClientRect(),tab=active.getBoundingClientRect();
+  if(tab.left<strip.left||tab.width>strip.width)element.scrollLeft+=tab.left-strip.left;
+  else if(tab.right>strip.right)element.scrollLeft+=tab.right-strip.right;
+ }
+ if(typeof ResizeObserver!=='undefined')new ResizeObserver(revealTab).observe(element);
  element.addEventListener('keydown',event=>{
   const index=buttons.indexOf(document.activeElement);if(index<0)return;
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:event.key==='ArrowRight'?(index+1)%buttons.length:event.key==='ArrowLeft'?(index+buttons.length-1)%buttons.length:null;
@@ -509,8 +654,8 @@ export function infoCard({title,value,description='',className='',label}={}){
 
 /** A textual state label; colour supplements the state, never replaces it. */
 export function statusBadge(status){
- const tones={active:'success',verified:'success',approved:'success',submitted:'success',published:'success',paid:'success',present:'success',absent:'danger',overdue:'danger',late:'warning',authorised_leave:'info',reviewed:'info',not_taken:'neutral',open:'warning',draft:'warning',pending:'info',closed:'neutral',ended:'neutral',cancelled:'neutral',suspended:'danger',revoked:'danger',merged:'info'};
- const icons={active:'Check',verified:'Check',approved:'Check',submitted:'Check',published:'Check',paid:'Check',present:'Check',absent:'Alert',overdue:'Alert',late:'Clock',authorised_leave:'Clock',reviewed:'Check',not_taken:'Clock',open:'Clock',draft:'Draft',pending:'Clock',closed:'Clock',ended:'Clock',cancelled:'Clock',suspended:'Alert',revoked:'Alert',merged:'Clock'};
+ const tones={recorded:'success',reversed:'warning',active:'success',verified:'success',approved:'success',submitted:'success',published:'success',paid:'success',present:'success',absent:'danger',overdue:'danger',late:'warning',authorised_leave:'info',reviewed:'info',not_taken:'neutral',open:'warning',draft:'warning',pending:'info',closed:'neutral',ended:'neutral',cancelled:'neutral',suspended:'danger',revoked:'danger',merged:'info'};
+ const icons={recorded:'Check',reversed:'Undo',active:'Check',verified:'Check',approved:'Check',submitted:'Check',published:'Check',paid:'Check',present:'Check',absent:'Alert',overdue:'Alert',late:'Clock',authorised_leave:'Clock',reviewed:'Check',not_taken:'Clock',open:'Clock',draft:'Draft',pending:'Clock',closed:'Clock',ended:'Clock',cancelled:'Clock',suspended:'Alert',revoked:'Alert',merged:'Clock'};
  const value=String(status??'unknown'),label=value.replaceAll('_',' ').replace(/^./,letter=>letter.toUpperCase());
  const badge=uiElement('span',{className:'ui-status ui-status--'+(tones[value]||'neutral')});if(icons[value])badge.append(icon(icons[value]));badge.append(dom('span',label));return badge;
 }
@@ -565,8 +710,8 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
   return{key:filter.key,control};
  });
  const actions=uiElement('div',{className:'ui-filter-actions'});
- const apply=actionButton({label:'Search',variant:'primary'});apply.type='submit';
- const clear=actionButton({label:'Clear filters',variant:'secondary'});
+ const apply=actionButton({label:'Search',iconName:'Search',variant:'primary'});apply.type='submit';
+ const clear=actionButton({label:'Clear filters',iconName:'Close',variant:'secondary'});
  const result=uiElement('p',{className:'ui-filter-results',attributes:{role:'status','aria-live':'polite','aria-atomic':'true'}});
  actions.append(apply,clear);form.append(actions);
  if(more.querySelector('label'))form.append(more);
@@ -595,4 +740,38 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
   result.textContent=hasPagination?tableRange(page,pageSize,count,hasMore?null:(page-1)*pageSize+count)+(hasMore?' · More available':''):`${count} ${count===1?'record':'records'}`;
  }};
 
+}
+
+/** Keep refund receipts separate from the original numbered payment receipts. */
+export function adjustmentReceipts(statement,review){
+ const panel=dom('section',null,{'aria-label':'Credits and refunds'});
+ if(statement.transfers?.length)panel.append(dom('h5','Credit history'));
+ for(const t of statement.transfers||[]){
+  const entry=dom('details'),amount=t.currency+' '+t.amount;
+  const receipt=dom('section',null,{'aria-label':'Credit receipt'});
+  const partial=!t.reversed_at&&t.reversals?.length;
+  entry.append(dom('summary',(t.reversed_at?'Reversed credit ':partial?'Partially reversed credit ':'Applied ')+amount+' to '+t.target+' · '+t.recorded_at.slice(0,10)),receipt);
+  receipt.append(dom('h5',t.reversed_at?'Credit receipt (reversed)':partial?'Credit receipt (partially reversed)':'Credit receipt'),dom('p',statement.student.display_name),
+   dom('p','Receipt CR-'+t.id),dom('p','Recorded '+new Date(t.recorded_at).toLocaleString()),
+   dom('p','From '+t.source+' · '+t.source_period),dom('p','To '+t.target+' · '+t.target_period),
+   dom('p',(t.reversals?.length?'Original credit: ':'Credit applied: ')+amount,{class:'total'}),
+   ...(t.reversals||[]).map(r=>dom('p','Reversed '+t.currency+' '+r.amount+' · '+new Date(r.recorded_at).toLocaleString()+' · RV-'+r.id)),
+   ...(t.reversals?.length?[dom('p','Still applied: '+t.currency+' '+t.remaining,{class:'total'})]:[]),
+   dom('p','Existing credit used. No new payment received.'),
+   printButton('Print credit receipt',()=>printReport(receipt)));
+  if(review)review(entry,t);
+  panel.append(entry);
+ }
+ if(!statement.refunds?.length)return panel.childElementCount?panel:document.createDocumentFragment();
+ panel.append(dom('h5','Refunds'));
+ for(const refund of statement.refunds){
+  const entry=dom('details'),amount=refund.currency+' '+refund.amount;
+  const receipt=dom('section',null,{'aria-label':'Refund receipt'});
+  entry.append(dom('summary','Refunded '+amount+' · '+refund.recorded_at.slice(0,10)),receipt);
+  receipt.append(dom('h5','Refund receipt'),dom('p',statement.student.display_name+' · '+refund.description),
+   dom('p','Receipt RF-'+refund.id),dom('p','Recorded '+new Date(refund.recorded_at).toLocaleString()),
+   dom('p','Amount returned: '+amount,{class:'total'}),printButton('Print refund receipt',()=>printReport(receipt)));
+  panel.append(entry);
+ }
+ return panel;
 }

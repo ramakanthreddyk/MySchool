@@ -11,8 +11,17 @@ export function apiClient(baseUrl){
  async function request(path,options={}){
   const finish=beginActivity();
   try{
-  const response=await fetch(baseUrl+path,{cache:'no-store',credentials:'include',...options,signal:options.signal||AbortSignal.timeout(30000)});
-  let data;try{data=await response.json();}catch{data=null;}
+  const signal=options.signal||AbortSignal.timeout(30000);
+  const response=await fetch(baseUrl+path,{cache:'no-store',credentials:'include',...options,signal});
+  let data;try{data=await response.json();}catch(error){
+   // A truncated JSON read must reach the caller's retry policy. Preserve HTTP errors and write semantics.
+   if(response.ok&&response.status!==204&&(!options.method||options.method==='GET')){
+    signal.throwIfAborted();
+    if(error instanceof SyntaxError)throw new TypeError('Incomplete JSON response',{cause:error});
+    throw error;
+   }
+   data=null;
+  }
   if(!response.ok){const error=new Error(data?.message||'Request failed');error.status=response.status;error.code=data?.code;throw error;}
   return{data,response};
   }finally{finish();}

@@ -117,7 +117,28 @@ export async function runAcademicReleaseGate(){
   assert.equal(await parent.page.getByText('Unlinked academic control',{exact:true}).count(),0);
   assert.equal(await parent.page.getByText(rosterControl,{exact:true}).count(),0);
   journey.stage('School Admin','assign the Teacher and create the timetable');
+  // Put inactive years ahead of the current year in descending date order.
+  await f.admin(db=>db.query(`INSERT INTO app.academic_years(tenant_id,school_id,label,starts_on,ends_on,status)
+   SELECT $1,$2,'Future '||n,current_date+n*365,current_date+n*365+300,'draft' FROM generate_series(1,30) n`,[tenantA,seed.school]));
   await openFixtureSchool(admin.page,origin,seed.school);
+  const readiness=admin.page.getByRole('list',{name:'School readiness checklist'});
+  const teacherCheck=readiness.locator('li').filter({hasText:'Teacher role'});
+  await teacherCheck.getByText('Access needed',{exact:true}).waitFor({timeout:15000});
+  assert.equal(await teacherCheck.locator('a').count(),0);
+  await readiness.locator('li').filter({hasText:'Enrolled students'}).getByText('Ready',{exact:true}).waitFor({timeout:5000});
+  const calendar=readiness.locator('li').filter({hasText:'Academic year'});
+  await calendar.getByText('Ready',{exact:true}).waitFor({timeout:6000});
+  const checkAgain=admin.page.getByRole('button',{name:'Refresh readiness',exact:true});
+  await admin.page.route(url=>url.pathname.endsWith('/academic-years')&&url.searchParams.get('status')==='active'&&url.searchParams.get('limit')==='1',route=>route.abort('failed'),{times:1});
+  await checkAgain.click();
+  await calendar.getByText('Check failed',{exact:true}).waitFor({timeout:6000});
+  assert.equal(await calendar.locator('a').count(),0);
+  await admin.page.getByRole('button',{name:'Hide completed checks'}).click();
+  assert.equal(await readiness.locator('.is-ready:visible').count(),0);
+  await checkAgain.click();
+  await calendar.getByText('Ready',{exact:true}).waitFor({state:'attached',timeout:6000});
+  await admin.page.getByRole('button',{name:'Show all checks'}).click();
+  assert.ok(await calendar.isVisible());
   admin.root=admin.page.getByRole('region',{name:'School operations for Placement school',exact:true});
   await admin.root.getByRole('button',{name:/^Schedule and workload/}).click();
   await admin.root.getByRole('tab',{name:'Teachers & subjects',exact:true}).click();
@@ -128,8 +149,15 @@ export async function runAcademicReleaseGate(){
    throw new Error('Assignment form unavailable. Status: '+(await admin.root.getByRole('status').allTextContents()).join(' / ')+'; endpoints: '+JSON.stringify(diagnostics)+'; content: '+(await admin.root.innerText()).slice(-1200),{cause:error});
   }
   for(const [subjectId,subjectName]of [[data.mathematics,'Mathematics'],[data.english,'English']]){
-   await assignmentForm.getByLabel('Teacher',{exact:true}).selectOption(data.teacherBinding);
-   await assignmentForm.getByLabel('Class / section',{exact:true}).selectOption(data.sectionA);
+   if(subjectId===data.mathematics){
+    await assignmentForm.getByLabel('Teacher',{exact:true}).selectOption(data.teacherBinding);
+    await assignmentForm.getByLabel('Class / section',{exact:true}).selectOption(data.sectionA);
+   }else{
+    assert.equal(await assignmentForm.getByLabel('Teacher',{exact:true}).inputValue(),data.teacherBinding);
+    assert.equal(await assignmentForm.getByLabel('Class / section',{exact:true}).inputValue(),data.sectionA);
+    assert.equal(await assignmentForm.getByLabel('Subject',{exact:true}).inputValue(),'');
+    assert.equal(await assignmentForm.getByLabel('Starts on',{exact:true}).inputValue(),seed.today);
+   }
    await assignmentForm.getByLabel('Subject',{exact:true}).selectOption(subjectId);
    await assignmentForm.getByLabel('Starts on',{exact:true}).fill(seed.today);
    const response=admin.page.waitForResponse(res=>res.request().method()==='POST'&&new URL(res.url()).pathname.endsWith('/teaching-assignments'));
@@ -137,6 +165,13 @@ export async function runAcademicReleaseGate(){
    assert.equal((await response).status(),201);
    await admin.root.getByRole('table',{name:'Teaching assignments',exact:true}).getByText(subjectName,{exact:true}).waitFor();
   }
+  await assignmentForm.getByRole('button',{name:'Clear assignment fields'}).click();
+  assert.equal(await assignmentForm.getByLabel('Teacher',{exact:true}).inputValue(),'');
+  const endAssignment=admin.root.getByRole('button',{name:/^End assignment for /}).first();
+  await endAssignment.click();
+  const endDialog=admin.root.getByRole('dialog',{name:'End teaching assignment?'});
+  await endDialog.getByRole('button',{name:'Close',exact:true}).click();
+  assert.equal(await admin.root.getByRole('button',{name:/^End assignment for /}).count(),2);
   const assignmentIds=await f.admin(async db=>Object.fromEntries((await db.query('SELECT id,subject_id FROM app.teacher_assignments WHERE tenant_id=$1 AND staff_binding_id=$2',[tenantA,data.teacherBinding])).rows.map(row=>[row.subject_id,row.id])));
   await admin.root.getByRole('tab',{name:'Timetable',exact:true}).click();
   const timetable=admin.root.getByRole('region',{name:'Weekly timetable',exact:true});
@@ -149,7 +184,10 @@ export async function runAcademicReleaseGate(){
   await timetable.locator('.timetable-toolbar').getByLabel('Day',{exact:true}).selectOption('1');
   const daily=timetable.getByRole('table',{name:/^Daily timetable.*Monday$/});
   await daily.getByRole('row').filter({hasText:'09:00–09:45'}).getByText('Mathematics',{exact:true}).waitFor();
-  await timetable.getByText('Add a single lesson',{exact:true}).click();
+  await timetable.getByRole('button',{name:'Repeat lesson on another day'}).click();
+  assert.equal(await slotForm.getByLabel('Starts',{exact:true}).inputValue(),'09:00');
+  assert.equal(await slotForm.getByLabel('Ends',{exact:true}).inputValue(),'09:45');
+  assert.equal(await slotForm.getByLabel('Day',{exact:true}).inputValue(),'');
   const conflictForm=admin.root.getByRole('form',{name:'Add a weekly timetable slot',exact:true});
   await conflictForm.getByLabel('Teacher, class and subject',{exact:true}).selectOption(assignmentIds[data.english]);await conflictForm.getByLabel('Day',{exact:true}).selectOption('1');
   await conflictForm.getByLabel('Starts',{exact:true}).fill('09:30');await conflictForm.getByLabel('Ends',{exact:true}).fill('10:00');
@@ -243,9 +281,10 @@ export async function runAcademicReleaseGate(){
   assert.equal(incompleteReview.status(),409);
   assert.equal((await incompleteReview.json()).code,'PREREQUISITES_NOT_MET');
   await teacher.root.getByLabel(new RegExp('Mark for '+rosterControl)).fill('20');
+  assert.ok(await teacher.root.getByRole('button',{name:'Next unmarked student'}).isHidden());
   await browserWrite(teacher.page,saveResults,resultsPath,200);
   await teacher.page.reload();
-  await teacher.root.getByRole('button',{name:/^Assessments and results/}).click();
+  await teacher.root.getByRole('form',{name:'Filter Assessments',exact:true}).waitFor();
   await teacher.root.getByRole('button',{name:new RegExp('Open '+examTitle)}).click();
   assert.equal(Number(await mark.inputValue()),17);
   const commandHeaders={Origin:origin,'X-Requested-With':'MySchool','Idempotency-Key':crypto.randomUUID()};
@@ -267,6 +306,8 @@ export async function runAcademicReleaseGate(){
   assert.equal(await reviewer.root.getByRole('form',{name:'Create an assessment',exact:true}).count(),0);
   assert.equal(reviewer.responses.some(response=>response.path.endsWith('/teaching-assignments')),false);
   await reviewedExam.click();
+  await reviewer.root.getByText('2 of 2 students marked · 0 absent · 0 remaining',{exact:true}).waitFor({timeout:10000});
+  assert.equal(await reviewer.root.getByRole('table',{name:'Results',exact:true}).locator('thead th').count(),2);
   assert.equal(await reviewer.root.getByRole('button',{name:'Publish results to families',exact:true}).count(),0);
   const reviewed=await browserWrite(reviewer.page,reviewer.root.getByRole('button',{name:'Mark as reviewed',exact:true}),reviewPath,200);
   const publicationRequest=reviewer.page.waitForRequest(request=>request.method()==='POST'&&new URL(request.url()).pathname===publishPath);
@@ -280,7 +321,7 @@ export async function runAcademicReleaseGate(){
   const locked=await academicCommand(teacher,{...commandTarget,path:api+'/assessments/'+assessment.id+'/commands/enter-results',version:published.version,data:{results:[{student_id:student.id,mark:'18'}]}});
   assert.equal(locked.status(),409);
   await reviewer.page.reload();
-  await reviewer.root.getByRole('button',{name:/^Assessments and results/}).click();
+  await reviewer.root.getByRole('form',{name:'Filter Assessments',exact:true}).waitFor();
   await reviewedExam.click();
   await reviewer.root.getByText('Published',{exact:true}).last().waitFor();
   await reviewer.root.getByRole('table',{name:'Results',exact:true}).getByRole('row',{name:new RegExp(studentName)}).getByText('17.00',{exact:true}).waitFor();
@@ -312,9 +353,20 @@ export async function runAcademicReleaseGate(){
   await child.getByRole('heading',{name:studentName,exact:true}).waitFor();
   await child.getByRole('button',{name:'View attendance history',exact:true}).click();
   const familyAttendance=child.getByRole('table',{name:'Attendance for '+studentName,exact:true});
-  await familyAttendance.getByRole('row').filter({hasText:seed.today}).getByText('absent',{exact:true}).waitFor();
+  await familyAttendance.getByRole('row').filter({hasText:seed.today}).locator('.ui-status--danger').getByText('Absent',{exact:true}).waitFor();
   const familyResults=child.getByRole('table',{name:'Published results for '+studentName,exact:true});
   await familyResults.getByRole('row').filter({hasText:examTitle}).getByText('17.00 / 20.00',{exact:true}).waitFor();
+  assert.equal(await familyResults.locator('thead th').count(),4);
+  await parent.page.route(url=>url.pathname.endsWith('/portal/notices')&&url.searchParams.has('studentId'),route=>route.abort('failed'),{times:1});
+  await child.getByRole('button',{name:'View school notices'}).click();
+  await child.getByRole('button',{name:'Retry notices'}).press('Enter',{timeout:6000});
+  const notices=child.getByRole('button',{name:'Refresh notices'});
+  await notices.waitFor({timeout:6000});
+  await notices.click();
+  await child.getByText('No school notices to show.',{exact:true}).waitFor({timeout:6000});
+  assert.ok(await familyResults.isVisible());
+  assert.ok(await familyAttendance.isVisible());
+  await child.getByRole('button',{name:'Hide school notices'}).click();
   const children=await parent.context.request.get(f.base+api+'/portal/children');
   assert.equal(children.status(),200);
   assert.deepEqual((await children.json()).items.map(item=>item.id),[student.id]);

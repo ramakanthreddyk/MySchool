@@ -96,7 +96,14 @@ test('Password completion rolls back with failed audit and runtime cannot read o
  const f=await localFixture();try{
   for(const table of ['local_credentials','local_auth_buckets','local_password_changes','local_auth_bootstrap'])await assert.rejects(f.db.query('SELECT * FROM app.'+table),e=>e.code==='42501');
   await assert.rejects(f.db.query('SELECT app.local_password_replace(NULL,1,NULL,NULL,NULL)'),e=>e.code==='42501');
-  const source=await f.local.login({identifier:f.login,secret:f.temporary,requester:'isolated-test',correlationId:crypto.randomUUID()});
+  const times=[0,1,21,100,101,111,200,30000,30001,30031,30100,30300,30465],events=[];
+  const timed=localAuthStore(f.pool,f.settings,{now:()=>times.shift(),report:event=>events.push(event)});
+  const source=await timed.login({identifier:f.login,secret:f.temporary,requester:'isolated-test',correlationId:crypto.randomUUID()});
+  assert.equal(events.length,1);
+  const {uptimeSeconds,processCpuDuringVerificationMs,...durations}=events[0];
+  assert.ok(Number.isInteger(uptimeSeconds)&&uptimeSeconds>=0);
+  assert.ok(Number.isInteger(processCpuDuringVerificationMs)&&processCpuDuringVerificationMs>=0);
+  assert.deepEqual([durations],[{event:'slow_password_login',attemptGapMs:null,totalMs:30465,throttleMs:100,lookupMs:100,verificationMs:29800,sessionAndAuditMs:465,includedPoolAcquireMs:60,includedAuditMs:200}]);
   const badPool={connect:async()=>{const c=await f.pool.connect();return{query(sql,args){if(sql.startsWith('INSERT INTO app.platform_audit_records'))throw Error('Synthetic audit failure');return c.query(sql,args);},release:()=>c.release()};}};
   const bad=localAuthStore(badPool,f.settings);
   await assert.rejects(bad.change({challenge:source.token,newPassword:secret(),requester:'isolated-test',correlationId:crypto.randomUUID()}),/Synthetic audit failure/);
@@ -148,5 +155,31 @@ test('Trusted credential reset revokes old sessions, attributes the operator pri
    assert.equal((await db.query('SELECT count(*)::int n FROM app.tenant_memberships')).rows[0].n,1);
    assert.equal((await db.query('SELECT count(*)::int n FROM app.role_bindings')).rows[0].n,0);
   });
+ }finally{await f.close();}
+});
+
+test('Sign-in after one-hour session and throttle expiry creates a fresh session without reviving the old one',async t=>{
+ const f=await localFixture();
+ try{
+  const first=await f.post('/auth/password/login',{username:f.login,password:f.temporary});
+  const next=secret();
+  const changed=await f.post('/auth/password/change',{new_password:next},{cookie:responseCookie(first,'password_change')});
+  assert.equal(changed.status,200);
+  const old=responseCookie(changed);
+  assert.ok(old);
+  await f.admin(async db=>{
+   await db.query("UPDATE app.sessions SET issued_at=issued_at-interval '2 hours',expires_at=expires_at-interval '2 hours'");
+   await db.query("UPDATE app.local_auth_buckets SET window_started=window_started-interval '2 hours',expires_at=expires_at-interval '2 hours'");
+  });
+  const check=async cookie=>(await fetch(f.base+'/api/v1/me',{headers:{Cookie:cookie}})).status;
+  assert.equal(await check(old),401);
+  for(const phase of ['expired','recent']){
+   const start=performance.now();
+   const login=await f.post('/auth/password/login',{username:f.login,password:next});
+   t.diagnostic(phase+' fixture login ms '+Math.round(performance.now()-start));
+   assert.equal(login.status,200);
+   assert.equal(await check(responseCookie(login)),200);
+   assert.equal(await check(old),401);
+  }
  }finally{await f.close();}
 });

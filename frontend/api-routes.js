@@ -1,5 +1,9 @@
 // Generated identity routes from OpenAPI.
 export const identityRoutes = {
+  "enrolment_batches_submit": {
+    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/submit",
+    "method": "POST"
+  },
   "tenant_user_access_list": {
     "path": "/api/v1/tenants/{tenantId}/user-access",
     "method": "GET"
@@ -640,6 +644,26 @@ export const identityRoutes = {
     "path": "/api/v1/tenants/{tenantId}/fee-payments/{id}",
     "method": "GET"
   },
+  "fee_payments_save_draft": {
+    "path": "/api/v1/tenants/{tenantId}/fee-payments/commands/save-draft",
+    "method": "POST"
+  },
+  "fee_payments_discard_draft": {
+    "path": "/api/v1/tenants/{tenantId}/fee-payments/commands/discard-draft",
+    "method": "POST"
+  },
+  "student_charges_refund": {
+    "path": "/api/v1/tenants/{tenantId}/student-charges/{id}/commands/refund",
+    "method": "POST"
+  },
+  "student_charges_apply_credit": {
+    "path": "/api/v1/tenants/{tenantId}/student-charges/{id}/commands/apply-credit",
+    "method": "POST"
+  },
+  "student_charges_reverse_credit": {
+    "path": "/api/v1/tenants/{tenantId}/student-charges/{id}/commands/reverse-credit",
+    "method": "POST"
+  },
   "fee_payments_recover": {
     "path": "/api/v1/tenants/{tenantId}/fee-payments/commands/recover",
     "method": "POST"
@@ -790,10 +814,6 @@ export const identityRoutes = {
   },
   "enrolment_batches_check": {
     "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/check",
-    "method": "POST"
-  },
-  "enrolment_batches_submit": {
-    "path": "/api/v1/tenants/{tenantId}/schools/{schoolId}/enrolment-batches/submit",
     "method": "POST"
   }
 };

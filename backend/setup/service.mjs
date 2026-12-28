@@ -76,12 +76,12 @@ async function relation(c,tenant,table,row,{original=null,validate=true}={}){
   const [student,programme,year,section]=await Promise.all([
    c.query('SELECT school_id,status,merged_into_id FROM app.students WHERE tenant_id=$1 AND id=$2 FOR UPDATE',[tenant,row.student_id]),
    c.query('SELECT school_id,status FROM app.programmes WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenant,row.programme_id]),
-   c.query('SELECT school_id,status,starts_on,ends_on FROM app.academic_years WHERE tenant_id=$1 AND id=$2 FOR SHARE',[tenant,row.academic_year_id]),
+   c.query('SELECT y.school_id,y.status,y.starts_on::text,y.ends_on::text,y.ends_on<(clock_timestamp() AT TIME ZONE s.calendar_timezone)::date AS past FROM app.academic_years y JOIN app.schools s ON s.tenant_id=y.tenant_id AND s.id=y.school_id WHERE y.tenant_id=$1 AND y.id=$2 FOR SHARE',[tenant,row.academic_year_id]),
    c.query('SELECT s.programme_id,s.academic_year_id,s.status,p.school_id FROM app.sections s JOIN app.programmes p ON p.tenant_id=s.tenant_id AND p.id=s.programme_id WHERE s.tenant_id=$1 AND s.id=$2 FOR SHARE',[tenant,row.section_id])
   ]);
   const s=student.rows[0],p=programme.rows[0],y=year.rows[0],x=section.rows[0];
   if(!s||!p||!y||!x||s.school_id!==row.school_id||p.school_id!==row.school_id||y.school_id!==row.school_id||x.school_id!==row.school_id||x.programme_id!==row.programme_id||x.academic_year_id!==row.academic_year_id)throw new AuthError('NOT_FOUND',404);
-  if(validate&&(s.merged_into_id||!['prospect','active','inactive'].includes(s.status)||p.status!=='active'||y.status!=='active'||!['draft','active'].includes(x.status)||row.effective_from<y.starts_on||row.effective_from>y.ends_on||row.effective_to&&row.effective_to>y.ends_on||row.effective_to&&row.effective_to<row.effective_from))throw new AuthError('VALIDATION_FAILED',422);
+  if(validate&&(s.merged_into_id||!['prospect','active','inactive'].includes(s.status)||p.status!=='active'||(y.past?(!['draft','active'].includes(y.status)||!row.effective_to||row.billable!==false):y.status!=='active')||!['draft','active'].includes(x.status)||row.effective_from<y.starts_on||row.effective_from>y.ends_on||row.effective_to&&row.effective_to>y.ends_on||row.effective_to&&row.effective_to<row.effective_from))throw new AuthError('VALIDATION_FAILED',422);
   return resourceFor(tenant,table,row);
  }
  if(table==='terms'){
@@ -160,6 +160,11 @@ export async function setupWrite(c,who,settings,{token,tenant,table,action,id,bo
  }
  if(!enableBilling&&row&&descriptor.hasStatus&&(!['draft','active'].includes(row.status)||['academic_years','terms','enrolments'].includes(table)&&row.status!=='draft'))throw new AuthError('CONFLICT',409);
  if(row)for(const field of descriptor.immutable){if(Object.hasOwn(body,field)&&body[field]!==row[field])throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);delete body[field];}
+ // A past draft calendar can already contain reviewed history.
+ if(table==='academic_years'&&row&&((body.starts_on&&body.starts_on!==row.starts_on)||(body.ends_on&&body.ends_on!==row.ends_on))){
+  const linked=await c.query("SELECT 1 FROM app.enrolments WHERE tenant_id=$1 AND academic_year_id=$2 AND status='ended' LIMIT 1",[tenant,row.id]);
+  if(linked.rows.length)throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);
+ }
  if(['academic_years','terms','campus_accounting_assignments','enrolments'].includes(table))await relation(c,tenant,table,{...row,...body},{original:row});
  if(action==='create'){
   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,187442))',['setup-count:'+tenant+':'+table]);

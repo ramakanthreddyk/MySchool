@@ -3,7 +3,8 @@
 export function schoolClient({routes,request,deadline}){
  const phase1Resources=new Set(['attendance_sessions','assessments','teaching_assignments','teacher_candidates','teacher_subjects','timetable_slots','timetable_configuration','timetable_generation','fee_items','fee_assignments','student_charges','fee_payments','student-journeys']);
  /** Resolve a generated Phase 1 route and reject unknown resource/action pairs. */
- function phase1Route(resource,action){const route=phase1Resources.has(resource)&&routes[String(resource).replaceAll('-','_')+'_'+String(action).replaceAll('-','_')];if(!route)throw Error('Unknown Phase 1 operation');return route;}
+ function phase1Route(resource,action){
+  const route=phase1Resources.has(resource)&&routes[String(resource).replaceAll('-','_')+'_'+String(action).replaceAll('-','_')];if(!route)throw Error('Unknown Phase 1 operation');return route;}
  /** Reuse the generated school route for recovery without exposing row data in URLs. */
  function batchPath(action,tenant,school){
   return routes['enrolment_batches_'+action].path.replace('{tenantId}',encodeURIComponent(tenant)).replace('{schoolId}',encodeURIComponent(school));
@@ -17,7 +18,8 @@ export function schoolClient({routes,request,deadline}){
   schoolStatus:async(tenantId,id,body,{etag,key})=>{const route=routes.schools_status;const {data,response}=await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id)),{method:route.method,headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key,'If-Match':etag},body:JSON.stringify(body)});return{record:data,etag:recordTag(data,response)};},
    studentNotice:async(tenantId,schoolId,body,{key})=>{const route=routes.school_student_notices;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(schoolId)),{method:route.method,signal:deadline(undefined,30000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)})).data;},
   /** Use placement-specific fields for a Registrar who cannot open academic setup lists. */
-  enrolmentPlacementOptions:async(tenantId,schoolId,effectiveFrom)=>{const route=routes.enrolments_placement_options;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams({school_id:schoolId,...(effectiveFrom?{effective_from:effectiveFrom}:{})}),{signal:deadline(undefined,10000)})).data;},
+  enrolmentPlacementOptions:async(tenantId,schoolId,effectiveFrom,signal)=>{const route=routes.enrolments_placement_options;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams({school_id:schoolId,...(effectiveFrom?{effective_from:effectiveFrom}:{})}),{signal:deadline(signal,10000)})).data;},
+  schoolHistory:async(tenant,id,body)=>(await request('/api/v1/tenants/'+encodeURIComponent(tenant)+'/enrolments/'+encodeURIComponent(id)+'/history',{signal:deadline(undefined,15000),...(body?{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'MySchool'},body:JSON.stringify(body)}:{})})).data,
   enrolmentCommand:async(tenantId,id,action,body,{etag,key,signal})=>{if(!['approve','apply','end'].includes(action))throw Error('Invalid enrolment command');const route=routes['enrolments_'+action],{data,response}=await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id)),{method:route.method,signal:deadline(signal,30000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key,'If-Match':etag},body:JSON.stringify(body)});return{record:data,etag:recordTag(data,response)};},
   rolloverList:async(tenantId,schoolId)=>{const route=routes.academic_rollovers_list;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{schoolId}',encodeURIComponent(schoolId)))).data;},
   rolloverView:async(tenantId,schoolId,id)=>{const route=routes.academic_rollovers_view;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{schoolId}',encodeURIComponent(schoolId)).replace('{id}',encodeURIComponent(id)))).data;},
@@ -46,7 +48,11 @@ export function schoolClient({routes,request,deadline}){
    return data;
   },
   feeAssignmentPreview:async(tenantId,body,{key,signal})=>{const route=routes.fee_assignments_preview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)),{method:route.method,signal:deadline(signal,8000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)})).data;},
-  feeStatement:async(tenantId,studentId,{signal}={})=>{const route=routes.fee_statements_view;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(studentId)),{signal:deadline(signal,8000)})).data;},
+  feeStatement:async(tenantId,studentId,{signal,draftId,beforePaymentId}={})=>{
+   const route=routes.fee_statements_view,params=new URLSearchParams();
+   if(draftId)params.set('draftId',draftId);
+   if(beforePaymentId)params.set('beforePaymentId',beforePaymentId);
+   return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(studentId))+(params.size?'?'+params:''),{signal:deadline(signal,8000)})).data;},
   portalChildOverview:async(tenantId,studentId,{signal}={})=>{const route=routes.portal_child_overview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams({studentId}),{signal:deadline(signal,8000)})).data;},
     setupView:async(tenantId,table,id)=>{const path=routes[table+'_view'].path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id));const {data,response}=await request(path,{headers:{'X-Requested-With':'MySchool'}});return{record:data,etag:recordTag(data,response)};},
   setupWrite:async(tenantId,table,action,body,{id,etag,key})=>{const route=routes[table+'_'+action],path=route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(id||''));const {data,response}=await request(path,{method:route.method,headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key,...(action==='edit'?{'If-Match':etag}:{})},body:JSON.stringify(body)});return{record:data,etag:recordTag(data,response)};}

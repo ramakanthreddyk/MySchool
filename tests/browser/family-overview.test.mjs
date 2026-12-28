@@ -48,12 +48,19 @@ test('Family overview and report use only current linked-child access',async()=>
   admin.on('pageerror',error=>errors.push(error.message));
   await admin.goto(webOrigin+`/tenants/${tenantA}/schools/${seed.schools[tenantA][0]}/students/${seed.student_id}`);
   const notice=admin.getByRole('form',{name:'Send notice to parents',exact:true});
+  for(let i=0;i<53;i++){
+   const response=await admin.request.post(apiOrigin+'/api/v1/tenants/'+tenantA+'/schools/'+seed.schools[tenantA][0]+'/student-notices',{
+    headers:{Origin:webOrigin,'X-Requested-With':'MySchool','Idempotency-Key':crypto.randomUUID()},
+    data:{student_id:seed.student_id,purpose:i===0?'academic':'transaction',title:'Archive '+i,body:'Family reminder'}
+   });
+   assert.ok(response.ok(),String(response.status()));
+  }
   await notice.getByLabel('Notice type',{exact:true}).selectOption('academic');
   await notice.getByLabel('Title',{exact:true}).fill(noticeTitle);
   await notice.getByLabel('Message',{exact:true}).fill('A school update for the linked family.');
   await notice.getByRole('button',{name:'Send notice',exact:true}).click();
   await notice.getByText('Notice sent to 1 linked guardian.',{exact:true}).waitFor();
-  await adminContext.close();
+
   for(const viewport of [{width:1280,height:900},{width:360,height:800}]){
    const context=await browser.newContext({viewport});await context.addCookies([{name:'myschool_session',value:token,url:apiOrigin}]);
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
@@ -78,6 +85,46 @@ test('Family overview and report use only current linked-child access',async()=>
    await page.getByRole('button',{name:'Hide school notices',exact:true}).waitFor();
    await page.locator('[id^="family-notices-"]').getByText(noticeTitle,{exact:true}).waitFor();
    if(await page.locator('[aria-label^="My Child: "]').count()===1)assert.equal(await page.getByText(noticeTitle,{exact:true}).filter({visible:true}).count(),1);
+   const panel=page.locator('[id^="family-notices-"]').filter({visible:true}).first();
+   const type=panel.getByLabel('Notice type',{exact:true});
+   await type.selectOption('transaction');
+   await panel.getByText('Archive 51',{exact:true}).waitFor();
+   await panel.getByText(noticeTitle,{exact:true}).waitFor({state:'hidden'});
+   const firstPage=await panel.getByRole('article').allTextContents();
+   const delivered=await admin.request.post(apiOrigin+'/api/v1/tenants/'+tenantA+'/schools/'+seed.schools[tenantA][0]+'/student-notices',{
+    headers:{Origin:webOrigin,'X-Requested-With':'MySchool','Idempotency-Key':crypto.randomUUID()},
+    data:{student_id:seed.student_id,purpose:'transaction',title:'New delivery '+viewport.width,body:'While reading'}
+   });
+   assert.ok(delivered.ok());
+   const older=page.waitForRequest(request=>request.url().includes('/portal/notices?')&&request.url().includes('cursor='));
+   await panel.getByRole('button',{name:'Older notices'}).click();
+   const query=new URL((await older).url());
+   assert.equal(query.searchParams.get('studentId'),seed.student_id);
+   query.searchParams.set('purpose','academic');
+   assert.equal((await page.request.get(query.href)).status(),422);
+   query.searchParams.set('purpose','transaction');
+   query.searchParams.delete('studentId');
+   assert.equal((await page.request.get(query.href)).status(),422);
+   await panel.getByText('Archive 1',{exact:true}).waitFor();
+   assert.equal(await type.inputValue(),'transaction');
+   await page.reload();
+   await panel.getByText('Archive 1',{exact:true}).waitFor();
+   assert.equal(await type.inputValue(),'transaction');
+   assert.equal(await panel.getByText('Notice page 2').count(),1);
+   const secondPage=await panel.getByRole('article').allTextContents();
+   assert.equal(firstPage.length,50);
+   assert.equal(secondPage.length,viewport.width===1280?2:3);
+   assert.ok(secondPage.every(text=>!firstPage.includes(text)));
+   await panel.getByRole('button',{name:'Refresh notices'}).click();
+   await panel.locator('article').first().waitFor();
+   await page.getByRole('button',{name:'Refresh children',exact:true}).click();
+   await panel.getByText('Archive 1',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Hide school notices',exact:true}).click();
+   await notices.first().click();
+   await panel.getByText('Archive 1',{exact:true}).waitFor();
+   assert.equal(await type.inputValue(),'transaction');
+   await panel.getByRole('button',{name:'Newer notices'}).click();
+   await panel.getByText('Archive 52',{exact:true}).waitFor();
    await page.getByRole('button',{name:'Hide school notices',exact:true}).click();
    await page.getByRole('region',{name:'School notices',exact:true}).getByText(noticeTitle,{exact:true}).waitFor();
    const statuses=await page.evaluate(async({base,tenant,student})=>{
@@ -101,7 +148,20 @@ test('Family overview and report use only current linked-child access',async()=>
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await context.close();
   }
+  await adminContext.close();
+  const active=await browser.newContext({viewport:{width:360,height:800}});
+  await active.addCookies([{name:'myschool_session',value:token,url:apiOrigin}]);
+  const livePage=await active.newPage();
+  await livePage.goto(webOrigin+`/tenants/${tenantA}/family`);
+  await livePage.getByRole('button',{name:'View school notices',exact:true}).first().click();
+  const olderButton=livePage.locator('[id^="family-notices-"]').getByRole('button',{name:'Older notices'});
+  await olderButton.waitFor();
   await owner.command(request,'revoke',grant.id,{reason:'Family access withdrawn'},{key:'family-overview-revoke-request',version:grant.version});
+  await olderButton.click();
+  await livePage.getByText(/Your family access changed/).waitFor();
+  assert.equal(await livePage.getByText(noticeTitle,{exact:true}).count(),0);
+  assert.equal(await livePage.evaluate(()=>history.state?.familyNotices),null);
+  await active.close();
   // Repeat after revocation; no child data remains available.
   for(const viewport of [{width:1280,height:900},{width:360,height:800}]){
    const context=await browser.newContext({viewport});await context.addCookies([{name:'myschool_session',value:token,url:apiOrigin}]);

@@ -9,6 +9,25 @@ export function mountLocalIdentity({root,client,onSignedIn,onSessionChanged=()=>
   if(typeof formBody.username==='string')formBody.username=formBody.username.trim();
   return formBody;
  }
+ /** A sign-in response can be lost after the browser receives its session cookie. */
+ async function signIn(api,body,signal,status){
+  const slow=setTimeout(()=>{if(!signal.aborted)status.textContent='Still signing in. You don’t need to submit again.';},3500);
+  try{
+   const result=await api.localLogin(body,{signal});
+   if(result)return result;
+  }catch(error){
+   if(signal.aborted||!(error.name==='TimeoutError'||error instanceof TypeError||[502,503,504].includes(error.status)))throw error;
+  }finally{clearTimeout(slow);}
+  signal.throwIfAborted();
+  status.textContent='Checking whether sign-in completed…';
+  const me=await api.me({signal:AbortSignal.any([signal,AbortSignal.timeout(5000)])}).catch(()=>null);
+  signal.throwIfAborted();
+  if(!me?.username||me.username.toLowerCase()!==body.username.toLowerCase()){
+   throw Error('We could not confirm sign-in. Check your connection and enter your password again.');
+  }
+  // The normal session loader still fetches current identity, memberships and permissions.
+  return {status:'signed_in'};
+ }
  function clear(){++generation;controller?.abort();for(const input of root.querySelectorAll('input'))input.value='';root.replaceChildren();root.hidden=true;mode='hidden';busy=false;}
  function render(next,message='',reauthUsername=''){
   clear();mode=next;root.hidden=false;
@@ -37,13 +56,13 @@ export function mountLocalIdentity({root,client,onSignedIn,onSessionChanged=()=>
    const body=normalizeLogin(Object.fromEntries(Object.entries(fields).filter(([key])=>key!=='confirm').map(([key,input])=>[key,input.value])));
    if(next==='reauth')body.username=reauthUsername;
    let restorePasswordFocus=false;
-   busy=true;form.setAttribute('aria-busy','true');controller=new AbortController();for(const input of Object.values(fields))input.disabled=true;submit.disabled=true;status.textContent='';
+   busy=true;form.setAttribute('aria-busy','true');controller=new AbortController();for(const input of Object.values(fields))input.disabled=true;submit.disabled=true;status.textContent=next==='login'?'Signing in…':'';
    try{
-    const api=client(),options={signal:controller.signal},result=await(['login','reauth'].includes(next)?api.localLogin(body,options):next==='temporary'?api.changeTemporaryPassword(body,options):api.changeOwnPassword(body,options));
+    const api=client(),options={signal:controller.signal},result=await(next==='login'?signIn(api,body,controller.signal,status):next==='reauth'?api.localLogin(body,options):next==='temporary'?api.changeTemporaryPassword(body,options):api.changeOwnPassword(body,options));
     if(!alive||n!==generation)return;
     onSessionChanged();
     if(result.status==='password_change_required')render('temporary','',reauthUsername);
-    else{clear();await onSignedIn();if(next==='temporary'||next==='own')notify('Password updated.');}
+    else{clear();await onSignedIn(next);if(next==='temporary'||next==='own')notify('Password updated.');}
    }catch(error){if(alive&&n===generation){
     if(next==='temporary'&&error.status===401){
      render(reauthUsername?'reauth':'login','Your password change session ended. Enter your temporary password to start again.',reauthUsername);

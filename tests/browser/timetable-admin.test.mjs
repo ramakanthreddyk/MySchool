@@ -35,10 +35,11 @@ async function timetableSchool(f){
  });
 }
 
-test('Timetable Admin UI saves settings, previews, commits and moves a lesson in one browser session',async()=>{
+for(const schoolName of ['North','South'])test(schoolName+' timetable admin configures, moves and safely ends weekly lessons',async()=>{
  const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,mfaAcrValues:['fixture:mfa']});let web,browser,context;
  try{
   const seed=await timetableSchool(f);
+  await f.admin(db=>db.query('UPDATE app.schools SET name=$1 WHERE id=$2',[schoolName,seed.school]));
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
   await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
@@ -53,7 +54,7 @@ test('Timetable Admin UI saves settings, previews, commits and moves a lesson in
   await page.getByRole('button',{name:'Tenant A',exact:true}).click();
   const path=await page.evaluate(async({tenant,school})=>(await import('/workspace-routing.js')).workspacePath(tenant,{view:'staff',schoolId:school}),{tenant:tenantA,school:seed.school});
   await page.goto(origin+path);
-  const root=page.getByRole('region',{name:'School operations for Placement school',exact:true});await root.waitFor();
+  const root=page.getByRole('region',{name:'School operations for '+schoolName,exact:true});await root.waitFor();
   await root.getByRole('button',{name:/^Schedule and workload/}).click();
   await root.getByRole('tab',{name:'Timetable',exact:true}).click();
   await root.getByText('Configure timetable',{exact:true}).click();
@@ -139,12 +140,43 @@ test('Timetable Admin UI saves settings, previews, commits and moves a lesson in
   assert.match(shortfallText,/already has lessons|availability does not cover/,shortfallText);
   assert.equal(await shortfall.getByRole('button',{name:'Save generated timetable'}).count(),0);
   assert.deepEqual(errors,[]);
-  for(const slot of (await f.admin(db=>db.query("SELECT id,version FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND assignment_id=$2 AND status='active'",[tenantA,seed.assignment]))).rows){
+  if(schoolName==='South')await page.setViewportSize({width:360,height:780});
+  await root.getByRole('tab',{name:'Teachers & subjects',exact:true}).click();
+  const end=root.getByRole('button',{name:/^End assignment for Timetable Teacher/});
+  const dialog=page.getByRole('dialog',{name:'End teaching assignment?'});
+  const confirm=dialog.getByRole('button',{name:'End assignment',exact:true});
+  await end.click();
+  await dialog.getByText('This will cancel 2 weekly lessons.',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await dialog.getByRole('listitem').count(),2);
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.keyboard.press('Escape');
+  await end.click();
+  // Another editor cancels one lesson while the original confirmation is open.
+  const active=async()=> (await f.admin(db=>db.query("SELECT id,version FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND assignment_id=$2 AND status='active'",[tenantA,seed.assignment]))).rows;
+  const [slot]=await active();
    const response=await page.evaluate(async({base,tenant,id,version})=>fetch(base+`/api/v1/tenants/${tenant}/timetable-slots/${id}/commands/cancel`,{method:'POST',credentials:'include',headers:{Origin:location.origin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),'If-Match':'"'+version+'"'},body:'{}'}).then(r=>r.status),{base:f.base,tenant:tenantA,id:slot.id,version:slot.version});
-   assert.equal(response,200);
-  }
-  const ended=await page.evaluate(async({base,tenant,id})=>fetch(base+`/api/v1/tenants/${tenant}/teaching-assignments/${id}/commands/end`,{method:'POST',credentials:'include',headers:{Origin:location.origin,'X-Requested-With':'MySchool','Content-Type':'application/json','Idempotency-Key':crypto.randomUUID(),'If-Match':'"1"'},body:'{}'}).then(r=>r.status),{base:f.base,tenant:tenantA,id:seed.assignment});
-  assert.equal(ended,200);
+  assert.equal(response,200);
+  const finish=async expected=>{
+   const pending=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/'+seed.assignment+'/commands/end'),{timeout:8000});
+   await confirm.click();
+   assert.equal((await pending).status(),expected);
+  };
+  await finish(412);
+  const stale=root.getByText(/The assignment or timetable changed/);
+  await stale.waitFor({timeout:8000});
+  assert.ok(await stale.evaluate(el=>document.activeElement===el));
+  assert.equal((await active()).length,1);
+  await end.click();
+  await dialog.getByText('This will cancel 1 weekly lesson.',{exact:true}).waitFor({timeout:5000});
+  await finish(200);
+  await root.getByRole('button',{name:/^End assignment for Timetable Teacher/,disabled:true}).waitFor({timeout:8000});
+  assert.equal((await active()).length,0);
+  const history=(await f.admin(db=>db.query('SELECT status FROM app.teacher_timetable_slots WHERE tenant_id=$1 AND assignment_id=$2',[tenantA,seed.assignment]))).rows;
+  assert.equal(history.length,3);
+  assert.ok(history.every(row=>row.status==='cancelled'));
+  await root.getByRole('tab',{name:'Timetable',exact:true}).click();
+  await root.getByText('0 active lessons scheduled.',{exact:true}).waitFor({timeout:5000});
+  assert.deepEqual(errors,[]);
   await f.admin(db=>db.query("UPDATE app.sections SET status='closed' WHERE tenant_id=$1 AND id=$2 AND status='active'",[tenantA,seed.section]));
  }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.once('exit',resolve));}await f.close();}
 });

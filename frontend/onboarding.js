@@ -39,7 +39,7 @@ export function mountOnboarding({root,client,operatorId,isCurrent,onIdentity,onR
   if(type==='password'){const control=passwordField(label,{name,autocomplete:'new-password',maxLength:max,minLength:15,hint:'Use 15 to 128 characters.'});accountFields[name]=control.input;accountForm.append(control.field);}else{const field=make('input',null,{name,type,required:'required',maxLength:String(max),autocomplete:'off'});accountFields[name]=field;accountForm.append(formField(label,field));}
  }
  configureUsernameField(accountFields.username);
- const accountRetry=make('button','Retry administrator creation',{type:'button'});
+ const accountRetry=actionButton({label:'Retry administrator creation',iconName:'Refresh'});
  accountRetry.hidden=true;
  const form=make('form',null,{'aria-label':'School onboarding',class:'platform-organisation-form',novalidate:''}),status=make('p',null,{role:'status','aria-live':'polite'});
  for(const [name,label,max]of [['name','Organisation name',200],['region','Region',64],['timezone','Organisation timezone',64],['data_residency_region','Data residency region',64],['currency','Currency',3],['owner_user_id','Administrator account ID',36],['ownership_review_reference','Organisation reference label',100]]){
@@ -59,7 +59,7 @@ export function mountOnboarding({root,client,operatorId,isCurrent,onIdentity,onR
  form.append(advancedSettings);
  fields.currency.addEventListener('input',()=>{fields.currency.value=fields.currency.value.toUpperCase();});
  const profile=make('input',null,{name:'role_profile',type:'hidden',value:'school_admin_v1'});form.append(profile);fields.role_profile=profile;
- const submit=make('button','Create organisation and administrator',{type:'submit'}),retry=make('button','Retry organisation creation',{type:'button'});
+ const submit=make('button','Create organisation and administrator',{type:'submit'}),retry=actionButton({label:'Retry organisation creation',iconName:'Refresh'});
  retry.hidden=true;form.append(submit);root.hidden=false;
 
  const profilesStatus=make('p',null,{role:'status','aria-live':'polite'}),profileDefinitions=make('ul',null,{class:'profile-definitions'});
@@ -73,7 +73,7 @@ export function mountOnboarding({root,client,operatorId,isCurrent,onIdentity,onR
  const adminStatus=make('p',null,{role:'status','aria-live':'polite'}),adminSelect=make('select',null,{'aria-label':'Organisation to manage'}),adminDetail=make('div');
  const directoryPanel=make('div',null,{class:'platform-directory'}),directoryTable=tableShell('Platform organisations',['Organisation','Status','Features','Manage'],{className:'platform-directory-table'}),directoryCount=make('span',null,{class:'platform-module-count'}),directorySearch=inventorySearch(directoryTable,'Search platform organisations');
  const detailActions=make('div',null,{class:'platform-detail-actions',hidden:true});
- detailActions.append(actionButton({label:'All organisations',iconName:'ArrowLeft',variant:'quiet',onClick:showDirectory}),actionButton({label:'Refresh details',variant:'quiet',onClick:()=>{if(adminSelected&&!adminBusy)loadAdminDetail(adminSelected);}}));
+ detailActions.append(actionButton({label:'All organisations',iconName:'ArrowLeft',variant:'quiet',onClick:showDirectory}),actionButton({label:'Refresh details',iconName:'Refresh',variant:'quiet',onClick:()=>{if(adminSelected&&!adminBusy)loadAdminDetail(adminSelected);}}));
  adminSelect.append(make('option','Choose an organisation',{value:''}));
  adminSelect.addEventListener('change',()=>{adminSelected=adminSelect.value||null;adminDetailRead++;if(adminSelected)loadAdminDetail(adminSelected);else clearAdminDetail();});
 
@@ -94,15 +94,15 @@ export function mountOnboarding({root,client,operatorId,isCurrent,onIdentity,onR
  function region(key,title,description,nodes){const panel=make('section',null,{class:'platform-region',id:'platform-'+key,tabindex:'-1','aria-label':title});panel.append(pageHeader({title,description,level:3}),...nodes);views.set(key,panel);return panel;}
  const overview=region('overview','Platform overview','Add organisations, manage their administrators, and control what they can use.',[summary,overviewActions,attention,taskPanel('A simple handover process','Complete these three steps before the organisation starts school setup.',[checklist])]);
  region('create','Add an organisation','Create the organisation and its first administrator together. Features and plan are configured next.',[createGrid]);
- const profileReload=actionButton({label:'Refresh',ariaLabel:'Refresh module access',variant:'quiet',onClick:()=>loadProfiles()});
+ const profileReload=actionButton({label:'Refresh',iconName:'Refresh',ariaLabel:'Refresh module access',variant:'quiet',onClick:()=>loadProfiles()});
  const profileCount=make('span',null,{class:'platform-module-count'}),profileToolbar=make('div',null,{class:'platform-module-toolbar'}),profileListHeading=make('div');
  profileListHeading.append(make('h4','Organisation access'),profileCount);profileToolbar.append(profileListHeading,profileReload);
  const profileSearch=inventorySearch(organisationsTable,'Search organisations by module access');
  region('modules','Application features','Choose which tools this organisation can use. Individual staff permissions are managed by the Organisation Admin.',[featureGuide,profilesHelp,profileToolbar,profileSearch.element,profilesStatus,scrollTable(organisationsTable),make('p','Feature access applies to the whole organisation. Staff roles only limit people inside the available features.',{class:'platform-module-note'})]);
- const planReload=actionButton({label:'Refresh',ariaLabel:'Refresh organisation plans',variant:'quiet',onClick:()=>loadSchoolPlans()}),planCount=make('span',null,{class:'platform-module-count'}),planToolbar=make('div',null,{class:'platform-module-toolbar'}),planHeading=make('div'),planSearch=inventorySearch(planTable,'Search organisations by plan');
+ const planReload=actionButton({label:'Refresh',iconName:'Refresh',ariaLabel:'Refresh organisation plans',variant:'quiet',onClick:()=>loadSchoolPlans()}),planCount=make('span',null,{class:'platform-module-count'}),planToolbar=make('div',null,{class:'platform-module-toolbar'}),planHeading=make('div'),planSearch=inventorySearch(planTable,'Search organisations by plan');
  planHeading.append(make('h4','Plans and school capacity'),planCount);planToolbar.append(planHeading,planReload);
  region('plans','Organisation plan and limits','Choose the organisation plan and how many schools it can create. Schools do not have separate subscription plans here.',[planGuide,planToolbar,planSearch.element,planStatus,scrollTable(planTable),make('p','Lowering the school limit does not delete an existing school. Organisations above the new limit are highlighted.',{class:'platform-module-note'})]);
- const adminReload=actionButton({label:'Refresh',ariaLabel:'Refresh organisations',variant:'quiet',onClick:async()=>{if(adminBusy)return;await loadAdminDirectory();if(current()&&adminSelected)await loadAdminDetail(adminSelected);}}),directoryToolbar=make('div',null,{class:'platform-module-toolbar'}),directoryHeading=make('div');
+ const adminReload=actionButton({label:'Refresh',iconName:'Refresh',ariaLabel:'Refresh organisations',variant:'quiet',onClick:async()=>{if(adminBusy)return;await loadAdminDirectory();if(current()&&adminSelected)await loadAdminDetail(adminSelected);}}),directoryToolbar=make('div',null,{class:'platform-module-toolbar'}),directoryHeading=make('div');
  directoryHeading.append(make('h4','Organisation directory'),directoryCount);directoryToolbar.append(directoryHeading,adminReload);directoryPanel.append(directoryToolbar,directorySearch.element,scrollTable(directoryTable));
  region('organisations','Organisations','Find an organisation to manage its details, administrator accounts and schools.',[directoryPanel,detailActions,adminStatus,adminDetail]);
  const sidebar=make('aside',null,{class:'platform-sidebar'}),nav=make('nav',null,{'aria-label':'Platform sections'}),navButtons=new Map();
@@ -112,7 +112,7 @@ export function mountOnboarding({root,client,operatorId,isCurrent,onIdentity,onR
  const mobileSection=make('select',null,{'aria-label':'Platform section'});for(const [key,button]of navButtons)mobileSection.append(make('option',button.textContent,{value:key}));mobileSection.addEventListener('change',()=>selectSection(mobileSection.value,true));const mobileNavigation=formField('Platform section',mobileSection);mobileNavigation.classList.add('platform-mobile-navigation');sidebar.append(mobileNavigation);
  const main=make('div',null,{class:'platform-main'}),shell=make('div',null,{class:'platform-shell'}),mainHeader=pageHeader({title:'Platform administration',description:'Manage organisations, administrators, features and school limits.',kicker:'PLATFORM ADMIN'});
  const accessNotice=make('div',null,{class:'note',hidden:true}),accessMessage=make('p',null,{role:'status'});
- accessNotice.append(accessMessage,actionButton({label:'Retry access check',onClick:()=>revalidate()}));
+ accessNotice.append(accessMessage,actionButton({label:'Retry access check',iconName:'Refresh',onClick:()=>revalidate()}));
  main.append(mainHeader,accessNotice,...views.values());shell.append(sidebar,main);root.replaceChildren(shell);
  /** Change visible work areas without routing through or clearing the school workspace. */
  function selectSection(key,focus=false){if(!views.has(key))key='overview';for(const [name,panel]of views)panel.hidden=name!==key;for(const [name,button]of navButtons){button.classList.toggle('is-active',name===key);if(name===key)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}mobileSection.value=key;const heading=views.get(key).querySelector('.ui-page-header');mainHeader.querySelector('.ui-page-title').textContent=heading.querySelector('.ui-page-title').textContent;mainHeader.querySelector('.ui-page-description').textContent=heading.querySelector('.ui-page-description').textContent;document.title=navButtons.get(key).textContent+' · MySchool Platform';history.replaceState(history.state,'',location.pathname+location.search+'#'+key);if(focus){views.get(key)?.focus({preventScroll:true});window.scrollTo({top:0});}if(key==='organisations'&&adminSelected&&!adminBusy&&!adminDetail.querySelector('form'))loadAdminDetail(adminSelected);}
