@@ -328,10 +328,24 @@ test('Parent finances use current verified links for statement, receipt and read
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
   await staff.close();
+  // Close preview without emitting focus. The access change must take effect immediately.
+  await page.evaluate(()=>history.pushState(history.state,'',location.pathname+'?history=receipt'));
+  await page.evaluate(()=>{window.print=()=>{window.previewOpen=true;};});
+  await receiptPanel.getByRole('button',{name:'Print or save as PDF'}).click();
+  await page.waitForFunction(()=>window.previewOpen);
   const revoked=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',grant.id,{reason:'Fixture access ended'},{key:crypto.randomUUID(),version:grant.version});assert.equal(revoked.version,grant.version+1);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id)).status,404);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.linked.payment)).status,404);
-  await page.getByRole('button',{name:'Refresh children'}).click();await page.getByRole('heading',{name:'No children available'}).waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  const empty=page.getByRole('heading',{name:'No children available'});
+  await empty.waitFor({timeout:8000});
+  assert.equal(await page.locator('[data-print-scope],.family-fee-receipt').count(),0);
+  for(const action of ['goBack','goForward']){
+   await page[action]();
+   await empty.waitFor({timeout:8000});
+   assert.equal(await page.locator('[id^="family-fees-"]').count(),0);
+   assert.ok(!page.url().includes(seed.student_id));
+  }
   assert.equal(await page.getByRole('heading',{name:'Receipt R-LINKED'}).count(),0);
  }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();for(const [name,value] of [['MYSCHOOL_TEST_PARENT_FEES',previous.fees],['MYSCHOOL_DEV_FAMILY_PORTAL',previous.portal]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}}
 });

@@ -794,7 +794,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   });
  }
  const onFocus=()=>{if(alive&&isCurrent())load(true);};
+ // A guardian link can change without a change in workspace permissions.
+ const afterPreview=()=>{if(root.querySelector('.family-fee-receipt[data-print-scope]'))onFocus();};
+ window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
  refresh.addEventListener('click',load);window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
- return()=>{alive=false;++revision;controller?.abort();window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
+ return()=>{alive=false;++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }
