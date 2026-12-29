@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- ebdc96d deployed to staging (dpl_9SLAmpJLvc1ZaaZqAfyJWXHr8yPM). Both served modules verified. Family portal refreshes sibling access on record denial and visibility return and verifies report access before printing. Four isolated browser tests and both staging phone checks passed. South first after 3601 seconds took 9.44s to children, then North 3.36s. See ROLE_FLOWS for timing and review findings.
+
 - 5f6d9fd deployed to staging (dpl_G1qHdPggt4aMWorJ2eDYRUc15vez). Denied finance reads clear stale views and reload authorized siblings. Interrupted password confirmation retries only the session read. Five isolated browser checks and both deployed phone flows passed. After 3601 seconds idle, first submit to children was 8.42s, including 3.74s of server password verification.
 
 - 0d36f14 deployed to staging (dpl_r5mqaYA8du9dQVQPMwnhsefFgJi9). Parallel account and membership reads after password confirmation, plus an explicit message when a linked child disappears on receipt retry. Five local Chromium tests passed. Both deployed phone flows passed with simulated link loss.
@@ -913,7 +915,8 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Repeat after idle with South first and correlate verification time with Railway CPU metrics before changing capacity. Check simultaneous changes to sibling notices and attendance during receipt verification.
+- Protect unsaved school history when opening student profiles, changing routes or reloading. Then distinguish in-progress attendance from zero attendance on school and class dashboards.
+- Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged. Review parent access to charge detail beyond the first 500 rows.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
