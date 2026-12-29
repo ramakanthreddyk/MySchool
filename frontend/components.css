@@ -85,6 +85,7 @@ h3.ui-page-title{font-size:1.16rem}
 /* Default icon size inside any action; page-specific rules (higher specificity) still win. */
 .ui-action :where(.ui-icon){width:18px;height:18px;flex:0 0 18px}
 .ui-action .ui-icon{color:inherit}
+.ui-list-actions>.family-added-picker{min-width:0;max-width:100%;flex:1 1 18rem}
 .ui-list-actions{
  display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-2);
  margin-block:var(--ui-space-3);min-width:0;
