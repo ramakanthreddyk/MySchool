@@ -99,7 +99,7 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
     if(!await page.locator('#account-menu').evaluate(el=>el.open))await page.locator('#account-link').click();await page.locator('#logout').click();
    }
    await login.waitFor();assert.equal(await page.locator('#tenants button').count(),0);assert.equal(await login.getByLabel('Username',{exact:true}).inputValue(),'');
-   let configs=0,logins=0,reads=0,ready=0;
+   let configs=0,logins=0,reads=0,ready=0,overlap=false;
    page.on('request',req=>{
     const path=new URL(req.url()).pathname;
     if(path==='/config.json')configs++;
@@ -124,6 +124,11 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
      return response;
     };
    });
+   const membershipStarted=page.waitForRequest(req=>req.method()==='GET'&&req.url().endsWith('/api/v1/me/memberships'));
+   await page.route('**/api/v1/me',async route=>{
+    if(route.request().method()==='GET')overlap=await Promise.race([membershipStarted.then(()=>true),new Promise(resolve=>setTimeout(()=>resolve(false),2000))]);
+    await route.continue();
+   });
    await page.route('**/api/v1/me/memberships',route=>{
     if(route.request().method()!=='GET')return route.continue();
     reads++;
@@ -144,7 +149,7 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
    await page.locator('.header-organisation strong').filter({hasText:'Tenant A'}).waitFor({state:'attached'});
    assert.equal(await page.locator('#tenants .tenant-tile').count(),0);
    if(desktop)assert.equal(await page.evaluate(()=>window.lostResponse),true);
-   assert.equal(logins,1);assert.equal(reads,desktop?2:3);
+   assert.ok(overlap);assert.equal(logins,1);assert.equal(reads,desktop?2:3);
    assert.equal(configs,desktop?2:3);assert.equal(recoveryProbes,0);
    assert.deepEqual(errors,[]);await context.close();
   }finally{await browser?.close();web.kill();if(web.exitCode===null)await new Promise(resolve=>web.once('exit',resolve));await f.close();}

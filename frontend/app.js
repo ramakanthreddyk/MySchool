@@ -174,10 +174,20 @@ async function session(current=++epoch,passwordLogin=false,entryConfig=null){
   const read=entryReader(current);
   account.textContent=passwordLogin?'Opening your workspace…':'Checking your session…';
   // Reuse config only within this check. A later login still loads fresh flags.
-  const runtime=entryConfig||await read(readConfig);if(current!==epoch)return null;
+  const api=client;
+  // A successful password exchange already established a session. Keep anonymous probes sequential.
+  let runtime,me,memberships;
+  if(passwordLogin){
+   [runtime,me,memberships]=await Promise.all([
+    entryConfig||read(readConfig),read(signal=>api.me({signal})),read(signal=>api.memberships({signal}))
+   ]);
+  }else{
+   runtime=entryConfig||await read(readConfig);if(current!==epoch)return null;
+   me=await read(signal=>api.me({signal}));if(current!==epoch)return null;
+   memberships=await read(signal=>api.memberships({signal}));
+  }
+  if(current!==epoch)return null;
   familyPortalEnabled=runtime.familyPortalEnabled===true;
-  const me=await read(signal=>client.me({signal}));if(current!==epoch)return null;
-  const memberships=await read(signal=>client.memberships({signal}));if(current!==epoch)return null;
   account.textContent='';restorePendingRoute();login.hidden=true;logout.hidden=false;settingsRoot.hidden=false;accountMenu.hidden=false;settingsAuth.replaceChildren(localIdentityRoot,logout);if(localEnabled&&me.password_available)localIdentity.signedIn({authLevel:me.auth_level});
   sessionSnapshot=JSON.stringify({me,memberships});
   renderAccountIdentity(me);

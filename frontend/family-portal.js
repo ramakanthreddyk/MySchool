@@ -67,7 +67,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  async function load(resume=false){
   retryChildren=false;
   refresh.querySelector('span').textContent='Refresh children';
-  refresh.removeAttribute('aria-describedby');
+  refresh.removeAttribute('aria-describedby');refresh.classList.remove('ui-read-retry');
   const route=familyRoute(location.pathname),selected=route?.tenantId===tenantId?route:null;
   // Carry only controls across a focus refresh, never records or a persisted child selection.
   const previous=resume===true&&selected?.studentId?
@@ -186,6 +186,15 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    status.classList.toggle('ui-family-count',!pendingAttendance&&!pendingResults);
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    noticeBox.hidden=false;
+   // A retry can succeed with fewer linked children. Never fetch a missing child's receipt.
+   if([...pendingFees].some(([id,view])=>view.paymentId&&!cards.some(card=>card.id===id))){
+    status.classList.remove('ui-family-count');
+    status.textContent='This receipt is no longer available with your current family access.';
+    status.tabIndex=-1;
+    whenVisible(status,controller.signal,()=>{
+     if(current(n)&&document.activeElement===document.body)status.focus();
+    });
+   }
    pendingFees.clear();
    for(const open of reopen)open();
    const recipients=cards.length>1?new Map(cards.map(({id,name,placement})=>[id,[name,placement].filter(Boolean).join(' · ')])):null;

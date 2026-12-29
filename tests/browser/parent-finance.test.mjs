@@ -339,10 +339,30 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.evaluate(()=>{window.print=()=>{window.previewOpen=true;};});
   await receiptPanel.getByRole('button',{name:'Print or save as PDF'}).click();
   await page.waitForFunction(()=>window.previewOpen);
+  // A second tab keeps preview open while page three fails to reload in the first.
+  const other=await context.newPage();
+  await other.goto(webOrigin+`/tenants/${tenantA}/family`);
+  await other.getByRole('button',{name:'View fees and payments'}).click();
+  await other.getByRole('button',{name:/^View receipt /}).first().click();
+  await other.evaluate(()=>{window.print=()=>{window.previewOpen=true;};});
+  await other.getByRole('button',{name:'Print or save as PDF'}).click();
+  await other.waitForFunction(()=>window.previewOpen);
+  await page.route('**/portal/children?*',r=>r.abort(),{times:2});
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  const retryChildren=page.getByRole('button',{name:'Retry loading children'});
+  await retryChildren.waitFor({timeout:8000});
+  assert.equal(await receiptPanel.count(),0);
+  let financeReads=0;
+  page.on('request',req=>{if(/\/fee-(payments|statements)\//.test(req.url()))financeReads++;});
   const revoked=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',grant.id,{reason:'Fixture access ended'},{key:crypto.randomUUID(),version:grant.version});assert.equal(revoked.version,grant.version+1);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id)).status,404);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.linked.payment)).status,404);
-  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  const old=await f.admin(db=>db.query("SELECT id FROM app.fee_payments WHERE tenant_id=$1 AND receipt_number='R-E'",[tenantA]));
+  assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+old.rows[0].id)).status,404);
+  await other.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await other.getByRole('heading',{name:'No children available'}).waitFor({timeout:8000});
+  await retryChildren.press('Enter');
+  await page.getByText('This receipt is no longer available with your current family access.').waitFor({timeout:8000});
   const empty=page.getByRole('heading',{name:'No children available'});
   await empty.waitFor({timeout:8000});
   assert.equal(await page.locator('[data-print-scope],.family-fee-receipt').count(),0);
@@ -352,6 +372,7 @@ test('Parent finances use current verified links for statement, receipt and read
    assert.equal(await page.locator('[id^="family-fees-"]').count(),0);
    assert.ok(!page.url().includes(seed.student_id));
   }
+  assert.equal(financeReads,0);
   assert.equal(await page.getByRole('heading',{name:'Receipt R-LINKED'}).count(),0);
  }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();for(const [name,value] of [['MYSCHOOL_TEST_PARENT_FEES',previous.fees],['MYSCHOOL_DEV_FAMILY_PORTAL',previous.portal]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}}
 });
