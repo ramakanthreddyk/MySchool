@@ -46,13 +46,19 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      return{items:[cursor?second:first],next_cursor:cursor?null:'second-page'};
     };
     const result={assessed_on:'2026-10-01',subject:'Mathematics',title:'Class 6 Quarterly Exam',max_mark:'100.00',mark:null,absent:false,grade_label:'A1',remark:null,published_at:'2026-10-02T09:00:00.000Z'};
-    window.disposeFamily=mountFamilyPortal({root,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;},client:{
-     portalNotices:async()=>({items:window.familyMode==='siblings'?[{title:'Class trip',body:'Bring lunch',student_id:'child-South'}]:[]}),
+    window.mountTestFamily=membershipId=>mountFamilyPortal({root,membershipId,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;},client:{
+     portalNotices:async(_,query)=>{
+      if(window.familyMode!=='siblings')return{items:[]};
+      if(!query.studentId)return{items:[{title:'Class trip',body:'Bring lunch',student_id:'child-South'}]};
+      const offset=Number(query.cursor||0);
+      return{items:Array.from({length:Math.min(50,105-offset)},(_,i)=>({title:query.studentId+' '+(offset+i),body:query.purpose||'All'})),next_cursor:offset<100?String(offset+50):null};
+     },
      portalChildren:async()=>{if(++window.childReads===1)throw{status:503};if(window.familyMode==='siblings')return{items:['North','South'].map(s=>({id:'child-'+s,display_name:'LongName'.repeat(12),school_name:s})),next_cursor:null};if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'20000000-0000-0000-0000-000000000001',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
      portalChildOverview:async()=>({child:{display_name:'Synthetic family child',school_name:'Demo school'}}),
      portalResults:history(result,{...result,title:'Earlier fixture result',mark:'25.00',remark:'Thoughtful reasoning'}),
      portalAttendance:history({local_date:'2026-10-01',code:'absent'},{local_date:'2026-09-30',code:'late'})
     }});
+    window.disposeFamily=window.mountTestFamily("first");
    });
    await page.getByRole('heading',{name:'Synthetic family child',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.childReads),2);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     const card=page.locator('#family-test .ui-family-list>.record').first();
@@ -251,6 +257,27 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.ok(await jump.evaluate(el=>el===document.activeElement));
    await jump.selectOption({label:'North · '+'LongName'.repeat(12)});
    assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('North')));
+   for(const school of ['North','South']){
+    const panel=page.locator('#family-notices-child-'+school);
+    await page.locator('[aria-controls="family-notices-child-'+school+'"]').click();
+    await panel.getByLabel('Notice type').selectOption('academic');
+    await panel.getByText('academic',{exact:true}).first().waitFor();
+    for(const offset of [50,100]){
+     await panel.getByRole('button',{name:'Older notices'}).click();
+     await panel.getByText('child-'+school+' '+offset,{exact:true}).waitFor();
+    }
+    await panel.getByRole('button',{name:'Latest notices'}).click();
+    await panel.getByText('child-'+school+' 0',{exact:true}).waitFor();
+    assert.equal(await panel.getByLabel('Notice type').inputValue(),'academic');
+   }
+   await page.evaluate(()=>{
+    window.disposeFamily();
+    window.disposeFamily=window.mountTestFamily('second');
+   });
+   await trip.waitFor();
+   assert.equal(await page.getByRole('button',{name:'Hide school notices'}).count(),0);
+   assert.equal(await page.getByLabel('Notice type').inputValue(),'');
+   assert.equal(await page.evaluate(()=>JSON.stringify(history.state).includes('first')),false);
    await page.evaluate(()=>{window.familyMode='empty';});await page.getByRole('button',{name:'Refresh children',exact:true}).click();await page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
    assert.equal(await jump.count(),0);
    await page.screenshot({path:`planning/brain/ui-audit-2026-10-28/family-empty-${label}.png`,fullPage:true});

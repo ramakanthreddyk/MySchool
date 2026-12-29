@@ -124,7 +124,13 @@ function setEntryCopy(signedIn,hasMemberships=true){
  entryDescription.textContent=signedIn?hasMemberships?'Select an organisation to open its school workspace.':'There is no school workspace linked to this account yet.':'Sign in to work with your schools, students, staff and families.';
  cardEyebrow.textContent=signedIn?'YOUR ORGANISATIONS':'YOUR WORKSPACE';
 }
-function showSignIn(){selectedTenantId=null;setEntryCopy(false);accessHeading.textContent='Sign in to MySchool';settingsRoot.hidden=true;accountMenu.hidden=true;if(localIdentityRoot.parentElement!==workspaceActions)workspaceActions.prepend(localIdentityRoot);if(logout.parentElement!==workspaceActions)workspaceActions.append(logout);login.hidden=!oidcEnabled;if(localEnabled)localIdentity.signedOut();}
+ /** Drop the current family page before sign-out, even if the network request fails. */
+function forgetFamilyPage(){
+ if(!history.state?.familyNotices)return;
+ const {familyNotices,...remaining}=history.state;
+ try{history.replaceState(remaining,'');}catch{/* Navigation may already be in progress. */}
+}
+function showSignIn(){forgetFamilyPage();selectedTenantId=null;setEntryCopy(false);accessHeading.textContent='Sign in to MySchool';settingsRoot.hidden=true;accountMenu.hidden=true;if(localIdentityRoot.parentElement!==workspaceActions)workspaceActions.prepend(localIdentityRoot);if(logout.parentElement!==workspaceActions)workspaceActions.append(logout);login.hidden=!oidcEnabled;if(localEnabled)localIdentity.signedOut();}
 function clearPrivate(){sessionSnapshot=null;disposeRecentAuth?.();recentAuthDialog?.close();recentAuthDialog?.remove();recentAuthDialog=null;disposeRecentAuth=null;clearAccountIdentity();clearNotifications();document.body.classList.remove('workspace-open','platform-view','signed-in-entry');accountMenu.open=false;settingsRoot.hidden=true;accountMenu.hidden=true;if(tenants.parentElement!==workspaceActions.parentElement)workspaceActions.before(tenants);if(localIdentityRoot.parentElement!==workspaceActions)workspaceActions.prepend(localIdentityRoot);if(logout.parentElement!==workspaceActions)workspaceActions.append(logout);localIdentity.clear();workspace.clear();disposeOnboarding?.();disposeOnboarding=null;onboardingRoot.replaceChildren();onboardingRoot.hidden=true;account.textContent='';tenants.replaceChildren();logout.hidden=true;}
 /** Keep the retry available until the server has settled the pending sign-out. */
 function showPendingLogout(){
@@ -258,7 +264,7 @@ login.addEventListener('click',()=>{savePendingRoute();window.location.assign(ba
 logout.addEventListener('click',async()=>{
  if(signingOut||!client)return;
  signingOut=true;logoutKey??=crypto.randomUUID();savePendingLogout(logoutKey);++epoch;
- logout.disabled=true;clearPendingRoute();clearPrivate();login.hidden=true;
+ logout.disabled=true;forgetFamilyPage();clearPendingRoute();clearPrivate();login.hidden=true;
  let providerLogoutUrl,message='Signed out of MySchool.';
  try{({providerLogoutUrl}=await client.logout({key:logoutKey}));}
  catch(error){

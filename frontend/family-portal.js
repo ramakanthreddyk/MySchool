@@ -43,10 +43,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   button.type='button';setExpanded(button,false);
   button.addEventListener('click',()=>{
    if(button.getAttribute('aria-expanded')==='true'){
-    if(location.pathname===path)history.replaceState(null,'',returnPath);
+    if(location.pathname===path)history.replaceState(history.state,'',returnPath);
    }else if(location.pathname!==path){
     if(!familyRoute(location.pathname))returnPath=location.pathname;
-    history.pushState(null,'',path);
+    history.pushState(history.state,'',path);
    }
    toggle();
   });
@@ -60,6 +60,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    filterReaders.get(document.getElementById('family-'+selected.view+'-'+selected.studentId))?.():null;
   const saved=history.state?.familyNotices;
   const restore=membershipId&&saved?.membershipId===membershipId&&saved.tenantId===tenantId?saved.views:null;
+  if(saved&&!restore)saveNotices(true);
   if(restore?.all)noticeViews.set(noticeBox,restore.all);
   const reopen=[];
   const priorNotices=new Map();
@@ -295,6 +296,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    filter.value=purpose;
    filter.addEventListener('change',()=>show([],filter.value));
    nav.append(filter,update);
+   if(history.length>1)nav.append(actionButton({label:'Latest notices',onClick:()=>show([])}));
    if(history.length)nav.append(actionButton({label:'Newer notices',onClick:()=>show(history.slice(0,-1))}));
    if(history.length||result.next_cursor)nav.append(make('span','Notice page '+(history.length+1),{role:'status'}));
    if(result.next_cursor)nav.append(actionButton({label:'Older notices',onClick:()=>show([...history,result.next_cursor])}));

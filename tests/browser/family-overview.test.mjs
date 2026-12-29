@@ -111,6 +111,13 @@ test('Family overview and report use only current linked-child access',async()=>
    await panel.getByText('Archive 1',{exact:true}).waitFor();
    assert.equal(await type.inputValue(),'transaction');
    assert.equal(await panel.getByText('Notice page 2').count(),1);
+   await page.getByRole('button',{name:'View attendance history',exact:true}).first().click();
+   await page.goBack();
+   await panel.getByText('Archive 1',{exact:true}).waitFor();
+   await page.goForward();
+   await page.getByRole('button',{name:'Hide attendance history',exact:true}).first().waitFor();
+   await panel.getByText('Archive 1',{exact:true}).waitFor();
+   assert.equal(await type.inputValue(),'transaction');
    const secondPage=await panel.getByRole('article').allTextContents();
    assert.equal(firstPage.length,50);
    assert.equal(secondPage.length,viewport.width===1280?2:3);

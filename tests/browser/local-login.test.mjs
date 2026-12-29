@@ -80,10 +80,11 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
    if(desktop){
     const other=await context.newPage(),otherLogin=other.getByRole('form',{name:'Username and password sign-in',exact:true});
     await other.goto(origin+'/select-tenant');await other.getByRole('button',{name:'Tenant A',exact:true}).waitFor();
-    await page.evaluate(()=>history.pushState({},'','/select-tenant'));
+    await page.evaluate(()=>history.pushState({familyNotices:{membershipId:'previous'},activeSchoolId:'keep'},'','/select-tenant'));
     await page.route('**/api/v1/me/logout',route=>route.abort());
     await page.locator('#account-link').click();await page.locator('#logout').click();
     const retryLogout=page.getByRole('button',{name:'Retry sign out',exact:true});await retryLogout.waitFor();
+    assert.deepEqual(await page.evaluate(()=>history.state),{activeSchoolId:'keep'});
     await page.goBack();await retryLogout.waitFor();assert.equal(await page.locator('#tenants button').count(),0);
     await page.goForward();await retryLogout.waitFor();assert.equal(await login.isVisible(),false);
     await page.reload();await retryLogout.waitFor();assert.equal(await page.locator('#tenants button').count(),0);
