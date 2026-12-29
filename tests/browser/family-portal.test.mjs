@@ -56,11 +56,11 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      portalChildren:async()=>{if(++window.childReads===1)throw{status:503};if(window.familyMode==='siblings')return{items:['North','South'].map(s=>({id:'child-'+s,display_name:'LongName'.repeat(12),school_name:s})),next_cursor:null};if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'20000000-0000-0000-0000-000000000001',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
      feeStatement:async(_,id)=>{
       if(window.delayStatement)await new Promise(resolve=>{window.finishStatement=resolve;});
-      return{currency_totals:[],charges:[],payments:[{id,receipt_number:id,amount:'10.00',currency:'USD',status:'recorded',received_on:'2026-10-01'}]};
+      return{currency_totals:[],charges:[],payments:[id,id+'-2'].map(key=>({id:key,receipt_number:key,amount:'10.00',currency:'USD',status:'recorded',received_on:'2026-10-01'}))};
      },
      phase1View:async(_,kind,id)=>{
       if(window.delayReceipt)await new Promise((resolve,reject)=>{window.finishReceipt=status=>status?reject({status}):resolve();});
-      return{record:{id,student_id:id,student_name:id,receipt_number:id,amount:'10.00',currency:'USD',status:'recorded',allocations:[]}};
+      return{record:{id,student_id:id.replace(/-2$/,''),student_name:id,receipt_number:id,amount:'10.00',currency:'USD',status:'recorded',allocations:[]}};
      },
      portalChildOverview:async()=>({child:{display_name:'Synthetic family child',school_name:'Demo school'}}),
      portalResults:history(result,{...result,title:'Earlier fixture result',mark:'25.00',remark:'Thoughtful reasoning'}),
@@ -294,6 +294,38 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      await fees('South').click();
     }
     if(mode==='jump')assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('South')));
+   }
+   // The fake reader deliberately ignores cancellation and settles out of order.
+   await page.evaluate(()=>{window.prints=[];window.print=()=>{
+    window.prints.push(document.querySelector('[data-print-scope]').innerText);
+    window.dispatchEvent(new Event('afterprint'));
+   };});
+   const printReceipt=page.getByRole('button',{name:'Print or save as PDF',exact:true});
+   for(const school of ['North','South']){
+    const sibling=school==='North'?'South':'North';
+    await fees(school).click();
+    await page.evaluate(()=>{window.delayReceipt=true;window.finishReceipt=null;});
+    await view(school).click();
+    await page.waitForFunction(()=>!!window.finishReceipt);
+    await page.evaluate(()=>{window.oldRead=window.finishReceipt;window.finishReceipt=null;});
+    await view(school+'-2').click();
+    await page.waitForFunction(()=>!!window.finishReceipt);
+    await page.evaluate(()=>{window.delayReceipt=false;});
+    await view(school).click({timeout:3000});
+    await page.getByText('Receipt child-'+school,{exact:true}).waitFor();
+    await page.evaluate(()=>{window.finishReceipt(404);window.oldRead();});
+    assert.equal(await page.getByText('Receipt child-'+school,{exact:true}).count(),1);
+    await page.evaluate(()=>{window.delayReceipt=true;window.finishReceipt=null;});
+    await printReceipt.click();
+    await page.waitForFunction(()=>!!window.finishReceipt);
+    await fees(sibling).click();
+    await page.evaluate(()=>{window.delayReceipt=false;});
+    await view(sibling).click();
+    await page.getByText('Receipt child-'+sibling,{exact:true}).waitFor();
+    await page.evaluate(()=>window.finishReceipt());
+    assert.equal(await page.evaluate(()=>window.prints.length),0);
+    assert.equal(await page.locator('[data-print-scope]').count(),0);
+    await fees(sibling).click();
    }
    for(const school of ['North','South']){
     const panel=page.locator('#family-notices-child-'+school);

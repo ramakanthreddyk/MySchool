@@ -495,16 +495,24 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  }
  /** Load the existing receipt endpoint so current relationship revocation also covers receipts. */
  async function feeReceipt(payment,button,box,n,refreshStatement,selection,studentId,returnFocus){
+  // An earlier read must not block selecting its row again (A → B → A).
+  selection.cancelReceipt?.();
+  const cancel=new AbortController();
+  const signal=AbortSignal.any([selection.signal,cancel.signal]);
   const selected=beginPanelRead(box,n);
+  selection.cancelReceipt=()=>{
+   requests.delete(box);cancel.abort();button.disabled=false;box.removeAttribute('aria-busy');
+  };
   function backToPayments(){
    if(!selected())return;
-   selection.paymentId=null;requests.delete(box);box.replaceChildren();returnFocus();
+   selection.paymentId=null;selection.cancelReceipt();box.replaceChildren();returnFocus();
   }
   button.disabled=true;box.setAttribute('aria-busy','true');
-  box.replaceChildren(make('p','Loading receipt…',{role:'status'}));
+  box.replaceChildren(make('p','Loading receipt…',{role:'status'}),
+   actionButton({label:'Cancel receipt loading',variant:'quiet',onClick:backToPayments}));
   box.tabIndex=-1;box.focus();
   try{
-   const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:selection.signal});
+   const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal});
    if(!selected())return;
    if(record.id!==payment.id||record.student_id!==studentId)throw {status:404};
    if(!payment.status)selection.pageState.set(payment.id,{status:record.status});
@@ -520,8 +528,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    /** A different user may have reversed this payment since the family opened it. */
    async function verifyReceipt(){
     try{
-     const fresh=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:selection.signal});
+     const fresh=await client.phase1View(tenantId,'fee_payments',payment.id,{signal});
      if(!selected())return false;
+     if(fresh.record.id!==payment.id||fresh.record.student_id!==studentId)throw {status:404};
      if(fresh.record.status!==record.status){await refreshStatement();return false;}
      return true;
     }catch(error){
@@ -538,8 +547,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     actionButton({label:'Back to payments',variant:'quiet',onClick:backToPayments}));
    offerRetry(retry,message);
   }finally{
-   if(current(n))button.disabled=false;
-   if(selected())box.removeAttribute('aria-busy');
+   if(selected()){button.disabled=false;box.removeAttribute('aria-busy');}
   }
  }
  /** Page an authorized history and clear private views if its access expires. */
