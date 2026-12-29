@@ -255,6 +255,42 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.getByText('Receipt page 2',{exact:true}).waitFor();
   assert.equal(await picker.count(),0);
   assert.deepEqual(errors,[]);
+  // Page two keeps R-D but loses the selected R-E to page three.
+  await f.admin(db=>db.query(`WITH added AS (
+   INSERT INTO app.fee_payments(tenant_id,school_id,student_id,receipt_number,method,currency,amount,received_on,recorded_by_user_id)
+   SELECT $1,$2,$3,'R-SHIFT-'||n,'cash','USD',0.10,current_date-2,$4 FROM generate_series(1,197) n RETURNING id
+  ) INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount)
+    SELECT $1,id,$5,0.10 FROM added`,[tenantA,school,seed.student_id,f.user,records.linked.charge]));
+  // Commit both reversals after the statement response but before the displaced receipt read.
+  await page.route('**/fee-payments/*',async route=>{
+   const result=await f.admin(db=>db.query("UPDATE app.fee_payments SET status='reversed',reversed_by_user_id=$2,reversed_at=clock_timestamp(),reversal_reason='Cross-page correction',version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND receipt_number IN ('R-E','R-D') RETURNING id",[tenantA,reviewer]));
+   assert.equal(result.rows.length,2);
+   await page.route('**/fee-statements/*',request=>request.abort(),{times:1});
+   await route.continue();
+  },{times:1});
+  await refresh.click();
+  const retryBalance=page.getByRole('button',{name:'Retry fees and receipts'});
+  await retryBalance.waitFor({timeout:10000});
+  assert.equal(await page.getByText(/USD 44.70 paid/).count(),0);
+  assert.equal(await receiptPanel.count(),0);
+  await retryBalance.press('Enter');
+  await heading('R-E (reversed)').waitFor({timeout:10000});
+  await page.getByText(/2 payments were reversed, including your selected receipt/).waitFor({timeout:5000});
+  await page.getByText('USD 100.00 assigned · USD 42.70 paid · USD 57.30 outstanding').waitFor({timeout:5000});
+  assert.equal(await picker.locator('option').count(),197);
+  await page.getByText('Receipt page 2',{exact:true}).waitFor();
+  await refresh.click();
+  await heading('R-E (reversed)').waitFor({timeout:8000});
+  assert.equal(await page.getByText(/2 payments were reversed/).count(),0);
+  await page.getByRole('button',{name:'View receipt R-D',exact:true}).click({timeout:6000});
+  await heading('R-D (reversed)').waitFor({timeout:6000});
+  await page.getByRole('button',{name:'Older receipts',exact:true}).click();
+  await page.getByText('Receipt page 3',{exact:true}).waitFor({timeout:6000});
+  await page.getByRole('button',{name:'View receipt R-E',exact:true}).click({timeout:6000});
+  await heading('R-E (reversed)').waitFor({timeout:6000});
+  assert.equal(await page.evaluate(()=>window.printCount),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
   await staff.close();
   const revoked=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',grant.id,{reason:'Fixture access ended'},{key:crypto.randomUUID(),version:grant.version});assert.equal(revoked.version,grant.version+1);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id)).status,404);

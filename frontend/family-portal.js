@@ -352,13 +352,19 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   try{
    const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal,beforePaymentId:history.at(-1)});
    if(!current(n))return;
-   // Track only IDs, group membership and status for the current authorised page.
+   // Keep the current page and at most one displaced selection in memory.
    const payments=statement.payments||[];
    const arrivals=previousPage?payments.filter(row=>!previousPage.has(row.id)):[];
-   const reversals=payments.filter(row=>previousPage?.get(row.id)?.status==='recorded'&&row.status==='reversed');
+   const reversals=payments.filter(row=>{
+    const before=previousPage?.get(row.id);
+    return row.status==='reversed'&&(before?.status==='recorded'||before?.notifyReversal);
+   });
    const added=previousPage?payments.filter(row=>!previousPage.has(row.id)||(previousPage.get(row.id).added&&(previousPage.get(row.id).grouped||row.id===reopenId))):[];
    const grouped=new Set(added.map(row=>row.id));
    selection.pageState=new Map(payments.map(row=>[row.id,{status:row.status,added:grouped.has(row.id),grouped:added.length>1&&grouped.has(row.id)}]));
+   const displaced=reopenId&&!selection.pageState.has(reopenId);
+   const priorSelection=previousPage?.get(reopenId);
+   if(displaced)selection.pageState.set(reopenId,{status:priorSelection?.status});
    const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState)});
    box.append(pageHeader({title:'Fees and payments',level:5}),update);
    if(refreshOnly)update.focus();
@@ -396,14 +402,27 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     view.addEventListener('click',()=>{
      selection.paymentId=payment.id;
      syncAdded(payment.id);
-     feeReceipt(payment,view,receiptBox,n,()=>feeStatement(child,button,box,n,true,payment.id,history,selection.pageState),selection,child.id,()=>{
+     /** Reconcile a reversal detected after the statement read, including a receipt outside this page. */
+     function reconcile(){
+      const baseline=new Map(selection.pageState);
+      if(displaced&&payment.id===reopenId){
+       // Reversals are final. Avoid a refresh loop and carry other changes into the combined notice.
+       baseline.set(payment.id,{status:'reversed',notifyReversal:true});
+       for(const row of reversals)baseline.set(row.id,{...baseline.get(row.id),notifyReversal:true});
+      }
+      return feeStatement(child,button,box,n,true,payment.id,history,baseline);
+     }
+     feeReceipt(payment,view,receiptBox,n,reconcile,selection,child.id,()=>{
       addedNav.replaceChildren();
       if(picker&&picker.value===payment.id)picker.focus();else view.focus();
      });
     });
     return view;
    }
-   if(reversals.length){
+   if(priorSelection?.notifyReversal){
+    const summary=reversals.length?(reversals.length+1)+' payments were reversed, including your selected receipt.':'Your selected payment was reversed.';
+    box.append(make('p',summary+' Your balance has been updated.',{role:'status',class:'note'}));
+   }else if(reversals.length){
     const summary=reversals.length===1?'Payment '+reversals[0].receipt_number+' was reversed.':reversals.length+' payments on this page were reversed.';
     box.append(make('p',summary+' Your balance has been updated.',{role:'status',class:'note'}));
    }
@@ -448,7 +467,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    box.append(addedNav);
    if(reopen)reopen.click();
    else if(reopenId){
-    const moved=receiptButton({id:reopenId},'Reopen earlier receipt','Reopen earlier receipt');
+    const moved=receiptButton({id:reopenId,status:priorSelection?.status},'Reopen earlier receipt','Reopen earlier receipt');
     box.append(make('p','Your selected receipt moved to another page.',{role:'status'}),moved,receiptBox);
     moved.click();
    }else if(history.length)firstReceipt?.focus();
@@ -475,6 +494,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:controller.signal});
    if(!selected())return;
    if(record.id!==payment.id||record.student_id!==studentId)throw {status:404};
+   if(!payment.status)selection.pageState.set(payment.id,{status:record.status});
    // A reversal can happen between loading the statement and opening an old receipt.
    if(payment.status==='recorded'&&record.status==='reversed'){
     await refreshStatement();
