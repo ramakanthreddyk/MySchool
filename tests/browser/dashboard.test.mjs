@@ -37,6 +37,31 @@ test('Operational dashboard uses scoped school data on desktop and mobile',async
   await waitForWeb(web,origin,f.base);browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
   for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
    const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
+   // Use the rendered dashboard for two schools with different submission coverage.
+   await page.goto(origin);
+   const values=await page.evaluate(async({tenantId,ids})=>{
+    const {mountSchoolDashboard}=await import('/school-dashboard.js');
+    const context={capability_grants:[],bindings:[{scope_kind:'organisation',permission_keys:['attendance_sessions.list'],field_grants:[],capability_keys:[]}],scope_denials:[],field_grants:[],permission_keys:['attendance_sessions.list'],capability_keys:[]};
+    const schools=ids.map((id,i)=>({id,name:i?'South':'North'}));
+    const observed=[];
+    for(const state of ['empty','open','partial','zero','leave','complete']){
+     const root=document.createElement('div');document.body.append(root);
+     const client={phase1List:async(_,resource,{schoolId})=>{
+      const north=schoolId===ids[0];
+      const data=state==='empty'?[]:[{section_id:schoolId,kind:'daily',status:state==='open'||state==='partial'&&!north?'open':north?'submitted':'locked',
+       roster_count:5,present_count:state==='zero'||state==='leave'?0:north?2:1,late_count:north&&!['zero','leave'].includes(state)?1:0,
+       absent_count:state==='zero'?5:state==='leave'?0:north?1:4,authorised_leave_count:state==='leave'?5:north&&state!=='zero'?1:0}];
+      return{data,total:data.length,classes:[{id:schoolId,student_count:5}]};
+     }};
+     const dispose=mountSchoolDashboard({root,tenantId,schools,context,client,isCurrent:()=>true});
+     for(let tries=0;tries<100&&root.hasAttribute('aria-busy');tries++)await new Promise(resolve=>setTimeout(resolve,10));
+     const metric=[...root.querySelectorAll('.dashboard-metric')].find(el=>el.textContent.includes('Attendance today'));
+     observed.push(metric?.querySelector('.ui-card-value')?.textContent||root.innerText.slice(0,100));
+     dispose();root.remove();
+    }
+    return observed;
+   },{tenantId:tenantA,ids:seed.schools[tenantA].slice(0,2)});
+   assert.deepEqual(values,['Not taken','In progress','75%','0%','No eligible marks','44%']);
    await routeFixtureLogin(page,f);
    await page.goto(origin+'/select-tenant');await page.locator('#login').waitFor({state:'visible'});await page.locator('#login').click();
    await page.getByRole('button',{name:'Tenant A',exact:true}).waitFor();await page.getByRole('button',{name:'Tenant A',exact:true}).click();

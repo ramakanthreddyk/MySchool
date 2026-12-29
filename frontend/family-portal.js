@@ -2,7 +2,7 @@ import {adjustmentReceipts} from './ui.js';
 import {archivedReport} from './student-report.js';
 import {readSession} from './api/session-client.js';
 import {familyRoute,familyHomePath,familyAttendancePath,familyResultsPath} from './family-routing.js';
-import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination,listActions,actionButton,printButton,receiptActions,statusBadge,printReport,dateRangeFeedback,offerRetry} from './ui.js';
+import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination,tableRange,listActions,actionButton,printButton,receiptActions,statusBadge,printReport,dateRangeFeedback,offerRetry} from './ui.js';
 
 /** Show only the children and authorised school records shared with this authenticated family. */
 export function mountFamilyPortal({root,client,tenantId,membershipId=null,permissions=new Set(),initialAttendanceStudentId=null,initialResultsStudentId=null,isCurrent,onSessionEnded}){
@@ -82,8 +82,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   // Keep only the selection, never the old DOM, until the latest lookup succeeds.
   if(resume!==true||feeViews.size)pendingFees.clear();
   if(resume===true){
-   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint}] of feeViews){
-    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint});
+   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage}] of feeViews){
+    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage});
    }
   }
   feeViews.clear();
@@ -121,8 +121,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(pendingFees.has(child.id)){
-      const {paymentId,history,pageState,fromPicker,restorePrint}=pendingFees.get(child.id);
-      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint}));
+      const {paymentId,history,pageState,fromPicker,restorePrint,chargePage}=pendingFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage}));
      }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
@@ -206,8 +206,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    // Retain only in-memory navigation identifiers, never a statement or receipt.
    const retrySelections=[...pendingFees];
    clearAccessViews();
-   for(const [id,{paymentId,history,restorePrint}] of retrySelections){
-    pendingFees.set(id,{paymentId,history,restorePrint});
+   for(const [id,{paymentId,history,restorePrint,chargePage}] of retrySelections){
+    pendingFees.set(id,{paymentId,history,restorePrint,chargePage});
    }
    retryChildren=true;
    status.textContent='Your children could not be loaded. Please try again.';
@@ -449,14 +449,15 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   const cancel=new AbortController();
   const signal=AbortSignal.any([controller.signal,cancel.signal]);
   const selected=beginPanelRead(box,n);
-  const selection={paymentId:reopenId,history,pageState:previousPage,signal,...resume,close(){
+  const chargePage=resume.chargePage||1;
+  const selection={paymentId:reopenId,history,pageState:previousPage,signal,...resume,chargePage,close(){
    requests.delete(box);feeViews.delete(child.id);cancel.abort();
    box.removeAttribute('aria-busy');box.replaceChildren();setExpanded(button,false);
   }};
   feeViews.set(child.id,selection);
   setExpanded(button,true);box.replaceChildren(make('p','Loading fees and payments…',{role:'status'}));box.setAttribute('aria-busy','true');
   try{
-   const statement=await client.feeStatement(tenantId,child.id,{signal,beforePaymentId:history.at(-1)});
+   const statement=await client.feeStatement(tenantId,child.id,{signal,beforePaymentId:history.at(-1),chargePage});
    if(!selected())return;
    box.replaceChildren();
    // Keep the current page and at most one displaced selection in memory.
@@ -472,7 +473,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const displaced=reopenId&&!selection.pageState.has(reopenId);
    const priorSelection=previousPage?.get(reopenId);
    if(displaced)selection.pageState.set(reopenId,{status:priorSelection?.status});
-   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState)});
+   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage})});
    box.append(pageHeader({title:'Fees and payments',level:5}),update);
    if(refreshOnly)update.focus();
    for(const total of statement.currency_totals){
@@ -484,7 +485,21 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(statement.charges.length&&statement.payments?.length){
     box.append(actionButton({label:'Jump to payments and receipts',iconName:'Receipt',onClick:()=>firstReceipt?.focus()}));
    }
-   if(statement.charges_truncated)box.append(make('p','Showing up to 500 charges, with outstanding charges prioritised. Balances include all charges.',{class:'note'}));
+   const pages=Math.ceil(statement.charge_count/statement.charge_page_size);
+   if(pages>1){
+    /** Reauthorize each fee page independently of the selected receipt. */
+    const go=page=>{
+     if(selected()&&page>=1&&page<=pages&&page!==chargePage)
+      feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,focusCharges:true});
+    };
+    const nav=pagination({label:'Fee charges',page:chargePage,pages,onPage:go,
+     hasPrevious:chargePage>1,hasNext:chargePage<pages,onPrevious:()=>go(chargePage-1),onNext:()=>go(chargePage+1)});
+    box.append(make('p',tableRange(chargePage,statement.charge_page_size,statement.charges.length,statement.charge_count)+' charges. Balances include all pages.',{class:'note'}),nav);
+    if(resume.focusCharges){
+     const position=nav.querySelector('.ui-pagination-status');
+     position.tabIndex=-1;position.focus();
+    }
+   }else if(statement.charges_truncated)box.append(make('p','Showing up to 500 charges. Balances include all charges.',{class:'note'}));
    if(statement.charges.length)box.append(table('Fees for '+(child.display_name||'your child'),['Fee','Period','Due','Status','Assigned','Paid','Outstanding'],statement.charges.map(row=>[row.description,row.period_label,row.due_on,statusBadge(row.state||row.status||'open'),row.currency+' '+row.amount,row.currency+' '+row.paid,row.currency+' '+row.outstanding])));
    box.append(adjustmentReceipts(statement));
    const receiptBox=make('section',null,{'aria-label':'Family payment receipt',class:'family-fee-receipt'});
@@ -527,7 +542,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
        baseline.set(payment.id,{status:'reversed',notifyReversal:true});
        for(const row of reversals)baseline.set(row.id,{...baseline.get(row.id),notifyReversal:true});
       }
-      return feeStatement(child,button,box,n,true,payment.id,history,baseline);
+      return feeStatement(child,button,box,n,true,payment.id,history,baseline,{chargePage});
      }
      feeReceipt(payment,view,receiptBox,n,reconcile,selection,child.id,()=>{
       addedNav.replaceChildren();
@@ -567,10 +582,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    }
    if(history.length||statement.next_payment){
     const nav=listActions('Receipt history');
-    if(history.length>1)nav.append(actionButton({label:'Latest receipts',onClick:()=>feeStatement(child,button,box,n,true)}));
-    if(history.length)nav.append(actionButton({label:'Newer receipts',onClick:()=>feeStatement(child,button,box,n,true,null,history.slice(0,-1))}));
+    if(history.length>1)nav.append(actionButton({label:'Latest receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[],null,{chargePage})}));
+    if(history.length)nav.append(actionButton({label:'Newer receipts',onClick:()=>feeStatement(child,button,box,n,true,null,history.slice(0,-1),null,{chargePage})}));
     nav.append(make('span','Receipt page '+(history.length+1)));
-    if(statement.next_payment)nav.append(actionButton({label:'Older receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[...history,statement.next_payment])}));
+    if(statement.next_payment)nav.append(actionButton({label:'Older receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[...history,statement.next_payment],null,{chargePage})}));
     const actions=nav;
     box.append(actions);
    }
@@ -595,7 +610,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(financeAccessLost(error,n))return;
    setExpanded(button,false);
    const message=make('p','Fees and receipts could not be loaded.',{role:'alert'});
-   const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history,previousPage)});
+   const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history,previousPage,resume)});
    box.replaceChildren(message,retry);offerRetry(retry,message);
   }
   finally{if(selected())box.removeAttribute('aria-busy');}

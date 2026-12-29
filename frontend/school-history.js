@@ -24,6 +24,15 @@ export async function mountSchoolHistory(root,request,row,labels,current){
  }
  if(!current())return;
  const form=dom('form',null,{class:'school-history','aria-label':'School history'});
+ /** Compare raw edits in memory so incomplete numbers also count. */
+ root.classList.add('history-editor');
+ const snapshot=()=>JSON.stringify([...form.querySelectorAll('input')].map(input=>[input.value,input.validity.badInput]));
+ /** Remember the editing route if browser Back has already changed the URL. */
+ function track(target,dirty){
+  target.toggleAttribute('data-unsaved-history',dirty);
+  if(dirty)target.dataset.historyLocation=location.href;
+  else delete target.dataset.historyLocation;
+ }
  const note=dom('p','Enter only the figures you have. Marks and attendance appear separately on student reports. Saving alone does not charge families.',{class:'note'});
  const pair=dom('div',null,{class:'history-pair'}),status=dom('p','',{role:'status'});
  form.append(dom('h3','School history · '+saved.year),note,pair);
@@ -88,6 +97,7 @@ export async function mountSchoolHistory(root,request,row,labels,current){
  const actions=dom('div',null,{class:'setup-form-actions'});actions.append(save,csv);form.append(actions,status);
  const posting=dom('section',null,{'aria-label':'Opening balance'});
  root.append(posting);
+ let baseline=snapshot();
  /** Preview the corrected total and preserve allocations on partially paid openings. */
  function correct(carry){
   const balance=saved.data.balance;
@@ -100,6 +110,7 @@ export async function mountSchoolHistory(root,request,row,labels,current){
   const status=dom('p','',{role:'status'}),confirm=actionButton({label:'Confirm correction',variant:'primary'});
   confirm.type='submit';
   const update=()=>{
+   track(editor,amount.value!==balance.amount.toFixed(2)||!!reason.value);
    confirm.disabled=!amount.validity.valid||+amount.value===balance.amount||!reason.value.trim();
    if(paid&&amount.validity.valid&&Number(amount.value)<paid){
     status.textContent='New credit: '+balance.currency+' '+(paid-Number(amount.value)).toFixed(2)+'. No money is returned automatically. Finance can apply credit to another fee or record a refund in the fee statement.';
@@ -114,14 +125,14 @@ export async function mountSchoolHistory(root,request,row,labels,current){
   };
   editor.addEventListener('input',update);update();
   editor.append(status,confirm,actionButton({label:'Cancel',onClick:showPosting}));
-  posting.replaceChildren(editor);amount.focus();
+  form.inert=true;posting.replaceChildren(editor);amount.focus();
   editor.addEventListener('submit',async event=>{
    event.preventDefault();
    if(confirm.disabled||editor.inert)return;
    editor.inert=form.inert=true;
    try{
     saved=await request({action:'correct',charge:carry.charge,revision:saved.revision,paid:carry.paid,amount:+amount.value,reason:reason.value.trim()});
-    balanceFields[0].value=saved.data.balance.amount.toFixed(2);
+    balanceFields[0].value=saved.data.balance.amount.toFixed(2);baseline=snapshot();
     showPosting();
     posting.prepend(dom('p','Opening balance corrected.',{role:'status'}));
    }catch(error){
@@ -131,11 +142,12 @@ export async function mountSchoolHistory(root,request,row,labels,current){
      return;
     }
     status.textContent=error.status===409?'Check payments, matching charges and the current billable enrolment. Reopen this record before retrying.':'Could not confirm the correction. Reopen the record to check the latest balance.';
-   }finally{form.inert=editor.inert=false;}
+   }finally{editor.inert=false;form.inert=editor.isConnected;}
   });
  }
  /** Only offer posting from the last saved revision, never unsaved amounts. */
  function showPosting(){
+  form.inert=false;
   posting.replaceChildren();
   const {carry}=saved;
   if(!carry)return;
@@ -157,10 +169,11 @@ export async function mountSchoolHistory(root,request,row,labels,current){
    const confirm=dom('form',null,{class:'school-history','aria-label':'Confirm opening charge'});
    confirm.append(dom('p','Create one charge of '+total+' for '+(labels.student_id||'this student')+' in '+carry.label+'? Check that this amount has not already been billed.'));
    const due=field(confirm,'Due date',carry.today,{type:'date',min:carry.today,max:carry.end,required:true});
+   confirm.addEventListener('input',()=>track(confirm,due.value!==carry.today));
    const submit=actionButton({label:'Confirm opening charge',variant:'primary'});submit.type='submit';
    const message=dom('p','',{role:'status'});
    confirm.append(submit,actionButton({label:'Cancel',onClick:showPosting}),message);
-   posting.replaceChildren(confirm);due.focus();
+   form.inert=true;posting.replaceChildren(confirm);due.focus();
    confirm.addEventListener('submit',async event=>{
     event.preventDefault();
     if(confirm.inert)return;
@@ -170,13 +183,18 @@ export async function mountSchoolHistory(root,request,row,labels,current){
      showPosting();
     }catch{
      message.textContent='Could not confirm the charge. Reopen this record to check the current balance before retrying.';
-    }finally{form.inert=confirm.inert=false;}
+    }finally{confirm.inert=false;form.inert=confirm.isConnected;}
    });
   }});
   posting.append(review);
  }
  showPosting();
- form.addEventListener('input',()=>{posting.replaceChildren();status.textContent='Unsaved changes';});
+ form.addEventListener('input',()=>{
+  const dirty=snapshot()!==baseline;
+  track(form,dirty);
+  if(dirty){posting.replaceChildren();status.textContent='Unsaved changes';}
+  else{status.textContent='';showPosting();}
+ });
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   const values=Object.fromEntries(Object.entries(readers).map(([key,read])=>[key,read()]));
@@ -185,9 +203,18 @@ export async function mountSchoolHistory(root,request,row,labels,current){
   form.inert=true;status.textContent='Saving…';
   try{
    saved=await request({revision:saved.revision,data:values});
-   csv.hidden=false;status.textContent='School history saved.';showPosting();
+   baseline=snapshot();track(form,false);csv.hidden=false;status.textContent='School history saved.';showPosting();
   }catch(error){
    status.textContent=error.status===412?'This record changed. Reopen the enrolment to review the latest figures.':'Could not confirm the save. Check the figures and try again.';
   }finally{form.inert=false;}
  });
+}
+
+/** Leave a dirty history editor only by explicit choice. Session disposal always wins. */
+export function canLeaveHistory(root){
+ const draft=root.querySelector('[data-unsaved-history]');
+ if(!draft)return true;
+ if(!window.confirm('Discard unsaved school history changes? Cancel to stay and save your work.'))return false;
+ draft.removeAttribute('data-unsaved-history');
+ return true;
 }

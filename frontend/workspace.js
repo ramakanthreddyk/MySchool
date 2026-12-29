@@ -1,3 +1,4 @@
+import {canLeaveHistory} from './school-history.js';
 import {readSession} from './api/session-client.js';
 import {clearNotifications} from './ui-feedback.js';
 import {mountSetup} from './setup.js';
@@ -101,7 +102,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
  }
 
  /** Keep an unresolved school write reachable until its original request can be confirmed. */
- function canNavigate(){return canLeaveOperations?.()??true;}
+ function canNavigate(){return (canLeaveOperations?.()??true)&&canLeaveHistory(setupRoot);}
 
  /** Ignore stale view callbacks after the active session epoch changes. */
  function sessionEnded(stamp,message){if(stamp===getEpoch())onSessionEnded(message);}
@@ -611,7 +612,8 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
  function routeChanged(){
   if(!activeMember||!activeContextData)return false;
   if(!canNavigate()){
-   if(activeLocation&&location.href!==activeLocation.url)history.pushState(activeLocation.state,'',activeLocation.url);
+   const restore=setupRoot.querySelector('[data-unsaved-history]')?.dataset.historyLocation||activeLocation?.url;
+   if(restore&&location.href!==restore)history.pushState(activeLocation?.state||{},'',restore);
    return true;
   }
   const current=getEpoch();

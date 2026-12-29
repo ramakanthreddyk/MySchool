@@ -1,5 +1,5 @@
 import {adjustmentReceipts} from './ui.js';
-import {mountSchoolHistory} from './school-history.js';
+import {mountSchoolHistory,canLeaveHistory} from './school-history.js';
 import {readSession} from './api/session-client.js';
 import {mountBatchHistory} from './enrolment-history.js';
 import {mountEnrolmentReview} from './enrolment-review.js';
@@ -132,6 +132,19 @@ function sectionHeaderCopy(table){
 }
 
 export function mountSetup({root,client,tenantId,context,initialSchoolId=null,isCurrent,onContext=()=>{},onSessionEnded=()=>{}}){
+ /** Setup buttons can navigate directly without going through workspace links. */
+ function guardHistory(event){
+  const control=event.target.closest('button');
+  if(control&&!control.closest('.history-editor')&&!canLeaveHistory(root)){
+   event.preventDefault();event.stopImmediatePropagation();
+  }
+ }
+ /** Let the browser protect unsaved edits on reload or tab close. */
+ function warnHistory(event){
+  if(root.querySelector('[data-unsaved-history]')){event.preventDefault();event.returnValue=true;}
+ }
+ root.addEventListener('click',guardHistory,true);
+ window.addEventListener('beforeunload',warnHistory);
  let returnController=null;
  let disposed=false,revision=0,activeTable=null,schoolId=null,navSchoolId=initialSchoolId,lifecycleDisposer=null,profileAbort=null,filterToolbar=null,lastContextSyncAt=Date.now();
  /** Release placement listeners and private drafts before rendering another setup context. */
@@ -1612,5 +1625,5 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
  if(route?.table==='schools'&&!route.schoolId&&requestedSchool){const first=entries.find(entry=>entry.schoolId===requestedSchool&&entry.table==='students')||entries.find(entry=>entry.schoolId===requestedSchool);if(first){startupRoute={...route,table:first.table,schoolId:first.schoolId};activeTable=first.table;schoolId=first.schoolId;history.replaceState({},'',first.route);entries=renderNav();}}
  if(startupRoute&&startupRoute.tenantId===tenantId){activeTable=startupRoute.table;schoolId=startupRoute.schoolId;if(schoolId&&!(context.schools||[]).some(s=>s.id===schoolId))message.textContent='This school is outside your current access.';else if(!canList(activeTable,schoolId)){const selectedSchoolId=new URLSearchParams(location.search).get('school'),first=selectedSchoolId?entries.find(entry=>entry.schoolId===selectedSchoolId):entries[0];if(first){history.replaceState({},'',first.route);activeTable=first.table;schoolId=first.schoolId;entries=renderNav();load(first.table,first.schoolId,{noticeText:'Showing '+first.label+(first.schoolName?' for '+first.schoolName:'')+'.'});}else message.textContent=!schoolId&&(context.schools||[]).length?'':'No setup sections are available with your current access. Ask your administrator to review your role.';}else if(startupRoute.action==='create')form(activeTable,undefined,undefined,formDefaults(activeTable));else if(startupRoute.action==='edit')edit(activeTable,startupRoute.id);else if(startupRoute.id)detail(activeTable,startupRoute.id);else load(activeTable,schoolId,{restore:true});}
  if(!nav.childElementCount&&!activeTable)message.textContent='No setup sections are available with your current access. Ask your administrator to review your role.';
- return()=>{clearLifecycle();disposed=true;++revision;filterToolbar=null;filters.clear();root.replaceChildren();root.hidden=true;context=null;};
+ return()=>{root.removeEventListener('click',guardHistory,true);window.removeEventListener('beforeunload',warnHistory);clearLifecycle();disposed=true;++revision;filterToolbar=null;filters.clear();root.replaceChildren();root.hidden=true;context=null;};
 }

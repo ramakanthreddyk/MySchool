@@ -506,7 +506,8 @@ export async function chargeCommand(c,who,settings,args){
  await complete(c,tenant,command,'student_charges',result);return result;
 }
 /** One student's fee statement: charges by category with totals, plus payments when the actor may view them. */
-export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,beforePaymentId=null,settings,correlationId}){
+export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,beforePaymentId=null,chargePage=null,settings,correlationId}){
+ if(chargePage!==null&&!/^[1-9]\d{0,7}$/.test(String(chargePage)))fail();
  if((draftId!==null&&!isUuid(draftId))||(beforePaymentId!==null&&!isUuid(beforePaymentId)))fail();
  const state=await begin(c,token,tenant);if(!isUuid(studentId))fail('NOT_FOUND',404);
  const student=(await q(c,'SELECT id,version,school_id,coalesce(preferred_name,legal_name) AS display_name FROM app.students WHERE tenant_id=$1 AND id=$2',[tenant,studentId])).rows[0];
@@ -515,7 +516,10 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
  if(!family)staff(state,who,tenant,'student_charges','view',student.school_id);
  const today=await schoolToday(c,tenant,student.school_id);
  const scope=[tenant,studentId,student.school_id];
- // Reserve the bounded detail rows for payable charges before including settled history.
+ // The optional family pager is independent of receipt history and full-ledger totals.
+ const pageSize=chargePage===null?500:25;
+ const offset=chargePage===null?0:(Number(chargePage)-1)*pageSize;
+ // Preserve priority and the ID tie-breaker across pages, including identical due dates.
  const {rows}=await q(c,`WITH ledger AS MATERIALIZED (
   ${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3
  ), summaries AS (
@@ -524,9 +528,9 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
  )
  SELECT (SELECT coalesce(jsonb_agg(to_jsonb(detail)||jsonb_build_object('amount',detail.amount::text,'paid',detail.paid::text)
   ORDER BY detail.due_on,detail.id),'[]'::jsonb)
-  FROM (SELECT * FROM ledger ORDER BY (status='open' AND paid>amount) DESC,(status='open' AND paid<amount) DESC,due_on,id LIMIT 500) detail) AS details,
+  FROM (SELECT * FROM ledger ORDER BY (status='open' AND paid>amount) DESC,(status='open' AND paid<amount) DESC,due_on,id LIMIT $4 OFFSET $5) detail) AS details,
   (SELECT coalesce(jsonb_agg(to_jsonb(summary) ORDER BY currency,category),'[]'::jsonb) FROM summaries summary) AS summaries,
-  (SELECT count(*)>500 FROM ledger) AS charges_truncated`,scope);
+  (SELECT count(*)::int FROM ledger) AS charge_count`,[...scope,pageSize,offset]);
  const charges=rows[0].details.map(row=>chargeOut(row,today));
  // A credit belongs to its charge. It must never silently settle another fee.
  const byCurrency=new Map();
@@ -591,7 +595,7 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
   WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3 ORDER BY r.recorded_at DESC,r.id`,scope)).rows:[];
  if(family){for(const charge of charges)charge.cancelled_reason=null;await familyFinancialAudit(c,settings,{tenant,user:who.user_id,table:'students',row:student,action:'family_fee_statement_view',correlationId,school:student.school_id});}
  return{student:{id:student.id,school_id:student.school_id,display_name:student.display_name},today,charges,
-  categories,totals,...(more?{next_payment:payments.at(-1).id}:{}),...(outcome?{draft_outcome:outcome}:{}),...(draft?{draft}:{}),...(transfers.length?{transfers}:{}),...(refunds.length?{refunds}:{}),currency_totals:currencyTotals,charges_truncated:rows[0].charges_truncated,payments,
+  categories,totals,...(more?{next_payment:payments.at(-1).id}:{}),...(outcome?{draft_outcome:outcome}:{}),...(draft?{draft}:{}),...(transfers.length?{transfers}:{}),...(refunds.length?{refunds}:{}),currency_totals:currencyTotals,charges_truncated:rows[0].charge_count>pageSize,...(chargePage!==null?{charge_count:rows[0].charge_count,charge_page_size:pageSize}:{}),payments,
   allowed_actions:{...(!family&&mayRefund(state,tenant,student.school_id)?{refund:true}:{}),record_payment:!family&&may(state,tenant,'fee_payments','record',student.school_id),cancel_charge:!family&&may(state,tenant,'student_charges','cancel',student.school_id)}};
 }
 

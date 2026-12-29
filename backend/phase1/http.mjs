@@ -59,8 +59,8 @@ export function phase1Http({store,settings}){
    if(req.method==='GET'){
     if(command)throw new AuthError('METHOD_NOT_ALLOWED',405);
     if(segment==='fee-statements'){
-     if(!id||[...url.searchParams.keys()].some(k=>!['draftId','beforePaymentId'].includes(k)||url.searchParams.getAll(k).length!==1))throw new AuthError(id?'VALIDATION_FAILED':'NOT_FOUND',id?422:404);
-     send(200,await run((c,who)=>feeStatement(c,who,{token,tenant,studentId:id,draftId:url.searchParams.get("draftId"),beforePaymentId:url.searchParams.get("beforePaymentId"),settings,correlationId})));return true;
+     if(!id||[...url.searchParams.keys()].some(k=>!['draftId','beforePaymentId','chargePage'].includes(k)||url.searchParams.getAll(k).length!==1))throw new AuthError(id?'VALIDATION_FAILED':'NOT_FOUND',id?422:404);
+     send(200,await run((c,who)=>feeStatement(c,who,{token,tenant,studentId:id,draftId:url.searchParams.get("draftId"),beforePaymentId:url.searchParams.get("beforePaymentId"),chargePage:url.searchParams.get("chargePage"),settings,correlationId})));return true;
     }
     if(id){
      if(!spec.view)throw new AuthError('NOT_FOUND',404);

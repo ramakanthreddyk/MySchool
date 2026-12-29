@@ -213616,6 +213616,16 @@
           },
           {
             "in": "query",
+            "name": "chargePage",
+            "description": "One-based page of 25 fee charges, independent of receipt paging and full balance totals. Omit for the original bounded statement.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999999
+            }
+          },
+          {
+            "in": "query",
             "name": "beforePaymentId",
             "description": "Continue the receipt history from next_payment. Statement totals are unchanged.",
             "schema": {
@@ -313904,6 +313914,14 @@
                 }
               }
             }
+          },
+          "charge_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "charge_page_size": {
+            "type": "integer",
+            "minimum": 1
           },
           "charges_truncated": {
             "type": "boolean"

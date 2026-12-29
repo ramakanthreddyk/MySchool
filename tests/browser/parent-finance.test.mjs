@@ -426,7 +426,40 @@ test('Parent finances use current verified links for statement, receipt and read
   }
   assert.equal(financeReads,0);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.other.payment)).status,200);
+  // Every charge page must remain scoped to this child, including records after 500.
+  await f.admin(db=>db.query(`WITH additions AS (
+   INSERT INTO app.fee_assignments(tenant_id,school_id,fee_item_id,academic_year_id,target_kind,student_id,period_label,due_on,currency,amount)
+   SELECT a.tenant_id,a.school_id,a.fee_item_id,a.academic_year_id,'student',a.student_id,'Period '||n,current_date+greatest(1,n-299),'USD',a.amount
+   FROM app.fee_assignments a CROSS JOIN generate_series(1,526) n WHERE a.student_id=$1 RETURNING *
+  ) INSERT INTO app.student_charges(tenant_id,school_id,student_id,fee_item_id,assignment_id,category,description,period_label,currency,amount,due_on)
+  SELECT tenant_id,school_id,student_id,fee_item_id,id,'tuition','Tuition',period_label,currency,amount,due_on FROM additions`,[records.unrelated]));
+  const path='fee-statements/'+records.unrelated+'?chargePage=';
+  assert.equal((await parentRequest(f,cookie,tenantA,path+'0')).status,422);
+  assert.equal((await parentRequest(f,cookie,tenantA,path+'1&chargePage=2')).status,422);
+  assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id+'?chargePage=21')).status,404);
+  const ids=new Set();
+  for(let number=1;number<=22;number++){
+   const part=await parentRequest(f,cookie,tenantA,path+number);
+   assert.equal(part.status,200);
+   assert.equal(part.data.charge_count,527);
+   assert.equal(part.data.charges.length,number===22?2:25);
+   assert.equal(part.data.currency_totals[0].outstanding,'36870.00');
+   for(const charge of part.data.charges)ids.add(charge.id);
+  }
+  assert.equal(ids.size,527);
+  await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'View fees and payments'}).click();
+  const feePager=page.getByRole('navigation',{name:'Fee charges pages'});
+  await feePager.getByLabel('Go to page for Fee charges').selectOption('22');
+  await sibling.getByText('Period 526',{exact:true}).waitFor();
+  await sibling.getByText('USD 36890.00 assigned · USD 20.00 paid · USD 36870.00 outstanding').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await feePager.getByRole('button',{name:'Previous'}).click();
+  await sibling.getByText('Period 500',{exact:true}).waitFor();
+  await feePager.getByRole('button',{name:'Next'}).click();
+  await sibling.getByText('Period 526',{exact:true}).waitFor();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await sibling.getByText('Period 526',{exact:true}).waitFor();
   await page.getByRole('button',{name:'View receipt R-OTHER',exact:true}).click();
   await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor();
   // Withdrawal during verification must block printing and refresh the remaining links.

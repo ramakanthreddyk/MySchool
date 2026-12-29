@@ -48,9 +48,10 @@ export function schoolClient({routes,request,deadline}){
    return data;
   },
   feeAssignmentPreview:async(tenantId,body,{key,signal})=>{const route=routes.fee_assignments_preview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)),{method:route.method,signal:deadline(signal,8000),headers:{'Content-Type':'application/json','X-Requested-With':'MySchool','Idempotency-Key':key},body:JSON.stringify(body)})).data;},
-  feeStatement:async(tenantId,studentId,{signal,draftId,beforePaymentId}={})=>{
+  feeStatement:async(tenantId,studentId,{signal,draftId,beforePaymentId,chargePage}={})=>{
    const route=routes.fee_statements_view,params=new URLSearchParams();
    if(draftId)params.set('draftId',draftId);
+   if(chargePage!==undefined)params.set('chargePage',String(chargePage));
    if(beforePaymentId)params.set('beforePaymentId',beforePaymentId);
    return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId)).replace('{id}',encodeURIComponent(studentId))+(params.size?'?'+params:''),{signal:deadline(signal,8000)})).data;},
   portalChildOverview:async(tenantId,studentId,{signal}={})=>{const route=routes.portal_child_overview;return(await request(route.path.replace('{tenantId}',encodeURIComponent(tenantId))+'?'+new URLSearchParams({studentId}),{signal:deadline(signal,8000)})).data;},

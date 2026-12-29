@@ -113,14 +113,27 @@ export async function loadSchoolDashboardData({client,tenantId,context,school,si
  return{school,students,grades,sections,enrolments,assignments,teachers,attendance,timetable,assessments};
 }
 
-/** Calculate today from expected active students, not only the classes that already have registers. */
+/** Count submitted marks like student reports. Unsubmitted classes affect coverage only. */
 export function attendanceRate(value){
- const sessions=responseItems(value).filter(session=>session.kind==='daily'&&session.status!=='cancelled'),classes=Array.isArray(value?.classes)?value.classes:[];
- const expected=classes.reduce((total,row)=>total+(row.student_count||0),0),registered=sessions.length;
- const submittedSessions=sessions.filter(session=>['submitted','locked'].includes(session.status));
- const roster=sessions.reduce((total,session)=>total+Math.max(0,session.roster_count||0),0),present=submittedSessions.reduce((total,session)=>total+Math.max(0,session.present_count||0),0);
- const denominator=Math.max(expected,roster);
- if(!denominator)return null;
- const submitted=submittedSessions.length;
- return{present,roster:denominator,expected,registered,submitted,classes:classes.length,percent:Math.round(present/denominator*100)};
+ const sessions=responseItems(value).filter(session=>session.kind==='daily'&&session.status!=='cancelled');
+ const classes=new Set((value?.classes||[]).filter(row=>row.student_count>0).map(row=>row.id));
+ let present=0,absent=0,submitted=0;
+ for(const session of sessions){
+  classes.add(session.section_id);
+  if(!['submitted','locked'].includes(session.status))continue;
+  submitted++;
+  present+=(session.present_count||0)+(session.late_count||0);
+  absent+=session.absent_count||0;
+ }
+ if(!classes.size)return null;
+ const roster=present+absent;
+ return{present,roster,registered:sessions.length,submitted,classes:classes.size,truncated:!!value.classes_truncated,
+  percent:roster?Math.round(present/roster*100):null};
+}
+
+/** Distinguish a genuine zero from an open register or a day of authorised leave. */
+export function attendanceLabel(rate){
+ if(!rate?.registered)return 'Not taken';
+ if(!rate.submitted)return 'In progress';
+ return rate.roster?Math.round(rate.present/rate.roster*100)+'%':'No eligible marks';
 }

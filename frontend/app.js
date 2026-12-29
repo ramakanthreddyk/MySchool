@@ -1,3 +1,4 @@
+import {canLeaveHistory} from './school-history.js';
 import {readSession} from './api/session-client.js';
 import {apiClient} from './api-client.js';
 import {mountLocalIdentity} from './local-identity.js';
@@ -288,7 +289,7 @@ async function revalidateSession(){
 }
 login.addEventListener('click',()=>{savePendingRoute();window.location.assign(baseUrl+'/auth/login?returnTo=%2Fselect-tenant');});
 logout.addEventListener('click',async()=>{
- if(signingOut||!client)return;
+ if(signingOut||!client||!canLeaveHistory(document.querySelector('#setup')))return;
  peerSigningOut=false;signingOut=true;logoutKey??=crypto.randomUUID();savePendingLogout(logoutKey);++epoch;
  logout.disabled=true;forgetFamilyPage(true);clearPendingRoute();clearPrivate();login.hidden=true;
  publishSessionChange('signing-out');

@@ -103,6 +103,19 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const report=author.getByRole('form',{name:'School history'});
    await report.getByLabel('School days').fill('200',{timeout:5000});
    await report.getByLabel('Days present').fill('180');
+   const stay=async action=>{
+    const dialog=author.waitForEvent('dialog',{timeout:5000});
+    const pending=action();
+    const warning=await dialog;
+    await warning.dismiss();await pending;
+    assert.match(warning.message(),/Discard unsaved school history/);
+    assert.equal(await report.getByLabel('Days present').inputValue(),'180');
+   };
+   await stay(()=>author.getByRole('button',{name:'Open student profile',exact:true}).click());
+   await stay(()=>author.getByRole('button',{name:'Back to enrolments',exact:true}).click());
+   await stay(()=>author.evaluate(()=>{history.pushState({},'',location.pathname+'?test');window.dispatchEvent(new PopStateEvent('popstate'));}));
+   assert.equal(new URL(author.url()).search,'');
+   assert.ok(await author.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))));
    await report.getByLabel('Amount unpaid').fill(schoolName==='North'?'120.50':'0');
    await report.getByLabel('Currency').fill('INR');
    await report.getByText('Add subject').click();
@@ -115,6 +128,8 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await report.getByRole('spinbutton',{name:'Marks',exact:true}).last().fill('0');
    assert.ok(await author.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    const stored=await browserWrite(author,report.getByText('Save history'),historyPath,200);
+   await author.locator('[data-unsaved-history]').waitFor({state:'detached'});
+   assert.ok(await author.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))));
    assert.equal(stored.data.marks[0].score,88);
    assert.equal(stored.data.balance.amount,schoolName==='North'?120.5:0);
    await author.reload();
@@ -240,14 +255,14 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await childReport.getByText('90.5%').waitFor({timeout:5000});
    await parent.evaluate(()=>{window.print=()=>{};});
    await childReport.getByRole('button',{name:'Print or save as PDF'}).click({timeout:5000});
-   const sheet=parent.locator('[data-print-scope]');
+   const sheet=parent.locator('[data-print-scope]');await sheet.waitFor({state:'attached'});
    await parent.emulateMedia({media:'print'});
    assert.ok(await sheet.getByText('88 / 95').isVisible());
    assert.ok(await sheet.getByText('90.5%').isVisible());
    assert.doesNotMatch(await sheet.innerText(),/INR/);
    await parent.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
    await parent.emulateMedia({media:'screen'});
-   await parent.getByRole('button',{name:'Hide child report'}).click({timeout:4000});
+   await parent.getByRole('button',{name:'View child report'}).waitFor({timeout:6000});
    for(const [kind,label,expected,other] of [['attendance','attendance history','90.5%','88 / 95'],['results','published results','88 / 95','90.5%']]){
     await parent.getByRole('button',{name:'View '+label}).click({timeout:4000});
     const panel=parent.locator('#family-'+kind+'-'+seed.student);
