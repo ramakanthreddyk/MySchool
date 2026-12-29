@@ -100,8 +100,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(priorFees.has(child.id)){
-      const {paymentId,history,firstId}=priorFees.get(child.id);
-      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,firstId));
+      const {paymentId,history,pageIds}=priorFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageIds));
      }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
@@ -344,16 +344,17 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  }
  const words=s=>s?String(s).replaceAll('_',' '):'—';
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
- async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousFirst=null){
+ async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousIds=null){
   if(!refreshOnly&&button.getAttribute('aria-expanded')==='true'){feeViews.delete(child.id);setExpanded(button,false);box.replaceChildren();return;}
-  const selection={paymentId:reopenId,history};
+  const selection={paymentId:reopenId,history,pageIds:previousIds};
   feeViews.set(child.id,selection);
   setExpanded(button,true);button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
   try{
    const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal,beforePaymentId:history.at(-1)});
    if(!current(n))return;
-   selection.firstId=statement.payments?.[0]?.id??null;
-   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.firstId)});
+   selection.pageIds=new Set((statement.payments||[]).map(payment=>payment.id));
+   const added=previousIds?statement.payments?.filter(payment=>!previousIds.has(payment.id)):[];
+   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageIds)});
    box.append(pageHeader({title:'Fees and payments',level:5}),update);
    if(refreshOnly)update.focus();
    for(const total of statement.currency_totals){
@@ -379,8 +380,12 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     });
     return view;
    }
-   if(previousFirst&&selection.firstId&&selection.firstId!==previousFirst){
-    box.append(make('p','Payments updated. Check the first receipt on this page.',{role:'status'}));
+   if(added?.length){
+    const changes=listActions('New receipts on this page');
+    changes.append(make('span',added.length===1?'1 payment added to this page.':added.length+' payments added to this page.',{role:'status'}));
+    const first=added[0];
+    changes.append(receiptButton(first,'View added receipt '+first.receipt_number,'View added receipt '+first.receipt_number));
+    box.append(changes);
    }
    if(history.length||statement.next_payment){
     const nav=listActions('Receipt history');
@@ -408,7 +413,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(accessLost(error,n))return;
    setExpanded(button,false);
    const message=make('p','Fees and receipts could not be loaded.',{role:'alert'});
-   const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history)});
+   const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history,previousIds)});
    box.replaceChildren(message,retry);offerRetry(retry,message);
   }
   finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
@@ -451,9 +456,11 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    box.append(receiptActions(box,'Print or save as PDF',backToPayments,verifyReceipt));
   }catch(error){
    if(accessLost(error,n)||!selected())return;
-   box.replaceChildren(make('p','The receipt could not be loaded.',{role:'alert'}),
-    actionButton({label:'Retry receipt',iconName:'Refresh',onClick:()=>{if(selected())button.click();}}),
+   const retry=actionButton({label:'Retry receipt',iconName:'Refresh',onClick:()=>{if(selected())button.click();}});
+   const message=make('p','The receipt could not be loaded. Retry to open the same receipt.',{role:'alert'});
+   box.replaceChildren(message,retry,
     actionButton({label:'Back to payments',variant:'quiet',onClick:backToPayments}));
+   offerRetry(retry,message);
   }finally{
    if(current(n))button.disabled=false;
    if(selected())box.removeAttribute('aria-busy');

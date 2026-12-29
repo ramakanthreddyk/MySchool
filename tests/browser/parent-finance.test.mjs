@@ -142,6 +142,9 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.getByText('USD 100.00 assigned · USD 60.00 paid · USD 40.00 outstanding').waitFor({timeout:8000});
   await page.getByText('Your selected receipt moved to another page.').waitFor({timeout:8000});
+  await page.route('**/fee-payments/*',route=>route.abort(),{times:1});
+  await page.getByRole('button',{name:'Refresh balance and receipts'}).click();
+  await receiptPanel.getByRole('button',{name:'Retry receipt'}).click({timeout:8000});
   await receiptPanel.getByText('Total received: USD 40.00',{exact:true}).waitFor({timeout:8000});
   await staff.bringToFront();
   const reviewer=await f.admin(async db=>(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES('Independent review fixture','active','en',1) RETURNING id")).rows[0].id);
@@ -162,6 +165,33 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.getByRole('button',{name:'Older receipts',exact:true}).click();
   await page.getByRole('button',{name:'View receipt R-LINKED',exact:true}).click({timeout:8000});
   await receiptPanel.getByText('Reversed amount: USD 40.00',{exact:true}).waitFor({timeout:8000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
+  // Insert between existing rows without changing the page's first payment.
+  async function addBackdated(number,days){
+   await f.admin(db=>db.query(`WITH added AS (
+    INSERT INTO app.fee_payments(tenant_id,school_id,student_id,receipt_number,method,currency,amount,received_on,recorded_by_user_id)
+    VALUES($1,$2,$3,$4,'cash','USD',1,current_date-$5::integer,$6) RETURNING id
+   ) INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount)
+     SELECT $1,id,$7,1 FROM added`,[tenantA,school,seed.student_id,number,days,f.user,records.linked.charge]));
+  }
+  await addBackdated('R-EARLY',10);
+  const refresh=page.getByRole('button',{name:'Refresh balance and receipts'});
+  await refresh.click();
+  await page.getByRole('button',{name:'View receipt R-EARLY',exact:true}).click({timeout:6000});
+  await receiptPanel.getByRole('heading',{name:'Receipt R-EARLY'}).waitFor();
+  await addBackdated('R-MIDDLE',5);
+  await page.route('**/fee-statements/*',route=>route.abort(),{times:1});
+  await page.route('**/fee-payments/*',route=>route.abort(),{times:1});
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button',{name:'Retry fees and receipts'}).click({timeout:8000});
+  await receiptPanel.getByRole('button',{name:'Retry receipt'}).click({timeout:8000});
+  await receiptPanel.getByRole('heading',{name:'Receipt R-EARLY'}).waitFor({timeout:6000});
+  await page.getByText('Receipt page 2',{exact:true}).waitFor();
+  await page.getByText('USD 100.00 assigned · USD 22.00 paid · USD 78.00 outstanding').waitFor({timeout:6000});
+  await page.getByRole('button',{name:'View added receipt R-MIDDLE'}).click({timeout:6000});
+  await receiptPanel.getByRole('heading',{name:'Receipt R-MIDDLE'}).waitFor({timeout:6000});
+  await receiptPanel.getByText('Total received: USD 1.00',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
   await staff.close();
