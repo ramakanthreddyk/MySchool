@@ -190,11 +190,15 @@ test('Parent finances use current verified links for statement, receipt and read
   await receiptPanel.getByRole('heading',{name:'Receipt R-EARLY'}).waitFor({timeout:6000});
   await page.getByText('Receipt page 2',{exact:true}).waitFor();
   await page.getByText('USD 100.00 assigned · USD 22.00 paid · USD 78.00 outstanding').waitFor({timeout:6000});
-  await page.getByRole('button',{name:'View added receipt R-MIDDLE'}).click({timeout:6000});
+  const pair=page.getByLabel('Choose added receipt');
+  assert.equal(await pair.locator('option').count(),2);
+  assert.equal(await pair.evaluate(el=>el.selectedIndex),1);
+  await page.getByRole('button',{name:'Previous added receipt'}).click({timeout:6000});
   await receiptPanel.getByRole('heading',{name:'Receipt R-MIDDLE'}).waitFor({timeout:6000});
   await receiptPanel.getByText('Total received: USD 1.00',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
+  await page.getByRole('button',{name:'Dismiss new receipts'}).click();
   for(const [number,days] of [['R-A',2],['R-B',3],['R-C',4]])await addBackdated(number,days);
   await refresh.click();
   const picker=page.getByRole('combobox',{name:'Choose added receipt'});
@@ -219,6 +223,33 @@ test('Parent finances use current verified links for statement, receipt and read
   await receiptPanel.getByRole('button',{name:'Back to payments'}).click();
   assert.ok(await picker.evaluate(el=>el===document.activeElement));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  /** Use a separate reviewer, leaving the original payment and allocations intact. */
+  async function reverseFixture(number){
+   await f.admin(db=>db.query("UPDATE app.fee_payments SET status='reversed',reversed_by_user_id=$3,reversed_at=clock_timestamp(),reversal_reason='Independent correction',version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND receipt_number=$2",[tenantA,number,reviewer]));
+  }
+  await picker.selectOption({index:1});
+  await page.getByRole('button',{name:'View selected receipt'}).click();
+  await heading('R-B').waitFor({timeout:6000});
+  await addBackdated('R-D',1);
+  await reverseFixture('R-A');
+  await refresh.click();
+  await heading('R-B').waitFor({timeout:6000});
+  assert.equal(await picker.evaluate(el=>el.selectedIndex),2);
+  assert.match(await picker.locator('option').first().innerText(),/^New · R-D/);
+  await page.getByText(/Payment R-A was reversed/).waitFor({timeout:6000});
+  await page.getByText('USD 100.00 assigned · USD 25.00 paid · USD 75.00 outstanding').waitFor({timeout:6000});
+  // A reversal between opening a receipt and printing must stop stale output.
+  await page.evaluate(()=>{window.printCount=0;window.print=()=>window.printCount++;});
+  await addBackdated('R-E',6);
+  await reverseFixture('R-B');
+  await receiptPanel.getByRole('button',{name:'Print or save as PDF'}).click();
+  await heading('R-B (reversed)').waitFor({timeout:7000});
+  assert.equal(await page.evaluate(()=>window.printCount),0);
+  assert.equal(await picker.locator('option').count(),5);
+  assert.match(await picker.locator('option').nth(2).innerText(),/R-B.*reversed/);
+  await next.click();await heading('R-C').waitFor({timeout:6000});
+  await next.click();await heading('R-E').waitFor({timeout:6000});
+  assert.ok(await next.isDisabled());
   await page.getByRole('button',{name:'Dismiss new receipts'}).click();
   await refresh.click();
   await page.getByText('Receipt page 2',{exact:true}).waitFor();
