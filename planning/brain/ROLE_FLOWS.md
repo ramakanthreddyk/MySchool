@@ -34,6 +34,9 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- Frontend 4173bfb. Restore Print after receipt verification and preview cleanup. Wait for the workspace to be visible when focus triggers an access check. Tab reaches Back to payments. Enter returns to the originating table button or the added receipt picker. Keep the control visible even on a long page.
+- North and South isolated Chromium fixtures used row 150 of 200 at phone width and the added receipt picker. Simulated cancellation dispatched focus before and after afterprint. Staging used existing receipts and the same browser event simulation. South timed out once waiting for Print focus. An isolated rerun and the repeated two-school run passed, with four cycles per school and no page errors. Cause of the first timeout remains unconfirmed. Native OS print dialogs were not exercised.
+
 - Staging 8413c5e. Cancel a pending read and its print verification when the selection changes. Immediately re-enable the previous row so A → B → A works before either earlier response arrives. Cancel receipt loading returns focus to the opener. Retain the existing panel token check even when fetch is cancelled. Before printing, match the payment ID, child and current status.
 - Desktop and phone fixture tests covered stale replies including a 404 and a sibling switch during print verification. Both staging parents passed cancellation, rapid selection, delayed same-panel and sibling print checks, and cross-tab sign-out. In the test tab, delay delivery of completed responses to reproduce reads that outlive cancellation. A browser print spy observed only the current receipt. No printer or PDF output was used.
 
