@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Receipt preview close now rechecks account and child access even without focus (1922536, staging dpl_BZf6wjftsmj8q7V4T9s6MAmbSm4y). Native Chromium passed isolated North and South revocation, staging switches in both directions, Back/Forward and keyboard cancellation. Both served modules matched the release.
+
 - Staging b5e90d7 on Vercel dpl_AEzDo66BZDjtkzNLCCNzXcoGFhJo passed eight real Chromium preview cancellations across both schools, including duplicate focus and interrupted rechecks. See planning/brain/ROLE_FLOWS.md.
 
 - Vercel staging dpl_ArNnA4ec9gXR1Y1q1WECd5a69XSM serves 4173bfb. Long-list keyboard return and simulated print cleanup passed both schools. One initial South timeout did not recur. See planning/brain/ROLE_FLOWS.md.
@@ -905,7 +907,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check access revocation or account changes while Chromium print preview is open, including Back after closing preview.
+- Check interrupted child-list retrieval after preview closes and rapid mobile moves from attendance to fees under slow responses.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
