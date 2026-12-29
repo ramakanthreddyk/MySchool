@@ -34,6 +34,10 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- Staging 64ff2dc. Compare IDs, group membership and payment status for the current authorised page. A selected single addition joins later arrivals. Refresh retains the active receipt by ID, labels new arrivals in an existing group and announces reversals. A changed status during print verification prevents stale output and now preserves the group during the balance refresh.
+- Both isolated Chromium fixtures covered interrupted reads, a pair, a three-receipt group growing to five, reversal of a different receipt and reversal of the open receipt just before print. Each added dollar offset a one-dollar reversal. Verified $25 paid, $75 outstanding, no stale print and continued navigation. The independent reviewer was simulated in the fixture database.
+- Verified deployed files and exercised staged arrivals in Chromium by revealing existing records incrementally in the test browser. North had three receipts and South two. Selection, Previous and Next, keyboard retry, refresh and cross-tab sign-out passed. No staging financial data changed.
+
 - Staging 8bc74a8. Choose added receipt lists number, date, currency, amount and status. View selected receipt opens the authorised record. Previous and Next stay outside the print area. Back to payments returns focus to the picker. Multiple additions stay grouped on focus and refresh until dismissal or page change. This is a current-page comparison, not an account-wide unread count.
 - Both isolated Chromium fixtures verified 200 options and three backdated receipts on page two, keyboard selection, retry, boundaries, focus return and dismissal. Staging used browser-only suppression of the first payment list to simulate arrivals. North had three existing receipts and South two. Both opened the second, went back to the first and returned to the second. Tab return, keyboard retry, manual refresh and cross-tab sign-out passed. No staging ledger changes.
 
