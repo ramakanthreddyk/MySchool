@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 5f6d9fd deployed to staging (dpl_G1qHdPggt4aMWorJ2eDYRUc15vez). Denied finance reads clear stale views and reload authorized siblings. Interrupted password confirmation retries only the session read. Five isolated browser checks and both deployed phone flows passed. After 3601 seconds idle, first submit to children was 8.42s, including 3.74s of server password verification.
+
 - 0d36f14 deployed to staging (dpl_r5mqaYA8du9dQVQPMwnhsefFgJi9). Parallel account and membership reads after password confirmation, plus an explicit message when a linked child disappears on receipt retry. Five local Chromium tests passed. Both deployed phone flows passed with simulated link loss.
 
 - 4653165 on staging (dpl_3AxgXkpf2XgHEMxeY8o6gGXdXSfK) lets parents close loading histories and retry interrupted child reads after receipt preview. Three local Chromium regressions passed. Both deployed parent accounts passed rapid attendance/fee switching and native print cancellation with two failed child requests at 390px.
@@ -911,7 +913,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Collect repeated cold and warm timings for readiness, password, access context, child list and statements after idle. Test losing one link while another sibling stays authorised during receipt retry.
+- Repeat after idle with South first and correlate verification time with Railway CPU metrics before changing capacity. Check simultaneous changes to sibling notices and attendance during receipt verification.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
