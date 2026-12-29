@@ -319,9 +319,9 @@ window.addEventListener('pageshow',event=>{if(event.persisted)check();});
 window.addEventListener('popstate',()=>{clearNotifications();if(signingOut)return;if(logoutKey||!workspace.routeChanged())check(false);});
 sessionChannel?.addEventListener('message',event=>receiveSessionChange(event.data));
 if(!sessionChannel)window.addEventListener('storage',event=>{if(event.key==='myschool.sessionChanged')receiveSessionChange(event.newValue);});
-// Chromium can close receipt preview without returning a focus event.
+// Chromium can close family print preview without returning a focus event.
 window.addEventListener('afterprint',()=>{
- if(document.querySelector('.family-fee-receipt[data-print-scope]'))revalidateSession();
+ if(document.querySelector('.family-fee-receipt[data-print-scope],.family-print-sheet[data-print-scope]'))revalidateSession();
 });
 window.addEventListener('focus',revalidateSession);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revalidateSession();});

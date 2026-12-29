@@ -61,10 +61,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   observer.observe(hidden,{attributes:true,attributeFilter:['hidden']});
   signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
  }
- let retryChildren=false;
+ let retryChildren=false,printRevision=0;
  const filterReaders=new WeakMap(),historyReads=new WeakMap();
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
- async function load(resume=false,financeDenied=false){
+ async function load(resume=false,accessMessage=null){
   retryChildren=false;
   refresh.querySelector('span').textContent='Refresh children';
   refresh.removeAttribute('aria-describedby');refresh.classList.remove('ui-read-retry');
@@ -173,6 +173,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     jump.addEventListener('change',()=>{
      if(!jump.value||!current(n))return;
      const {card,id}=cards[Number(jump.value)];
+     ++printRevision;
      for(const [other,view] of feeViews)if(other!==id)view.close();
      jump.value='';card.focus({preventScroll:true});card.scrollIntoView({block:'start'});
     });
@@ -187,9 +188,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    noticeBox.hidden=false;
    // A retry can succeed with fewer linked children. Never fetch a missing child's receipt.
-   if(financeDenied||[...pendingFees].some(([id,view])=>view.paymentId&&!cards.some(card=>card.id===id))){
+   if(accessMessage||[...pendingFees].some(([id,view])=>view.paymentId&&!cards.some(card=>card.id===id))){
     status.classList.remove('ui-family-count');
-    status.textContent=financeDenied?'Fees or receipt unavailable. Your linked children have been refreshed.':'This receipt is no longer available with your current family access.';
+    status.textContent=accessMessage||'This receipt is no longer available with your current family access.';
     status.tabIndex=-1;
     whenVisible(status,controller.signal,()=>{
      if(current(n)&&document.activeElement===document.body)status.focus();
@@ -197,8 +198,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    }
    pendingFees.clear();
    for(const open of reopen)open();
-   const recipients=cards.length>1?new Map(cards.map(({id,name,placement})=>[id,[name,placement].filter(Boolean).join(' · ')])):null;
-   loadNotices(n,noticeBox,null,false,recipients);
+   const recipients=new Map(cards.map(({id,name,placement})=>[id,cards.length>1?[name,placement].filter(Boolean).join(' · '):'']));
+   if(count)loadNotices(n,noticeBox,null,false,recipients);
+   else saveNotices(true);
   }catch(error){
    if(accessLost(error,n))return;
    // Retain only in-memory navigation identifiers, never a statement or receipt.
@@ -259,7 +261,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     }while(cursor);
     renderReport();
    }catch(error){
-    if(accessLost(error,n)||!selected())return;
+    if(error.status!==401&&!selected())return;
+    if(recordAccessLost(error,n))return;
     progress.textContent='Loading stopped after '+rows.length+' results. Resume to retry or close the report to start over.';
    }finally{
     loading=false;
@@ -272,8 +275,36 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    return table('Published results for '+linked.display_name,['Date','Subject','Assessment','Mark',...(showGrade?['Grade']:[])],
     items.map(row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':row.mark==null?'—':row.mark+' / '+row.max_mark,...(showGrade?[row.grade_label||'—']:[])]),{mobileCards:preview});
   }
+  /** Recheck the child and each included history before printing the loaded report. */
+  async function printAll(event){
+   const print=event.currentTarget;
+   if(!selected()||print.disabled)return;
+   const attempt=++printRevision,{signal}=controller;
+   box.querySelector('.report-check')?.remove();
+   const message=make('p','Checking report access…',{role:'status',class:'report-check'});
+   print.disabled=true;print.after(message);
+   try{
+    const [overview]=await Promise.all([
+     client.portalChildOverview(tenantId,child.id,{signal}),
+     client.portalResults(tenantId,child.id,{limit:1},{signal}),
+     historicalDays.length?client.portalAttendance(tenantId,child.id,{limit:1},{signal}):null
+    ]);
+    if(!selected()||attempt!==printRevision)return;
+    linked=overview.child;
+    printSheet();
+   }catch(error){
+    if(error.status!==401&&(!selected()||attempt!==printRevision))return;
+    if(recordAccessLost(error,n))return;
+    message.textContent='Could not verify or print this report. Please try again.';
+    message.setAttribute('role','alert');
+   }finally{
+    if(message.getAttribute('role')==='status')message.remove();
+    print.disabled=false;
+    if(selected()&&attempt===printRevision&&document.activeElement===document.body)print.focus();
+   }
+  }
   /** Only materialize the full table for the print dialog and discard it on cancellation too. */
-  function printAll(){
+  function printSheet(){
    if(!selected())return;
    const sheet=make('section',null,{class:'family-print-sheet'});
    sheet.append(make('h2','Report for '+linked.display_name),make('p',identity()));
@@ -356,8 +387,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(history.length||result.next_cursor)nav.append(make('span','Notice page '+(history.length+1),{role:'status'}));
    if(result.next_cursor)nav.append(actionButton({label:'Older notices',onClick:()=>show([...history,result.next_cursor])}));
    box.replaceChildren(pageHeader({title:'School notices',level:child?5:3}),nav);
-   if(!result.items.length)box.append(make('p','No school notices to show.',{class:'note'}));
-   for(const notice of result.items){
+   // A notice response may cover a different set of children than this rendered list.
+   const visible=result.items.filter(item=>!item.student_id||(child?item.student_id===child.id:recipients?.has(item.student_id)));
+   if(!visible.length)box.append(make('p','No school notices to show.',{class:'note'}));
+   for(const notice of visible){
     const card=recordCard({title:notice.title||'School notice',metadata:recipients?.get(notice.student_id)||''});
     card.body.append(make('p',notice.body||''));
     if(notice.sent_at)card.footer.append(make('time',new Date(notice.sent_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}),{datetime:notice.sent_at}));
@@ -365,7 +398,12 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    }
    if(focus)filter.focus();
   }catch(error){
-   if(accessLost(error,n)||!selected()||error.name==='AbortError')return;
+   if(error.status!==401&&(!selected()||error.name==='AbortError'))return;
+   // A scoped cursor can be invalidated by a change to any linked child.
+   // A denied first page of the combined feed is terminal, not a reason to loop.
+   if(child||view.history.length){
+    if(recordAccessLost(error,n))return;
+   }else if(accessLost(error,n))return;
    if(error.status===422&&view.history.length){
     box.removeAttribute('aria-busy');
     await loadNotices(n,box,child,focus,recipients,{history:[],purpose:view.purpose});
@@ -387,14 +425,19 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   else{requests.delete(box);box.removeAttribute('aria-busy');box.replaceChildren();saveNotices();}
  }
  const words=s=>s?String(s).replaceAll('_',' '):'—';
- // Denial of one financial record does not imply loss of every sibling.
+ // A denied record may belong to just one sibling.
  // Discard private views first, then request fresh links without replaying the denied read.
- function financeAccessLost(error,n){
+ function recordAccessLost(error,n,message='Your family access changed. Your linked children have been refreshed.'){
   if(!current(n))return true;
   if(![403,404].includes(error.status))return accessLost(error,n);
   clearAccessViews();
-  load(false,true);
+  // Drop the old history route before reloading, even if the child still has other permissions.
+  if(familyRoute(location.pathname)?.studentId)history.replaceState(history.state,'',familyHomePath(tenantId));
+  load(false,message);
   return true;
+ }
+ function financeAccessLost(error,n){
+  return recordAccessLost(error,n,'Fees or receipt unavailable. Your linked children have been refreshed.');
  }
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
  async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousPage=null,resume={}){
@@ -749,7 +792,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   filters.addEventListener('change',()=>{prior=null;undo.hidden=true;renderRows();});
   /** Recheck the current view before applying an error from an older request. */
   function failed(error){
-   if(accessLost(error,n)||!selected())return;
+   if(error.status!==401&&!selected())return;
+   if(recordAccessLost(error,n))return;
    if(coverage.isConnected){
     coverage.textContent='Older records could not be loaded. Your filters are kept. Try again.';
     older.disabled=false;return;
@@ -831,11 +875,18 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    emptyTitle:'No published results',emptyDescription:'Results will appear here after the school publishes them.',label:'Results'
   });
  }
- const onFocus=()=>{if(alive&&isCurrent())load(true);};
+ let visibilityTimer;
+ const onFocus=()=>{clearTimeout(visibilityTimer);if(alive&&isCurrent())load(true);};
+ // Switching tabs can restore visibility without sending focus. Coalesce the usual pair.
+ const onVisibility=()=>{
+  clearTimeout(visibilityTimer);
+  if(document.visibilityState==='visible')visibilityTimer=setTimeout(onFocus,0);
+ };
+ document.addEventListener('visibilitychange',onVisibility);
  // A guardian link can change without a change in workspace permissions.
- const afterPreview=()=>{if(root.querySelector('.family-fee-receipt[data-print-scope]'))onFocus();};
+ const afterPreview=()=>{if(root.querySelector('.family-fee-receipt[data-print-scope],.family-print-sheet[data-print-scope]'))onFocus();};
  window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
  refresh.addEventListener('click',()=>load(retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
- return()=>{alive=false;++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
+ return()=>{alive=false;clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }

@@ -21,6 +21,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     /** Offer one more page so the same visible control covers cursor handling and access expiry. */
     const history=(first,second)=>async(_tenant,_child,{cursor,limit})=>{
      if(first.code&&window.holdAttendance)await new Promise(resolve=>{window.finishAttendance=resolve;});
+     if(window.reportDenied&&!first.code&&limit===1)throw{status:404};
      if(window.failHistory>0){window.failHistory--;throw {status:503};}
      if(window.familyMode==='archive'){
       const offset=Number(cursor||0);
@@ -50,7 +51,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     window.mountTestFamily=membershipId=>mountFamilyPortal({root,membershipId,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;},client:{
      portalNotices:async(_,query)=>{
       if(window.familyMode!=='siblings')return{items:[]};
-      if(!query.studentId)return{items:[{title:'Class trip',body:'Bring lunch',student_id:'child-South'}]};
+      if(!query.studentId)return{items:[{title:'Class trip',body:'Bring lunch',student_id:'child-South'},{title:'Former child',body:'Stale notice',student_id:'removed'}]};
       const offset=Number(query.cursor||0);
       return{items:Array.from({length:Math.min(50,105-offset)},(_,i)=>({title:query.studentId+' '+(offset+i),body:query.purpose||'All'})),next_cursor:offset<100?String(offset+50):null};
      },
@@ -240,14 +241,21 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     window.dispatchEvent(new Event('afterprint'));
    };});
    await print.click();
-   assert.equal(await page.evaluate(()=>window.completeReport),true);
+   await page.waitForFunction(()=>window.completeReport===true);
    assert.equal(await page.locator('.family-print-sheet').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   await page.getByRole('button',{name:'Hide attendance history'}).click();
+   await page.getByRole('button',{name:'View child report'}).click();
+   await print.waitFor();
+   await page.evaluate(()=>{window.reportDenied=true;window.completeReport=false;});
+   await print.click();
+   await page.getByText('Your family access changed. Your linked children have been refreshed.').waitFor();
+   assert.equal(await page.evaluate(()=>window.completeReport),false);
+   assert.equal(await report.locator('table').count(),0);
+   await page.evaluate(()=>{window.reportDenied=false;});
    await attendanceToggle.click();
    await page.evaluate(()=>{window.familyMode='history-denied';});
    await attendanceNext.click();
-   await page.getByText('Your family access changed. Contact the school if you need help.',{exact:true}).waitFor();
+   await page.getByText('Your family access changed. Your linked children have been refreshed.',{exact:true}).waitFor();
    assert.equal(await results.count(),0);
    assert.equal(await attendance.count(),0);
    assert.equal(await report.count(),0);
@@ -257,6 +265,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    const jump=page.getByLabel('Jump to child',{exact:true});
    const trip=page.getByRole('article',{name:'Class trip',exact:true});
    await trip.getByText('LongName'.repeat(12)+' · South',{exact:true}).waitFor({timeout:5000});
+   assert.equal(await page.getByText('Stale notice',{exact:true}).count(),0);
    await page.getByRole('button',{name:'Refresh notices',exact:true}).click();
    await trip.getByText('Bring lunch',{exact:true}).waitFor({timeout:5000});
    await jump.selectOption({label:'South · '+'LongName'.repeat(12)});
@@ -354,7 +363,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.equal(await page.getByRole('button',{name:'Hide school notices'}).count(),0);
    assert.equal(await page.getByLabel('Notice type').inputValue(),'');
    assert.equal(await page.evaluate(()=>JSON.stringify(history.state).includes('first')),false);
-   await page.evaluate(()=>{window.familyMode='empty';});await page.getByRole('button',{name:'Refresh children',exact:true}).click();await page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
+   await page.evaluate(()=>{window.familyMode='empty';document.dispatchEvent(new Event('visibilitychange'));});await page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
    assert.equal(await jump.count(),0);
    await page.screenshot({path:`planning/brain/ui-audit-2026-10-28/family-empty-${label}.png`,fullPage:true});
    await page.evaluate(()=>{window.familyMode='expired';});await page.getByRole('button',{name:'Refresh children',exact:true}).click();await page.waitForFunction(()=>window.familyEnded===true);

@@ -41,9 +41,9 @@ test('Parent finances use current verified links for statement, receipt and read
  try{
   const seed=await preparePurposeFixture(f),owner=purposeFixtureServices(f),school=seed.schools[tenantA][0];
   await assignModuleProfile(f,'complete');
-  const role=await setupBinding(f,{keys:['portal.children'],template:'guardian',kind:'school',school});
+  const role=await setupBinding(f,{keys:['portal.children','portal.attendance'],template:'guardian',kind:'school',school});
   await f.admin(db=>db.query('UPDATE app.role_bindings SET membership_id=$2 WHERE id=$1',[role.binding,seed.member]));
-  const grant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified Parent finance access',guardian_link_id:seed.link,membership_id:seed.member,purposes:['academic'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
+  const grant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified Parent finance access',guardian_link_id:seed.link,membership_id:seed.member,purposes:['academic','attendance'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
   const records=await f.admin(async db=>{
    const linked=await financeRecords(db,{student:seed.student_id,school,amount:'100.00',paid:'40.00',code:'LINKED',recordedBy:f.user});
    const unrelated=(await db.query("INSERT INTO app.students(tenant_id,school_id,local_reference,legal_name) VALUES($1,$2,'UNRELATED-FINANCE','Unrelated child') RETURNING id",[tenantA,school])).rows[0].id;
@@ -359,8 +359,21 @@ test('Parent finances use current verified links for statement, receipt and read
     await db.exec('COMMIT');return link;
    }catch(error){await db.exec('ROLLBACK');throw error;}
   });
-  const siblingGrant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified sibling finance access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
+  const siblingGrant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified sibling finance access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic','attendance'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
   assert.equal((await parentRequest(f,cookie,tenantA,'portal/children')).data.items.length,2);
+  const follow=await context.newPage(),roll=await context.newPage();
+  for(const tab of [follow,roll]){
+   await tab.setViewportSize({width:390,height:800});
+   await tab.goto(webOrigin+`/tenants/${tenantA}/family`);
+   await tab.getByLabel('Jump to child').waitFor();
+  }
+  const noticeToggle=(tab,id)=>tab.locator('[aria-controls="family-notices-'+id+'"]');
+  const attendanceToggle=(tab,id)=>tab.locator('[aria-controls="family-attendance-'+id+'"]');
+  await noticeToggle(follow,seed.student_id).click();
+  const refreshNotices=follow.locator('#family-notices-'+seed.student_id).getByRole('button',{name:'Refresh notices'});
+  await refreshNotices.waitFor({timeout:6000});
+  await noticeToggle(roll,seed.student_id).click();
+  await roll.locator('#family-notices-'+seed.student_id+' select').waitFor({timeout:6000});
   const direct=await context.newPage();
   await direct.goto(webOrigin+`/tenants/${tenantA}/family`);
   await direct.locator('[aria-controls="family-fees-'+seed.student_id+'"]').click();
@@ -380,6 +393,19 @@ test('Parent finances use current verified links for statement, receipt and read
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+old.rows[0].id)).status,404);
   await other.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   const siblingSelector='#family-fees-'+records.unrelated;
+  await refreshNotices.click();
+  await attendanceToggle(roll,seed.student_id).click();
+  for(const tab of [follow,roll]){
+   await tab.getByText('Your family access changed. Your linked children have been refreshed.').waitFor({timeout:8000});
+   assert.equal(await tab.locator('[aria-controls*="'+seed.student_id+'"]').count(),0);
+   assert.ok(!tab.url().includes(seed.student_id));
+   assert.equal(await tab.evaluate(id=>JSON.stringify(history.state).includes(id),seed.student_id),false);
+   await noticeToggle(tab,records.unrelated).click();
+   await tab.locator('#family-notices-'+records.unrelated+' select').waitFor({timeout:6000});
+   await attendanceToggle(tab,records.unrelated).click();
+   await tab.locator('#family-attendance-'+records.unrelated).getByRole('heading',{name:'Daily attendance',exact:true}).waitFor({timeout:6000});
+   await tab.close();
+  }
   await staleReceipt.click();
   await direct.getByText('Fees or receipt unavailable. Your linked children have been refreshed.').waitFor({timeout:8000});
   assert.equal(await direct.locator('[id^="family-fees-"]').count(),1);
