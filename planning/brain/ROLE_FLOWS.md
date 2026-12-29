@@ -34,6 +34,12 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Older notices, repeat lessons and marks entry
 
+- Staging frontend af6cf76. In one Chromium tab, North desktop → South mobile → North mobile each showed two authorised children. The first release kept a previous child’s attendance URL after logout despite showing the correct children. Sign-out now replaces the active family link with /login. An unavailable child link returns to the family overview after checking permissions. This does not erase browser history.
+- Attendance and results links preserve notice settings on the history entry. Retest by filtering one child to Academic, opening attendance, going Back and Forward, reloading, opening results and signing out. Back and Forward while signed out showed no children. After each account switch the prior panels and child links stayed absent. The final staging run reported no page errors. Local desktop and phone checks also covered page two and revoked links.
+
+- Latest notices jumps from page three or later to page one with the current child and type. On sign-out, clear family notice controls from the current history entry before the network call. Retain unrelated history fields. Discard mismatched membership or tenant controls on mount.
+- Desktop and phone Chromium passed a same-tab component remount with two synthetic memberships and 105 notices per child for North and South. Separate password tests covered interrupted sign-out and retry. Both database-backed school fixtures passed reload and revocation checks.
+
 - Staging release 26912c6 passed parent sign-in, child notice selection, Academic filter recovery on full reload and sign-out for North desktop and South mobile. The 50+ notice and grant withdrawal tests used local fixtures only. The Vercel family module matched the tested file byte for byte.
 
 - North and South desktop and phone runs delivered a new transaction between pages, verified disjoint pages and reloaded page two with the same child and filter. Withdrawing the guardian grant before Older notices cleared private panels and history controls. Keep the membership and permission checks separate from the type and student filter checks. An expired page resumes at the latest matching notices.
