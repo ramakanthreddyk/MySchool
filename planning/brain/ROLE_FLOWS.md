@@ -34,6 +34,9 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- Staging 8413c5e. Cancel a pending read and its print verification when the selection changes. Immediately re-enable the previous row so A → B → A works before either earlier response arrives. Cancel receipt loading returns focus to the opener. Retain the existing panel token check even when fetch is cancelled. Before printing, match the payment ID, child and current status.
+- Desktop and phone fixture tests covered stale replies including a 404 and a sibling switch during print verification. Both staging parents passed cancellation, rapid selection, delayed same-panel and sibling print checks, and cross-tab sign-out. In the test tab, delay delivery of completed responses to reproduce reads that outlive cancellation. A browser print spy observed only the current receipt. No printer or PDF output was used.
+
 - Staging a70bf54. Keep one child's fees open at a time. Jump to child and opening another payment panel close the previous panel. Hide fees and payments stays available while a statement is loading. Cancel the statement, receipt and print verification together. Check the panel token before applying results. Expired sessions still clear private views.
 - Local phone and desktop fixtures returned delayed successes and an obsolete 404 after switching children. The sibling receipt stayed visible and jump focus stayed with the selected child. Both school finance suites passed. On staging, Chromium held actual read responses for North and South through statement closure, receipt closure, child jump, sibling panel open and close/reopen. No stale receipt or alert appeared. Normal receipt opening and cross-tab sign-out passed afterward. No ledger writes.
 

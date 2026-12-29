@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Vercel staging dpl_H7eTiEhr9S8w4YhurHx2zZMjQ1Bf serves frontend 8413c5e. Both schools passed delayed print verification and rapid receipt selection. See planning/brain/ROLE_FLOWS.md.
+
 - Staging frontend a70bf54 on Vercel dpl_FcMoybSbZzLeN7GL46AhXC1bjBYb passed both schools’ delayed payment panel checks. See planning/brain/ROLE_FLOWS.md.
 
 - Frontend 7ddf492 deployed on Vercel staging dpl_4HhJ9AMM39ebDxFjcYcmS19pAhgZ. Cross-page reversals passed North and South isolated tests. Both staging accounts passed browser-only displacement checks. See planning/brain/ROLE_FLOWS.md.
@@ -899,7 +901,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check delayed print verification during child switches and rapid selection of multiple receipts in the same panel.
+- Check keyboard focus and print cleanup when a parent cancels print preview and returns to a long payment list.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
