@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 5c67827 deployed to Railway staging (a183a80d-d59f-4a60-9ac7-d32baecf7d39, 151 migrations verified, 0 pending) and Vercel staging (dpl_FKv1P5QK36uHckXNYwJ4RxuaRL7A). Browser checks passed for both dashboards and four linked child statements. Isolated Chromium verified history warnings, attendance states, 527 charges and scoped receipt access. See ROLE_FLOWS for coverage and limits.
+
 - ebdc96d deployed to staging (dpl_9SLAmpJLvc1ZaaZqAfyJWXHr8yPM). Both served modules verified. Family portal refreshes sibling access on record denial and visibility return and verifies report access before printing. Four isolated browser tests and both staging phone checks passed. South first after 3601 seconds took 9.44s to children, then North 3.36s. See ROLE_FLOWS for timing and review findings.
 
 - 5f6d9fd deployed to staging (dpl_G1qHdPggt4aMWorJ2eDYRUc15vez). Denied finance reads clear stale views and reload authorized siblings. Interrupted password confirmation retries only the session read. Five isolated browser checks and both deployed phone flows passed. After 3601 seconds idle, first submit to children was 8.42s, including 3.74s of server password verification.
@@ -915,8 +917,8 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Protect unsaved school history when opening student profiles, changing routes or reloading. Then distinguish in-progress attendance from zero attendance on school and class dashboards.
-- Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged. Review parent access to charge detail beyond the first 500 rows.
+- Check fee pagination when a payment, cancellation or credit changes charge priority while the parent is on a later page. Check history conflict recovery when a second admin saves first.
+- Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
