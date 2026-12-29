@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 0d36f14 deployed to staging (dpl_r5mqaYA8du9dQVQPMwnhsefFgJi9). Parallel account and membership reads after password confirmation, plus an explicit message when a linked child disappears on receipt retry. Five local Chromium tests passed. Both deployed phone flows passed with simulated link loss.
+
 - 4653165 on staging (dpl_3AxgXkpf2XgHEMxeY8o6gGXdXSfK) lets parents close loading histories and retry interrupted child reads after receipt preview. Three local Chromium regressions passed. Both deployed parent accounts passed rapid attendance/fee switching and native print cancellation with two failed child requests at 390px.
 
 - Receipt preview close now rechecks account and child access even without focus (1922536, staging dpl_BZf6wjftsmj8q7V4T9s6MAmbSm4y). Native Chromium passed isolated North and South revocation, staging switches in both directions, Back/Forward and keyboard cancellation. Both served modules matched the release.
@@ -909,7 +911,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Measure sign-in, access-context, child and statement request times separately after idle. Check revocation between a failed child reload and manual retry, including an older receipt.
+- Collect repeated cold and warm timings for readiness, password, access context, child list and statements after idle. Test losing one link while another sibling stays authorised during receipt retry.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
