@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Staging b5e90d7 on Vercel dpl_AEzDo66BZDjtkzNLCCNzXcoGFhJo passed eight real Chromium preview cancellations across both schools, including duplicate focus and interrupted rechecks. See planning/brain/ROLE_FLOWS.md.
+
 - Vercel staging dpl_ArNnA4ec9gXR1Y1q1WECd5a69XSM serves 4173bfb. Long-list keyboard return and simulated print cleanup passed both schools. One initial South timeout did not recur. See planning/brain/ROLE_FLOWS.md.
 
 - Vercel staging dpl_H7eTiEhr9S8w4YhurHx2zZMjQ1Bf serves frontend 8413c5e. Both schools passed delayed print verification and rapid receipt selection. See planning/brain/ROLE_FLOWS.md.
@@ -903,7 +905,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check native print preview cancellation and investigate any recurring South focus delay, including interrupted access rechecks.
+- Check access revocation or account changes while Chromium print preview is open, including Back after closing preview.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
