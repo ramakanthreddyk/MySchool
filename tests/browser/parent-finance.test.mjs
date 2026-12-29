@@ -159,6 +159,29 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.getByRole('button',{name:'Refresh balance and receipts'}).click();
   await receiptPanel.getByText('Reversed amount: USD 40.00',{exact:true}).waitFor({timeout:8000});
   await receiptPanel.getByRole('button',{name:'Back to payments'}).click();
+  // Simulate cancelled preview with focus returning on either side of afterprint.
+  const deepRow=page.getByRole('button',{name:/^View receipt R-NEW-/}).nth(149);
+  for(const order of ['before','after']){
+   await deepRow.focus();await deepRow.press('Enter');
+   await receiptPanel.getByText('Total received: USD 0.10',{exact:true}).waitFor({timeout:8000});
+   await page.evaluate(order=>{
+    window.previewClosed=false;
+    window.print=()=>{
+     window.previewClosed=true;
+     window.scrollTo(0,0);
+     if(order==='before')window.dispatchEvent(new Event('focus'));
+     window.dispatchEvent(new Event('afterprint'));
+     if(order==='after')window.dispatchEvent(new Event('focus'));
+    };
+   },order);
+   const print=receiptPanel.getByRole('button',{name:'Print or save as PDF'});
+   await print.press('Enter');
+   await page.waitForFunction(()=>window.previewClosed&&!document.body.classList.contains('printing-report')&&!document.querySelector('[data-print-scope]')&&document.activeElement?.innerText==='Print or save as PDF'&&!document.activeElement.disabled,null,{timeout:10000});
+   await page.keyboard.press('Tab');
+   assert.ok(await receiptPanel.getByRole('button',{name:'Back to payments'}).evaluate(el=>el===document.activeElement));
+   await page.keyboard.press('Enter');
+   assert.ok(await deepRow.evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight));
+  }
   await page.getByRole('button',{name:/^View receipt R-NEW-/}).first().click();
   await receiptPanel.getByText('Total received: USD 0.10',{exact:true}).waitFor({timeout:8000});
   await page.getByRole('button',{name:'Refresh balance and receipts'}).click();
@@ -220,6 +243,11 @@ test('Parent finances use current verified links for statement, receipt and read
   await prev.click();await heading('R-B').waitFor({timeout:6000});
   await prev.click();await heading('R-A').waitFor({timeout:6000});
   assert.ok(await prev.isDisabled());
+  await page.evaluate(()=>{window.previewClosed=false;});
+  await receiptPanel.getByRole('button',{name:'Print or save as PDF'}).press('Enter');
+  await page.waitForFunction(()=>window.previewClosed&&document.activeElement?.innerText==='Print or save as PDF'&&!document.activeElement.disabled,null,{timeout:10000});
+  await page.keyboard.press('Tab');
+  assert.ok(await receiptPanel.getByRole('button',{name:'Back to payments'}).evaluate(el=>el===document.activeElement));
   await receiptPanel.getByRole('button',{name:'Back to payments'}).click();
   assert.ok(await picker.evaluate(el=>el===document.activeElement));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -1,5 +1,5 @@
 /** Limit a print action to the chosen record even when sibling reports remain open. */
-export function printReport(root){
+export function printReport(root,onFinish){
  if(!root.isConnected)return;
  const body=document.body;
  for(const previous of body.querySelectorAll('[data-print-scope]'))previous.removeAttribute('data-print-scope');
@@ -10,6 +10,7 @@ export function printReport(root){
   window.removeEventListener('afterprint',finish);
   root.removeAttribute('data-print-scope');
   body.classList.remove('printing-report');
+  onFinish?.();
  }
  window.addEventListener('afterprint',finish);
  try{window.print();}catch(error){finish();throw error;}
@@ -507,17 +508,21 @@ export function receiptActions(box,label,onReturn,verify){
  const message=dom('span',null,{role:'status',hidden:true});
  const print=printButton(label,async()=>{
   if(print.disabled)return;
+  const hadFocus=document.activeElement===print;
+  const restore=()=>{
+   if(hadFocus&&print.isConnected&&document.activeElement===document.body)print.focus();
+  };
   print.disabled=true;
   message.hidden=false;message.textContent='Checking receipt…';
   try{
    if(verify&&!await verify())return;
    if(!print.isConnected||!box.contains(print))return;
    message.hidden=true;message.textContent='';
-   printReport(box);
+   printReport(box,()=>queueMicrotask(restore));
   }catch{
    message.textContent='Could not verify or print this receipt. Please try again.';
   }finally{
-   print.disabled=false;
+   print.disabled=false;restore();
    if(message.textContent==='Checking receipt…')message.hidden=true;
   }
  });

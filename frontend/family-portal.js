@@ -100,8 +100,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(priorFees.has(child.id)){
-      const {paymentId,history,pageState}=priorFees.get(child.id);
-      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState));
+      const {paymentId,history,pageState,fromPicker,restorePrint}=priorFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint}));
      }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
@@ -345,7 +345,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  }
  const words=s=>s?String(s).replaceAll('_',' '):'—';
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
- async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousPage=null){
+ async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousPage=null,resume={}){
   if(!current(n)||!root.contains(box))return;
   const closing=!refreshOnly&&button.getAttribute('aria-expanded')==='true';
   // Keep only the chosen child's payments open, including during a pending read.
@@ -354,7 +354,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   const cancel=new AbortController();
   const signal=AbortSignal.any([controller.signal,cancel.signal]);
   const selected=beginPanelRead(box,n);
-  const selection={paymentId:reopenId,history,pageState:previousPage,signal,close(){
+  const selection={paymentId:reopenId,history,pageState:previousPage,signal,...resume,close(){
    requests.delete(box);feeViews.delete(child.id);cancel.abort();
    box.removeAttribute('aria-busy');box.replaceChildren();setExpanded(button,false);
   }};
@@ -394,6 +394,12 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    box.append(adjustmentReceipts(statement));
    const receiptBox=make('section',null,{'aria-label':'Family payment receipt',class:'family-fee-receipt'});
    let reopen,firstReceipt,picker;
+   // Table and picker actions share the same receipt read but return to different controls.
+   let viaPicker=false,restoring=false;
+   function openAdded(id){
+    viaPicker=true;
+    try{views.get(id)?.click();}finally{viaPicker=false;}
+   }
    const addedNav=listActions('Browse added receipts'),views=new Map();
    /** Keep browsing outside the printable receipt and use the same authorised read as the table. */
    function syncAdded(id){
@@ -402,7 +408,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     const index=added.findIndex(row=>row.id===id);
     if(index<0)return;
     picker.value=id;
-    const move=offset=>views.get(added[index+offset].id)?.click();
+    const move=offset=>openAdded(added[index+offset].id);
     const prev=actionButton({label:'Previous added receipt',onClick:()=>move(-1)});
     const next=actionButton({label:'Next added receipt',onClick:()=>move(1)});
     prev.disabled=index===0;next.disabled=index===added.length-1;
@@ -412,6 +418,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    function receiptButton(payment,label,ariaLabel){
     const view=actionButton({label,iconName:'Receipt',ariaLabel});
     view.addEventListener('click',()=>{
+     if(!restoring){
+      selection.fromPicker=viaPicker;
+      selection.restorePrint=false;
+     }
      selection.paymentId=payment.id;
      syncAdded(payment.id);
      /** Reconcile a reversal detected after the statement read, including a receipt outside this page. */
@@ -426,7 +436,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      }
      feeReceipt(payment,view,receiptBox,n,reconcile,selection,child.id,()=>{
       addedNav.replaceChildren();
-      if(picker&&picker.value===payment.id)picker.focus();else view.focus();
+      if(selection.fromPicker&&picker)picker.focus();else view.focus();
      });
     });
     return view;
@@ -452,7 +462,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
       const recent=arrivals.length<added.length&&!previousPage.has(row.id);
       picker.append(make('option',recent?'New · '+text:text,{value:row.id}));
      }
-     changes.append(picker,actionButton({label:'View selected receipt',iconName:'Receipt',onClick:()=>views.get(picker.value)?.click()}),
+     changes.append(picker,actionButton({label:'View selected receipt',iconName:'Receipt',onClick:()=>openAdded(picker.value)}),
       actionButton({label:'Dismiss new receipts',variant:'quiet',onClick:()=>{
        for(const item of selection.pageState.values()){item.grouped=false;item.added=false;}
        picker=null;changes.remove();addedNav.replaceChildren();update.focus();
@@ -477,12 +487,14 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     return[payment.receipt_number,payment.received_on,payment.currency+' '+payment.amount,statusBadge(payment.status),view];
    })),receiptBox);
    box.append(addedNav);
+   restoring=true;
    if(reopen)reopen.click();
    else if(reopenId){
     const moved=receiptButton({id:reopenId,status:priorSelection?.status},'Reopen earlier receipt','Reopen earlier receipt');
     box.append(make('p','Your selected receipt moved to another page.',{role:'status'}),moved,receiptBox);
     moved.click();
    }else if(history.length)firstReceipt?.focus();
+   restoring=false;
   }catch(error){
    if(!selected()&&error.status!==401)return;
    if(accessLost(error,n))return;
@@ -505,7 +517,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   };
   function backToPayments(){
    if(!selected())return;
-   selection.paymentId=null;selection.cancelReceipt();box.replaceChildren();returnFocus();
+   selection.paymentId=null;selection.restorePrint=false;selection.cancelReceipt();box.replaceChildren();returnFocus();
   }
   button.disabled=true;box.setAttribute('aria-busy','true');
   box.replaceChildren(make('p','Loading receipt…',{role:'status'}),
@@ -532,13 +544,31 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      if(!selected())return false;
      if(fresh.record.id!==payment.id||fresh.record.student_id!==studentId)throw {status:404};
      if(fresh.record.status!==record.status){await refreshStatement();return false;}
+     selection.restorePrint=true;
      return true;
     }catch(error){
      if((!selected()&&error.status!==401)||accessLost(error,n))return false;
      throw error;
     }
    }
-   box.append(receiptActions(box,'Print or save as PDF',backToPayments,verifyReceipt));
+   const actions=receiptActions(box,'Print or save as PDF',backToPayments,verifyReceipt);
+   box.append(actions);
+   // A focus event from preview can rebuild the receipt while the workspace checks access.
+   if(selection.restorePrint){
+    selection.restorePrint=false;
+    const restore=()=>{
+     if(selected()&&(document.activeElement===document.body||document.activeElement===box))actions.querySelector('button').focus();
+    };
+    const hidden=box.closest('[hidden]');
+    if(!hidden)restore();
+    else{
+     const observer=new MutationObserver(()=>{
+      if(!hidden.hidden){observer.disconnect();restore();}
+     });
+     observer.observe(hidden,{attributes:true,attributeFilter:['hidden']});
+     signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+    }
+   }
   }catch(error){
    if((!selected()&&error.status!==401)||accessLost(error,n))return;
    const retry=actionButton({label:'Retry receipt',iconName:'Refresh',onClick:()=>{if(selected())button.click();}});
