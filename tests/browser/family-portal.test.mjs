@@ -20,6 +20,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     window.familyMode='success';window.childReads=0;
     /** Offer one more page so the same visible control covers cursor handling and access expiry. */
     const history=(first,second)=>async(_tenant,_child,{cursor,limit})=>{
+     if(first.code&&window.holdAttendance)await new Promise(resolve=>{window.finishAttendance=resolve;});
      if(window.failHistory>0){window.failHistory--;throw {status:503};}
      if(window.familyMode==='archive'){
       const offset=Number(cursor||0);
@@ -101,6 +102,11 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.equal(await results.getByText('Class 6 Quarterly Exam',{exact:true}).count(),1);
    const attendanceToggle=page.getByRole('button',{name:'View attendance history',exact:true});
    const attendanceNext=page.getByRole('button',{name:'Load older attendance',exact:true});
+   await page.evaluate(()=>{window.holdAttendance=true;});
+   await attendanceToggle.click();
+   await page.waitForFunction(()=>!!window.finishAttendance);
+   await page.getByRole('button',{name:'Hide attendance history',exact:true}).click({timeout:2000});
+   await page.evaluate(()=>{window.holdAttendance=false;window.finishAttendance();});
    await attendanceToggle.click();
    await attendanceNext.click();
    const attendance=page.getByRole('table',{name:'Attendance for Synthetic family child',exact:true});

@@ -51,9 +51,23 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    toggle();
   });
  }
- const filterReaders=new WeakMap();
+ // Access checks temporarily hide the workspace. Wait before returning keyboard focus.
+ function whenVisible(element,signal,callback){
+  const hidden=element.closest('[hidden]');
+  if(!hidden){callback();return;}
+  const observer=new MutationObserver(()=>{
+   if(!hidden.hidden){observer.disconnect();callback();}
+  });
+  observer.observe(hidden,{attributes:true,attributeFilter:['hidden']});
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
+ }
+ let retryChildren=false;
+ const filterReaders=new WeakMap(),historyReads=new WeakMap();
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
  async function load(resume=false){
+  retryChildren=false;
+  refresh.querySelector('span').textContent='Refresh children';
+  refresh.removeAttribute('aria-describedby');
   const route=familyRoute(location.pathname),selected=route?.tenantId===tenantId?route:null;
   // Carry only controls across a focus refresh, never records or a persisted child selection.
   const previous=resume===true&&selected?.studentId?
@@ -178,8 +192,20 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    loadNotices(n,noticeBox,null,false,recipients);
   }catch(error){
    if(accessLost(error,n))return;
+   // Retain only in-memory navigation identifiers, never a statement or receipt.
+   const retrySelections=[...pendingFees];
    clearAccessViews();
+   for(const [id,{paymentId,history,restorePrint}] of retrySelections){
+    pendingFees.set(id,{paymentId,history,restorePrint});
+   }
+   retryChildren=true;
    status.textContent='Your children could not be loaded. Please try again.';
+   refresh.querySelector('span').textContent='Retry loading children';
+   const stamp=revision;
+   controller=new AbortController();
+   whenVisible(refresh,controller.signal,()=>{
+    if(current(stamp))offerRetry(refresh,status);
+   });
   }finally{if(current(n)){refresh.disabled=false;root.removeAttribute('aria-busy');}}
  }
  /** Build a printable report from the current linked-child projection and each separately authorised history. */
@@ -568,15 +594,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      selection.restorePrint=false;
      if(document.activeElement===document.body||document.activeElement===box)actions.querySelector('button').focus();
     };
-    const hidden=box.closest('[hidden]');
-    if(!hidden)restore();
-    else{
-     const observer=new MutationObserver(()=>{
-      if(!hidden.hidden){observer.disconnect();restore();}
-     });
-     observer.observe(hidden,{attributes:true,attributeFilter:['hidden']});
-     signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
-    }
+    whenVisible(box,signal,restore);
    }
   }catch(error){
    if((!selected()&&error.status!==401)||accessLost(error,n))return;
@@ -593,11 +611,13 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  async function openHistory(child,button,box,n,{restore,fetchPage,title,tableName,columns,optionalColumns={},formatRow,emptyTitle,emptyDescription,label}){
   /** Ignore responses after the user closes this history. */
   const expanded=()=>button.getAttribute('aria-expanded')==='true';
-  if(expanded()){requests.delete(box);setExpanded(button,false);box.removeAttribute('aria-busy');box.replaceChildren();return;}
+  if(expanded()){requests.delete(box);historyReads.get(box)?.abort();historyReads.delete(box);setExpanded(button,false);box.removeAttribute('aria-busy');box.replaceChildren();return;}
   const selected=beginPanelRead(box,n);
   setExpanded(button,true);
-  button.disabled=true;
-  box.replaceChildren();
+  const read=new AbortController();
+  historyReads.set(box,read);
+  const historySignal=AbortSignal.any([controller.signal,read.signal]);
+  box.replaceChildren(make('p','Loading '+label.toLowerCase()+'…',{role:'status'}));
   let history=[];
   const pageSize=50,rows=[],seenCursors=new Set();
   const daily=label==='Attendance',filterLabel=daily?'Attendance status':'Subject';
@@ -737,7 +757,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      seen.add(next);
      const query={limit:until?100:pageSize,...(next?{cursor:next}:{})};
      const result=await readSession(signal=>fetchPage(tenantId,child.id,query,{signal}),{
-      signal:controller.signal,current:()=>selected()&&!stop
+      signal:historySignal,current:()=>selected()&&!stop
      });
      if(!selected())return;
      if(!next)history=result.historical||[];
@@ -774,7 +794,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     if(selected())box.removeAttribute('aria-busy');
    }
   }
-  try{await page();}catch(error){failed(error);}finally{if(selected())button.disabled=false;}
+  try{await page();}catch(error){failed(error);}
  }
  /** Use the daily attendance projection and its domain-specific table. */
  function attendanceHistory(child,button,box,n,previous){
@@ -798,6 +818,6 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const afterPreview=()=>{if(root.querySelector('.family-fee-receipt[data-print-scope]'))onFocus();};
  window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
- refresh.addEventListener('click',load);window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
+ refresh.addEventListener('click',()=>load(retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
  return()=>{alive=false;++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }
