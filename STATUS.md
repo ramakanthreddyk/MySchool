@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Staging 89b4e5a on Vercel dpl_HBBc919e1Bxc8HvaDqMvKqASrop7 retains family receipts across payment page changes. North and South passed local background payment and reversal tests and staging read-only checks. See planning/brain/ROLE_FLOWS.md.
+
 - Staging frontend 28a2397 (Vercel dpl_GVxd617cdJmNnXGpPhA7gcTFy1Hn) passed two-tab North and South receipt, focus and delayed sign-out tests with both session notification methods. No backend or schema changes. See planning/brain/ROLE_FLOWS.md.
 
 - Vercel staging af6cf76 (dpl_D5eu5TffrCY4nbK8eH5DFL7sBpBW) passed North → South → North family switching in one tab, including Back, Forward, reload and sign-out. Frontend only. See planning/brain/ROLE_FLOWS.md.
@@ -887,7 +889,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Test receipt page changes and reversals while a parent tab is in the background using isolated fixtures.
+- Check backdated payments inserted inside an older receipt page and recovery from an interrupted direct receipt fetch.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 
