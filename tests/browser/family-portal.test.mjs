@@ -54,6 +54,14 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
       return{items:Array.from({length:Math.min(50,105-offset)},(_,i)=>({title:query.studentId+' '+(offset+i),body:query.purpose||'All'})),next_cursor:offset<100?String(offset+50):null};
      },
      portalChildren:async()=>{if(++window.childReads===1)throw{status:503};if(window.familyMode==='siblings')return{items:['North','South'].map(s=>({id:'child-'+s,display_name:'LongName'.repeat(12),school_name:s})),next_cursor:null};if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'20000000-0000-0000-0000-000000000001',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
+     feeStatement:async(_,id)=>{
+      if(window.delayStatement)await new Promise(resolve=>{window.finishStatement=resolve;});
+      return{currency_totals:[],charges:[],payments:[{id,receipt_number:id,amount:'10.00',currency:'USD',status:'recorded',received_on:'2026-10-01'}]};
+     },
+     phase1View:async(_,kind,id)=>{
+      if(window.delayReceipt)await new Promise((resolve,reject)=>{window.finishReceipt=status=>status?reject({status}):resolve();});
+      return{record:{id,student_id:id,student_name:id,receipt_number:id,amount:'10.00',currency:'USD',status:'recorded',allocations:[]}};
+     },
      portalChildOverview:async()=>({child:{display_name:'Synthetic family child',school_name:'Demo school'}}),
      portalResults:history(result,{...result,title:'Earlier fixture result',mark:'25.00',remark:'Thoughtful reasoning'}),
      portalAttendance:history({local_date:'2026-10-01',code:'absent'},{local_date:'2026-09-30',code:'late'})
@@ -257,6 +265,36 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.ok(await jump.evaluate(el=>el===document.activeElement));
    await jump.selectOption({label:'North · '+'LongName'.repeat(12)});
    assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('North')));
+   const fees=school=>page.locator('[aria-controls="family-fees-child-'+school+'"]');
+   const view=school=>page.getByRole('button',{name:'View receipt child-'+school,exact:true});
+   await page.evaluate(()=>{window.delayStatement=true;});
+   await fees('North').click();
+   await page.waitForFunction(()=>!!window.finishStatement);
+   await fees('North').click({timeout:3000});
+   await page.evaluate(()=>{window.delayStatement=false;window.finishStatement();});
+   assert.equal(await view('North').count(),0);
+   for(const mode of ['jump','open','close']){
+    await fees('North').click();
+    await page.evaluate(()=>{window.delayReceipt=true;window.finishReceipt=null;});
+    await view('North').click();
+    await page.waitForFunction(()=>!!window.finishReceipt);
+    if(mode==='jump')await jump.selectOption({label:'South · '+'LongName'.repeat(12)});
+    if(mode==='close')await fees('North').click();
+    if(mode==='open'){
+     await fees('South').click();
+     await page.evaluate(()=>{window.delayReceipt=false;});
+     await view('South').click();
+     await page.getByText('Receipt child-South',{exact:true}).waitFor();
+    }
+    await page.evaluate(mode=>window.finishReceipt(mode==='open'?404:0),mode);
+    assert.equal(await fees('North').getAttribute('aria-expanded'),'false');
+    assert.equal(await page.locator('#family-fees-child-North').textContent(),'');
+    if(mode==='open'){
+     await page.getByText('Receipt child-South',{exact:true}).waitFor({timeout:3000});
+     await fees('South').click();
+    }
+    if(mode==='jump')assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('South')));
+   }
    for(const school of ['North','South']){
     const panel=page.locator('#family-notices-child-'+school);
     await page.locator('[aria-controls="family-notices-child-'+school+'"]').click();

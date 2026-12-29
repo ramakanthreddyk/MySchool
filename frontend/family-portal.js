@@ -151,7 +151,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     });
     jump.addEventListener('change',()=>{
      if(!jump.value||!current(n))return;
-     const {card}=cards[Number(jump.value)];
+     const {card,id}=cards[Number(jump.value)];
+     for(const [other,view] of feeViews)if(other!==id)view.close();
      jump.value='';card.focus({preventScroll:true});card.scrollIntoView({block:'start'});
     });
     list.prepend(picker);
@@ -345,13 +346,24 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const words=s=>s?String(s).replaceAll('_',' '):'—';
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
  async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousPage=null){
-  if(!refreshOnly&&button.getAttribute('aria-expanded')==='true'){feeViews.delete(child.id);setExpanded(button,false);box.replaceChildren();return;}
-  const selection={paymentId:reopenId,history,pageState:previousPage};
+  if(!current(n)||!root.contains(box))return;
+  const closing=!refreshOnly&&button.getAttribute('aria-expanded')==='true';
+  // Keep only the chosen child's payments open, including during a pending read.
+  for(const view of feeViews.values())view.close();
+  if(closing)return;
+  const cancel=new AbortController();
+  const signal=AbortSignal.any([controller.signal,cancel.signal]);
+  const selected=beginPanelRead(box,n);
+  const selection={paymentId:reopenId,history,pageState:previousPage,signal,close(){
+   requests.delete(box);feeViews.delete(child.id);cancel.abort();
+   box.removeAttribute('aria-busy');box.replaceChildren();setExpanded(button,false);
+  }};
   feeViews.set(child.id,selection);
-  setExpanded(button,true);button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
+  setExpanded(button,true);box.replaceChildren(make('p','Loading fees and payments…',{role:'status'}));box.setAttribute('aria-busy','true');
   try{
-   const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal,beforePaymentId:history.at(-1)});
-   if(!current(n))return;
+   const statement=await client.feeStatement(tenantId,child.id,{signal,beforePaymentId:history.at(-1)});
+   if(!selected())return;
+   box.replaceChildren();
    // Keep the current page and at most one displaced selection in memory.
    const payments=statement.payments||[];
    const arrivals=previousPage?payments.filter(row=>!previousPage.has(row.id)):[];
@@ -472,13 +484,14 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     moved.click();
    }else if(history.length)firstReceipt?.focus();
   }catch(error){
+   if(!selected()&&error.status!==401)return;
    if(accessLost(error,n))return;
    setExpanded(button,false);
    const message=make('p','Fees and receipts could not be loaded.',{role:'alert'});
    const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history,previousPage)});
    box.replaceChildren(message,retry);offerRetry(retry,message);
   }
-  finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
+  finally{if(selected())box.removeAttribute('aria-busy');}
  }
  /** Load the existing receipt endpoint so current relationship revocation also covers receipts. */
  async function feeReceipt(payment,button,box,n,refreshStatement,selection,studentId,returnFocus){
@@ -491,7 +504,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   box.replaceChildren(make('p','Loading receipt…',{role:'status'}));
   box.tabIndex=-1;box.focus();
   try{
-   const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:controller.signal});
+   const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:selection.signal});
    if(!selected())return;
    if(record.id!==payment.id||record.student_id!==studentId)throw {status:404};
    if(!payment.status)selection.pageState.set(payment.id,{status:record.status});
@@ -507,18 +520,18 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    /** A different user may have reversed this payment since the family opened it. */
    async function verifyReceipt(){
     try{
-     const fresh=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:controller.signal});
+     const fresh=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:selection.signal});
      if(!selected())return false;
      if(fresh.record.status!==record.status){await refreshStatement();return false;}
      return true;
     }catch(error){
-     if(accessLost(error,n)||!selected())return false;
+     if((!selected()&&error.status!==401)||accessLost(error,n))return false;
      throw error;
     }
    }
    box.append(receiptActions(box,'Print or save as PDF',backToPayments,verifyReceipt));
   }catch(error){
-   if(accessLost(error,n)||!selected())return;
+   if((!selected()&&error.status!==401)||accessLost(error,n))return;
    const retry=actionButton({label:'Retry receipt',iconName:'Refresh',onClick:()=>{if(selected())button.click();}});
    const message=make('p','The receipt could not be loaded. Retry to open the same receipt.',{role:'alert'});
    box.replaceChildren(message,retry,
