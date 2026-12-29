@@ -124,6 +124,47 @@ test('Parent finances use current verified links for statement, receipt and read
   await receiptPanel.getByText('Total received: USD 40.00',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.getByText('Unrelated child').count(),0);assert.deepEqual(errors,[]);
+  // A new batch pushes the open receipt past the 200-row statement boundary.
+  const staff=await context.newPage();
+  await staff.bringToFront();
+  await f.admin(async db=>{
+   await db.exec('BEGIN');
+   try{
+    await db.query(`WITH added AS (
+     INSERT INTO app.fee_payments(tenant_id,school_id,student_id,receipt_number,method,currency,amount,received_on,recorded_by_user_id)
+     SELECT $1,$2,$3,'R-NEW-'||n,'cash','USD',0.10,current_date,$4 FROM generate_series(1,200) n RETURNING id
+    ) INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount)
+      SELECT $1,id,$5,0.10 FROM added`,[tenantA,school,seed.student_id,f.user,records.linked.charge]);
+    await db.exec('COMMIT');
+   }catch(error){await db.exec('ROLLBACK');throw error;}
+  });
+  await page.bringToFront();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.getByText('USD 100.00 assigned · USD 60.00 paid · USD 40.00 outstanding').waitFor({timeout:8000});
+  await page.getByText('Your selected receipt moved to another page.').waitFor({timeout:8000});
+  await receiptPanel.getByText('Total received: USD 40.00',{exact:true}).waitFor({timeout:8000});
+  await staff.bringToFront();
+  const reviewer=await f.admin(async db=>(await db.query("INSERT INTO app.users(display_name,status,locale,security_version) VALUES('Independent review fixture','active','en',1) RETURNING id")).rows[0].id);
+  await f.admin(db=>db.query("UPDATE app.fee_payments SET status='reversed',reversed_by_user_id=$2,reversed_at=clock_timestamp(),reversal_reason='Fixture correction',version=version+1,updated_at=clock_timestamp() WHERE id=$1",[records.linked.payment,reviewer]));
+  await page.bringToFront();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await receiptPanel.getByRole('heading',{name:'Receipt R-LINKED (reversed)'}).waitFor({timeout:8000});
+  await page.getByText('USD 100.00 assigned · USD 20.00 paid · USD 80.00 outstanding').waitFor({timeout:8000});
+  assert.equal(await page.getByText('Total received: USD 40.00',{exact:true}).count(),0);
+  await receiptPanel.getByText(/no longer valid as proof/).waitFor();
+  await page.getByRole('button',{name:'Refresh balance and receipts'}).click();
+  await receiptPanel.getByText('Reversed amount: USD 40.00',{exact:true}).waitFor({timeout:8000});
+  await receiptPanel.getByRole('button',{name:'Back to payments'}).click();
+  await page.getByRole('button',{name:/^View receipt R-NEW-/}).first().click();
+  await receiptPanel.getByText('Total received: USD 0.10',{exact:true}).waitFor({timeout:8000});
+  await page.getByRole('button',{name:'Refresh balance and receipts'}).click();
+  await receiptPanel.getByText('Total received: USD 0.10',{exact:true}).waitFor({timeout:8000});
+  await page.getByRole('button',{name:'Older receipts',exact:true}).click();
+  await page.getByRole('button',{name:'View receipt R-LINKED',exact:true}).click({timeout:8000});
+  await receiptPanel.getByText('Reversed amount: USD 40.00',{exact:true}).waitFor({timeout:8000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
+  await staff.close();
   const revoked=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',grant.id,{reason:'Fixture access ended'},{key:crypto.randomUUID(),version:grant.version});assert.equal(revoked.version,grant.version+1);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-statements/'+seed.student_id)).status,404);
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.linked.payment)).status,404);

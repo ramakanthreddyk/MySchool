@@ -100,8 +100,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(priorFees.has(child.id)){
-      const {paymentId,history}=priorFees.get(child.id);
-      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history));
+      const {paymentId,history,firstId}=priorFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,firstId));
      }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
@@ -344,7 +344,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  }
  const words=s=>s?String(s).replaceAll('_',' '):'—';
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
- async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[]){
+ async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousFirst=null){
   if(!refreshOnly&&button.getAttribute('aria-expanded')==='true'){feeViews.delete(child.id);setExpanded(button,false);box.replaceChildren();return;}
   const selection={paymentId:reopenId,history};
   feeViews.set(child.id,selection);
@@ -352,7 +352,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   try{
    const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal,beforePaymentId:history.at(-1)});
    if(!current(n))return;
-   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true)});
+   selection.firstId=statement.payments?.[0]?.id??null;
+   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.firstId)});
    box.append(pageHeader({title:'Fees and payments',level:5}),update);
    if(refreshOnly)update.focus();
    for(const total of statement.currency_totals){
@@ -369,8 +370,21 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    box.append(adjustmentReceipts(statement));
    const receiptBox=make('section',null,{'aria-label':'Family payment receipt',class:'family-fee-receipt'});
    let reopen,firstReceipt;
+   /** Reuse the authorised receipt read even if newer payments displaced this row. */
+   function receiptButton(payment,label,ariaLabel){
+    const view=actionButton({label,iconName:'Receipt',ariaLabel});
+    view.addEventListener('click',()=>{
+     selection.paymentId=payment.id;
+     feeReceipt(payment,view,receiptBox,n,()=>feeStatement(child,button,box,n,true,payment.id,history),selection,child.id);
+    });
+    return view;
+   }
+   if(previousFirst&&selection.firstId&&selection.firstId!==previousFirst){
+    box.append(make('p','Payments updated. Check the first receipt on this page.',{role:'status'}));
+   }
    if(history.length||statement.next_payment){
     const nav=listActions('Receipt history');
+    if(history.length>1)nav.append(actionButton({label:'Latest receipts',onClick:()=>feeStatement(child,button,box,n,true)}));
     if(history.length)nav.append(actionButton({label:'Newer receipts',onClick:()=>feeStatement(child,button,box,n,true,null,history.slice(0,-1))}));
     nav.append(make('span','Receipt page '+(history.length+1)));
     if(statement.next_payment)nav.append(actionButton({label:'Older receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[...history,statement.next_payment])}));
@@ -379,19 +393,16 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    }
    if(!statement.payments?.length)box.append(make('p','No payments recorded yet.'));
    else box.append(table('Payments for '+(child.display_name||'your child'),['Receipt','Date','Amount','Status','View'],(statement.payments||[]).map(payment=>{
-    const view=actionButton({label:'View receipt',iconName:'Receipt',ariaLabel:'View receipt '+payment.receipt_number});
-    view.addEventListener('click',()=>{
-     selection.paymentId=payment.id;
-     feeReceipt(payment,view,receiptBox,n,()=>feeStatement(child,button,box,n,true,payment.id,history),selection);
-    });
+    const view=receiptButton(payment,'View receipt','View receipt '+payment.receipt_number);
     firstReceipt??=view;
     if(payment.id===reopenId)reopen=view;
     return[payment.receipt_number,payment.received_on,payment.currency+' '+payment.amount,statusBadge(payment.status),view];
    })),receiptBox);
    if(reopen)reopen.click();
    else if(reopenId){
-    selection.paymentId=null;
-    box.append(make('p','The receipt is no longer on this page. Check the updated payments list.',{role:'status'}));
+    const moved=receiptButton({id:reopenId},'Reopen earlier receipt','Reopen earlier receipt');
+    box.append(make('p','Your selected receipt moved to another page.',{role:'status'}),moved,receiptBox);
+    moved.click();
    }else if(history.length)firstReceipt?.focus();
   }catch(error){
    if(accessLost(error,n))return;
@@ -403,7 +414,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
  /** Load the existing receipt endpoint so current relationship revocation also covers receipts. */
- async function feeReceipt(payment,button,box,n,refreshStatement,selection){
+ async function feeReceipt(payment,button,box,n,refreshStatement,selection,studentId){
   const selected=beginPanelRead(box,n);
   function backToPayments(){
    if(!selected())return;
@@ -415,6 +426,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   try{
    const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal:controller.signal});
    if(!selected())return;
+   if(record.id!==payment.id||record.student_id!==studentId)throw {status:404};
    // A reversal can happen between loading the statement and opening an old receipt.
    if(payment.status==='recorded'&&record.status==='reversed'){
     await refreshStatement();
