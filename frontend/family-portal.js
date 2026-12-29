@@ -9,7 +9,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  let alive=true,revision=0,controller;
  let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
- const requests=new WeakMap();
+ const requests=new WeakMap(),feeViews=new Map();
  /** A panel may close and reopen while the previous page or receipt is still loading. */
  function beginPanelRead(box,n){
   const token=Symbol();
@@ -30,7 +30,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews(){saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews(){feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -63,6 +63,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   if(saved&&!restore)saveNotices(true);
   if(restore?.all)noticeViews.set(noticeBox,restore.all);
   const reopen=[];
+  // Carry selections only within this mount. Recheck child access before reading fresh balances.
+  const priorFees=resume===true?new Map(feeViews):new Map();
+  feeViews.clear();
   const priorNotices=new Map();
   for(const button of list.querySelectorAll('[aria-expanded="true"][aria-controls^="family-notices-"]')){
    const id=button.getAttribute('aria-controls');
@@ -96,6 +99,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesOpen.type='button';feesOpen.setAttribute('aria-expanded','false');
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
+     if(priorFees.has(child.id)){
+      const {paymentId,history}=priorFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history));
+     }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
     attendanceBox.id='family-attendance-'+child.id;attendanceOpen.setAttribute('aria-controls',attendanceBox.id);
@@ -338,7 +345,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const words=s=>s?String(s).replaceAll('_',' '):'—';
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
  async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[]){
-  if(!refreshOnly&&button.getAttribute('aria-expanded')==='true'){setExpanded(button,false);box.replaceChildren();return;}
+  if(!refreshOnly&&button.getAttribute('aria-expanded')==='true'){feeViews.delete(child.id);setExpanded(button,false);box.replaceChildren();return;}
+  const selection={paymentId:reopenId,history};
+  feeViews.set(child.id,selection);
   setExpanded(button,true);button.disabled=true;box.replaceChildren();box.setAttribute('aria-busy','true');
   try{
    const statement=await client.feeStatement(tenantId,child.id,{signal:controller.signal,beforePaymentId:history.at(-1)});
@@ -371,12 +380,19 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(!statement.payments?.length)box.append(make('p','No payments recorded yet.'));
    else box.append(table('Payments for '+(child.display_name||'your child'),['Receipt','Date','Amount','Status','View'],(statement.payments||[]).map(payment=>{
     const view=actionButton({label:'View receipt',iconName:'Receipt',ariaLabel:'View receipt '+payment.receipt_number});
-    view.addEventListener('click',()=>feeReceipt(payment,view,receiptBox,n,()=>feeStatement(child,button,box,n,true,payment.id,history)));
+    view.addEventListener('click',()=>{
+     selection.paymentId=payment.id;
+     feeReceipt(payment,view,receiptBox,n,()=>feeStatement(child,button,box,n,true,payment.id,history),selection);
+    });
     firstReceipt??=view;
     if(payment.id===reopenId)reopen=view;
     return[payment.receipt_number,payment.received_on,payment.currency+' '+payment.amount,statusBadge(payment.status),view];
    })),receiptBox);
-   if(reopen)reopen.click();else if(history.length)firstReceipt?.focus();
+   if(reopen)reopen.click();
+   else if(reopenId){
+    selection.paymentId=null;
+    box.append(make('p','The receipt is no longer on this page. Check the updated payments list.',{role:'status'}));
+   }else if(history.length)firstReceipt?.focus();
   }catch(error){
    if(accessLost(error,n))return;
    setExpanded(button,false);
@@ -387,11 +403,11 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   finally{if(current(n)){button.disabled=false;box.removeAttribute('aria-busy');}}
  }
  /** Load the existing receipt endpoint so current relationship revocation also covers receipts. */
- async function feeReceipt(payment,button,box,n,refreshStatement){
+ async function feeReceipt(payment,button,box,n,refreshStatement,selection){
   const selected=beginPanelRead(box,n);
   function backToPayments(){
    if(!selected())return;
-   requests.delete(box);box.replaceChildren();button.focus();
+   selection.paymentId=null;requests.delete(box);box.replaceChildren();button.focus();
   }
   button.disabled=true;box.setAttribute('aria-busy','true');
   box.replaceChildren(make('p','Loading receipt…',{role:'status'}));

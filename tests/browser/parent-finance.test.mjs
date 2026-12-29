@@ -80,6 +80,10 @@ test('Parent finances use current verified links for statement, receipt and read
   await page.getByRole('heading',{name:'Receipt R-LINKED'}).waitFor();
   const receiptPanel=page.getByRole('region',{name:'Family payment receipt'});
   await receiptPanel.getByText('Payment status: recorded').waitFor();
+  const verified=page.waitForResponse(response=>response.url().includes('/fee-payments/')&&response.ok());
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await verified;
+  await receiptPanel.getByText('Payment status: recorded').waitFor();
   await page.evaluate(()=>{window.print=()=>{
    document.title=document.querySelector('[data-print-scope]')?.getAttribute('aria-label');
    window.dispatchEvent(new Event('afterprint'));

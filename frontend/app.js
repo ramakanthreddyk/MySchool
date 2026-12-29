@@ -59,7 +59,22 @@ const returnKey='myschool.pendingRoute';
 const sessionChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('myschool.sessionChanged'):null;
 let sessionSnapshot=null,revalidatingEpoch=null;
 /** Notify other tabs without persisting any account details or session credentials. */
-function publishSessionChange(){sessionChannel?.postMessage('changed');}
+function publishSessionChange(message='changed'){
+ if(sessionChannel){sessionChannel.postMessage(message);return;}
+ try{localStorage.setItem('myschool.sessionChanged',message);localStorage.removeItem('myschool.sessionChanged');}catch{/* Focus still rechecks access. */}
+}
+let peerSigningOut=false;
+/** Clear private views before a different tab's sign-out request finishes. */
+function receiveSessionChange(message){
+ if(signingOut||logoutKey)return;
+ if(message==='signing-out'){
+  peerSigningOut=true;++epoch;selectedTenantId=null;
+  forgetFamilyPage(true);clearPendingRoute();clearPrivate();showPendingLogout();
+  account.textContent='Signing out in another tab. If it was interrupted, retry sign out here.';
+ }else if(message==='changed'){
+  peerSigningOut=false;selectedTenantId=null;logout.textContent='Sign out';check(false);
+ }
+}
 function supportedReturn(path){return typeof path==='string'&&(path==='/'||path==='/select-tenant'||path==='/platform/onboarding'||!!setupRoute(path)||!!familyRoute(path)||!!workspaceRoute(path)||/^\/tenants\/[0-9a-f-]{36}\/select-school$/.test(path));}
 /** Route in-app links through the workspace so navigating does not reload the document. */
 function handleInternalNavigation(event){
@@ -213,7 +228,7 @@ async function session(current=++epoch,passwordLogin=false,entryConfig=null){
  }
 }
 async function check(forceProbe=true,resumeLogin=false){
- if(signingOut)return;const current=++epoch;
+ if(signingOut||peerSigningOut)return;const current=++epoch;
  const finish=beginActivity();
  workspaceCard.setAttribute('aria-busy','true');retry.disabled=true;retry.hidden=true;notice.hidden=true;clearPrivate();accessHeading.textContent='Your workspace';login.hidden=true;account.textContent='';
  try{
@@ -264,8 +279,9 @@ async function revalidateSession(){
 login.addEventListener('click',()=>{savePendingRoute();window.location.assign(baseUrl+'/auth/login?returnTo=%2Fselect-tenant');});
 logout.addEventListener('click',async()=>{
  if(signingOut||!client)return;
- signingOut=true;logoutKey??=crypto.randomUUID();savePendingLogout(logoutKey);++epoch;
+ peerSigningOut=false;signingOut=true;logoutKey??=crypto.randomUUID();savePendingLogout(logoutKey);++epoch;
  logout.disabled=true;forgetFamilyPage(true);clearPendingRoute();clearPrivate();login.hidden=true;
+ publishSessionChange('signing-out');
  let providerLogoutUrl,message='Signed out of MySchool.';
  try{({providerLogoutUrl}=await client.logout({key:logoutKey}));}
  catch(error){
@@ -291,7 +307,8 @@ document.addEventListener('pointerdown',event=>{if(accountMenu.open&&!accountMen
 document.addEventListener('click',handleInternalNavigation);
 window.addEventListener('pageshow',event=>{if(event.persisted)check();});
 window.addEventListener('popstate',()=>{clearNotifications();if(signingOut)return;if(logoutKey||!workspace.routeChanged())check(false);});
-sessionChannel?.addEventListener('message',event=>{if(event.data==='changed'&&!signingOut&&!logoutKey){selectedTenantId=null;check(false);}});
+sessionChannel?.addEventListener('message',event=>receiveSessionChange(event.data));
+if(!sessionChannel)window.addEventListener('storage',event=>{if(event.key==='myschool.sessionChanged')receiveSessionChange(event.newValue);});
 window.addEventListener('focus',revalidateSession);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revalidateSession();});
 check();
