@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Staging frontend 28a2397 (Vercel dpl_GVxd617cdJmNnXGpPhA7gcTFy1Hn) passed two-tab North and South receipt, focus and delayed sign-out tests with both session notification methods. No backend or schema changes. See planning/brain/ROLE_FLOWS.md.
+
 - Vercel staging af6cf76 (dpl_D5eu5TffrCY4nbK8eH5DFL7sBpBW) passed North → South → North family switching in one tab, including Back, Forward, reload and sign-out. Frontend only. See planning/brain/ROLE_FLOWS.md.
 
 - Deployed main 26912c6 manually to staging. Railway 302a06c4-8dea-45d4-a5b1-66892cd09957 replaced 552d69e2-7fd7-4888-a783-c88a84a0201f. Startup applied 12 migrations and verified 151 total. Vercel dpl_CU1o8HiFhLG2A7uu4oj4A6XcaykV replaced the 5pxited65 build. Both readiness checks and North desktop and South mobile parent reload checks passed. Automatic releases remain unverified.
@@ -885,7 +887,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check two open tabs when a parent signs out and a different parent signs in, including a background tab with a receipt open.
+- Test receipt page changes and reversals while a parent tab is in the background using isolated fixtures.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
 

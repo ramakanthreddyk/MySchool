@@ -32,6 +32,13 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 - Family → Fees and payments. Jump to payments and receipts focuses the first receipt when charges and payments exist. On a failed receipt read, retry or return to the originating payment without reloading the statement.
 - Local Chromium used independent Maple North and South fixtures for academic and parent finance journeys. openFixtureSchool accepts the expected school name. Additional checks cover 10 and 32 pupils, phone and desktop Family, fee statements, reversals and shared-database finance isolation with 3,101 fees and payments per school.
 
+## Parent receipts across tabs
+
+- Staging 28a2397. Returning to the Family tab used to close an open receipt. Keep the payment selection and page in memory only within the active portal. On focus, reload linked children, statement and receipt before showing fresh details. Back to payments clears the receipt selection. Full reload starts with closed financial panels.
+- Sign-out sends a pending signal before the request. Other tabs clear private views and can retry an interrupted sign-out. A completed session change prompts a fresh account check. The storage event fallback sends only a transient event label when BroadcastChannel is unavailable. If both are unavailable, focus checks remain important.
+- Verified on staging with two Chromium tabs sharing cookies. North used a mobile-width receipt tab and South a desktop receipt tab. Switch the controlling tab for each login. Verify a fresh successful receipt read on focus, hold logout before sending, check that the other tab has removed the child and receipt, then release logout. Both schools passed with BroadcastChannel enabled and disabled. No financial records changed. Local tests covered revoked access and failed sign-out.
+- Next check a previously open receipt moving to an older page after a new payment and simultaneous reversal while away.
+
 ## Older notices, repeat lessons and marks entry
 
 - Staging frontend af6cf76. In one Chromium tab, North desktop → South mobile → North mobile each showed two authorised children. The first release kept a previous child’s attendance URL after logout despite showing the correct children. Sign-out now replaces the active family link with /login. An unavailable child link returns to the family overview after checking permissions. This does not erase browser history.
