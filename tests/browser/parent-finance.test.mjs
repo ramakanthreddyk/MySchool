@@ -1,3 +1,4 @@
+import {encodeReceipt} from '../../backend/commands/receipts.mjs';
 import {checkListActions} from './list-actions.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -347,6 +348,24 @@ test('Parent finances use current verified links for statement, receipt and read
   await other.evaluate(()=>{window.print=()=>{window.previewOpen=true;};});
   await other.getByRole('button',{name:'Print or save as PDF'}).click();
   await other.waitForFunction(()=>window.previewOpen);
+  // Link the previously excluded second fixture child before withdrawing the first grant.
+  const siblingLink=await f.admin(async db=>{
+   await db.exec('BEGIN');
+   try{
+    const link=(await db.query(`INSERT INTO app.guardian_links(tenant_id,student_id,guardian_id,relationship,status,effective_from,authority_evidence_id,verified_by_user_id)
+     SELECT tenant_id,$1,guardian_id,relationship,status,effective_from,authority_evidence_id,verified_by_user_id FROM app.guardian_links WHERE id=$2 RETURNING id`,[records.unrelated,seed.link])).rows[0].id;
+    await db.query(`INSERT INTO app.command_requests(tenant_id,actor_key,operation,key,request_hash,status,result_resource_type,result_resource_id,safe_result,claimed_at,completed_at)
+     VALUES($1,$2,'guardian_links.activate',$3,$4,'completed','guardian_links',$5,$6,now(),now())`,[tenantA,seed.reviewer,crypto.randomUUID(),crypto.randomBytes(32),link,encodeReceipt('guardian_links',{id:link,version:1})]);
+    await db.exec('COMMIT');return link;
+   }catch(error){await db.exec('ROLLBACK');throw error;}
+  });
+  const siblingGrant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified sibling finance access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
+  assert.equal((await parentRequest(f,cookie,tenantA,'portal/children')).data.items.length,2);
+  const direct=await context.newPage();
+  await direct.goto(webOrigin+`/tenants/${tenantA}/family`);
+  await direct.locator('[aria-controls="family-fees-'+seed.student_id+'"]').click();
+  const staleReceipt=direct.getByRole('button',{name:/^View receipt /}).first();
+  await staleReceipt.waitFor();
   await page.route('**/portal/children?*',r=>r.abort(),{times:2});
   await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
   const retryChildren=page.getByRole('button',{name:'Retry loading children'});
@@ -360,19 +379,37 @@ test('Parent finances use current verified links for statement, receipt and read
   const old=await f.admin(db=>db.query("SELECT id FROM app.fee_payments WHERE tenant_id=$1 AND receipt_number='R-E'",[tenantA]));
   assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+old.rows[0].id)).status,404);
   await other.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-  await other.getByRole('heading',{name:'No children available'}).waitFor({timeout:8000});
+  const siblingSelector='#family-fees-'+records.unrelated;
+  await staleReceipt.click();
+  await direct.getByText('Fees or receipt unavailable. Your linked children have been refreshed.').waitFor({timeout:8000});
+  assert.equal(await direct.locator('[id^="family-fees-"]').count(),1);
+  assert.equal(await direct.locator(siblingSelector).count(),1);
+  assert.equal(await direct.locator('.family-fee-receipt').count(),0);
+  await other.locator(siblingSelector).waitFor({state:'attached',timeout:8000});
+  assert.equal(await other.locator('#family-fees-'+seed.student_id).count(),0);
   await retryChildren.press('Enter');
   await page.getByText('This receipt is no longer available with your current family access.').waitFor({timeout:8000});
-  const empty=page.getByRole('heading',{name:'No children available'});
-  await empty.waitFor({timeout:8000});
+  const sibling=page.locator(siblingSelector);
+  await sibling.waitFor({state:'attached',timeout:8000});
   assert.equal(await page.locator('[data-print-scope],.family-fee-receipt').count(),0);
   for(const action of ['goBack','goForward']){
    await page[action]();
-   await empty.waitFor({timeout:8000});
-   assert.equal(await page.locator('[id^="family-fees-"]').count(),0);
+   await sibling.waitFor({state:'attached',timeout:8000});
+   assert.equal(await page.locator('[id^="family-fees-"]').count(),1);
    assert.ok(!page.url().includes(seed.student_id));
   }
   assert.equal(financeReads,0);
+  assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.other.payment)).status,200);
+  await page.getByRole('button',{name:'View fees and payments'}).click();
+  await page.getByRole('button',{name:'View receipt R-OTHER',exact:true}).click();
+  await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor();
+  // Withdrawal during verification must block printing and refresh the remaining links.
+  await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',siblingGrant.id,{reason:'Sibling access ended'},{key:crypto.randomUUID(),version:siblingGrant.version});
+  await page.evaluate(()=>{window.previewOpen=false;});
+  await sibling.getByRole('button',{name:'Print or save as PDF'}).click();
+  await page.getByRole('heading',{name:'No children available'}).waitFor({timeout:8000});
+  assert.equal(await page.evaluate(()=>window.previewOpen),false);
+  assert.equal(await page.locator('.family-fee-receipt').count(),0);
   assert.equal(await page.getByRole('heading',{name:'Receipt R-LINKED'}).count(),0);
  }finally{await context?.close();await browser?.close();if(web){web.kill();await new Promise(resolve=>web.exitCode!==null?resolve():web.once('exit',resolve));}await f.close();for(const [name,value] of [['MYSCHOOL_TEST_PARENT_FEES',previous.fees],['MYSCHOOL_DEV_FAMILY_PORTAL',previous.portal]]){if(value===undefined)delete process.env[name];else process.env[name]=value;}}
 });

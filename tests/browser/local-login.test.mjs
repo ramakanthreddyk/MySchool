@@ -124,9 +124,16 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
      return response;
     };
    });
+   let confirmations=0;
    const membershipStarted=page.waitForRequest(req=>req.method()==='GET'&&req.url().endsWith('/api/v1/me/memberships'));
    await page.route('**/api/v1/me',async route=>{
-    if(route.request().method()==='GET')overlap=await Promise.race([membershipStarted.then(()=>true),new Promise(resolve=>setTimeout(()=>resolve(false),2000))]);
+    if(route.request().method()!=='GET')return route.continue();
+    if(desktop&&confirmations<2){
+     // Lose the first confirmation read after the successful password response was lost.
+     if(++confirmations===1)return route.abort();
+     return route.continue();
+    }
+    if(!overlap)overlap=await Promise.race([membershipStarted.then(()=>true),new Promise(resolve=>setTimeout(()=>resolve(false),2000))]);
     await route.continue();
    });
    await page.route('**/api/v1/me/memberships',route=>{
@@ -149,7 +156,7 @@ test('Desktop/phone password login forces replacement, rotates sessions and clea
    await page.locator('.header-organisation strong').filter({hasText:'Tenant A'}).waitFor({state:'attached'});
    assert.equal(await page.locator('#tenants .tenant-tile').count(),0);
    if(desktop)assert.equal(await page.evaluate(()=>window.lostResponse),true);
-   assert.ok(overlap);assert.equal(logins,1);assert.equal(reads,desktop?2:3);
+   assert.equal(confirmations,desktop?2:0);assert.ok(overlap);assert.equal(logins,1);assert.equal(reads,desktop?2:3);
    assert.equal(configs,desktop?2:3);assert.equal(recoveryProbes,0);
    assert.deepEqual(errors,[]);await context.close();
   }finally{await browser?.close();web.kill();if(web.exitCode===null)await new Promise(resolve=>web.once('exit',resolve));await f.close();}

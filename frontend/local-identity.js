@@ -1,3 +1,4 @@
+import {readSession} from './api/session-client.js';
 import {notify} from './ui-feedback.js';
 import {dom as make,formField,passwordField,pageHeader} from './ui.js';
 
@@ -20,7 +21,11 @@ export function mountLocalIdentity({root,client,onSignedIn,onSessionChanged=()=>
   }finally{clearTimeout(slow);}
   signal.throwIfAborted();
   status.textContent='Checking whether sign-in completed…';
-  const me=await api.me({signal:AbortSignal.any([signal,AbortSignal.timeout(5000)])}).catch(()=>null);
+  // Retry only the read. The password submission may already have created a session.
+  const me=await readSession(check=>api.me({signal:check}),{
+   signal,current:()=>!signal.aborted,
+   onRetry:()=>{status.textContent='Connection interrupted. Checking your session again…';}
+  }).catch(()=>null);
   signal.throwIfAborted();
   if(!me?.username||me.username.toLowerCase()!==body.username.toLowerCase()){
    throw Error('We could not confirm sign-in. Check your connection and enter your password again.');

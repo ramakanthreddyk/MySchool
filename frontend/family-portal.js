@@ -64,7 +64,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  let retryChildren=false;
  const filterReaders=new WeakMap(),historyReads=new WeakMap();
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
- async function load(resume=false){
+ async function load(resume=false,financeDenied=false){
   retryChildren=false;
   refresh.querySelector('span').textContent='Refresh children';
   refresh.removeAttribute('aria-describedby');refresh.classList.remove('ui-read-retry');
@@ -187,9 +187,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    noticeBox.hidden=false;
    // A retry can succeed with fewer linked children. Never fetch a missing child's receipt.
-   if([...pendingFees].some(([id,view])=>view.paymentId&&!cards.some(card=>card.id===id))){
+   if(financeDenied||[...pendingFees].some(([id,view])=>view.paymentId&&!cards.some(card=>card.id===id))){
     status.classList.remove('ui-family-count');
-    status.textContent='This receipt is no longer available with your current family access.';
+    status.textContent=financeDenied?'Fees or receipt unavailable. Your linked children have been refreshed.':'This receipt is no longer available with your current family access.';
     status.tabIndex=-1;
     whenVisible(status,controller.signal,()=>{
      if(current(n)&&document.activeElement===document.body)status.focus();
@@ -387,6 +387,15 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   else{requests.delete(box);box.removeAttribute('aria-busy');box.replaceChildren();saveNotices();}
  }
  const words=s=>s?String(s).replaceAll('_',' '):'—';
+ // Denial of one financial record does not imply loss of every sibling.
+ // Discard private views first, then request fresh links without replaying the denied read.
+ function financeAccessLost(error,n){
+  if(!current(n))return true;
+  if(![403,404].includes(error.status))return accessLost(error,n);
+  clearAccessViews();
+  load(false,true);
+  return true;
+ }
  /** Recheck financial authority on every open; no financial mutation is exposed to the family. */
  async function feeStatement(child,button,box,n,refreshOnly=false,reopenId=null,history=[],previousPage=null,resume={}){
   if(!current(n)||!root.contains(box))return;
@@ -540,7 +549,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    restoring=false;
   }catch(error){
    if(!selected()&&error.status!==401)return;
-   if(accessLost(error,n))return;
+   if(financeAccessLost(error,n))return;
    setExpanded(button,false);
    const message=make('p','Fees and receipts could not be loaded.',{role:'alert'});
    const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history,previousPage)});
@@ -590,7 +599,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      selection.restorePrint=true;
      return true;
     }catch(error){
-     if((!selected()&&error.status!==401)||accessLost(error,n))return false;
+     if((!selected()&&error.status!==401)||financeAccessLost(error,n))return false;
      throw error;
     }
    }
@@ -606,7 +615,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     whenVisible(box,signal,restore);
    }
   }catch(error){
-   if((!selected()&&error.status!==401)||accessLost(error,n))return;
+   if((!selected()&&error.status!==401)||financeAccessLost(error,n))return;
    const retry=actionButton({label:'Retry receipt',iconName:'Refresh',onClick:()=>{if(selected())button.click();}});
    const message=make('p','The receipt could not be loaded. Retry to open the same receipt.',{role:'alert'});
    box.replaceChildren(message,retry,
