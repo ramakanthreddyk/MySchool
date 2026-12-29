@@ -161,7 +161,7 @@ test('Parent finances use current verified links for statement, receipt and read
   await receiptPanel.getByRole('button',{name:'Back to payments'}).click();
   // Simulate cancelled preview with focus returning on either side of afterprint.
   const deepRow=page.getByRole('button',{name:/^View receipt R-NEW-/}).nth(149);
-  for(const order of ['before','after']){
+  for(const order of ['before','after','double','retry']){
    await deepRow.focus();await deepRow.press('Enter');
    await receiptPanel.getByText('Total received: USD 0.10',{exact:true}).waitFor({timeout:8000});
    await page.evaluate(order=>{
@@ -171,11 +171,19 @@ test('Parent finances use current verified links for statement, receipt and read
      window.scrollTo(0,0);
      if(order==='before')window.dispatchEvent(new Event('focus'));
      window.dispatchEvent(new Event('afterprint'));
-     if(order==='after')window.dispatchEvent(new Event('focus'));
+     if(order!=='before')window.dispatchEvent(new Event('focus'));
+     if(order==='double'||order==='retry')window.dispatchEvent(new Event('focus'));
     };
    },order);
    const print=receiptPanel.getByRole('button',{name:'Print or save as PDF'});
+   if(order==='retry')await page.route('**/access-context',route=>route.abort(),{times:2});
    await print.press('Enter');
+   if(order==='retry'){
+    const retry=page.getByRole('button',{name:'Check access again'});
+    await retry.waitFor({timeout:8000});
+    assert.ok(await receiptPanel.isHidden());
+    await retry.press('Enter');
+   }
    await page.waitForFunction(()=>window.previewClosed&&!document.body.classList.contains('printing-report')&&!document.querySelector('[data-print-scope]')&&document.activeElement?.innerText==='Print or save as PDF'&&!document.activeElement.disabled,null,{timeout:10000});
    await page.keyboard.press('Tab');
    assert.ok(await receiptPanel.getByRole('button',{name:'Back to payments'}).evaluate(el=>el===document.activeElement));

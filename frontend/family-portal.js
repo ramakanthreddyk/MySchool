@@ -9,7 +9,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  let alive=true,revision=0,controller;
  let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
- const requests=new WeakMap(),feeViews=new Map();
+ const requests=new WeakMap(),feeViews=new Map(),pendingFees=new Map();
  /** A panel may close and reopen while the previous page or receipt is still loading. */
  function beginPanelRead(box,n){
   const token=Symbol();
@@ -30,7 +30,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews(){feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews(){pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -64,7 +64,14 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   if(restore?.all)noticeViews.set(noticeBox,restore.all);
   const reopen=[];
   // Carry selections only within this mount. Recheck child access before reading fresh balances.
-  const priorFees=resume===true?new Map(feeViews):new Map();
+  // A second focus event can supersede the child lookup before the panel remounts.
+  // Keep only the selection, never the old DOM, until the latest lookup succeeds.
+  if(resume!==true||feeViews.size)pendingFees.clear();
+  if(resume===true){
+   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint}] of feeViews){
+    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint});
+   }
+  }
   feeViews.clear();
   const priorNotices=new Map();
   for(const button of list.querySelectorAll('[aria-expanded="true"][aria-controls^="family-notices-"]')){
@@ -99,8 +106,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesOpen.type='button';feesOpen.setAttribute('aria-expanded','false');
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
-     if(priorFees.has(child.id)){
-      const {paymentId,history,pageState,fromPicker,restorePrint}=priorFees.get(child.id);
+     if(pendingFees.has(child.id)){
+      const {paymentId,history,pageState,fromPicker,restorePrint}=pendingFees.get(child.id);
       reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint}));
      }
      if(permissions.has('portal.attendance')){
@@ -165,6 +172,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    status.classList.toggle('ui-family-count',!pendingAttendance&&!pendingResults);
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    noticeBox.hidden=false;
+   pendingFees.clear();
    for(const open of reopen)open();
    const recipients=cards.length>1?new Map(cards.map(({id,name,placement})=>[id,[name,placement].filter(Boolean).join(' · ')])):null;
    loadNotices(n,noticeBox,null,false,recipients);
@@ -555,9 +563,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    box.append(actions);
    // A focus event from preview can rebuild the receipt while the workspace checks access.
    if(selection.restorePrint){
-    selection.restorePrint=false;
     const restore=()=>{
-     if(selected()&&(document.activeElement===document.body||document.activeElement===box))actions.querySelector('button').focus();
+     if(!selected())return;
+     selection.restorePrint=false;
+     if(document.activeElement===document.body||document.activeElement===box)actions.querySelector('button').focus();
     };
     const hidden=box.closest('[hidden]');
     if(!hidden)restore();
