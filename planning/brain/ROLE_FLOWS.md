@@ -34,7 +34,10 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
-- Staging f07f0b3. On focus or refresh, compare the current page’s payment IDs against the previous successful read of that page. Keep at most 200 IDs per open child in memory. Announce additions and link directly to the first added receipt. This covers the viewed page only. Retry keeps the payment selection, page cursor and comparison baseline.
+- Staging 8bc74a8. Choose added receipt lists number, date, currency, amount and status. View selected receipt opens the authorised record. Previous and Next stay outside the print area. Back to payments returns focus to the picker. Multiple additions stay grouped on focus and refresh until dismissal or page change. This is a current-page comparison, not an account-wide unread count.
+- Both isolated Chromium fixtures verified 200 options and three backdated receipts on page two, keyboard selection, retry, boundaries, focus return and dismissal. Staging used browser-only suppression of the first payment list to simulate arrivals. North had three existing receipts and South two. Both opened the second, went back to the first and returned to the second. Tab return, keyboard retry, manual refresh and cross-tab sign-out passed. No staging ledger changes.
+
+- Staging f07f0b3. On focus or refresh, compare the current page’s payment IDs against the previous successful read of that page. Keep at most 200 IDs per open child in memory. Announce additions and link directly when only one receipt arrives. This covers the viewed page only. Retry keeps the payment selection, page cursor and comparison baseline.
 - North and South Chromium fixtures inserted a payment dated five days ago between the original and a ten-day-old receipt on page two. The first row stayed unchanged. After interrupted statement and receipt requests, Retry restored the selected receipt and the added receipt shortcut opened the correct payment. Paid and outstanding were $22 and $78. A displaced receipt also recovered after an interrupted direct read.
 - On staging both parent accounts passed keyboard retry, manual refresh, tab return and delayed sign-out. Only the test browser interrupted reads. Staging payment data stayed unchanged.
 
