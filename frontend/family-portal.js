@@ -149,6 +149,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     });
     list.prepend(picker);
    }
+   // Back can revisit a link from a different parent in this tab.
+   if((pendingAttendance||pendingResults)&&selected?.studentId&&familyRoute(location.pathname)?.studentId===selected.studentId){
+    history.replaceState(history.state,'',familyHomePath(tenantId));
+   }
    status.textContent=pendingAttendance||pendingResults?'That child is not available for your current family access.':count?count===1?'1 child shared with you.':count+' children shared with you.':'';
    status.classList.toggle('ui-family-count',!pendingAttendance&&!pendingResults);
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));

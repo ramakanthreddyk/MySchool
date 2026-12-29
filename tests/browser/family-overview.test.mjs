@@ -175,6 +175,9 @@ test('Family overview and report use only current linked-child access',async()=>
    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
    await page.goto(webOrigin+`/tenants/${tenantA}/family`);
    await page.getByRole('heading',{name:'No children available'}).waitFor();
+   await page.goto(webOrigin+`/tenants/${tenantA}/family/children/${seed.student_id}/attendance`);
+   await page.getByRole('heading',{name:'No children available'}).waitFor();
+   assert.equal(new URL(page.url()).pathname,`/tenants/${tenantA}/family`);
    const statuses=await page.evaluate(async({base,tenant,student})=>{
     const [children,attendance,results,overview]=await Promise.all([
      fetch(base+`/api/v1/tenants/${tenant}/portal/children`,{credentials:'include'}),
