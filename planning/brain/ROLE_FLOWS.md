@@ -204,6 +204,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 
 ## Family history and opening balance receipts
 
+- 8f0d244 retains the submitted review in memory on another revision conflict. Compare the submitted values to the version the admin reviewed and the newest authorised record. Reconfirm overlapping changes and show independent edits before saving. A name-only change can combine with a score-only change on the same result. Keep score and maximum together. A failed read exposes Retry comparison, which performs only a read. Return to editing keeps the last submitted review. Normal navigation guards and permission checks still apply. Drafts are not persisted across reloads.
+- North and South isolated desktop and phone tests included a third attendance edit, duplicate correction or removal, an interrupted comparison with exactly one stale POST, and combining a name correction with an updated score. Separate mobile checks covered offline return to editing, third writes and the 200-subject limit.
+
 - 71a87fb resolves duplicate names in the review form. Compare trimmed names case-insensitively after choices. For each collision show the original name or source and score. Permit renaming or explicit removal. Changing a selected version invalidates only that version’s correction. A removal competing with an edit requires choosing the edited score or removal. Local duplicates focus the repeated name. The existing API still validates names and revision before writing.
 - Isolated North and South desktop and phone tests covered additions differing only by case, independent renames converging on one name, both deletion directions and unchanged revisions until review. North retained the edit, South confirmed deletion. Score and ID preservation, the 200-result limit and third-write recovery were checked. Live staging has no ended placements for either school.
 
