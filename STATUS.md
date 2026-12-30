@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- c85514c released to Vercel staging (dpl_6PGRmQK1fxmLsYgy6y2FfYv5BnrU). Both modules matched. Verified both dashboards and sibling fee switching for each existing parent. Opening balance permission revocation and new fee writes were tested on isolated records. No API or database change.
+
 - a5898c5 on Vercel staging (dpl_9dfZGai5vBF6Vuc8KdwSV3SnBsNW). Both deployed modules matched, both dashboards and four child statements verified. Isolated North and South browsers tested permission changes in conflict recovery and repeated fee refresh failures. Frontend only, no migration.
 
 - 8f0d244 deployed on Vercel staging (dpl_FD6HenGKZMUam5DcLnn4gNFrDuy6). Confirmed served history editor, both dashboards and four child statements. Repeated conflict recovery and comparison retries tested with isolated school accounts on desktop and mobile because staging lacks ended placements. No API or schema change.
@@ -929,7 +931,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check permission changes while opening balance posting or correction is in progress. Verify fee notice dismissal across a second schedule change and sibling switches.
+- Check lost responses after an opening correction commits, including a partially paid balance. Verify sibling fee notices across failed child-list refreshes.
 - Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.

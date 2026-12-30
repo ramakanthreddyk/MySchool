@@ -34,6 +34,9 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- c85514c retains a schedule marker, count and review page per child within the current portal mount. Opening another sibling closes the receipt and fetches a fresh statement. Changes while away surface on return. Dismissal is per child and lasts until the schedule changes or the mount ends. Prune removed children, clear on denial and disposal. No amounts or receipts are cached in the marker.
+- Both isolated Chromium runs switched siblings during two successive fee updates, checked dismissal and tested revoked access. Live staging checked a round trip between children in both parent accounts.
+
 - a5898c5 keeps a fee schedule notice even on page one after failed refreshes. Dismiss fee update clears it for the current schedule. The retry panel stays expanded until closed. Retain the selected receipt and return page in memory and recheck access before displaying data. Both school fixtures interrupted each request twice during navigation and refresh. Verified 528 charges, cancellation, first-page dismissal, return to page 22 and no stale receipt while loading.
 
 - f087b51 extends count checks with charge_schedule, an opaque indicator across all authorised charge IDs, due dates and cancellation states. Payments and credits do not change it. Keep the per-child indicator through focus refresh, retries and receipt paging. Later pages offer review from the first page and a return shortcut.
@@ -205,6 +208,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 - Signed local Chromium coverage uses North and South fixtures on desktop and phone. It includes correcting a charge, stale retry, partial payments, reductions and increases, stale amounts, credit and refund adjustments, reversing just one instalment, corrected payment, settlement, print checks and access revocation.
 
 ## Family history and opening balance receipts
+
+- c85514c clears the old history and correction form after a failed opening charge or correction. A fresh authorised read rebuilds the permitted fields and actions. Retry balance check never replays a financial command. Full access denial clears the editor. A failed write can have an uncertain outcome, so the amount and reason must be entered again if still needed.
+- North and South isolated desktop and phone checks revoked assignment access during posting and balance access during correction. The interrupted balance check hid stale amounts, reason and CSV. One write attempt only. Remaining attendance was visible and the original balance and revision were unchanged.
 
 - a5898c5 rechecks authority when a history save rejects a field. Hide the previous editor and CSV until the check succeeds. Retry access check reads only. When access narrows, restrict the previous revision and draft to the remaining fields, rebuild the editor and compare with the authorised result. Full denial clears the editor. Do not restore removed fields from the old draft.
 - Isolated role revocations in North and South passed on desktop and phone. North interrupted the read after a rejected save. South interrupted a conflict read before narrowing permissions. Both retained attendance while removing marks and balances. Revoking the remaining permission prevented the next save.
