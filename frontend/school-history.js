@@ -115,7 +115,13 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    if(confirmed){
     const original=proof.currency+' '+proof.amount.toFixed(2);
     const currentAmount=balance.currency+' '+balance.amount.toFixed(2);
-    notice.textContent=balance.amount===proof.amount?
+    if(latest.carry?.cancelled){
+     notice.textContent='Your correction to '+original+' was saved. The opening charge is now cancelled and does not count towards the amount due.';
+    }else if(latest.carry?.removed){
+     notice.textContent='Your correction to '+original+' was saved. There is no active opening charge.';
+    }else if(!latest.carry?.charge){
+     notice.textContent='Your correction to '+original+' was saved. Check the current charge status with a finance administrator.';
+    }else notice.textContent=balance.amount===proof.amount?
      'Correction confirmed. The saved opening balance is '+currentAmount+'. No further action is needed.':
      'Your correction to '+original+' was saved. A later correction changed the opening balance to '+currentAmount+'. Review the current figures below.';
    }else notice.textContent=Object.hasOwn(latest.data,'balance')?
@@ -134,8 +140,8 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
   const balance=saved.data.balance;
   const editor=dom('form',null,{class:'school-history','aria-label':'Correct opening balance'});
   const paid=Number(carry.paid||0);
-  editor.append(dom('p','Current charge '+balance.currency+' '+balance.amount.toFixed(2)+' · Paid '+balance.currency+' '+paid.toFixed(2)));
-  editor.append(dom('p',paid?'Enter the new total including payments already made. Existing receipts stay unchanged.':'Enter the full corrected amount. Zero removes the charge.'));
+  editor.append(dom('p',(carry.cancelled?'Cancelled charge ':'Current charge ')+balance.currency+' '+balance.amount.toFixed(2)+' · Paid '+balance.currency+' '+paid.toFixed(2)));
+  editor.append(dom('p',carry.cancelled?'A new non-zero amount creates a replacement charge. Enter zero to close the balance.':paid?'Enter the new total including payments already made. Existing receipts stay unchanged.':'Enter the full corrected amount. Zero removes the charge.'));
   const amount=field(editor,'Corrected amount ('+balance.currency+')',balance.amount.toFixed(2),{step:'0.01',min:0,max:100000000,required:true});
   const reason=field(editor,'Correction reason','',{type:'text',maxlength:500,required:true,pattern:'.*\\S.*'});
   const status=dom('p','',{role:'status'}),confirm=actionButton({label:'Confirm correction',variant:'primary'});

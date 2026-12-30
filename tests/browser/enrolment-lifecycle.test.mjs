@@ -476,7 +476,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.deepEqual((await (await author.request.get(f.base+historyPath)).json()),beforeCorrection);
    await author.getByRole('button',{name:'Correct opening balance'}).click({timeout:6000});
    const correction=author.getByRole('form',{name:'Correct opening balance'});
-   await correction.getByLabel(/Corrected amount/).fill(String(correct.amount));
+   await correction.getByLabel(/Corrected amount/).fill(String(correct.amount+1));
    await correction.getByLabel('Correction reason').fill(correct.reason);
    await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
    for(const query of ['?verifyRevision=0','?verifyRevision=1&verifyRevision=2','?verifyRevision=2147483648']){
@@ -499,6 +499,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
       }else{
        await peerReport.getByLabel('Days present').fill('182',{timeout:6000});
        await browserWrite(second,peerReport.getByText('Save history'),historyPath,200);
+       await f.admin(db=>db.query("UPDATE app.student_charges SET status='cancelled',cancelled_reason='Duplicate fee',cancelled_by_user_id=$2,cancelled_at=now(),version=version+1,updated_at=now() WHERE id=$1",[committed.carry.charge,f.user]));
       }
       return route.abort();
      }
@@ -509,7 +510,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     await author.route('**'+historyPath+'*',drop);
     await button.click();
     if(failRead)await author.getByRole('button',{name:'Retry balance check'}).click({timeout:7000});
-    await author.getByText(failRead?/Your correction to INR 5.00 was saved.*INR 6.00/:/Correction confirmed. The saved opening balance/).waitFor({timeout:12000});
+    await author.getByText(failRead?/Your correction to INR 5.00 was saved.*INR 6.00/:/The opening charge is now cancelled/).waitFor({timeout:12000});
     await author.unroute('**'+historyPath+'*',drop);
     assert.equal(submitted,1);
     assert.equal(reads,failRead?2:1);
@@ -527,7 +528,16 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     assert.equal(Number(await report.getByLabel('Amount unpaid').inputValue()),verified.data.balance.amount);
     return verified;
    }
-   const updated=await loseConfirmation(correction.getByRole('button',{name:'Confirm correction'}),false);
+   const inactive=await loseConfirmation(correction.getByRole('button',{name:'Confirm correction'}),false);
+   assert.equal(inactive.carry.cancelled,true);
+   assert.equal(await author.getByText(/No further action is needed/).count(),0);
+   await parent.getByRole('button',{name:'Refresh balance and receipts'}).click();
+   await parent.getByRole('row').filter({hasText:'Cancelled'}).nth(1).waitFor({timeout:5000});
+   await author.getByRole('button',{name:'Correct opening balance'}).click();
+   await correction.getByText(/Cancelled charge INR/).waitFor({timeout:5000});
+   await correction.getByLabel(/Corrected amount/).fill(String(correct.amount));
+   await correction.getByLabel('Correction reason').fill('Approved replacement after cancellation');
+   const updated=await browserWrite(author,correction.getByRole('button',{name:'Confirm correction'}),historyPath,200);
    assert.notEqual(updated.carry.charge,correct.charge);
    const correctRequest=data=>author.request.post(f.base+historyPath,{headers:{Origin:origin,'X-Requested-With':'MySchool'},data});
    assert.equal((await correctRequest(correct)).status(),412);
@@ -535,7 +545,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await parent.getByRole('button',{name:'Refresh balance and receipts'}).click({timeout:6000});
    await parent.getByText('INR '+total+' assigned · INR 0.00 paid · INR '+total+' outstanding').waitFor({timeout:5000});
    const cancelled=parent.getByRole('row').filter({hasText:'Cancelled'});
-   await cancelled.waitFor({timeout:5000});
+   await cancelled.nth(1).waitFor({timeout:5000});
    assert.equal(await cancelled.locator('td').last().textContent(),'INR 0.00');
    const cashier=await signedPage('archive-cashier');
    const staffUrl=origin+workspacePath(tenantA,{view:'staff',schoolId:seed.school});
@@ -685,7 +695,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.equal(paymentCount.rows[0].n,4);
    const ledger=await f.admin(db=>db.query(`SELECT count(*) FILTER(WHERE status='open')::int AS live,count(*) FILTER(WHERE status='cancelled')::int AS cancelled
     FROM app.student_charges WHERE student_id=$1`,[seed.student]));
-   assert.deepEqual(ledger.rows,[{live:1,cancelled:1}]);
+   assert.deepEqual(ledger.rows,[{live:1,cancelled:2}]);
    await verify(first,Number(total));
    await verify(wrong,Number(total),true);
    // A revised opening below the recorded receipts creates a credit, never a negative bill.

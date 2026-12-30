@@ -262058,6 +262058,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "access_stamp": {
+            "type": "string",
+            "description": "Opaque marker for detecting changes to a child relationship."
+          },
           "display_name": {
             "type": "string"
           },

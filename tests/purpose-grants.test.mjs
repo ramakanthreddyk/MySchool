@@ -32,7 +32,7 @@ test('Purpose owner grants/replays/revokes atomically under current scoped autho
   const portalRole=await setupBinding(f,{keys:['portal.children'],template:'guardian',kind:'school',school:s.schools[tenantA][0]});
   await f.admin(async db=>{await db.query('UPDATE app.role_bindings SET membership_id=$2 WHERE id=$1',[portalRole.binding,s.member]);await db.query('INSERT INTO app.external_identities(user_id,issuer,subject,verified_at) VALUES($1,$2,$3,now())',[s.user,f.settings.issuer,'synthetic-family-subject']);});
   const familyLogin=await f.login({overrides:{sub:'synthetic-family-subject'}}),familyRequest={tenant:tenantA,token:familyLogin.session.split('=')[1],limit:50};
-  const children=await owner.portal.children(familyRequest);assert.equal(children.items.length,1);assert.equal(children.items[0].id,s.student_id);assert.deepEqual(Object.keys(children.items[0]).sort(),['class_name','display_name','id','school_id','school_name','section_name']);assert.equal(children.next_cursor,null);
+  const children=await owner.portal.children(familyRequest);assert.equal(children.items.length,1);assert.equal(children.items[0].id,s.student_id);assert.deepEqual(Object.keys(children.items[0]).sort(),['access_stamp','class_name','display_name','id','school_id','school_name','section_name']);assert.equal(children.next_cursor,null);
   const overview=await owner.portal.childOverview({...familyRequest,studentId:s.student_id});assert.equal(overview.child.id,s.student_id);
   assert.deepEqual((await owner.portal.children({...request,limit:50})).items,[]);
   await assert.rejects(owner.portal.children({...familyRequest,studentId:crypto.randomUUID()}),e=>e.code==='NOT_FOUND');

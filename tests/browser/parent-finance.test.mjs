@@ -359,7 +359,7 @@ test('Parent finances use current verified links for statement, receipt and read
     await db.exec('COMMIT');return link;
    }catch(error){await db.exec('ROLLBACK');throw error;}
   });
-  const siblingGrant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified sibling finance access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic','attendance'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
+  let siblingGrant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified sibling finance access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic','attendance'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
   assert.equal((await parentRequest(f,cookie,tenantA,'portal/children')).data.items.length,2);
   // Detect schedule changes while another sibling is selected. Dismiss only the current schedule.
   const familyTab=await context.newPage();
@@ -409,6 +409,27 @@ test('Parent finances use current verified links for statement, receipt and read
    assert.equal(await updateFor(primary).count(),0);
    await openFeesFor(secondary);
   }
+  // Revoke and renew the same child's grant entirely between successful list reads.
+  await feeBoxFor(secondary).getByRole('button',{name:'View receipt R-OTHER'}).click();
+  await feeBoxFor(secondary).getByText('Total received: USD 20.00').waitFor({timeout:5000});
+  await familyTab.route('**/portal/children?*',route=>route.abort(),{times:2});
+  await familyTab.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  const retryLinks=familyTab.getByRole('button',{name:'Retry loading children'});
+  await retryLinks.waitFor({timeout:7000});
+  const ownerRequest={tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()};
+  await owner.command(ownerRequest,'revoke',siblingGrant.id,{reason:'Interrupted access'},{key:crypto.randomUUID(),version:siblingGrant.version});
+  assert.equal((await parentRequest(f,cookie,tenantA,'fee-payments/'+records.other.payment)).status,404);
+  siblingGrant=await owner.command(ownerRequest,'grant',undefined,{reason:'Reapproved access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic','attendance'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
+  let replayed=0;
+  familyTab.on('request',req=>{if(/\/fee-(payments|statements)\//.test(req.url()))replayed++;});
+  await retryLinks.click();
+  await familyTab.getByText(/Family access changed. Open fees again/).waitFor({timeout:6000});
+  assert.equal(replayed,0);
+  assert.equal(await familyTab.locator('.family-fee-receipt').count(),0);
+  await openFeesFor(secondary);
+  assert.equal(await updateFor(secondary).count(),0);
+  await feeBoxFor(secondary).getByRole('button',{name:'View receipt R-OTHER'}).click();
+  await feeBoxFor(secondary).getByText('Total received: USD 20.00').waitFor({timeout:5000});
   await familyTab.close();
   const follow=await context.newPage(),roll=await context.newPage();
   for(const tab of [follow,roll]){

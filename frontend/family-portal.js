@@ -11,7 +11,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const current=n=>alive&&isCurrent()&&n===revision;
  const requests=new WeakMap(),feeViews=new Map(),pendingFees=new Map();
  // Remember only per-child schedule markers in this mount, never balances or receipt selections.
- const schedules=new Map();
+ const schedules=new Map(),links=new Map();
  /** A panel may close and reopen while the previous page or receipt is still loading. */
  function beginPanelRead(box,n){
   const token=Symbol();
@@ -32,7 +32,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews({keepSchedules=false}={}){if(!keepSchedules)schedules.clear();pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews({keepSchedules=false}={}){if(!keepSchedules){schedules.clear();links.clear();}pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -101,6 +101,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   list.replaceChildren();noticeBox.removeAttribute('aria-busy');noticeBox.replaceChildren();status.textContent='Loading children…';status.classList.remove('ui-family-count');refresh.disabled=true;root.setAttribute('aria-busy','true');
   try{
    const cards=[];
+   let changedAccess=false;
    let cursor=null,count=0;
    do{
     const query={limit:100,...(cursor?{cursor}:{})};
@@ -122,6 +123,12 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesOpen.type='button';feesOpen.setAttribute('aria-expanded','false');
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n,false,null,[],null,schedules.get(child.id)));childCard.body.append(feesBox);
+     if(links.has(child.id)&&links.get(child.id)!==child.access_stamp){
+      schedules.delete(child.id);
+      pendingFees.delete(child.id);
+      changedAccess=true;
+     }
+     links.set(child.id,child.access_stamp);
      if(pendingFees.has(child.id)){
       const {paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}=pendingFees.get(child.id);
       reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}));
@@ -159,7 +166,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     cursor=result.next_cursor;if(count>1000)throw Error('Collection bound');
    }while(cursor);
    const linked=new Set(cards.map(card=>card.id));
-   for(const id of schedules.keys())if(!linked.has(id))schedules.delete(id);
+   for(const id of links.keys())if(!linked.has(id)){links.delete(id);schedules.delete(id);}
    // Use only the current authorised list. Removal of the list also removes the child shortcuts.
    if(cards.length>1){
     const jump=make('select',null,{'aria-label':'Jump to child'});
@@ -192,6 +199,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    noticeBox.hidden=false;
    // A retry can succeed with fewer linked children. Never fetch a missing child's receipt.
+   if(changedAccess&&!accessMessage)accessMessage='Family access changed. Open fees again to see the latest records.';
    if(accessMessage||[...pendingFees].some(([id,view])=>view.paymentId&&!cards.some(card=>card.id===id))){
     status.classList.remove('ui-family-count');
     status.textContent=accessMessage||'This receipt is no longer available with your current family access.';
@@ -932,5 +940,5 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
  refresh.addEventListener('click',()=>load(retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
- return()=>{alive=false;schedules.clear();clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
+ return()=>{alive=false;schedules.clear();links.clear();clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }

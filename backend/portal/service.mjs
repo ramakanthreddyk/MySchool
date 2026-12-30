@@ -52,7 +52,14 @@ export function guardianPortalService({tx}){return{async children({tenant,token,
     ORDER BY e.effective_from DESC,e.id DESC LIMIT 1
    ) placement ON true`,[tenant,JSON.stringify(page.map(({id,school_id})=>({id,school_id})))] )).rows:[];
   const byChild=new Map(details.map(row=>[row.id,row]));
-  return{items:page.map(({id,display_name,school_id})=>({id,display_name,school_id,school_name:byChild.get(id)?.school_name??null,class_name:byChild.get(id)?.class_name??null,section_name:byChild.get(id)?.section_name??null})),next_cursor:remaining.length>limit?Buffer.from(JSON.stringify({f:fingerprint,id:page.at(-1).id})).toString('base64url'):null};
+  // A child can be re-linked while the browser is offline. Do not expose grant identifiers.
+  const links=new Map();
+  for(const r of visible){
+   if(!links.has(r.id))links.set(r.id,[]);
+   links.get(r.id).push([r.link_id,r.link_version,r.grant_id,r.grant_version,r.access_version,r.binding_id,r.binding_version]);
+  }
+  const accessStamp=id=>hash(canonical([tenant,state.who.membership_id,id,links.get(id)])).toString('hex');
+  return{items:page.map(({id,display_name,school_id})=>({id,access_stamp:accessStamp(id),display_name,school_id,school_name:byChild.get(id)?.school_name??null,class_name:byChild.get(id)?.class_name??null,section_name:byChild.get(id)?.section_name??null})),next_cursor:remaining.length>limit?Buffer.from(JSON.stringify({f:fingerprint,id:page.at(-1).id})).toString('base64url'):null};
  });
 },
  /** Published daily attendance only; the SQL source rechecks the child's current attendance purpose on every page. */
