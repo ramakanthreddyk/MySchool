@@ -42,7 +42,7 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
  if(!year)throw new AuthError('NOT_FOUND',404);
  const fields=Object.keys(domains).filter(k=>may(state,tenant,...domains[k],row.school_id));
  if(!fields.length)throw new AuthError('NOT_FOUND',404);
- let {snapshot={},revision=0}=(await c.query('SELECT revision,snapshot FROM app.school_history WHERE tenant_id=$1 AND enrolment_id=$2 ORDER BY revision DESC LIMIT 1',[tenant,id])).rows[0]||{};
+ let {snapshot={},revision=0,actor_id:author}=(await c.query('SELECT revision,snapshot,actor_id FROM app.school_history WHERE tenant_id=$1 AND enrolment_id=$2 ORDER BY revision DESC LIMIT 1',[tenant,id])).rows[0]||{};
  // Old revisions have no IDs. Both editors derive the same keys until the first write.
  // Keep keys separate from marks so reports and family responses stay unchanged.
  if(snapshot.marks&&!snapshot.mark_ids)snapshot.mark_ids=snapshot.marks.map((_,i)=>id.slice(0,-3)+i.toString(16).padStart(3,'0'));
@@ -50,7 +50,13 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
  const source=finance?(await c.query('SELECT CASE WHEN r.revision IS NULL THEN o.charge_id ELSE r.replacement_charge END AS charge_id FROM app.opening_charges o LEFT JOIN app.opening_corrections r USING(tenant_id,source_id) WHERE o.tenant_id=$1 AND o.source_id=$2 ORDER BY r.revision DESC LIMIT 1',[tenant,id])).rows[0]:null;
  const posting=body?.action==='carry',correcting=body?.action==='correct';
  if(correcting){
-  if(!source?.charge_id||!exact(body,body.paid===undefined?'action,amount,charge,reason,revision':'action,amount,charge,paid,reason,revision')||!amount(body.amount)||body.amount>100000000||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>500)invalid();
+  const keys=['action','amount','charge','reason','revision'];
+  if(body.paid!==undefined)keys.push('paid');
+  if(body.correction_id!==undefined){
+   if(!isUuid(body.correction_id))invalid();
+   keys.push('correction_id');
+  }
+  if(!source?.charge_id||!exact(body,keys.sort().join(','))||!amount(body.amount)||body.amount>100000000||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>500)invalid();
   if(body.revision!==revision||body.charge!==source.charge_id)throw new AuthError('VERSION_MISMATCH',412);
   if(body.amount===snapshot.balance.amount)invalid();
  }
@@ -69,6 +75,7 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
    data.marks=data.marks.map(({subject,score,maximum})=>({subject,score,maximum}));
   }
   snapshot={...snapshot,...data};
+  delete snapshot.correction_id;
   await c.query('INSERT INTO app.school_history(tenant_id,enrolment_id,revision,actor_id,snapshot) VALUES($1,$2,$3,$4,$5)',[tenant,id,++revision,who.user_id,snapshot]);
  }
  let carry=null;
@@ -80,7 +87,9 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
    const args={tenant,token,correlationId},old=carry.charge;
    if(body.paid!==carry.paid)throw new AuthError('VERSION_MISMATCH',412);
    if(!carry.paid&&!carry.cancelled)await chargeCommand(c,who,settings,{...args,id:old,action:'cancel',version:carry.version,key:'correct-'+old,body:{reason:body.reason}});
-   snapshot={...snapshot,balance:{...snapshot.balance,amount:body.amount}};
+   // Commit the browser reference atomically with this revision and its ledger entry.
+   snapshot={...snapshot,balance:{...snapshot.balance,amount:body.amount},correction_id:body.correction_id??null};
+   author=who.user_id;
    await c.query('INSERT INTO app.school_history(tenant_id,enrolment_id,revision,actor_id,snapshot) VALUES($1,$2,$3,$4,$5)',[tenant,id,++revision,who.user_id,snapshot]);
    if(carry.paid){
     await c.query(`INSERT INTO app.opening_adjustments(tenant_id,source_id,revision,charge_id,actor_id,previous_amount,amount,paid,reason)
@@ -109,7 +118,8 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
  }else if(posting)invalid();
  const data=Object.fromEntries(fields.map(k=>[k,snapshot[k]??null]));
  if(data.marks)data.marks=data.marks.map((m,i)=>({...m,id:snapshot.mark_ids[i]}));
- return {year:year.label,revision,carry,data};
+ const reference=finance&&author===who.user_id&&snapshot.correction_id;
+ return {year:year.label,revision,carry,data,...(reference?{correction_id:reference}:{})};
 }
 
 /** Only an unallocated opening may be replaced. Never move a receipt onto another charge. */

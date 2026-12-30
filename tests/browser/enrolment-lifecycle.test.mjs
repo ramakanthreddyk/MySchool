@@ -478,7 +478,34 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const correction=author.getByRole('form',{name:'Correct opening balance'});
    await correction.getByLabel(/Corrected amount/).fill(String(correct.amount));
    await correction.getByLabel('Correction reason').fill(correct.reason);
-   const updated=await browserWrite(author,correction.getByRole('button',{name:'Confirm correction'}),historyPath,200);
+   /** Drop a real committed response and optionally the first verification read. Never replay a write. */
+   async function loseConfirmation(button,failRead){
+    let submitted=0,committed,reads=0;
+    const drop=async route=>{
+     if(route.request().method()==='POST'){
+      submitted++;
+      const response=await route.fetch();
+      committed=await response.json();
+      return route.abort();
+     }
+     reads++;
+     if(failRead&&reads===1)return route.abort();
+     return route.continue();
+    };
+    await author.route('**'+historyPath,drop);
+    await button.click();
+    if(failRead)await author.getByRole('button',{name:'Retry balance check'}).click({timeout:7000});
+    await author.getByText(/Correction confirmed. The saved opening balance/).waitFor({timeout:7000});
+    await author.unroute('**'+historyPath,drop);
+    assert.equal(submitted,1);
+    assert.equal(reads,failRead?2:1);
+    assert.ok(committed.correction_id);
+    const verified=await (await author.request.get(f.base+historyPath)).json();
+    assert.deepEqual(verified,committed);
+    assert.equal((await (await second.request.get(f.base+historyPath)).json()).correction_id,undefined);
+    return verified;
+   }
+   const updated=await loseConfirmation(correction.getByRole('button',{name:'Confirm correction'}),false);
    assert.notEqual(updated.carry.charge,correct.charge);
    const correctRequest=data=>author.request.post(f.base+historyPath,{headers:{Origin:origin,'X-Requested-With':'MySchool'},data});
    assert.equal((await correctRequest(correct)).status(),412);
@@ -570,7 +597,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     await correction.getByText(/New credit:/).waitFor({timeout:4000});
     await input.fill(value);
     await correction.getByText((Number(value)<paid?'New credit: INR ':'New outstanding balance: INR ')+Math.abs(Number(value)-paid).toFixed(2),{exact:false}).waitFor({timeout:4000});
-    const result=await browserWrite(author,confirm,historyPath,200);
+    const result=value==='5.00'?await loseConfirmation(confirm,true):await browserWrite(author,confirm,historyPath,200);
     assert.equal(result.carry.charge,updated.carry.charge);
     assert.equal(result.carry.paid,paid.toFixed(2));
     total=value;

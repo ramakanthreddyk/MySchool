@@ -32,7 +32,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews(){schedules.clear();pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews({keepSchedules=false}={}){if(!keepSchedules)schedules.clear();pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -209,7 +209,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(accessLost(error,n))return;
    // Retain only in-memory navigation identifiers, never a statement or receipt.
    const retrySelections=[...pendingFees];
-   clearAccessViews();
+   // No denial occurred. Keep comparison markers for closed siblings until fresh links prune them.
+   clearAccessViews({keepSchedules:true});
    for(const [id,{paymentId,history,restorePrint,chargePage,chargeCount,schedule,reviewPage}] of retrySelections){
     pendingFees.set(id,{paymentId,history,restorePrint,chargePage,chargeCount,schedule,reviewPage});
    }

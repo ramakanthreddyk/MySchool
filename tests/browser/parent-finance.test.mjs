@@ -376,8 +376,24 @@ test('Parent finances use current verified links for statement, receipt and read
   await openFeesFor(secondary);
   await feeBoxFor(secondary).getByRole('button',{name:'View receipt R-OTHER'}).click();
   await feeBoxFor(secondary).getByText('Total received: USD 20.00').waitFor({timeout:5000});
+  /** Interrupt the initial lookup and a manual retry, including their automatic retries. */
+  async function recoverSiblings(){
+   await familyTab.route('**/portal/children?*',route=>route.abort(),{times:4});
+   await familyTab.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   const retry=familyTab.getByRole('button',{name:'Retry loading children'});
+   for(let attempt=0;attempt<2;attempt++){
+    await retry.waitFor({timeout:7000});
+    assert.equal(await familyTab.locator('[id^="family-fees-"]').count(),0);
+    assert.equal(await familyTab.getByText(/The fee list changed/).count(),0);
+    await retry.click();
+   }
+   await feeBoxFor(secondary).getByRole('button',{name:'Refresh balance and receipts'}).waitFor({timeout:7000});
+   assert.equal(await updateFor(secondary).count(),0);
+  }
   for(const code of ['SIBLING-A','SIBLING-B']){
    await f.admin(db=>financeRecords(db,{student:primary,school,amount:'15.00',paid:'2.00',code,recordedBy:f.user}));
+   await recoverSiblings();
+   if(code==='SIBLING-A')await feeBoxFor(secondary).getByText('Total received: USD 20.00').waitFor({timeout:6000});
    await openFeesFor(primary);
    await updateFor(primary).waitFor({timeout:5000});
    assert.equal(await feeBoxFor(secondary).innerText(),'');
@@ -385,6 +401,7 @@ test('Parent finances use current verified links for statement, receipt and read
    assert.equal(await familyTab.locator('.family-fee-receipt').innerText(),'');
    await openFeesFor(secondary);
    assert.equal(await familyTab.getByText(/The fee list changed/).count(),0);
+   await recoverSiblings();
    await openFeesFor(primary);
    await feeBoxFor(primary).getByRole('button',{name:'Dismiss fee update'}).click({timeout:5000});
    await openFeesFor(secondary);

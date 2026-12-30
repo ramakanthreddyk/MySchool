@@ -100,7 +100,7 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
  root.append(posting);
  let baseline=draft?null:snapshot();
  /** A failed financial write may have committed. Re-read authority and totals without replaying it. */
- async function checkOpening(){
+ async function checkOpening(attempt){
   if(!current())return;
   const notice=dom('p','Checking the current balance and your access…',{role:'status'});
   root.replaceChildren(notice);
@@ -109,14 +109,16 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    if(!current())return;
    await mountSchoolHistory(root,request,row,labels,current,latest);
    if(!current())return;
-   notice.textContent=Object.hasOwn(latest.data,'balance')?
+   const confirmed=attempt&&latest.correction_id===attempt.id&&latest.revision===attempt.revision+1&&
+    latest.data.balance?.amount===attempt.amount&&latest.carry?.posted;
+   notice.textContent=confirmed?'Correction confirmed. The saved opening balance is '+latest.data.balance.currency+' '+attempt.amount.toFixed(2)+'. No further action is needed.':Object.hasOwn(latest.data,'balance')?
     'The previous request could not be confirmed. Review the latest balance and available actions before continuing.':
     'You no longer have access to opening balances. Other permitted history remains available.';
    notice.tabIndex=-1;root.prepend(notice);notice.focus();
   }catch(problem){
    if(accessLost(problem))return;
    notice.textContent='Could not verify the latest balance. Check it before making another change.';
-   const retry=actionButton({label:'Retry balance check',onClick:checkOpening});
+   const retry=actionButton({label:'Retry balance check',onClick:()=>checkOpening(attempt)});
    root.append(retry);retry.focus();
   }
  }
@@ -151,16 +153,17 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
   editor.addEventListener('submit',async event=>{
    event.preventDefault();
    if(confirm.disabled||editor.inert)return;
+   const attempt={id:crypto.randomUUID(),revision:saved.revision,amount:+amount.value};
    editor.inert=form.inert=true;
    try{
-    saved=await request({action:'correct',charge:carry.charge,revision:saved.revision,paid:carry.paid,amount:+amount.value,reason:reason.value.trim()});
+    saved=await request({action:'correct',correction_id:attempt.id,charge:carry.charge,revision:attempt.revision,paid:carry.paid,amount:attempt.amount,reason:reason.value.trim()});
     if(!current())return;
     await mountSchoolHistory(root,request,row,labels,current,saved);
     if(!current())return;
     const posting=root.querySelector('[aria-label="Opening balance"]');
     posting.prepend(dom('p','Opening balance corrected.',{role:'status'}));
    }catch(error){
-    if(!accessLost(error))await checkOpening();
+    if(!accessLost(error))await checkOpening(attempt);
    }finally{editor.inert=false;form.inert=editor.isConnected;}
   });
  }
