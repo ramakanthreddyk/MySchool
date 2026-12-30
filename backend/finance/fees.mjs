@@ -517,9 +517,10 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
  const today=await schoolToday(c,tenant,student.school_id);
  const scope=[tenant,studentId,student.school_id];
  // The optional family pager is independent of receipt history and full-ledger totals.
+ // Only the capped, unpaged statement needs priority. Settlement must never move a paged row.
+ const priority=chargePage===null?"(status='open' AND paid>amount) DESC,(status='open' AND paid<amount) DESC,":"";
  const pageSize=chargePage===null?500:25;
  const offset=chargePage===null?0:(Number(chargePage)-1)*pageSize;
- // Preserve priority and the ID tie-breaker across pages, including identical due dates.
  const {rows}=await q(c,`WITH ledger AS MATERIALIZED (
   ${CHARGE_SQL} WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3
  ), summaries AS (
@@ -528,7 +529,7 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
  )
  SELECT (SELECT coalesce(jsonb_agg(to_jsonb(detail)||jsonb_build_object('amount',detail.amount::text,'paid',detail.paid::text)
   ORDER BY detail.due_on,detail.id),'[]'::jsonb)
-  FROM (SELECT * FROM ledger ORDER BY (status='open' AND paid>amount) DESC,(status='open' AND paid<amount) DESC,due_on,id LIMIT $4 OFFSET $5) detail) AS details,
+  FROM (SELECT * FROM ledger ORDER BY ${priority}due_on,id LIMIT $4 OFFSET $5) detail) AS details,
   (SELECT coalesce(jsonb_agg(to_jsonb(summary) ORDER BY currency,category),'[]'::jsonb) FROM summaries summary) AS summaries,
   (SELECT count(*)::int FROM ledger) AS charge_count`,[...scope,pageSize,offset]);
  const charges=rows[0].details.map(row=>chargeOut(row,today));

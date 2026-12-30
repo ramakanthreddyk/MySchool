@@ -46,6 +46,9 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const member=await f.admin(async db=>(await db.query('SELECT membership_id FROM app.role_bindings WHERE id=$1',[registrar.binding])).rows[0].membership_id);
    await setupBinding({...f,member},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
    await setupBinding({...f,member},{template:'finance_admin',kind:'school',school:seed.school,keys:financeKeys});
+   const peer=await schoolRoleIdentity(f,'history-peer',{template:'registrar',keys:registrarKeys,school:seed.school});
+   const peerMember=await f.admin(async db=>(await db.query('SELECT membership_id FROM app.role_bindings WHERE id=$1',[peer.binding])).rows[0].membership_id);
+   await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
    const otherSchool=baseStudents.schools[tenantA][1];
    await schoolRoleIdentity(f,'other-admin',{template:'registrar',keys:registrarKeys,school:otherSchool});
    web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
@@ -146,8 +149,20 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     assert.equal((await post(1,invalid)).status(),422);
    }
    await report.getByLabel('Days present').fill('181');
-   const edited=await browserWrite(author,report.getByText('Save history'),historyPath,200);
-   assert.equal(edited.revision,2);
+   const second=await signedPage('history-peer');
+   await second.goto(author.url());
+   await second.getByLabel('Days present').fill('182',{timeout:8000});
+   await browserWrite(second,second.getByText('Save history'),historyPath,200);
+   await report.getByText('Save history').click();
+   const historyReview=author.getByRole('form',{name:'Review history changes'});
+   await historyReview.waitFor({timeout:8000});
+   const choice=historyReview.getByRole('combobox');
+   assert.match(await choice.innerText(),/182/);
+   assert.ok(await choice.evaluate(node=>!node.checkValidity()));
+   await choice.selectOption('mine');
+   const edited=await browserWrite(author,historyReview.getByText('Save reviewed changes'),historyPath,200);
+   assert.equal(edited.revision,3);
+   await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal(edited.data.attendance.present,181);
    assert.deepEqual(edited.data.marks,stored.data.marks);
    assert.equal((await reviewer.request.get(f.base+historyPath)).status(),404);
@@ -530,6 +545,8 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await operations.getByText('INR 530.00 · Credit INR 10.00',{exact:true}).first().waitFor({timeout:6000});
    await operations.getByRole('row').filter({hasText:'Placement fixture'}).getByRole('button',{name:'Open statement'}).click({timeout:6000});
    const transferPath=refundPath.replace('/refund','/apply-credit');
+   const feePages=parent.getByLabel('Go to page for Fee charges');
+   let materialRows;
    for(const [credit,amount,left] of [['10.00','6.25','3.75'],['3.75','3.75','0.00']]){
     await operations.getByText('Apply credit · INR '+credit,{exact:false}).click({timeout:7000});
     const form=operations.getByRole('form',{name:'Apply credit'});
@@ -562,6 +579,15 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     assert.equal((await retry(cashier,crypto.randomUUID())).status(),412);
     await parent.getByRole('button',{name:'Refresh balance and receipts'}).click({timeout:6000});
     await parent.getByText('INR '+(520+Number(revised)).toFixed(2)+' assigned · INR '+revised+' paid · INR '+(520+Number(left)).toFixed(2)+' outstanding').waitFor({timeout:6000});
+    if(+left){
+     await feePages.selectOption('21',{timeout:6000});
+     await parent.getByText('Book pack',{exact:true}).first().waitFor({timeout:6000});
+     materialRows=await parent.getByText(/^Materials [0-9]+$/).allTextContents();
+     assert.ok(materialRows.length);
+    }else{
+     assert.equal(await feePages.inputValue(),'21');
+     assert.deepEqual(await parent.getByText(/^Materials [0-9]+$/).allTextContents(),materialRows);
+    }
     assert.equal(await parent.getByText(/Available credit/).count(),+left?1:0);
     await parent.getByText('Applied INR '+amount+' to Workbooks',{exact:false}).click({timeout:5000});
     await parent.getByRole('region',{name:'Credit receipt'}).filter({hasText:saved.id}).getByRole('button',{name:'Print credit receipt'}).click({timeout:5000});

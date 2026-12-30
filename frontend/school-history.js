@@ -15,9 +15,9 @@ function download(saved,labels){
 }
 
 /** Edit a single completed placement with permission-filtered, optional figures. */
-export async function mountSchoolHistory(root,request,row,labels,current){
+export async function mountSchoolHistory(root,request,row,labels,current,confirmed){
  let saved;
- try{saved=await request();}
+ try{saved=confirmed??await request();}
  catch(e){
   if(current()&&e.status!==404)root.replaceChildren(actionButton({label:'Retry loading school history',onClick:()=>mountSchoolHistory(root,request,row,labels,current)}));
   return;
@@ -195,6 +195,70 @@ export async function mountSchoolHistory(root,request,row,labels,current){
   if(dirty){posting.replaceChildren();status.textContent='Unsaved changes';}
   else{status.textContent='';showPosting();}
  });
+ /** Compare independent subjects and paired figures against the revision the admin saw. */
+ function review(latest,mine){
+  const panel=dom('form',null,{'aria-label':'Review history changes',class:'school-history'});
+  const heading=dom('h3','Another admin changed this history',{tabindex:'-1'});
+  panel.append(heading,dom('p','Independent edits are combined below. Choose which figures to save where both edits differ.'));
+  const choices=[];
+  /** Resolve a single change only after an explicit review. */
+  function compare(label,base,local,remote,format,locked=false){
+   const show=value=>value==null?'Blank':format(value);
+   const [before,a,b]=[base,local,remote].map(show);
+   if(a===b)return ()=>remote;
+   if(locked||a===before||b===before){
+    const useLatest=locked||a===before;
+    panel.append(dom('p',label+' · '+(useLatest?'Latest '+b:'Yours '+a)+(locked?' · Already posted. Use balance correction to change it.':'')));
+    return ()=>useLatest?remote:local;
+   }
+   const field=dom('label',label+' · Previously '+before);
+   const select=dom('select',null,{required:''});
+   select.append(new Option('Choose figures',''),new Option('Mine · '+a,'mine'),new Option('Latest · '+b,'latest'));
+   field.append(select);panel.append(field);
+   return ()=>select.value==='mine'?local:remote;
+  }
+  for(const key of Object.keys(latest.data)){
+   if(!(key in mine))continue;
+   const versions=[saved.data[key],mine[key],latest.data[key]];
+   if(key==='marks'){
+    const sets=versions.map(list=>new Map((list||[]).map(m=>[m.subject.toLowerCase(),m])));
+    const names=new Set(sets.flatMap(set=>[...set.keys()]));
+    const rows=Array.from(names,name=>compare('Marks',...sets.map(set=>set.get(name)),m=>m.subject+' '+m.score+'/'+m.maximum));
+    choices.push(()=>[key,rows.map(read=>read()).filter(Boolean)]);
+   }else{
+    const read=key==='attendance'?compare('Attendance',...versions,a=>a.present+'/'+a.held):
+     compare('Closing balance',...versions,b=>b.currency+' '+b.amount,latest.carry?.posted);
+    choices.push(()=>[key,read()]);
+   }
+  }
+  const apply=actionButton({label:'Save reviewed changes',variant:'primary'});apply.type='submit';
+  const cancel=actionButton({label:'Return to editing',onClick:()=>{panel.remove();form.inert=false;status.textContent='Unsaved changes';save.focus();}});
+  const result=dom('p','',{role:'status'});
+  panel.append(apply,cancel,result);
+  panel.addEventListener('submit',async event=>{
+   event.preventDefault();
+   panel.inert=true;
+   try{
+    const data=Object.fromEntries(choices.map(read=>read()));
+    const updated=await request({revision:latest.revision,data});
+    if(!current())return;
+    await mountSchoolHistory(root,request,row,labels,current,updated);
+    const message=root.querySelector('[role=status]');
+    if(message){message.textContent='School history saved.';message.tabIndex=-1;message.focus();}
+   }catch(error){
+    if(accessLost(error))return;
+    result.textContent=error.status===412||error.status===409?'History changed again. Return to editing and save to compare again.':'Could not confirm the save. Check your figures and try again.';
+    if([409,412].includes(error.status))apply.disabled=true;
+   }finally{panel.inert=false;}
+  });
+  posting.replaceChildren(panel);heading.focus();
+ }
+ /** Remove stale private figures if access is withdrawn. */
+ function accessLost(error){
+  if(!current())return true;
+  if(![401,403,404].includes(error.status))return false;
+  root.replaceChildren(dom('p','This history is no longer available.',{role:'alert'}));return true;
+ }
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   const values=Object.fromEntries(Object.entries(readers).map(([key,read])=>[key,read()]));
@@ -205,8 +269,20 @@ export async function mountSchoolHistory(root,request,row,labels,current){
    saved=await request({revision:saved.revision,data:values});
    baseline=snapshot();track(form,false);csv.hidden=false;status.textContent='School history saved.';showPosting();
   }catch(error){
-   status.textContent=error.status===412?'This record changed. Reopen the enrolment to review the latest figures.':'Could not confirm the save. Check the figures and try again.';
-  }finally{form.inert=false;}
+   if(accessLost(error))return;
+   if([409,412].includes(error.status)){
+    try{
+     const latest=await request();
+     if(!current())return;
+     if(Object.keys(values).some(key=>!(key in latest.data))){
+      await mountSchoolHistory(root,request,row,labels,current,latest);
+      root.prepend(dom('p','Permissions changed. Review the available figures again.',{role:'alert'}));return;
+     }
+     track(form,true);status.textContent='Review changes before saving.';review(latest,values);return;
+    }catch(problem){if(accessLost(problem))return;}
+   }
+   status.textContent='Could not confirm the save. Check the figures and try again.';
+  }finally{form.inert=!!posting.querySelector('[aria-label="Review history changes"]');}
  });
 }
 

@@ -462,6 +462,19 @@ test('Parent finances use current verified links for statement, receipt and read
   await sibling.getByText('Period 526',{exact:true}).waitFor();
   await page.getByRole('button',{name:'View receipt R-OTHER',exact:true}).click();
   await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor();
+  // Settling the first charge must not displace either final-page row.
+  await f.admin(db=>db.query(`WITH added AS (
+   INSERT INTO app.fee_payments(tenant_id,school_id,student_id,receipt_number,method,currency,amount,received_on,recorded_by_user_id)
+   VALUES($1,$2,$3,'R-SETTLED','cash','USD',50,current_date,$4) RETURNING id
+  ) INSERT INTO app.fee_payment_allocations(tenant_id,payment_id,charge_id,amount)
+    SELECT $1,id,$5,50 FROM added`,[tenantA,school,records.unrelated,f.user,records.other.charge]));
+  await refresh.click();
+  await sibling.getByText('USD 36890.00 assigned · USD 70.00 paid · USD 36820.00 outstanding').waitFor({timeout:6000});
+  for(const period of ['Period 525','Period 526'])assert.ok(await sibling.getByText(period,{exact:true}).isVisible());
+  await feePager.getByLabel('Go to page for Fee charges').selectOption('1');
+  await sibling.getByText('Term 1',{exact:true}).waitFor({timeout:6000});
+  await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
+  assert.ok(await feePager.evaluate(nav=>nav.contains(document.activeElement)));
   // Withdrawal during verification must block printing and refresh the remaining links.
   await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',siblingGrant.id,{reason:'Sibling access ended'},{key:crypto.randomUUID(),version:siblingGrant.version});
   await page.evaluate(()=>{window.previewOpen=false;});

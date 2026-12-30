@@ -494,7 +494,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     };
     const nav=pagination({label:'Fee charges',page:chargePage,pages,onPage:go,
      hasPrevious:chargePage>1,hasNext:chargePage<pages,onPrevious:()=>go(chargePage-1),onNext:()=>go(chargePage+1)});
-    box.append(make('p',tableRange(chargePage,statement.charge_page_size,statement.charges.length,statement.charge_count)+' charges. Balances include all pages.',{class:'note'}),nav);
+    box.append(make('p',tableRange(chargePage,statement.charge_page_size,statement.charges.length,statement.charge_count)+' charges, earliest due first. Balances include all pages.',{class:'note'}),nav);
     if(resume.focusCharges){
      const position=nav.querySelector('.ui-pagination-status');
      position.tabIndex=-1;position.focus();
@@ -547,7 +547,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feeReceipt(payment,view,receiptBox,n,reconcile,selection,child.id,()=>{
       addedNav.replaceChildren();
       if(selection.fromPicker&&picker)picker.focus();else view.focus();
-     });
+     },restoring&&resume.focusCharges);
     });
     return view;
    }
@@ -603,7 +603,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     const moved=receiptButton({id:reopenId,status:priorSelection?.status},'Reopen earlier receipt','Reopen earlier receipt');
     box.append(make('p','Your selected receipt moved to another page.',{role:'status'}),moved,receiptBox);
     moved.click();
-   }else if(history.length)firstReceipt?.focus();
+   }else if(history.length&&!resume.focusCharges)firstReceipt?.focus();
    restoring=false;
   }catch(error){
    if(!selected()&&error.status!==401)return;
@@ -616,7 +616,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   finally{if(selected())box.removeAttribute('aria-busy');}
  }
  /** Load the existing receipt endpoint so current relationship revocation also covers receipts. */
- async function feeReceipt(payment,button,box,n,refreshStatement,selection,studentId,returnFocus){
+ async function feeReceipt(payment,button,box,n,refreshStatement,selection,studentId,returnFocus,keepPosition=false){
   // An earlier read must not block selecting its row again (A → B → A).
   selection.cancelReceipt?.();
   const cancel=new AbortController();
@@ -632,7 +632,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   button.disabled=true;box.setAttribute('aria-busy','true');
   box.replaceChildren(make('p','Loading receipt…',{role:'status'}),
    actionButton({label:'Cancel receipt loading',variant:'quiet',onClick:backToPayments}));
-  box.tabIndex=-1;box.focus();
+  box.tabIndex=-1;if(!keepPosition)box.focus();
   try{
    const {record}=await client.phase1View(tenantId,'fee_payments',payment.id,{signal});
    if(!selected())return;
