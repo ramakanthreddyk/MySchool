@@ -204,17 +204,23 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
   const choices=[];
   /** Resolve a single change only after an explicit review. */
   function compare(label,base,local,remote,format,locked=false){
-   const show=value=>value==null?'Blank':format(value);
+   const removal=label==='Marks'&&base&&(local==null||remote==null);
+   const show=value=>value==null?(removal?'Removed':'Blank'):format(value);
    const [before,a,b]=[base,local,remote].map(show);
    if(a===b)return ()=>remote;
    if(locked||a===before||b===before){
     const useLatest=locked||a===before;
+    if(removal)label+=' · '+before;
     panel.append(dom('p',label+' · '+(useLatest?'Latest '+b:'Yours '+a)+(locked?' · Already posted. Use balance correction to change it.':'')));
     return ()=>useLatest?remote:local;
    }
    const field=dom('label',label+' · Previously '+before);
    const select=dom('select',null,{required:''});
-   select.append(new Option('Choose figures',''),new Option('Mine · '+a,'mine'),new Option('Latest · '+b,'latest'));
+   if(removal){
+    field.append(dom('p',local?'Another admin removed this result while you edited it.':'You removed this result while another admin edited it.'));
+    select.append(new Option('Choose what to keep',''),new Option('Keep edited result · '+(local?a:b),local?'mine':'latest'),
+     new Option('Remove result · '+base.subject,local?'latest':'mine'));
+   }else select.append(new Option('Choose figures',''),new Option('Mine · '+a,'mine'),new Option('Latest · '+b,'latest'));
    field.append(select);panel.append(field);
    return ()=>select.value==='mine'?local:remote;
   }
@@ -236,16 +242,53 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
   const apply=actionButton({label:'Save reviewed changes',variant:'primary'});apply.type='submit';
   const cancel=actionButton({label:'Return to editing',onClick:()=>{panel.remove();form.inert=false;status.textContent='Unsaved changes';save.focus();}});
   const result=dom('p','',{role:'status'});
-  panel.append(apply,cancel,result);
+  const conflicts=dom('div'),fixes=new Map();
+  panel.append(conflicts,apply,cancel,result);
+  /** Preserve corrections by row while the admin resolves other duplicate names. */
+  function resolveNames(marks){
+   const resolved=marks.flatMap(mark=>{
+    const fix=fixes.get(mark.id);
+    if(!fix)return [mark];
+    return fix.action.value==='remove'?[]:[{...mark,subject:fix.input.value.trim()}];
+   });
+   const names=resolved.map(m=>m.subject.toLowerCase());
+   const duplicates=resolved.filter((m,i)=>names.indexOf(names[i])!==names.lastIndexOf(names[i]));
+   if(!duplicates.length)return resolved;
+   result.textContent='Each result needs a distinct subject name. Rename one or remove a duplicate.';
+   for(const mark of duplicates){
+    if(fixes.has(mark.id))continue;
+    const original=saved.data.marks?.find(m=>m.id===mark.id);
+    const source=original?'Previously '+original.subject:mine.marks.some(m=>m.id===mark.id)?'Your new result':'Other admin’s new result';
+    const box=group(conflicts,source+' · '+mark.score+'/'+mark.maximum);
+    const label=dom('label','Duplicate result'),action=dom('select');
+    action.append(new Option('Keep and review name','keep'),new Option('Remove this result','remove'));
+    label.append(action);box.append(label);
+    const input=field(box,'Subject name',mark.subject,{type:'text',maxlength:100,required:true,pattern:'.*\\S.*'});
+    action.addEventListener('change',()=>{input.disabled=action.value==='remove';});
+    fixes.set(mark.id,{input,action,box,source:marks.find(row=>row.id===mark.id)});
+   }
+   fixes.get(duplicates[0].id).input.focus();
+   return null;
+  }
+  // Changing the chosen version invalidates any name or removal tied to that version.
+  panel.addEventListener('change',event=>{
+   if(event.target.tagName==='SELECT'&&!conflicts.contains(event.target)){
+    const selected=Object.fromEntries(choices.map(read=>read())).marks||[];
+    for(const [id,fix] of fixes)if(!selected.includes(fix.source)){
+     fix.box.remove();fixes.delete(id);
+    }
+   }
+  });
   panel.addEventListener('submit',async event=>{
    event.preventDefault();
+   if(panel.inert)return;
+   const data=Object.fromEntries(choices.map(read=>read()));
+   if(data.marks){
+    data.marks=resolveNames(data.marks);
+    if(!data.marks)return;
+   }
    panel.inert=true;
    try{
-    const data=Object.fromEntries(choices.map(read=>read()));
-    const names=data.marks?.map(m=>m.subject.toLowerCase())||[];
-    if(new Set(names).size!==names.length){
-     result.textContent='Two results would have the same subject name. Choose different versions or return to editing to rename a subject.';return;
-    }
     if(data.marks?.length>200){
      result.textContent='The combined report has '+data.marks.length+' subjects. Return to editing and reduce it to 200 or fewer before saving.';return;
     }
@@ -271,7 +314,12 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
  form.addEventListener('submit',async e=>{
   e.preventDefault();
   const values=Object.fromEntries(Object.entries(readers).map(([key,read])=>[key,read()]));
-  if(new Set(values.marks?.map(m=>m.subject.toLowerCase())).size<(values.marks?.length||0)){status.textContent='Use distinct subject or exam names for each row.';return;}
+  const names=values.marks?.map(m=>m.subject.toLowerCase())||[];
+  const duplicate=names.findIndex((name,i)=>names.indexOf(name)!==i);
+  if(duplicate!==-1){
+   status.textContent='This subject appears twice. Use distinct names for each subject or exam.';
+   form.querySelectorAll('.history-mark input[type=text]')[duplicate].focus();return;
+  }
   if(!saved.revision&&!values.marks?.length&&!values.attendance&&!values.balance){status.textContent='Enter at least one record first.';return;}
   form.inert=true;status.textContent='Saving…';
   try{

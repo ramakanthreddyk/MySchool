@@ -186,6 +186,56 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal(edited.data.attendance.present,181);
    assert.deepEqual(edited.data.marks,[{...baseline[0],subject:schoolName==='North'?'Arithmetic':'Algebra'},{...baseline[1],subject:schoolName==='North'?'Biology':'Life science'}]);
+   // Opposite deletion directions, plus two additions that converge on the same name.
+   await second.reload();
+   const peerReport=second.getByRole('form',{name:'School history'});
+   const [deleting,editing]=schoolName==='North'?[report,peerReport]:[peerReport,report];
+   await deleting.getByRole('button',{name:'Remove',exact:true}).last().click({timeout:6000});
+   await editing.getByRole('spinbutton',{name:'Marks',exact:true}).last().fill('42',{timeout:6000});
+   for(const [editor,name,score] of [[report,'Art','72'],[peerReport,'art','81']]){
+    await editor.getByText('Add subject').click();
+    await editor.getByLabel('Subject or exam').last().fill(name);
+    await editor.getByRole('spinbutton',{name:'Marks',exact:true}).last().fill(score);
+   }
+   await browserWrite(second,peerReport.getByText('Save history'),historyPath,200);
+   await report.getByText('Save history').click();
+   const removal=historyReview.getByRole('combobox');
+   await removal.waitFor({timeout:6000});
+   assert.ok(await removal.evaluate(node=>!node.checkValidity()));
+   assert.match(await removal.innerText(),/Keep edited result · .*42\/95/);
+   assert.match(await removal.innerText(),/Remove result/);
+   await removal.selectOption('latest');
+   const reviewedSave=historyReview.getByText('Save reviewed changes');
+   await reviewedSave.click();
+   const names=historyReview.getByLabel('Subject name',{exact:true});
+   await names.first().waitFor({timeout:5000});
+   assert.equal(await names.count(),2);
+   assert.ok(await names.first().evaluate(node=>document.activeElement===node));
+   assert.ok(await author.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   assert.equal((await (await author.request.get(f.base+historyPath)).json()).revision,edited.revision+1);
+   if(schoolName==='North')await names.first().fill('Visual art');
+   else await historyReview.getByLabel('Duplicate result').first().selectOption('remove');
+   const merged=await browserWrite(author,reviewedSave,historyPath,200);
+   await historyReview.waitFor({state:'detached',timeout:5000});
+   assert.deepEqual(merged.data.marks.map(m=>[m.subject,m.score]),schoolName==='North'?
+    [['Arithmetic',88],['Biology',42],['Visual art',72],['art',81]]:[['Algebra',88],['art',81]]);
+   // Two valid renames can collide only after combining separate admins' edits.
+   await second.reload();
+   await peerReport.getByLabel('Subject or exam').last().fill('Science',{timeout:6000});
+   const firstName=report.getByLabel('Subject or exam').first();
+   await firstName.fill('ART');
+   await report.getByText('Save history').click();
+   assert.ok(await report.getByLabel('Subject or exam').last().evaluate(node=>node===document.activeElement));
+   await firstName.fill('science');
+   await browserWrite(second,peerReport.getByText('Save history'),historyPath,200);
+   await report.getByText('Save history').click();
+   await reviewedSave.click({timeout:6000});
+   await names.first().waitFor({timeout:5000});
+   assert.equal(await names.count(),2);
+   await names.first().fill(merged.data.marks[0].subject);
+   const fixed=await browserWrite(author,reviewedSave,historyPath,200);
+   assert.deepEqual(fixed.data.marks,merged.data.marks.map((m,i,all)=>i===all.length-1?{...m,subject:'Science'}:m));
+   await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal((await reviewer.request.get(f.base+historyPath)).status(),404);
    assert.match(csv,/"Days present","180","200"/);
    assert.match(csv,/"Closing balance"/);
