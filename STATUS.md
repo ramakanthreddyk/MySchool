@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 56e28d9 deployed to MySchool staging on Railway (cc14ccce-ae24-4f1b-9718-8777c3abaee1, 151 migrations verified, 0 pending) and Vercel (dpl_HLK5mTF3KSMSbCuKoYc3oUWnSPjS). Both served modules matched. North and South passed isolated Chromium tests for fee paging and concurrent student history edits. Live dashboards and four child statements passed. No ended placements on staging and only one or two charges per child.
+
 - 5c67827 deployed to Railway staging (a183a80d-d59f-4a60-9ac7-d32baecf7d39, 151 migrations verified, 0 pending) and Vercel staging (dpl_FKv1P5QK36uHckXNYwJ4RxuaRL7A). Browser checks passed for both dashboards and four linked child statements. Isolated Chromium verified history warnings, attendance states, 527 charges and scoped receipt access. See ROLE_FLOWS for coverage and limits.
 
 - ebdc96d deployed to staging (dpl_9SLAmpJLvc1ZaaZqAfyJWXHr8yPM). Both served modules verified. Family portal refreshes sibling access on record denial and visibility return and verifies report access before printing. Four isolated browser tests and both staging phone checks passed. South first after 3601 seconds took 9.44s to children, then North 3.36s. See ROLE_FLOWS for timing and review findings.
@@ -917,7 +919,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check fee pagination when a payment, cancellation or credit changes charge priority while the parent is on a later page. Check history conflict recovery when a second admin saves first.
+- Check newly inserted backdated charges while a parent is paging. Review concurrent subject renames and the 200-subject limit when merging two history edits.
 - Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
