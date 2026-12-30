@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {chargeCommand,feeItemCommand,feeAssignmentCommand} from '../finance/fees.mjs';
 import {AuthError} from '../auth/store.mjs';
 import {begin,staff,may,isUuid,schoolToday} from '../phase1/kernel.mjs';
@@ -13,9 +14,13 @@ const amount=n=>Number.isFinite(n)&&n>=0&&n<1e10&&/^\d+(\.\d{1,2})?$/.test(Strin
 function validate(data,days){
  if(data.marks!==undefined){
   if(!Array.isArray(data.marks)||data.marks.length>200)invalid();
-  const seen=new Set();
+  const seen=new Set(),ids=new Set();
   for(const m of data.marks){
-   if(!exact(m,'maximum,score,subject')||typeof m.subject!=='string'||!m.subject.trim()||m.subject.length>100||/[\u0000-\u001f]/.test(m.subject)||!amount(m.score)||!amount(m.maximum)||m.maximum===0||m.score>m.maximum)invalid();
+   if(m?.id!==undefined){
+    if(!isUuid(m.id)||ids.has(m.id))invalid();
+    ids.add(m.id);
+   }
+   if(!exact(m,m?.id===undefined?'maximum,score,subject':'id,maximum,score,subject')||typeof m.subject!=='string'||!m.subject.trim()||m.subject.length>100||/[\u0000-\u001f]/.test(m.subject)||!amount(m.score)||!amount(m.maximum)||m.maximum===0||m.score>m.maximum)invalid();
    const key=m.subject.trim().toLowerCase();
    if(seen.has(key))invalid();
    seen.add(key);
@@ -38,6 +43,9 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
  const fields=Object.keys(domains).filter(k=>may(state,tenant,...domains[k],row.school_id));
  if(!fields.length)throw new AuthError('NOT_FOUND',404);
  let {snapshot={},revision=0}=(await c.query('SELECT revision,snapshot FROM app.school_history WHERE tenant_id=$1 AND enrolment_id=$2 ORDER BY revision DESC LIMIT 1',[tenant,id])).rows[0]||{};
+ // Old revisions have no IDs. Both editors derive the same keys until the first write.
+ // Keep keys separate from marks so reports and family responses stay unchanged.
+ if(snapshot.marks&&!snapshot.mark_ids)snapshot.mark_ids=snapshot.marks.map((_,i)=>id.slice(0,-3)+i.toString(16).padStart(3,'0'));
  const finance=fields.includes('balance');
  const source=finance?(await c.query('SELECT CASE WHEN r.revision IS NULL THEN o.charge_id ELSE r.replacement_charge END AS charge_id FROM app.opening_charges o LEFT JOIN app.opening_corrections r USING(tenant_id,source_id) WHERE o.tenant_id=$1 AND o.source_id=$2 ORDER BY r.revision DESC LIMIT 1',[tenant,id])).rows[0]:null;
  const posting=body?.action==='carry',correcting=body?.action==='correct';
@@ -52,7 +60,15 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
   if(body.revision!==revision)throw new AuthError('VERSION_MISMATCH',412);
   validate(body.data,1+(Date.parse(row.effective_to)-Date.parse(row.effective_from))/86400000);
   if(source&&'balance' in body.data&&(body.data.balance?.amount!==snapshot.balance.amount||body.data.balance?.currency!==snapshot.balance.currency))throw new AuthError('DEPENDENT_CHANGE_REQUIRED',409);
-  snapshot={...snapshot,...body.data};
+  const data={...body.data};
+  if(data.marks){
+   const previous=new Map((snapshot.marks||[]).map((m,i)=>[m.subject.toLowerCase(),snapshot.mark_ids[i]]));
+   const keys=data.marks.map(m=>m.id??previous.get(m.subject.toLowerCase())??randomUUID());
+   if(new Set(keys).size!==keys.length)invalid();
+   snapshot.mark_ids=keys;
+   data.marks=data.marks.map(({subject,score,maximum})=>({subject,score,maximum}));
+  }
+  snapshot={...snapshot,...data};
   await c.query('INSERT INTO app.school_history(tenant_id,enrolment_id,revision,actor_id,snapshot) VALUES($1,$2,$3,$4,$5)',[tenant,id,++revision,who.user_id,snapshot]);
  }
  let carry=null;
@@ -91,7 +107,9 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
    carry=await correctionState(c,state,tenant,row,posted);
   }
  }else if(posting)invalid();
- return {year:year.label,revision,carry,data:Object.fromEntries(fields.map(k=>[k,snapshot[k]??null]))};
+ const data=Object.fromEntries(fields.map(k=>[k,snapshot[k]??null]));
+ if(data.marks)data.marks=data.marks.map((m,i)=>({...m,id:snapshot.mark_ids[i]}));
+ return {year:year.label,revision,carry,data};
 }
 
 /** Only an unallocated opening may be replaced. Never move a receipt onto another charge. */

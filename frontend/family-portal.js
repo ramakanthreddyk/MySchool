@@ -82,8 +82,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   // Keep only the selection, never the old DOM, until the latest lookup succeeds.
   if(resume!==true||feeViews.size)pendingFees.clear();
   if(resume===true){
-   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,reviewPage}] of feeViews){
-    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,reviewPage});
+   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}] of feeViews){
+    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage});
    }
   }
   feeViews.clear();
@@ -121,8 +121,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(pendingFees.has(child.id)){
-      const {paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,reviewPage}=pendingFees.get(child.id);
-      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,reviewPage}));
+      const {paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}=pendingFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}));
      }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
@@ -206,8 +206,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    // Retain only in-memory navigation identifiers, never a statement or receipt.
    const retrySelections=[...pendingFees];
    clearAccessViews();
-   for(const [id,{paymentId,history,restorePrint,chargePage,chargeCount,reviewPage}] of retrySelections){
-    pendingFees.set(id,{paymentId,history,restorePrint,chargePage,chargeCount,reviewPage});
+   for(const [id,{paymentId,history,restorePrint,chargePage,chargeCount,schedule,reviewPage}] of retrySelections){
+    pendingFees.set(id,{paymentId,history,restorePrint,chargePage,chargeCount,schedule,reviewPage});
    }
    retryChildren=true;
    status.textContent='Your children could not be loaded. Please try again.';
@@ -460,13 +460,15 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const statement=await client.feeStatement(tenantId,child.id,{signal,beforePaymentId:history.at(-1),chargePage});
    if(!selected())return;
    box.replaceChildren();
-   // Keep a count per child. A backdated addition can change every due-date boundary.
+   // Compare the whole authorised schedule even when the current page is unchanged.
    const chargeCount=statement.charge_count;
    const pages=Math.ceil(chargeCount/statement.charge_page_size);
-   const changed=resume.chargeCount!==undefined&&resume.chargeCount!==chargeCount;
+   const schedule=statement.charge_schedule;
+   const changed=(resume.chargeCount!==undefined&&resume.chargeCount!==chargeCount)||
+    (resume.schedule!==undefined&&schedule!==undefined&&resume.schedule!==schedule);
    const reviewPage=changed&&chargePage>1?chargePage:resume.reviewPage;
-   Object.assign(selection,{chargeCount,reviewPage});
-   const chargeState={chargePage,chargeCount,reviewPage};
+   Object.assign(selection,{chargeCount,schedule,reviewPage});
+   const chargeState={chargePage,chargeCount,schedule,reviewPage};
    // Keep the current page and at most one displaced selection in memory.
    const payments=statement.payments||[];
    const arrivals=previousPage?payments.filter(row=>!previousPage.has(row.id)):[];
@@ -497,11 +499,11 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     /** Reauthorize each fee page independently of the selected receipt. */
     const go=(page,returnPage=null)=>{
      if(selected()&&page>=1&&page<=pages&&page!==chargePage)
-      feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,chargeCount,reviewPage:returnPage,focusCharges:true});
+      feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,chargeCount,schedule,reviewPage:returnPage,focusCharges:true});
     };
     if(changed||reviewPage){
      const notice=make('div',null,{role:'status'});
-     notice.append(make('p','The fee list changed. Backdated charges can move fees between pages.'));
+     notice.append(make('p','The fee list changed. Check for new charges, cancellations or changed due dates.'));
      if(chargePage>1)notice.append(actionButton({label:'Review from first charge',onClick:()=>go(1,chargePage)}));
      else if(reviewPage>1&&reviewPage<=pages)notice.append(actionButton({label:'Return to fee page '+reviewPage,onClick:()=>go(reviewPage)}));
      box.append(notice);

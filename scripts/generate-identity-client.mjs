@@ -117,7 +117,7 @@ export interface ApiClient {
 `);
 
 // Historical records are returned alongside the current academic year.
-fs.appendFileSync(new URL('../frontend/api-types.d.ts',import.meta.url),`export interface SchoolHistory { revision:number; data:{ marks?:Array<{subject:string;score:number;maximum:number}>|null; attendance?:{present:number;held:number}|null; balance?:{amount:number;currency:string}|null } }
+fs.appendFileSync(new URL('../frontend/api-types.d.ts',import.meta.url),`export interface SchoolHistory { revision:number; data:{ marks?:Array<{id?:string;subject:string;score:number;maximum:number}>|null; attendance?:{present:number;held:number}|null; balance?:{amount:number;currency:string}|null } }
 export interface ApiClient { schoolHistory(tenant:string,id:string,body?:SchoolHistory|{action:"correct";revision:number;charge:string;paid?:string;amount:number;reason:string}|{action:"carry";revision:number;target:string;due_on:string}):Promise<SchoolHistory & {year:string;carry:null|{posted:true;charge?:string;version?:number;due?:string;enrolment?:string;paid?:string;total?:string;cancelled?:boolean;removed?:boolean}|{reason:string}|{target:string;year:string;label:string;end:string;today:string}}> }
 export interface FamilyHistory<T> { academic_year_label:string; grade_name:string; section_name:string; archive:T }
 export interface ApiClient {

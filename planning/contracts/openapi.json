@@ -313919,6 +313919,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "charge_schedule": {
+            "type": "string",
+            "description": "Opaque change indicator for paged charge identities, due dates and cancellations."
+          },
           "charge_page_size": {
             "type": "integer",
             "minimum": 1

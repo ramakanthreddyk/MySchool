@@ -470,6 +470,7 @@ test('Parent finances use current verified links for statement, receipt and read
     SELECT $1,id,$5,50 FROM added`,[tenantA,school,records.unrelated,f.user,records.other.charge]));
   await refresh.click();
   await sibling.getByText('USD 36890.00 assigned · USD 70.00 paid · USD 36820.00 outstanding').waitFor({timeout:6000});
+  assert.equal(await sibling.getByText(/The fee list changed/).count(),0);
   for(const period of ['Period 525','Period 526'])assert.ok(await sibling.getByText(period,{exact:true}).isVisible());
   await feePager.getByLabel('Go to page for Fee charges').selectOption('1');
   await sibling.getByText('Term 1',{exact:true}).waitFor({timeout:6000});
@@ -492,6 +493,38 @@ test('Parent finances use current verified links for statement, receipt and read
   for(const period of ['Period 524','Period 525','Period 526'])await sibling.getByText(period,{exact:true}).waitFor({timeout:5000});
   await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // Issued charges are immutable. Exercise a real cancellation without changing the count.
+  const beforeCancel=(await parentRequest(f,cookie,tenantA,path+'22')).data;
+  assert.ok(beforeCancel.charge_schedule);
+  await f.admin(db=>db.query("UPDATE app.student_charges SET status='cancelled',cancelled_reason='Test',cancelled_by_user_id=$2,cancelled_at=now(),version=version+1,updated_at=now() WHERE student_id=$1 AND period_label='Period 2'",[records.unrelated,f.user]));
+  const afterCancel=(await parentRequest(f,cookie,tenantA,path+'22')).data;
+  assert.equal(afterCancel.charge_count,beforeCancel.charge_count);
+  assert.notEqual(afterCancel.charge_schedule,beforeCancel.charge_schedule);
+  await refresh.click();
+  await sibling.getByRole('button',{name:'Review from first charge'}).waitFor({timeout:6000});
+  await feePager.getByRole('button',{name:'Previous'}).click();
+  await sibling.getByText('Period 523',{exact:true}).waitFor({timeout:5000});
+  await feePager.getByRole('button',{name:'Next'}).click();
+  await sibling.getByText('Period 526',{exact:true}).waitFor({timeout:5000});
+  // Simulate a rescheduled response across the pages visited, without modifying protected rows.
+  const moved={...afterCancel.charges.at(-1),due_on:'2000-01-01',state:'overdue'};
+  const prior=(await parentRequest(f,cookie,tenantA,path+'21')).data.charges.at(-1);
+  await page.route('**/fee-statements/*',async route=>{
+   const response=await route.fetch(),json=await response.json();
+   json.charge_schedule='rescheduled';
+   if(json.charges[0].id===afterCancel.charges[0].id)json.charges=[prior,...json.charges.slice(0,-1)];
+   else json.charges=[moved,...json.charges.slice(0,-1)];
+   await route.fulfill({response,json});
+  },{times:3});
+  await refresh.click();
+  await sibling.getByRole('button',{name:'Review from first charge'}).click({timeout:6000});
+  await sibling.getByText('Period 526',{exact:true}).waitFor({timeout:5000});
+  await sibling.getByText('USD 36890.00 assigned · USD 70.00 paid · USD 36820.00 outstanding').waitFor({timeout:5000});
+  await sibling.getByRole('button',{name:'Return to fee page 22'}).click();
+  await sibling.getByText('Period 523',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await sibling.getByText('Period 526',{exact:true}).count(),0);
+  await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
+  assert.equal(await sibling.getByText(/The fee list changed/).count(),0);
   // Withdrawal during verification must block printing and refresh the remaining links.
   await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',siblingGrant.id,{reason:'Sibling access ended'},{key:crypto.randomUUID(),version:siblingGrant.version});
   await page.evaluate(()=>{window.previewOpen=false;});

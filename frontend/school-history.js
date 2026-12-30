@@ -83,7 +83,8 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    const maximum=field(line,'Out of',m.maximum??list.children[list.children.length-2]?.querySelectorAll('input')[2]?.value??100,{step:'0.01',min:'0.01',max:9999999999.99,required:true});
    const sync=()=>{score.max=maximum.value;};
    maximum.addEventListener('input',sync);sync();
-   rows.set(line,()=>({subject:subject.value.trim(),score:+score.value,maximum:+maximum.value}));
+   const id=m.id??crypto.randomUUID();
+   rows.set(line,()=>({id,subject:subject.value.trim(),score:+score.value,maximum:+maximum.value}));
    line.append(actionButton({label:'Remove',onClick:()=>{rows.delete(line);line.remove();form.dispatchEvent(new Event('input'));plus.disabled=false;plus.focus();}}));
    plus.disabled=rows.size>=200;
    if(focus)subject.focus();
@@ -221,37 +222,11 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    if(!(key in mine))continue;
    const versions=[saved.data[key],mine[key],latest.data[key]];
    if(key==='marks'){
-    const sets=versions.map(list=>new Map((list||[]).map(m=>[m.subject.toLowerCase(),m])));
-    const names=new Set(sets.flatMap(set=>[...set.keys()]));
-    // Historical marks have no row IDs. A rename looks like a removal and an addition.
-    // Resolve those rows together so two names cannot silently create two results.
-    const [original,local,remote]=sets;
-    const changedNames=[...names].filter(name=>!sets.every(set=>set.has(name)));
-    const renamed=[local,remote].some(set=>changedNames.some(n=>original.has(n)&&!set.has(n))&&
-     changedNames.some(n=>!original.has(n)&&set.has(n)));
-    const format=m=>m.subject+' '+m.score+'/'+m.maximum;
-    // A removal and an unrelated addition can still merge independently.
-    const differs=(set,n)=>set.has(n)!==original.has(n)||(set.has(n)&&format(set.get(n))!==format(original.get(n)));
-    const overlap=changedNames.some(n=>differs(local,n)&&differs(remote,n));
-    let group=()=>[];
-    if(renamed&&overlap){
-     const groups=sets.map(set=>changedNames.map(n=>set.get(n)).filter(Boolean));
-     const display=list=>list.map(format).join(' · ')||'None';
-     const [before,a,b]=groups.map(list=>JSON.stringify(list.map(format)));
-     if(a!==b&&a!==before&&b!==before){
-      const box=dom('fieldset');
-      box.append(dom('legend','Subject names changed'),dom('p','Choose one set of affected results. Other subjects are reviewed separately.'));
-      panel.append(box);
-      groups.forEach((list,i)=>box.append(dom('p',['Previously','Mine','Latest'][i]+' · '+display(list))));
-      const label=dom('label','Subject names to keep'),select=dom('select',null,{required:true});
-      select.append(new Option('Choose a set',''),new Option('Mine','mine'),new Option('Latest','latest'));
-      label.append(select);box.append(label);
-      group=()=>groups[select.value==='mine'?1:2];
-     }else group=()=>groups[a===before?2:1];
-     for(const name of changedNames)names.delete(name);
-    }
-    const rows=Array.from(names,name=>compare('Marks',...sets.map(set=>set.get(name)),format));
-    choices.push(()=>[key,[...rows.map(read=>read()).filter(Boolean),...group()]]);
+    // Match by result identity even when several subjects swap names or disappear.
+    const sets=versions.map(list=>new Map((list||[]).map(m=>[m.id,m])));
+    const ids=new Set(sets.flatMap(set=>[...set.keys()]));
+    const rows=Array.from(ids,id=>compare('Marks',...sets.map(set=>set.get(id)),m=>m.subject+' '+m.score+'/'+m.maximum));
+    choices.push(()=>[key,rows.map(read=>read()).filter(Boolean)]);
    }else{
     const read=key==='attendance'?compare('Attendance',...versions,a=>a.present+'/'+a.held):
      compare('Closing balance',...versions,b=>b.currency+' '+b.amount,latest.carry?.posted);
@@ -267,6 +242,10 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    panel.inert=true;
    try{
     const data=Object.fromEntries(choices.map(read=>read()));
+    const names=data.marks?.map(m=>m.subject.toLowerCase())||[];
+    if(new Set(names).size!==names.length){
+     result.textContent='Two results would have the same subject name. Choose different versions or return to editing to rename a subject.';return;
+    }
     if(data.marks?.length>200){
      result.textContent='The combined report has '+data.marks.length+' subjects. Return to editing and reduce it to 200 or fewer before saving.';return;
     }

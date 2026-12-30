@@ -148,17 +148,32 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    for(const invalid of [{attendance:{held:20,present:21}},{marks:[{subject:'Math',score:99,maximum:95}]},{balance:{amount:-1,currency:'INR'}}]){
     assert.equal((await post(1,invalid)).status(),422);
    }
+   assert.equal(new Set(stored.data.marks.map(m=>m.id)).size,2);
+   assert.equal((await post(1,{marks:[stored.data.marks[0],{...stored.data.marks[1],id:stored.data.marks[0].id}]})).status(),422);
+   if(schoolName==='South'){
+    // Simulate an archive written by an older installation without result identities.
+    await f.admin(db=>db.query(`INSERT INTO app.school_history(tenant_id,enrolment_id,revision,actor_id,snapshot)
+     SELECT tenant_id,enrolment_id,2,actor_id,snapshot-'mark_ids' FROM app.school_history WHERE enrolment_id=$1 AND revision=1`,[archived.id]));
+    await author.reload();
+    await report.getByText(/90.0% attended/).waitFor({timeout:6000});
+   }
+   const baseline=(await (await author.request.get(f.base+historyPath)).json()).data.marks;
    await report.getByLabel('Days present').fill('181');
+   await report.getByLabel('Subject or exam').first().fill('Algebra');
    await report.getByLabel('Subject or exam').last().fill('Biology');
    const second=await signedPage('history-peer');
    await second.goto(author.url());
    await second.getByLabel('Days present').fill('182',{timeout:8000});
+   await second.getByLabel('Subject or exam').first().fill('Arithmetic');
    await second.getByLabel('Subject or exam').last().fill('Life science');
    await browserWrite(second,second.getByText('Save history'),historyPath,200);
    await report.getByText('Save history').click();
    const historyReview=author.getByRole('form',{name:'Review history changes'});
    await historyReview.waitFor({timeout:8000});
-   const subjects=historyReview.getByLabel('Subject names to keep');
+   const maths=historyReview.getByLabel(/Marks · Previously Math /);
+   const subjects=historyReview.getByLabel(/Marks · Previously =Example /);
+   assert.match(await maths.innerText(),/Arithmetic/);
+   await maths.selectOption(schoolName==='North'?'latest':'mine');
    assert.ok(await subjects.evaluate(node=>!node.checkValidity()));
    assert.match(await historyReview.innerText(),/Life science/);
    await subjects.selectOption(schoolName==='North'?'mine':'latest');
@@ -167,10 +182,10 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.ok(await choice.evaluate(node=>!node.checkValidity()));
    await choice.selectOption('mine');
    const edited=await browserWrite(author,historyReview.getByText('Save reviewed changes'),historyPath,200);
-   assert.equal(edited.revision,3);
+   assert.equal(edited.revision,schoolName==='South'?4:3);
    await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal(edited.data.attendance.present,181);
-   assert.deepEqual(edited.data.marks,[stored.data.marks[0],{...stored.data.marks[1],subject:schoolName==='North'?'Biology':'Life science'}]);
+   assert.deepEqual(edited.data.marks,[{...baseline[0],subject:schoolName==='North'?'Arithmetic':'Algebra'},{...baseline[1],subject:schoolName==='North'?'Biology':'Life science'}]);
    assert.equal((await reviewer.request.get(f.base+historyPath)).status(),404);
    assert.match(csv,/"Days present","180","200"/);
    assert.match(csv,/"Closing balance"/);
@@ -182,7 +197,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await author.getByRole('tab',{name:'Academics and attendance'}).click({timeout:4500});
    await archivePanel.getByText('88 / 95').waitFor({timeout:4000});
    const filter=author.getByRole('form',{name:'Student report filters'}).getByLabel('Subject',{exact:true});
-   await filter.selectOption('Math',{timeout:4000});
+   await filter.selectOption(edited.data.marks[0].subject,{timeout:4000});
    assert.equal(await archivePanel.getByText(edited.data.marks[1].subject).count(),0);
    await author.evaluate(()=>{window.print=()=>{};});
    await author.getByRole('button',{name:'Print or save PDF'}).click({timeout:5000});

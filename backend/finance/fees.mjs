@@ -531,7 +531,8 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
   ORDER BY detail.due_on,detail.id),'[]'::jsonb)
   FROM (SELECT * FROM ledger ORDER BY ${priority}due_on,id LIMIT $4 OFFSET $5) detail) AS details,
   (SELECT coalesce(jsonb_agg(to_jsonb(summary) ORDER BY currency,category),'[]'::jsonb) FROM summaries summary) AS summaries,
-  (SELECT count(*)::int FROM ledger) AS charge_count`,[...scope,pageSize,offset]);
+  (SELECT count(*)::int FROM ledger) AS charge_count
+  ${chargePage===null?'':", (SELECT md5(coalesce(string_agg(id::text||due_on::text||status::text,',' ORDER BY due_on,id),'')) FROM ledger) AS charge_schedule"}`,[...scope,pageSize,offset]);
  const charges=rows[0].details.map(row=>chargeOut(row,today));
  // A credit belongs to its charge. It must never silently settle another fee.
  const byCurrency=new Map();
@@ -596,7 +597,7 @@ export async function feeStatement(c,who,{token,tenant,studentId,draftId=null,be
   WHERE ch.tenant_id=$1 AND ch.student_id=$2 AND ch.school_id=$3 ORDER BY r.recorded_at DESC,r.id`,scope)).rows:[];
  if(family){for(const charge of charges)charge.cancelled_reason=null;await familyFinancialAudit(c,settings,{tenant,user:who.user_id,table:'students',row:student,action:'family_fee_statement_view',correlationId,school:student.school_id});}
  return{student:{id:student.id,school_id:student.school_id,display_name:student.display_name},today,charges,
-  categories,totals,...(more?{next_payment:payments.at(-1).id}:{}),...(outcome?{draft_outcome:outcome}:{}),...(draft?{draft}:{}),...(transfers.length?{transfers}:{}),...(refunds.length?{refunds}:{}),currency_totals:currencyTotals,charges_truncated:rows[0].charge_count>pageSize,...(chargePage!==null?{charge_count:rows[0].charge_count,charge_page_size:pageSize}:{}),payments,
+  categories,totals,...(more?{next_payment:payments.at(-1).id}:{}),...(outcome?{draft_outcome:outcome}:{}),...(draft?{draft}:{}),...(transfers.length?{transfers}:{}),...(refunds.length?{refunds}:{}),currency_totals:currencyTotals,charges_truncated:rows[0].charge_count>pageSize,...(chargePage!==null?{charge_schedule:rows[0].charge_schedule,charge_count:rows[0].charge_count,charge_page_size:pageSize}:{}),payments,
   allowed_actions:{...(!family&&mayRefund(state,tenant,student.school_id)?{refund:true}:{}),record_payment:!family&&may(state,tenant,'fee_payments','record',student.school_id),cancel_charge:!family&&may(state,tenant,'student_charges','cancel',student.school_id)}};
 }
 
