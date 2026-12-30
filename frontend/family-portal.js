@@ -82,8 +82,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   // Keep only the selection, never the old DOM, until the latest lookup succeeds.
   if(resume!==true||feeViews.size)pendingFees.clear();
   if(resume===true){
-   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage}] of feeViews){
-    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage});
+   for(const [id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,reviewPage}] of feeViews){
+    pendingFees.set(id,{paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,reviewPage});
    }
   }
   feeViews.clear();
@@ -121,8 +121,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
      if(pendingFees.has(child.id)){
-      const {paymentId,history,pageState,fromPicker,restorePrint,chargePage}=pendingFees.get(child.id);
-      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage}));
+      const {paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,reviewPage}=pendingFees.get(child.id);
+      reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,reviewPage}));
      }
      if(permissions.has('portal.attendance')){
     const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
@@ -206,8 +206,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    // Retain only in-memory navigation identifiers, never a statement or receipt.
    const retrySelections=[...pendingFees];
    clearAccessViews();
-   for(const [id,{paymentId,history,restorePrint,chargePage}] of retrySelections){
-    pendingFees.set(id,{paymentId,history,restorePrint,chargePage});
+   for(const [id,{paymentId,history,restorePrint,chargePage,chargeCount,reviewPage}] of retrySelections){
+    pendingFees.set(id,{paymentId,history,restorePrint,chargePage,chargeCount,reviewPage});
    }
    retryChildren=true;
    status.textContent='Your children could not be loaded. Please try again.';
@@ -460,6 +460,13 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const statement=await client.feeStatement(tenantId,child.id,{signal,beforePaymentId:history.at(-1),chargePage});
    if(!selected())return;
    box.replaceChildren();
+   // Keep a count per child. A backdated addition can change every due-date boundary.
+   const chargeCount=statement.charge_count;
+   const pages=Math.ceil(chargeCount/statement.charge_page_size);
+   const changed=resume.chargeCount!==undefined&&resume.chargeCount!==chargeCount;
+   const reviewPage=changed&&chargePage>1?chargePage:resume.reviewPage;
+   Object.assign(selection,{chargeCount,reviewPage});
+   const chargeState={chargePage,chargeCount,reviewPage};
    // Keep the current page and at most one displaced selection in memory.
    const payments=statement.payments||[];
    const arrivals=previousPage?payments.filter(row=>!previousPage.has(row.id)):[];
@@ -473,7 +480,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const displaced=reopenId&&!selection.pageState.has(reopenId);
    const priorSelection=previousPage?.get(reopenId);
    if(displaced)selection.pageState.set(reopenId,{status:priorSelection?.status});
-   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage})});
+   const update=actionButton({label:'Refresh balance and receipts',onClick:()=>feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,chargeState)});
    box.append(pageHeader({title:'Fees and payments',level:5}),update);
    if(refreshOnly)update.focus();
    for(const total of statement.currency_totals){
@@ -485,13 +492,20 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    if(statement.charges.length&&statement.payments?.length){
     box.append(actionButton({label:'Jump to payments and receipts',iconName:'Receipt',onClick:()=>firstReceipt?.focus()}));
    }
-   const pages=Math.ceil(statement.charge_count/statement.charge_page_size);
+
    if(pages>1){
     /** Reauthorize each fee page independently of the selected receipt. */
-    const go=page=>{
+    const go=(page,returnPage=null)=>{
      if(selected()&&page>=1&&page<=pages&&page!==chargePage)
-      feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,focusCharges:true});
+      feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,chargeCount,reviewPage:returnPage,focusCharges:true});
     };
+    if(changed||reviewPage){
+     const notice=make('div',null,{role:'status'});
+     notice.append(make('p','The fee list changed. Backdated charges can move fees between pages.'));
+     if(chargePage>1)notice.append(actionButton({label:'Review from first charge',onClick:()=>go(1,chargePage)}));
+     else if(reviewPage>1&&reviewPage<=pages)notice.append(actionButton({label:'Return to fee page '+reviewPage,onClick:()=>go(reviewPage)}));
+     box.append(notice);
+    }
     const nav=pagination({label:'Fee charges',page:chargePage,pages,onPage:go,
      hasPrevious:chargePage>1,hasNext:chargePage<pages,onPrevious:()=>go(chargePage-1),onNext:()=>go(chargePage+1)});
     box.append(make('p',tableRange(chargePage,statement.charge_page_size,statement.charges.length,statement.charge_count)+' charges, earliest due first. Balances include all pages.',{class:'note'}),nav);
@@ -542,7 +556,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
        baseline.set(payment.id,{status:'reversed',notifyReversal:true});
        for(const row of reversals)baseline.set(row.id,{...baseline.get(row.id),notifyReversal:true});
       }
-      return feeStatement(child,button,box,n,true,payment.id,history,baseline,{chargePage});
+      return feeStatement(child,button,box,n,true,payment.id,history,baseline,chargeState);
      }
      feeReceipt(payment,view,receiptBox,n,reconcile,selection,child.id,()=>{
       addedNav.replaceChildren();
@@ -582,10 +596,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    }
    if(history.length||statement.next_payment){
     const nav=listActions('Receipt history');
-    if(history.length>1)nav.append(actionButton({label:'Latest receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[],null,{chargePage})}));
-    if(history.length)nav.append(actionButton({label:'Newer receipts',onClick:()=>feeStatement(child,button,box,n,true,null,history.slice(0,-1),null,{chargePage})}));
+    if(history.length>1)nav.append(actionButton({label:'Latest receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[],null,chargeState)}));
+    if(history.length)nav.append(actionButton({label:'Newer receipts',onClick:()=>feeStatement(child,button,box,n,true,null,history.slice(0,-1),null,chargeState)}));
     nav.append(make('span','Receipt page '+(history.length+1)));
-    if(statement.next_payment)nav.append(actionButton({label:'Older receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[...history,statement.next_payment],null,{chargePage})}));
+    if(statement.next_payment)nav.append(actionButton({label:'Older receipts',onClick:()=>feeStatement(child,button,box,n,true,null,[...history,statement.next_payment],null,chargeState)}));
     const actions=nav;
     box.append(actions);
    }

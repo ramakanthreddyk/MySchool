@@ -475,6 +475,23 @@ test('Parent finances use current verified links for statement, receipt and read
   await sibling.getByText('Term 1',{exact:true}).waitFor({timeout:6000});
   await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
   assert.ok(await feePager.evaluate(nav=>nav.contains(document.activeElement)));
+  // An older due date inserted between page reads should be discoverable without losing the receipt.
+  await feePager.getByLabel('Go to page for Fee charges').selectOption('21');
+  await sibling.getByText('Period 500',{exact:true}).waitFor();
+  await f.admin(db=>db.query(`WITH added AS (
+   INSERT INTO app.fee_assignments(tenant_id,school_id,fee_item_id,academic_year_id,target_kind,student_id,period_label,due_on,currency,amount)
+   SELECT tenant_id,school_id,fee_item_id,academic_year_id,'student',student_id,'Late entry',current_date-7,currency,amount
+   FROM app.fee_assignments WHERE student_id=$1 AND period_label='Term 1' RETURNING *
+  ) INSERT INTO app.student_charges(tenant_id,school_id,student_id,fee_item_id,assignment_id,category,description,period_label,currency,amount,due_on)
+  SELECT tenant_id,school_id,student_id,fee_item_id,id,'tuition','Tuition',period_label,currency,amount,due_on FROM added`,[records.unrelated]));
+  await feePager.getByRole('button',{name:'Next'}).click();
+  await sibling.getByText('USD 36960.00 assigned · USD 70.00 paid · USD 36890.00 outstanding').waitFor({timeout:6500});
+  await sibling.getByRole('button',{name:'Review from first charge'}).click({timeout:5000});
+  await sibling.getByText('Late entry',{exact:true}).waitFor({timeout:5000});
+  await sibling.getByRole('button',{name:'Return to fee page 22'}).click();
+  for(const period of ['Period 524','Period 525','Period 526'])await sibling.getByText(period,{exact:true}).waitFor({timeout:5000});
+  await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   // Withdrawal during verification must block printing and refresh the remaining links.
   await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'revoke',siblingGrant.id,{reason:'Sibling access ended'},{key:crypto.randomUUID(),version:siblingGrant.version});
   await page.evaluate(()=>{window.previewOpen=false;});

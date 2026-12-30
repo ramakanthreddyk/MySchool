@@ -149,14 +149,20 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     assert.equal((await post(1,invalid)).status(),422);
    }
    await report.getByLabel('Days present').fill('181');
+   await report.getByLabel('Subject or exam').last().fill('Biology');
    const second=await signedPage('history-peer');
    await second.goto(author.url());
    await second.getByLabel('Days present').fill('182',{timeout:8000});
+   await second.getByLabel('Subject or exam').last().fill('Life science');
    await browserWrite(second,second.getByText('Save history'),historyPath,200);
    await report.getByText('Save history').click();
    const historyReview=author.getByRole('form',{name:'Review history changes'});
    await historyReview.waitFor({timeout:8000});
-   const choice=historyReview.getByRole('combobox');
+   const subjects=historyReview.getByLabel('Subject names to keep');
+   assert.ok(await subjects.evaluate(node=>!node.checkValidity()));
+   assert.match(await historyReview.innerText(),/Life science/);
+   await subjects.selectOption(schoolName==='North'?'mine':'latest');
+   const choice=historyReview.getByLabel(/Attendance · Previously/);
    assert.match(await choice.innerText(),/182/);
    assert.ok(await choice.evaluate(node=>!node.checkValidity()));
    await choice.selectOption('mine');
@@ -164,7 +170,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.equal(edited.revision,3);
    await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal(edited.data.attendance.present,181);
-   assert.deepEqual(edited.data.marks,stored.data.marks);
+   assert.deepEqual(edited.data.marks,[stored.data.marks[0],{...stored.data.marks[1],subject:schoolName==='North'?'Biology':'Life science'}]);
    assert.equal((await reviewer.request.get(f.base+historyPath)).status(),404);
    assert.match(csv,/"Days present","180","200"/);
    assert.match(csv,/"Closing balance"/);
@@ -177,7 +183,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await archivePanel.getByText('88 / 95').waitFor({timeout:4000});
    const filter=author.getByRole('form',{name:'Student report filters'}).getByLabel('Subject',{exact:true});
    await filter.selectOption('Math',{timeout:4000});
-   assert.equal(await archivePanel.getByText('=Example').count(),0);
+   assert.equal(await archivePanel.getByText(edited.data.marks[1].subject).count(),0);
    await author.evaluate(()=>{window.print=()=>{};});
    await author.getByRole('button',{name:'Print or save PDF'}).click({timeout:5000});
    await author.emulateMedia({media:'print'});
