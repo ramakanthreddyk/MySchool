@@ -34,6 +34,9 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- f087b51 extends count checks with charge_schedule, an opaque indicator across all authorised charge IDs, due dates and cancellation states. Payments and credits do not change it. Keep the per-child indicator through focus refresh, retries and receipt paging. Later pages offer review from the first page and a return shortcut.
+- Database rules prohibit editing issued due dates. Preserve cancellation history. Both isolated school browsers tested real cancellation at 528 charges and a simulated date change from page 22 to page 1 with the original receipt open. No issued fee was rescheduled on staging.
+
 - 3538bff keeps the last charge count in memory per open child. When it changes, show a notice and a shortcut from later pages to the earliest fees and back. Preserve the selected receipt, live totals and existing authorisation checks. This detects count changes, not a due date change with an unchanged count. A backdated insert between pages 21 and 22 passed in both isolated school browsers with 528 charges, updated totals, return navigation and the original receipt still open.
 
 - ebdc96d extends the sibling recovery path to child notices, denied combined-feed cursors, attendance, results and reports. Clear stale views, reset denied routes and cursor state, reload authorized links, avoid looping on a denied first combined page. Recheck on visibility return without focus. Filter notices by current child IDs. Recheck linked overview, results permission and included historical attendance before opening report print. This verifies access to the loaded snapshot, not every mark again.
@@ -200,6 +203,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 - Signed local Chromium coverage uses North and South fixtures on desktop and phone. It includes correcting a charge, stale retry, partial payments, reductions and increases, stale amounts, credit and refund adjustments, reversing just one instalment, corrected payment, settlement, print checks and access revocation.
 
 ## Family history and opening balance receipts
+
+- f087b51 supersedes the grouped rename flow. Match results by stable IDs and resolve each conflict separately. Reject duplicate names and duplicate identities. Store mark_ids alongside marks in the existing revision snapshot. Derive consistent IDs for pre-ID records until the next saved revision. Only authorised history editors receive these identifiers. Existing reports and exports retain their prior shape.
+- North and South desktop and mobile tests used opposite choices across two concurrent renames plus attendance edits. A separate run included a pre-ID South snapshot and duplicate-ID rejection. The 200-result boundary, a third intervening write and client regeneration also passed.
 
 - 3538bff handles competing subject renames. Marks lack permanent row IDs. When additions and removals overlap across revisions, show the original and both proposed sets of affected results. Require one choice and preserve independent changes to other subjects. Several ambiguous renames can require a set choice. The editor blocks more than 200 combined rows before posting. Return to editing preserves the draft.
 - North chose Mine and South chose Latest on desktop and phone with concurrent attendance edits. Mobile component checks verified that 201 was blocked, 200 saved with independent additions, and a third write during review required a fresh comparison.
