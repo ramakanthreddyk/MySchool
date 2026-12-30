@@ -34,6 +34,8 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- 0792f7b keeps per-child schedule markers during failed child-list reads without retaining visible balances. Retry must refresh authorised children before reopening receipts. Prune unlinked children on success and clear markers on denial or disposal. North and South isolated browsers verified a changed schedule on a closed sibling and a pending notice across interrupted child refreshes. Live mobile checks simulated two outages with a receipt open and switched back to the other child.
+
 - c85514c retains a schedule marker, count and review page per child within the current portal mount. Opening another sibling closes the receipt and fetches a fresh statement. Changes while away surface on return. Dismissal is per child and lasts until the schedule changes or the mount ends. Prune removed children, clear on denial and disposal. No amounts or receipts are cached in the marker.
 - Both isolated Chromium runs switched siblings during two successive fee updates, checked dismissal and tested revoked access. Live staging checked a round trip between children in both parent accounts.
 
@@ -208,6 +210,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 - Signed local Chromium coverage uses North and South fixtures on desktop and phone. It includes correcting a charge, stale retry, partial payments, reductions and increases, stale amounts, credit and refund adjustments, reversing just one instalment, corrected payment, settlement, print checks and access revocation.
 
 ## Family history and opening balance receipts
+
+- 0792f7b stores an optional correction_id with the existing append-only history revision in the same transaction as the ledger correction. Return the reference only to the revision author with balance access. A recovery read confirms the exact reference, expected next revision, posted state and corrected amount. Retry reads never replay writes. A later revision or lost access prevents confirmation. Another admin matching the amount alone cannot confirm this attempt. No database migration.
+- Both isolated schools on desktop and phone dropped the successful response after an unpaid replacement and after a partially paid adjustment to INR 5.00. The second test also interrupted the verification read. Checked one POST, fresh balances, original receipts, credit and adjustment history.
 
 - c85514c clears the old history and correction form after a failed opening charge or correction. A fresh authorised read rebuilds the permitted fields and actions. Retry balance check never replays a financial command. Full access denial clears the editor. A failed write can have an uncertain outcome, so the amount and reason must be entered again if still needed.
 - North and South isolated desktop and phone checks revoked assignment access during posting and balance access during correction. The interrupted balance check hid stale amounts, reason and CSV. One write attempt only. Remaining attendance was visible and the original balance and revision were unchanged.
