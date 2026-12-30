@@ -31,7 +31,7 @@ function validate(data,days){
  if(b!==undefined&&b!==null&&(!exact(b,'amount,currency')||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||!amount(b.amount)))invalid();
 }
 /** Return only editable domains. Preserve other domains on partial updates. */
-export async function schoolHistory(c,who,{tenant,id,token,body,settings,correlationId}){
+export async function schoolHistory(c,who,{tenant,id,token,body,verifyRevision=null,settings,correlationId}){
  if(!isUuid(id))invalid();
  const state=await begin(c,token,tenant);
  const row=(await c.query('SELECT app.lock_enrolment_target($1,$2,$3) AS record',[token,tenant,id])).rows[0].record;
@@ -119,7 +119,15 @@ export async function schoolHistory(c,who,{tenant,id,token,body,settings,correla
  const data=Object.fromEntries(fields.map(k=>[k,snapshot[k]??null]));
  if(data.marks)data.marks=data.marks.map((m,i)=>({...m,id:snapshot.mark_ids[i]}));
  const reference=finance&&author===who.user_id&&snapshot.correction_id;
- return {year:year.label,revision,carry,data,...(reference?{correction_id:reference}:{})};
+ // Verify just the signed-in editor’s correction. Never substitute an old snapshot for the current form.
+ let verified;
+ if(finance&&body===undefined&&verifyRevision&&verifyRevision<=revision){
+  const prior=(await c.query(`SELECT snapshot->>'correction_id' AS id,snapshot->'balance' AS balance
+   FROM app.school_history WHERE tenant_id=$1 AND enrolment_id=$2 AND revision=$3 AND actor_id=$4`,
+   [tenant,id,verifyRevision,who.user_id])).rows[0];
+  if(prior?.id&&prior.balance)verified={revision:verifyRevision,id:prior.id,amount:prior.balance.amount,currency:prior.balance.currency};
+ }
+ return {year:year.label,revision,carry,data,...(reference?{correction_id:reference}:{}),...(verified?{verified_correction:verified}:{})};
 }
 
 /** Only an unallocated opening may be replaced. Never move a receipt onto another charge. */

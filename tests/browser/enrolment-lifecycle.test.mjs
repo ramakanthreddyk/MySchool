@@ -461,7 +461,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await second.getByLabel('Correction reason').fill('Restricted draft');
    await revokeHistory(archiveAccess.binding);
    interrupt=true;writes=0;
-   await second.route('**'+historyPath,intercept);
+   await second.route('**'+historyPath+'*',intercept);
    await second.getByRole('button',{name:'Confirm correction'}).click();
    const retryOpening=second.getByRole('button',{name:'Retry balance check'});
    await retryOpening.waitFor({timeout:6500});
@@ -469,7 +469,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.equal(await second.getByText('Export saved CSV').count(),0);
    await retryOpening.click();
    await second.getByText(/no longer have access to opening balances/).waitFor({timeout:6500});
-   await second.unroute('**'+historyPath,intercept);
+   await second.unroute('**'+historyPath+'*',intercept);
    assert.equal(writes,1);
    assert.equal(await second.getByLabel('Amount unpaid').count(),0);
    assert.equal(await peerReport.getByLabel('Days present').inputValue(),'181');
@@ -478,6 +478,10 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const correction=author.getByRole('form',{name:'Correct opening balance'});
    await correction.getByLabel(/Corrected amount/).fill(String(correct.amount));
    await correction.getByLabel('Correction reason').fill(correct.reason);
+   await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
+   for(const query of ['?verifyRevision=0','?verifyRevision=1&verifyRevision=2','?verifyRevision=2147483648']){
+    assert.equal((await author.request.get(f.base+historyPath+query)).status(),422);
+   }
    /** Drop a real committed response and optionally the first verification read. Never replay a write. */
    async function loseConfirmation(button,failRead){
     let submitted=0,committed,reads=0;
@@ -486,23 +490,41 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
       submitted++;
       const response=await route.fetch();
       committed=await response.json();
+      await second.reload();
+      if(failRead){
+       await second.getByRole('button',{name:'Correct opening balance'}).click({timeout:6000});
+       await second.getByLabel(/Corrected amount/).fill('6');
+       await second.getByLabel('Correction reason').fill('Second review of original ledger');
+       await browserWrite(second,second.getByRole('button',{name:'Confirm correction'}),historyPath,200);
+      }else{
+       await peerReport.getByLabel('Days present').fill('182',{timeout:6000});
+       await browserWrite(second,peerReport.getByText('Save history'),historyPath,200);
+      }
       return route.abort();
      }
      reads++;
      if(failRead&&reads===1)return route.abort();
      return route.continue();
     };
-    await author.route('**'+historyPath,drop);
+    await author.route('**'+historyPath+'*',drop);
     await button.click();
     if(failRead)await author.getByRole('button',{name:'Retry balance check'}).click({timeout:7000});
-    await author.getByText(/Correction confirmed. The saved opening balance/).waitFor({timeout:7000});
-    await author.unroute('**'+historyPath,drop);
+    await author.getByText(failRead?/Your correction to INR 5.00 was saved.*INR 6.00/:/Correction confirmed. The saved opening balance/).waitFor({timeout:12000});
+    await author.unroute('**'+historyPath+'*',drop);
     assert.equal(submitted,1);
     assert.equal(reads,failRead?2:1);
     assert.ok(committed.correction_id);
     const verified=await (await author.request.get(f.base+historyPath)).json();
-    assert.deepEqual(verified,committed);
-    assert.equal((await (await second.request.get(f.base+historyPath)).json()).correction_id,undefined);
+    assert.equal(verified.revision,committed.revision+1);
+    assert.equal(verified.data.attendance.present,182);
+    assert.equal(verified.data.balance.amount,failRead?6:committed.data.balance.amount);
+    const proofUrl=f.base+historyPath+'?verifyRevision='+committed.revision;
+    const proof=await (await author.request.get(proofUrl)).json();
+    assert.equal(proof.verified_correction.id,committed.correction_id);
+    assert.equal(proof.verified_correction.amount,committed.data.balance.amount);
+    assert.equal((await (await second.request.get(proofUrl)).json()).verified_correction,undefined);
+    assert.equal((await outside.request.get(proofUrl)).status(),404);
+    assert.equal(Number(await report.getByLabel('Amount unpaid').inputValue()),verified.data.balance.amount);
     return verified;
    }
    const updated=await loseConfirmation(correction.getByRole('button',{name:'Confirm correction'}),false);
@@ -600,12 +622,12 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
     const result=value==='5.00'?await loseConfirmation(confirm,true):await browserWrite(author,confirm,historyPath,200);
     assert.equal(result.carry.charge,updated.carry.charge);
     assert.equal(result.carry.paid,paid.toFixed(2));
-    total=value;
+    total=result.data.balance.amount.toFixed(2);
     await verify(first,paid);
     assert.equal((await correctRequest({...stale,paid:'10.25'})).status(),412);
    }
    await adjustPaid('5.00',10.25);
-   await parent.getByText('Available credit: INR 5.25',{exact:true}).waitFor({timeout:5000});
+   await parent.getByText('Available credit: INR 4.25',{exact:true}).waitFor({timeout:5000});
    await adjustPaid(schoolName==='North'?'83.75':'49.25',10.25);
    const wrong=await pay('15.00');
    await verify(wrong,25.25);
@@ -644,8 +666,9 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await author.getByText('Paid INR '+total+' · Outstanding INR 0.00').waitFor({timeout:6000});
    assert.equal(await adjust.count(),1);
    const revisions=await f.admin(db=>db.query('SELECT paid::text,amount::text FROM app.opening_adjustments WHERE charge_id=$1 ORDER BY revision',[updated.carry.charge]));
-   assert.deepEqual(revisions.rows.map(r=>r.paid),['10.25','10.25','25.25']);
-   assert.equal(revisions.rows[2].amount,total);
+   assert.deepEqual(revisions.rows.map(r=>r.paid),['10.25','10.25','10.25','25.25']);
+   assert.deepEqual(revisions.rows.slice(0,2).map(r=>r.amount),['5.00','6.00']);
+   assert.equal(revisions.rows[3].amount,total);
    const allocations=await f.admin(db=>db.query('SELECT count(*)::int AS n FROM app.fee_payment_allocations WHERE charge_id=$1',[updated.carry.charge]));
    assert.equal(allocations.rows[0].n,4);
    assert.ok(await parent.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

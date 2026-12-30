@@ -783,7 +783,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
    if(table==='enrolments'){
     if(row.status==='ended'&&setupAllowed(context,table,'edit',r)){
      const archive=element('section');content.append(archive);
-     mountSchoolHistory(archive,body=>client.schoolHistory(tenantId,id,body),row,resolved,()=>current(n));
+     mountSchoolHistory(archive,(body,verifyRevision)=>client.schoolHistory(tenantId,id,body,verifyRevision),row,resolved,()=>current(n));
     }
     if(canEnableBilling(row)&&resolved.student_id&&resolved.student_id!=='Restricted or unavailable')billingControl(row,fresh.etag,resolved,n,confirmBilling);
     const actions=['approve','apply','end'].filter(a=>(a==='approve'?row.status==='draft':a==='apply'?row.status==='approved':['scheduled','active'].includes(row.status))&&setupAllowed(context,table,a,r));

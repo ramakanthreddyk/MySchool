@@ -20,7 +20,8 @@ export function setupHttp({store,settings}){
     if(!token||req.headers.authorization)throw new AuthError('UNAUTHENTICATED',401);
     const write=req.method==='POST';
     if(!write&&req.method!=='GET')throw new AuthError('METHOD_NOT_ALLOWED',405);
-    if(url.search)throw new AuthError('VALIDATION_FAILED',422);
+    const verifyRevision=url.searchParams.get('verifyRevision');
+    if(url.search&&(write||url.searchParams.size!==1||!verifyRevision||!/^[1-9]\d{0,9}$/.test(verifyRevision)||Number(verifyRevision)>2147483647))throw new AuthError('VALIDATION_FAILED',422);
     let body;
     if(write){
      if(req.headers.origin!==settings.webOrigin||req.headers['x-requested-with']!=='MySchool')throw new AuthError('FORBIDDEN',403);
@@ -30,7 +31,7 @@ export function setupHttp({store,settings}){
      try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)));}catch{throw new AuthError('VALIDATION_FAILED',422);}
     }
 
-    send(200,await store.withActor(token,(c,who)=>schoolHistory(c,who,{tenant,id,token,body,settings,correlationId:headers['X-Correlation-ID']}),{serializable:true}));
+    send(200,await store.withActor(token,(c,who)=>schoolHistory(c,who,{tenant,id,token,body,verifyRevision:verifyRevision?Number(verifyRevision):null,settings,correlationId:headers['X-Correlation-ID']}),{serializable:true}));
    }catch(error){const safe=setupError(error);send(safe.status,{code:safe.code,message:'School history unavailable.',correlation_id:headers['X-Correlation-ID']});}
    return true;
   }

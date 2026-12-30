@@ -105,13 +105,20 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
   const notice=dom('p','Checking the current balance and your access…',{role:'status'});
   root.replaceChildren(notice);
   try{
-   const latest=await request();
+   const latest=await request(undefined,attempt?attempt.revision+1:undefined);
    if(!current())return;
    await mountSchoolHistory(root,request,row,labels,current,latest);
    if(!current())return;
-   const confirmed=attempt&&latest.correction_id===attempt.id&&latest.revision===attempt.revision+1&&
-    latest.data.balance?.amount===attempt.amount&&latest.carry?.posted;
-   notice.textContent=confirmed?'Correction confirmed. The saved opening balance is '+latest.data.balance.currency+' '+attempt.amount.toFixed(2)+'. No further action is needed.':Object.hasOwn(latest.data,'balance')?
+   const proof=latest.verified_correction,balance=latest.data.balance;
+   const confirmed=attempt&&balance&&proof?.id===attempt.id&&proof.revision===attempt.revision+1&&
+    proof.amount===attempt.amount&&proof.currency===balance.currency;
+   if(confirmed){
+    const original=proof.currency+' '+proof.amount.toFixed(2);
+    const currentAmount=balance.currency+' '+balance.amount.toFixed(2);
+    notice.textContent=balance.amount===proof.amount?
+     'Correction confirmed. The saved opening balance is '+currentAmount+'. No further action is needed.':
+     'Your correction to '+original+' was saved. A later correction changed the opening balance to '+currentAmount+'. Review the current figures below.';
+   }else notice.textContent=Object.hasOwn(latest.data,'balance')?
     'The previous request could not be confirmed. Review the latest balance and available actions before continuing.':
     'You no longer have access to opening balances. Other permitted history remains available.';
    notice.tabIndex=-1;root.prepend(notice);notice.focus();
