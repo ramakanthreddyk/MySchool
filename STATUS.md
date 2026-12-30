@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 71a87fb released to Vercel staging (dpl_BFhgxAFAAyfYzirrcTFvcPLUfFqL). Verified the served history editor and read-only visits to both dashboards and four child statements. North and South isolated Chromium checks covered duplicate subjects and concurrent deletion versus editing. No API or schema change.
+
 - f087b51 released on Railway staging (d9fb57c1-f189-4aa5-9953-eb319b371eac, 151 migrations verified, none pending) and Vercel staging (dpl_5YpiQza5PQRXDydWQgsNcp4L9z2Z). Both modules matched. Live checks passed for North and South dashboards and four family statements with schedule indicators. Isolated Chromium covered simultaneous renames, legacy archives and cancellations. Date movement was simulated because issued charges are immutable.
 
 - 3538bff deployed on Vercel staging (dpl_3s6Es6YFzRwarqwxW43f71rmhvFf). Frontend only. Both served modules matched. North and South passed isolated browser tests for competing subject renames and a backdated fee inserted while paging. Checked both dashboards and four child statements on staging. Large histories and ended placements were tested in fixtures.
@@ -923,7 +925,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check recovery when independent renames converge on the same subject name and when one admin removes a subject during an edit. Check schedule notices after repeated interrupted refreshes.
+- Check retaining reviewed name corrections when a further write interrupts review. Check schedule notices after repeated interrupted refreshes.
 - Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.

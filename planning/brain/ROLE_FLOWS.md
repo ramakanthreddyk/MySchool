@@ -204,6 +204,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 
 ## Family history and opening balance receipts
 
+- 71a87fb resolves duplicate names in the review form. Compare trimmed names case-insensitively after choices. For each collision show the original name or source and score. Permit renaming or explicit removal. Changing a selected version invalidates only that version’s correction. A removal competing with an edit requires choosing the edited score or removal. Local duplicates focus the repeated name. The existing API still validates names and revision before writing.
+- Isolated North and South desktop and phone tests covered additions differing only by case, independent renames converging on one name, both deletion directions and unchanged revisions until review. North retained the edit, South confirmed deletion. Score and ID preservation, the 200-result limit and third-write recovery were checked. Live staging has no ended placements for either school.
+
 - f087b51 supersedes the grouped rename flow. Match results by stable IDs and resolve each conflict separately. Reject duplicate names and duplicate identities. Store mark_ids alongside marks in the existing revision snapshot. Derive consistent IDs for pre-ID records until the next saved revision. Only authorised history editors receive these identifiers. Existing reports and exports retain their prior shape.
 - North and South desktop and mobile tests used opposite choices across two concurrent renames plus attendance edits. A separate run included a pre-ID South snapshot and duplicate-ID rejection. The 200-result boundary, a third intervening write and client regeneration also passed.
 
