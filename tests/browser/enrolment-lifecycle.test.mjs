@@ -48,7 +48,7 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await setupBinding({...f,member},{template:'finance_admin',kind:'school',school:seed.school,keys:financeKeys});
    const peer=await schoolRoleIdentity(f,'history-peer',{template:'registrar',keys:registrarKeys,school:seed.school});
    const peerMember=await f.admin(async db=>(await db.query('SELECT membership_id FROM app.role_bindings WHERE id=$1',[peer.binding])).rows[0].membership_id);
-   await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
+   const peerAccess=await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
    const otherSchool=baseStudents.schools[tenantA][1];
    await schoolRoleIdentity(f,'other-admin',{template:'registrar',keys:registrarKeys,school:otherSchool});
    web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});
@@ -272,6 +272,48 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    const fixed=await browserWrite(author,reviewedSave,historyPath,200);
    assert.deepEqual(fixed.data.marks,merged.data.marks.map((m,i,all)=>i===all.length-1?{...m,subject:'Earth science',score:79}:m));
    await historyReview.waitFor({state:'detached',timeout:5000});
+   // Withdraw one domain during recovery, then all remaining authority before the next save.
+   await second.reload();
+   await peerReport.getByLabel('Days present').fill('179',{timeout:6000});
+   await peerReport.getByLabel('Subject or exam').first().fill('Private correction');
+   await browserWrite(author,report.getByText('Save history'),historyPath,200);
+   await peerReport.getByText('Save history').click();
+   const peerReview=second.getByRole('form',{name:'Review history changes'});
+   await peerReview.getByText(/Private correction/).waitFor({timeout:6000});
+   const retained=await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys.filter(key=>key.startsWith('attendance_sessions.'))});
+   const revokeHistory=binding=>f.admin(db=>db.query('UPDATE app.role_bindings SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',[tenantA,binding]));
+   if(schoolName==='South'){
+    await browserWrite(author,report.getByText('Save history'),historyPath,200);
+    interrupt=true;
+    await second.route('**'+historyPath,intercept);
+    await peerReview.getByText('Save reviewed changes').click();
+    await peerReview.getByText('Retry comparison').waitFor({timeout:6000});
+    await second.unroute('**'+historyPath,intercept);
+   }
+   await revokeHistory(peerAccess.binding);
+   if(schoolName==='North'){
+    interrupt=true;
+    await second.route('**'+historyPath,intercept);
+    await peerReview.getByText('Save reviewed changes').click();
+    const retryAccess=second.getByRole('button',{name:'Retry access check'});
+    await retryAccess.waitFor({timeout:6000});
+    assert.equal(await peerReport.count(),0);
+    assert.equal(await second.getByText(/Private correction/).count(),0);
+    assert.equal(await second.getByText('Export saved CSV').count(),0);
+    await second.unroute('**'+historyPath,intercept);
+    await retryAccess.click();
+   }else await peerReview.getByText('Retry comparison').click();
+   await second.getByText(/Permissions changed. Restricted figures/).waitFor({timeout:6000});
+   assert.equal(await peerReport.getByLabel('Subject or exam').count(),0);
+   assert.equal(await peerReport.getByLabel('Amount unpaid').count(),0);
+   assert.equal(await second.getByText(/Private correction/).count(),0);
+   await peerReview.getByText(/Yours 179/).waitFor({timeout:6000});
+   await revokeHistory(retained.binding);
+   await peerReview.getByText('Save reviewed changes').click();
+   await second.getByText('This history is no longer available.').waitFor({timeout:6000});
+   assert.equal(await second.locator('[data-unsaved-history]').count(),0);
+   assert.equal(await peerReport.count(),0);
+   assert.equal((await (await author.request.get(f.base+historyPath)).json()).data.attendance.present,181);
    assert.equal((await reviewer.request.get(f.base+historyPath)).status(),404);
    assert.match(csv,/"Days present","180","200"/);
    assert.match(csv,/"Closing balance"/);

@@ -466,7 +466,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const schedule=statement.charge_schedule;
    const changed=(resume.chargeCount!==undefined&&resume.chargeCount!==chargeCount)||
     (resume.schedule!==undefined&&schedule!==undefined&&resume.schedule!==schedule);
-   const reviewPage=changed&&chargePage>1?chargePage:resume.reviewPage;
+   // Page one also needs a durable notice across retries. Keep an existing return destination.
+   const reviewPage=resume.reviewPage||(changed?chargePage:null);
    Object.assign(selection,{chargeCount,schedule,reviewPage});
    const chargeState={chargePage,chargeCount,schedule,reviewPage};
    // Keep the current page and at most one displaced selection in memory.
@@ -495,19 +496,23 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     box.append(actionButton({label:'Jump to payments and receipts',iconName:'Receipt',onClick:()=>firstReceipt?.focus()}));
    }
 
+   /** Reauthorize each fee page independently of the selected receipt. */
+   const go=(page,returnPage=null)=>{
+    if(selected()&&page>=1&&page<=pages&&page!==chargePage)
+     feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,chargeCount,schedule,reviewPage:returnPage,focusCharges:true});
+   };
+   if(reviewPage){
+    const notice=make('div',null,{role:'status'});
+    notice.append(make('p','The fee list changed. Check for new charges, cancellations or changed due dates.'));
+    if(chargePage>1)notice.append(actionButton({label:'Review from first charge',onClick:()=>go(1,chargePage)}));
+    else if(reviewPage>1&&reviewPage<=pages)notice.append(actionButton({label:'Return to fee page '+reviewPage,onClick:()=>go(reviewPage)}));
+    notice.append(actionButton({label:'Dismiss fee update',onClick:()=>{
+     selection.reviewPage=chargeState.reviewPage=null;
+     notice.remove();update.focus();
+    }}));
+    box.append(notice);
+   }
    if(pages>1){
-    /** Reauthorize each fee page independently of the selected receipt. */
-    const go=(page,returnPage=null)=>{
-     if(selected()&&page>=1&&page<=pages&&page!==chargePage)
-      feeStatement(child,button,box,n,true,selection.paymentId,history,selection.pageState,{chargePage:page,chargeCount,schedule,reviewPage:returnPage,focusCharges:true});
-    };
-    if(changed||reviewPage){
-     const notice=make('div',null,{role:'status'});
-     notice.append(make('p','The fee list changed. Check for new charges, cancellations or changed due dates.'));
-     if(chargePage>1)notice.append(actionButton({label:'Review from first charge',onClick:()=>go(1,chargePage)}));
-     else if(reviewPage>1&&reviewPage<=pages)notice.append(actionButton({label:'Return to fee page '+reviewPage,onClick:()=>go(reviewPage)}));
-     box.append(notice);
-    }
     const nav=pagination({label:'Fee charges',page:chargePage,pages,onPage:go,
      hasPrevious:chargePage>1,hasNext:chargePage<pages,onPrevious:()=>go(chargePage-1),onNext:()=>go(chargePage+1)});
     box.append(make('p',tableRange(chargePage,statement.charge_page_size,statement.charges.length,statement.charge_count)+' charges, earliest due first. Balances include all pages.',{class:'note'}),nav);
@@ -624,7 +629,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   }catch(error){
    if(!selected()&&error.status!==401)return;
    if(financeAccessLost(error,n))return;
-   setExpanded(button,false);
+   // Retry remains part of the open panel. Closing must cancel the pending selection.
    const message=make('p','Fees and receipts could not be loaded.',{role:'alert'});
    const retry=actionButton({label:'Retry fees and receipts',iconName:'Refresh',onClick:()=>feeStatement(child,button,box,n,true,reopenId,history,previousPage,resume)});
    box.replaceChildren(message,retry);offerRetry(retry,message);

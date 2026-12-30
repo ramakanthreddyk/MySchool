@@ -15,7 +15,7 @@ function download(saved,labels){
 }
 
 /** Edit a single completed placement with permission-filtered, optional figures. */
-export async function mountSchoolHistory(root,request,row,labels,current,confirmed,draft){
+export async function mountSchoolHistory(root,request,row,labels,current,confirmed,draft,pending){
  let saved;
  try{saved=confirmed??await request();}
  catch(e){
@@ -326,6 +326,7 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
     if(message){message.textContent='School history saved.';message.tabIndex=-1;message.focus();}
    }catch(error){
     if(accessLost(error))return;
+    if(error.status===422&&!interruptedDraft){await checkRejected(data,latest);return;}
     if(!interruptedDraft&&[409,412].includes(error.status)){
      interruptedDraft=data;
      try{await refreshReview(data,latest);return;}
@@ -340,15 +341,44 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
   posting.replaceChildren(panel);heading.focus();
  }
  /** Reconcile the submitted draft against the revision it was reviewed against. Never auto-save. */
- async function refreshReview(values,previous){
+ async function refreshReview(values,previous,rejected=false){
   const latest=await request();
   if(!current())return;
   if(Object.keys(values).some(key=>!(key in latest.data))){
-   await mountSchoolHistory(root,request,row,labels,current,latest);
-   root.prepend(dom('p','Permissions changed. Review the available figures again.',{role:'alert'}));return;
+   // Rebuild the entire editor, including the hidden form and saved CSV, from permitted fields only.
+   const permitted=record=>Object.fromEntries(Object.entries(record).filter(([key])=>Object.hasOwn(latest.data,key)));
+   const remaining=permitted(values);
+   if(!Object.keys(remaining).length){
+    await mountSchoolHistory(root,request,row,labels,current,latest);
+   }else{
+    const base={year:latest.year,revision:previous.revision,data:permitted(previous.data),
+     carry:Object.hasOwn(remaining,'balance')?previous.carry:null};
+    await mountSchoolHistory(root,request,row,labels,current,base,remaining,latest);
+   }
+   if(current())root.prepend(dom('p','Permissions changed. Restricted figures were removed. Review the remaining fields.',{role:'alert'}));
+   return;
+  }
+  if(rejected){
+   const compareAgain=latest.revision!==previous.revision;
+   await mountSchoolHistory(root,request,row,labels,current,previous,values,compareAgain?latest:null);
+   if(current()&&!compareAgain)root.prepend(dom('p','Check the figures before saving again.',{role:'alert'}));
+   return;
   }
   track(form,true);status.textContent='Review changes before saving.';
   review(latest,values,previous);
+ }
+ /** A rejected field can mean the school revoked one permission. Hide stale figures until verified. */
+ async function checkRejected(values,previous){
+  if(!current())return;
+  const message=dom('p','Checking history access…',{role:'status'});
+  track(message,true);root.replaceChildren(message);
+  try{await refreshReview(values,previous,true);}
+  catch(error){
+   if(accessLost(error))return;
+   message.textContent='Could not verify access to this history.';
+   const retry=actionButton({label:'Retry access check',onClick:()=>checkRejected(values,previous)});
+   root.append(retry);retry.focus();
+  }
  }
  /** Remove stale private figures if access is withdrawn. */
  function accessLost(error){
@@ -372,6 +402,7 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    baseline=snapshot();track(form,false);csv.hidden=false;status.textContent='School history saved.';showPosting();
   }catch(error){
    if(accessLost(error))return;
+   if(error.status===422){await checkRejected(values,saved);return;}
    if([409,412].includes(error.status)){
     try{
      await refreshReview(values,saved);return;
@@ -380,6 +411,11 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    status.textContent='Could not confirm the save. Check the figures and try again.';
   }finally{form.inert=!!posting.querySelector('[aria-label="Review history changes"]');}
  });
+ if(pending){
+  form.inert=true;
+  status.textContent='Review changes before saving.';
+  review(pending,draft);
+ }
 }
 
 /** Leave a dirty history editor only by explicit choice. Session disposal always wins. */

@@ -485,9 +485,23 @@ test('Parent finances use current verified links for statement, receipt and read
    FROM app.fee_assignments WHERE student_id=$1 AND period_label='Term 1' RETURNING *
   ) INSERT INTO app.student_charges(tenant_id,school_id,student_id,fee_item_id,assignment_id,category,description,period_label,currency,amount,due_on)
   SELECT tenant_id,school_id,student_id,fee_item_id,id,'tuition','Tuition',period_label,currency,amount,due_on FROM added`,[records.unrelated]));
-  await feePager.getByRole('button',{name:'Next'}).click();
+  /** Retry twice without losing the authorised page or exposing a stale receipt. */
+  async function interruptFees(trigger){
+   await page.route('**/fee-statements/*',r=>r.abort(),{times:2});
+   await trigger();
+   for(let attempt=0;attempt<2;attempt++){
+    await retryBalance.waitFor({timeout:7000});
+    assert.equal(await sibling.locator('.family-fee-receipt').count(),0);
+    assert.equal(await page.getByRole('button',{name:'Hide fees and payments'}).count(),1);
+    await retryBalance.click({timeout:5000});
+   }
+   await refresh.waitFor({timeout:6500});
+  }
+  await interruptFees(()=>feePager.getByRole('button',{name:'Next'}).click());
   await sibling.getByText('USD 36960.00 assigned · USD 70.00 paid · USD 36890.00 outstanding').waitFor({timeout:6500});
   await sibling.getByRole('button',{name:'Review from first charge'}).click({timeout:5000});
+  await sibling.getByText('Late entry',{exact:true}).waitFor({timeout:5000});
+  await interruptFees(()=>refresh.click());
   await sibling.getByText('Late entry',{exact:true}).waitFor({timeout:5000});
   await sibling.getByRole('button',{name:'Return to fee page 22'}).click();
   for(const period of ['Period 524','Period 525','Period 526'])await sibling.getByText(period,{exact:true}).waitFor({timeout:5000});
@@ -500,12 +514,17 @@ test('Parent finances use current verified links for statement, receipt and read
   const afterCancel=(await parentRequest(f,cookie,tenantA,path+'22')).data;
   assert.equal(afterCancel.charge_count,beforeCancel.charge_count);
   assert.notEqual(afterCancel.charge_schedule,beforeCancel.charge_schedule);
-  await refresh.click();
-  await sibling.getByRole('button',{name:'Review from first charge'}).waitFor({timeout:6000});
-  await feePager.getByRole('button',{name:'Previous'}).click();
-  await sibling.getByText('Period 523',{exact:true}).waitFor({timeout:5000});
-  await feePager.getByRole('button',{name:'Next'}).click();
+  await interruptFees(()=>feePager.getByLabel('Go to page for Fee charges').selectOption('1'));
+  const noticeText=sibling.getByText(/The fee list changed/);
+  await noticeText.waitFor({timeout:6000});
+  await interruptFees(()=>refresh.click());
+  await noticeText.waitFor({timeout:6000});
+  await sibling.getByRole('button',{name:'Dismiss fee update'}).click();
+  await interruptFees(()=>refresh.click());
+  assert.equal(await noticeText.count(),0);
+  await feePager.getByLabel('Go to page for Fee charges').selectOption('22');
   await sibling.getByText('Period 526',{exact:true}).waitFor({timeout:5000});
+  await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
   // Simulate a rescheduled response across the pages visited, without modifying protected rows.
   const moved={...afterCancel.charges.at(-1),due_on:'2000-01-01',state:'overdue'};
   const prior=(await parentRequest(f,cookie,tenantA,path+'21')).data.charges.at(-1);
