@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- a5898c5 on Vercel staging (dpl_9dfZGai5vBF6Vuc8KdwSV3SnBsNW). Both deployed modules matched, both dashboards and four child statements verified. Isolated North and South browsers tested permission changes in conflict recovery and repeated fee refresh failures. Frontend only, no migration.
+
 - 8f0d244 deployed on Vercel staging (dpl_FD6HenGKZMUam5DcLnn4gNFrDuy6). Confirmed served history editor, both dashboards and four child statements. Repeated conflict recovery and comparison retries tested with isolated school accounts on desktop and mobile because staging lacks ended placements. No API or schema change.
 
 - 71a87fb released to Vercel staging (dpl_BFhgxAFAAyfYzirrcTFvcPLUfFqL). Verified the served history editor and read-only visits to both dashboards and four child statements. North and South isolated Chromium checks covered duplicate subjects and concurrent deletion versus editing. No API or schema change.
@@ -927,7 +929,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check schedule notices after repeated interrupted refreshes. Check changes to history permissions during an interrupted comparison.
+- Check permission changes while opening balance posting or correction is in progress. Verify fee notice dismissal across a second schedule change and sibling switches.
 - Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.

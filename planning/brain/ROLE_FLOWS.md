@@ -34,6 +34,8 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- a5898c5 keeps a fee schedule notice even on page one after failed refreshes. Dismiss fee update clears it for the current schedule. The retry panel stays expanded until closed. Retain the selected receipt and return page in memory and recheck access before displaying data. Both school fixtures interrupted each request twice during navigation and refresh. Verified 528 charges, cancellation, first-page dismissal, return to page 22 and no stale receipt while loading.
+
 - f087b51 extends count checks with charge_schedule, an opaque indicator across all authorised charge IDs, due dates and cancellation states. Payments and credits do not change it. Keep the per-child indicator through focus refresh, retries and receipt paging. Later pages offer review from the first page and a return shortcut.
 - Database rules prohibit editing issued due dates. Preserve cancellation history. Both isolated school browsers tested real cancellation at 528 charges and a simulated date change from page 22 to page 1 with the original receipt open. No issued fee was rescheduled on staging.
 
@@ -203,6 +205,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 - Signed local Chromium coverage uses North and South fixtures on desktop and phone. It includes correcting a charge, stale retry, partial payments, reductions and increases, stale amounts, credit and refund adjustments, reversing just one instalment, corrected payment, settlement, print checks and access revocation.
 
 ## Family history and opening balance receipts
+
+- a5898c5 rechecks authority when a history save rejects a field. Hide the previous editor and CSV until the check succeeds. Retry access check reads only. When access narrows, restrict the previous revision and draft to the remaining fields, rebuild the editor and compare with the authorised result. Full denial clears the editor. Do not restore removed fields from the old draft.
+- Isolated role revocations in North and South passed on desktop and phone. North interrupted the read after a rejected save. South interrupted a conflict read before narrowing permissions. Both retained attendance while removing marks and balances. Revoking the remaining permission prevented the next save.
 
 - 8f0d244 retains the submitted review in memory on another revision conflict. Compare the submitted values to the version the admin reviewed and the newest authorised record. Reconfirm overlapping changes and show independent edits before saving. A name-only change can combine with a score-only change on the same result. Keep score and maximum together. A failed read exposes Retry comparison, which performs only a read. Return to editing keeps the last submitted review. Normal navigation guards and permission checks still apply. Drafts are not persisted across reloads.
 - North and South isolated desktop and phone tests included a third attendance edit, duplicate correction or removal, an interrupted comparison with exactly one stale POST, and combining a name correction with an updated score. Separate mobile checks covered offline return to editing, third writes and the 200-subject limit.
