@@ -10,6 +10,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
  const requests=new WeakMap(),feeViews=new Map(),pendingFees=new Map();
+ // Remember only per-child schedule markers in this mount, never balances or receipt selections.
+ const schedules=new Map();
  /** A panel may close and reopen while the previous page or receipt is still loading. */
  function beginPanelRead(box,n){
   const token=Symbol();
@@ -30,7 +32,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews(){pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews(){schedules.clear();pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -119,7 +121,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      const feesOpen=childCard.addAction({label:'View fees and payments'}),feesBox=make('div');
      feesOpen.type='button';feesOpen.setAttribute('aria-expanded','false');
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
-     feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n));childCard.body.append(feesBox);
+     feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n,false,null,[],null,schedules.get(child.id)));childCard.body.append(feesBox);
      if(pendingFees.has(child.id)){
       const {paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}=pendingFees.get(child.id);
       reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}));
@@ -156,6 +158,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     }
     cursor=result.next_cursor;if(count>1000)throw Error('Collection bound');
    }while(cursor);
+   const linked=new Set(cards.map(card=>card.id));
+   for(const id of schedules.keys())if(!linked.has(id))schedules.delete(id);
    // Use only the current authorised list. Removal of the list also removes the child shortcuts.
    if(cards.length>1){
     const jump=make('select',null,{'aria-label':'Jump to child'});
@@ -470,6 +474,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    const reviewPage=resume.reviewPage||(changed?chargePage:null);
    Object.assign(selection,{chargeCount,schedule,reviewPage});
    const chargeState={chargePage,chargeCount,schedule,reviewPage};
+   schedules.set(child.id,{chargeCount,schedule,reviewPage});
    // Keep the current page and at most one displaced selection in memory.
    const payments=statement.payments||[];
    const arrivals=previousPage?payments.filter(row=>!previousPage.has(row.id)):[];
@@ -507,7 +512,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     if(chargePage>1)notice.append(actionButton({label:'Review from first charge',onClick:()=>go(1,chargePage)}));
     else if(reviewPage>1&&reviewPage<=pages)notice.append(actionButton({label:'Return to fee page '+reviewPage,onClick:()=>go(reviewPage)}));
     notice.append(actionButton({label:'Dismiss fee update',onClick:()=>{
+     if(!selected())return;
      selection.reviewPage=chargeState.reviewPage=null;
+     schedules.set(child.id,{chargeCount,schedule,reviewPage:null});
      notice.remove();update.focus();
     }}));
     box.append(notice);
@@ -924,5 +931,5 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
  refresh.addEventListener('click',()=>load(retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
- return()=>{alive=false;clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
+ return()=>{alive=false;schedules.clear();clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }

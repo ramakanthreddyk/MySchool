@@ -99,6 +99,27 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
  const posting=dom('section',null,{'aria-label':'Opening balance'});
  root.append(posting);
  let baseline=draft?null:snapshot();
+ /** A failed financial write may have committed. Re-read authority and totals without replaying it. */
+ async function checkOpening(){
+  if(!current())return;
+  const notice=dom('p','Checking the current balance and your access…',{role:'status'});
+  root.replaceChildren(notice);
+  try{
+   const latest=await request();
+   if(!current())return;
+   await mountSchoolHistory(root,request,row,labels,current,latest);
+   if(!current())return;
+   notice.textContent=Object.hasOwn(latest.data,'balance')?
+    'The previous request could not be confirmed. Review the latest balance and available actions before continuing.':
+    'You no longer have access to opening balances. Other permitted history remains available.';
+   notice.tabIndex=-1;root.prepend(notice);notice.focus();
+  }catch(problem){
+   if(accessLost(problem))return;
+   notice.textContent='Could not verify the latest balance. Check it before making another change.';
+   const retry=actionButton({label:'Retry balance check',onClick:checkOpening});
+   root.append(retry);retry.focus();
+  }
+ }
  /** Preview the corrected total and preserve allocations on partially paid openings. */
  function correct(carry){
   const balance=saved.data.balance;
@@ -133,16 +154,13 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    editor.inert=form.inert=true;
    try{
     saved=await request({action:'correct',charge:carry.charge,revision:saved.revision,paid:carry.paid,amount:+amount.value,reason:reason.value.trim()});
-    balanceFields[0].value=saved.data.balance.amount.toFixed(2);baseline=snapshot();
-    showPosting();
+    if(!current())return;
+    await mountSchoolHistory(root,request,row,labels,current,saved);
+    if(!current())return;
+    const posting=root.querySelector('[aria-label="Opening balance"]');
     posting.prepend(dom('p','Opening balance corrected.',{role:'status'}));
    }catch(error){
-    if(error.status===412){
-     status.textContent='The balance or payments changed. Reopen the record to review the new totals.';
-     confirm.disabled=true;
-     return;
-    }
-    status.textContent=error.status===409?'Check payments, matching charges and the current billable enrolment. Reopen this record before retrying.':'Could not confirm the correction. Reopen the record to check the latest balance.';
+    if(!accessLost(error))await checkOpening();
    }finally{editor.inert=false;form.inert=editor.isConnected;}
   });
  }
@@ -172,8 +190,7 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
    const due=field(confirm,'Due date',carry.today,{type:'date',min:carry.today,max:carry.end,required:true});
    confirm.addEventListener('input',()=>track(confirm,due.value!==carry.today));
    const submit=actionButton({label:'Confirm opening charge',variant:'primary'});submit.type='submit';
-   const message=dom('p','',{role:'status'});
-   confirm.append(submit,actionButton({label:'Cancel',onClick:showPosting}),message);
+   confirm.append(submit,actionButton({label:'Cancel',onClick:showPosting}));
    form.inert=true;posting.replaceChildren(confirm);due.focus();
    confirm.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -181,9 +198,9 @@ export async function mountSchoolHistory(root,request,row,labels,current,confirm
     confirm.inert=form.inert=true;
     try{
      saved=await request({action:'carry',revision:saved.revision,target:carry.target,due_on:due.value});
-     showPosting();
-    }catch{
-     message.textContent='Could not confirm the charge. Reopen this record to check the current balance before retrying.';
+     if(current())await mountSchoolHistory(root,request,row,labels,current,saved);
+    }catch(error){
+     if(!accessLost(error))await checkOpening();
     }finally{confirm.inert=false;form.inert=confirm.isConnected;}
    });
   }});

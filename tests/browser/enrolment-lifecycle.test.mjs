@@ -399,6 +399,17 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await author.getByRole('button',{name:/Carry forward INR/}).click({timeout:4000});
    await author.getByRole('button',{name:'Cancel',exact:true}).click({timeout:4000});
    await author.getByRole('button',{name:/Carry forward INR/}).click();
+   // A second admin loses assignment permission with the confirmation already open.
+   const grantFinance=()=>setupBinding({...f,member:peerMember},{template:'finance_admin',kind:'school',school:seed.school,keys:financeKeys});
+   const archiveAccess=await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys});
+   const setupAccess=await grantFinance();
+   await second.goto(origin+enrolments+'/'+archived.id);
+   await second.getByRole('button',{name:/Carry forward INR/}).click({timeout:7000});
+   await revokeHistory(setupAccess.binding);
+   await second.getByRole('button',{name:'Confirm opening charge'}).click();
+   await second.getByText(/A finance administrator with fee setup/).waitFor({timeout:6500});
+   assert.equal(await second.getByRole('button',{name:/Carry forward INR/}).count(),0);
+   assert.equal((await (await author.request.get(f.base+historyPath)).json()).carry.target,created.id);
    const confirmed=await browserWrite(author,author.getByRole('button',{name:'Confirm opening charge'}),historyPath,200);
    assert.equal(confirmed.carry.posted,true);
    const replay=await author.request.post(f.base+historyPath,{headers:{Origin:origin,'X-Requested-With':'MySchool'},data:{action:'carry',target:created.id,due_on:preview.carry.today,revision:preview.revision}});
@@ -441,6 +452,28 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    }
    const beforeCorrection=await (await author.request.get(f.base+historyPath)).json();
    const correct={action:'correct',charge:beforeCorrection.carry.charge,revision:beforeCorrection.revision,reason:'Verified opening ledger',amount:schoolName==='North'?118.50:70};
+   // Revoke balance access while a reason is open and interrupt the subsequent permission read.
+   await grantFinance();
+   await setupBinding({...f,member:peerMember},{template:'owner',kind:'school',school:seed.school,keys:historyKeys.filter(k=>k.startsWith('attendance_sessions.'))});
+   await second.reload();
+   await second.getByRole('button',{name:'Correct opening balance'}).click({timeout:7000});
+   await second.getByLabel(/Corrected amount/).fill('21');
+   await second.getByLabel('Correction reason').fill('Restricted draft');
+   await revokeHistory(archiveAccess.binding);
+   interrupt=true;writes=0;
+   await second.route('**'+historyPath,intercept);
+   await second.getByRole('button',{name:'Confirm correction'}).click();
+   const retryOpening=second.getByRole('button',{name:'Retry balance check'});
+   await retryOpening.waitFor({timeout:6500});
+   assert.equal(await second.getByLabel('Correction reason').count(),0);
+   assert.equal(await second.getByText('Export saved CSV').count(),0);
+   await retryOpening.click();
+   await second.getByText(/no longer have access to opening balances/).waitFor({timeout:6500});
+   await second.unroute('**'+historyPath,intercept);
+   assert.equal(writes,1);
+   assert.equal(await second.getByLabel('Amount unpaid').count(),0);
+   assert.equal(await peerReport.getByLabel('Days present').inputValue(),'181');
+   assert.deepEqual((await (await author.request.get(f.base+historyPath)).json()),beforeCorrection);
    await author.getByRole('button',{name:'Correct opening balance'}).click({timeout:6000});
    const correction=author.getByRole('form',{name:'Correct opening balance'});
    await correction.getByLabel(/Corrected amount/).fill(String(correct.amount));

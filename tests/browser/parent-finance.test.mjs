@@ -361,6 +361,38 @@ test('Parent finances use current verified links for statement, receipt and read
   });
   const siblingGrant=await owner.command({tenant:tenantA,token:seed.session.split('=')[1],correlationId:crypto.randomUUID()},'grant',undefined,{reason:'Verified sibling finance access',guardian_link_id:siblingLink,membership_id:seed.member,purposes:['academic','attendance'],guardian_link_version:1,guardian_binding_version:1},{key:crypto.randomUUID()});
   assert.equal((await parentRequest(f,cookie,tenantA,'portal/children')).data.items.length,2);
+  // Detect schedule changes while another sibling is selected. Dismiss only the current schedule.
+  const familyTab=await context.newPage();
+  await familyTab.setViewportSize({width:390,height:810});
+  await familyTab.goto(webOrigin+`/tenants/${tenantA}/family`);
+  const primary=seed.student_id,secondary=records.unrelated;
+  const feeBoxFor=id=>familyTab.locator('#family-fees-'+id);
+  const updateFor=id=>feeBoxFor(id).getByText(/The fee list changed/);
+  async function openFeesFor(id){
+   await familyTab.locator('[aria-controls="family-fees-'+id+'"]').click({timeout:7000});
+   await feeBoxFor(id).getByRole('button',{name:'Refresh balance and receipts'}).waitFor({timeout:6000});
+  }
+  await openFeesFor(primary);
+  await openFeesFor(secondary);
+  await feeBoxFor(secondary).getByRole('button',{name:'View receipt R-OTHER'}).click();
+  await feeBoxFor(secondary).getByText('Total received: USD 20.00').waitFor({timeout:5000});
+  for(const code of ['SIBLING-A','SIBLING-B']){
+   await f.admin(db=>financeRecords(db,{student:primary,school,amount:'15.00',paid:'2.00',code,recordedBy:f.user}));
+   await openFeesFor(primary);
+   await updateFor(primary).waitFor({timeout:5000});
+   assert.equal(await feeBoxFor(secondary).innerText(),'');
+   assert.equal(await familyTab.getByText('Total received: USD 20.00').count(),0);
+   assert.equal(await familyTab.locator('.family-fee-receipt').innerText(),'');
+   await openFeesFor(secondary);
+   assert.equal(await familyTab.getByText(/The fee list changed/).count(),0);
+   await openFeesFor(primary);
+   await feeBoxFor(primary).getByRole('button',{name:'Dismiss fee update'}).click({timeout:5000});
+   await openFeesFor(secondary);
+   await openFeesFor(primary);
+   assert.equal(await updateFor(primary).count(),0);
+   await openFeesFor(secondary);
+  }
+  await familyTab.close();
   const follow=await context.newPage(),roll=await context.newPage();
   for(const tab of [follow,roll]){
    await tab.setViewportSize({width:390,height:800});
@@ -473,7 +505,7 @@ test('Parent finances use current verified links for statement, receipt and read
   assert.equal(await sibling.getByText(/The fee list changed/).count(),0);
   for(const period of ['Period 525','Period 526'])assert.ok(await sibling.getByText(period,{exact:true}).isVisible());
   await feePager.getByLabel('Go to page for Fee charges').selectOption('1');
-  await sibling.getByText('Term 1',{exact:true}).waitFor({timeout:6000});
+  await sibling.getByRole('table',{name:/^Fees for /}).getByText('Term 1',{exact:true}).waitFor({timeout:6000});
   await sibling.getByText('Total received: USD 20.00',{exact:true}).waitFor({timeout:6000});
   assert.ok(await feePager.evaluate(nav=>nav.contains(document.activeElement)));
   // An older due date inserted between page reads should be discoverable without losing the receipt.
