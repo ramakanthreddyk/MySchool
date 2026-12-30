@@ -181,8 +181,18 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.match(await choice.innerText(),/182/);
    assert.ok(await choice.evaluate(node=>!node.checkValidity()));
    await choice.selectOption('mine');
+   // Same-field writes must be reviewed again without asking for unrelated choices twice.
+   await second.getByLabel('Days present').fill('183');
+   await browserWrite(second,second.getByText('Save history'),historyPath,200);
+   const repeated=historyReview.getByRole('heading',{name:/History changed again/});
+   await historyReview.getByText('Save reviewed changes').click();
+   await repeated.waitFor({timeout:6000});
+   assert.equal(await historyReview.getByRole('combobox').count(),1);
+   assert.match(await choice.innerText(),/181.*183/s);
+   assert.ok(await choice.evaluate(node=>!node.checkValidity()));
+   await choice.selectOption('mine');
    const edited=await browserWrite(author,historyReview.getByText('Save reviewed changes'),historyPath,200);
-   assert.equal(edited.revision,schoolName==='South'?4:3);
+   assert.equal(edited.revision,schoolName==='South'?5:4);
    await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal(edited.data.attendance.present,181);
    assert.deepEqual(edited.data.marks,[{...baseline[0],subject:schoolName==='North'?'Arithmetic':'Algebra'},{...baseline[1],subject:schoolName==='North'?'Biology':'Life science'}]);
@@ -215,10 +225,29 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    assert.equal((await (await author.request.get(f.base+historyPath)).json()).revision,edited.revision+1);
    if(schoolName==='North')await names.first().fill('Visual art');
    else await historyReview.getByLabel('Duplicate result').first().selectOption('remove');
+   // A concurrent score edit and an interrupted re-read cannot drop a rename or revive a removed duplicate.
+   await peerReport.getByRole('spinbutton',{name:'Marks',exact:true}).last().fill('80');
+   const concurrent=await browserWrite(second,peerReport.getByText('Save history'),historyPath,200);
+   let writes=0,interrupt=true;
+   const intercept=route=>{
+    if(route.request().method()==='POST')writes++;
+    else if(interrupt){interrupt=false;return route.abort();}
+    return route.continue();
+   };
+   await author.route('**'+historyPath,intercept);
+   await reviewedSave.click();
+   await historyReview.getByText('Retry comparison').click({timeout:6500});
+   await repeated.waitFor({timeout:6500});
+   await author.unroute('**'+historyPath,intercept);
+   assert.equal(writes,1);
+   assert.ok(await author.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))));
+   assert.equal((await (await author.request.get(f.base+historyPath)).json()).revision,concurrent.revision);
+   await historyReview.getByText(/Latest art 80/).waitFor({timeout:5000});
+   if(schoolName==='North')await historyReview.getByText(/Yours Visual art 72/).waitFor({timeout:5000});
    const merged=await browserWrite(author,reviewedSave,historyPath,200);
    await historyReview.waitFor({state:'detached',timeout:5000});
    assert.deepEqual(merged.data.marks.map(m=>[m.subject,m.score]),schoolName==='North'?
-    [['Arithmetic',88],['Biology',42],['Visual art',72],['art',81]]:[['Algebra',88],['art',81]]);
+    [['Arithmetic',88],['Biology',42],['Visual art',72],['art',80]]:[['Algebra',88],['art',80]]);
    // Two valid renames can collide only after combining separate admins' edits.
    await second.reload();
    await peerReport.getByLabel('Subject or exam').last().fill('Science',{timeout:6000});
@@ -233,8 +262,15 @@ test('Enrolment lifecycle uses accessible signed-account controls with stable re
    await names.first().waitFor({timeout:5000});
    assert.equal(await names.count(),2);
    await names.first().fill(merged.data.marks[0].subject);
+   await names.last().fill('Earth science');
+   await peerReport.getByRole('spinbutton',{name:'Marks',exact:true}).last().fill('79');
+   await browserWrite(second,peerReport.getByText('Save history'),historyPath,200);
+   await reviewedSave.click();
+   await repeated.waitFor({timeout:6000});
+   await historyReview.getByText('Combined result · Earth science 79/95').waitFor({timeout:5000});
+   assert.equal(await historyReview.getByRole('combobox').count(),0);
    const fixed=await browserWrite(author,reviewedSave,historyPath,200);
-   assert.deepEqual(fixed.data.marks,merged.data.marks.map((m,i,all)=>i===all.length-1?{...m,subject:'Science'}:m));
+   assert.deepEqual(fixed.data.marks,merged.data.marks.map((m,i,all)=>i===all.length-1?{...m,subject:'Earth science',score:79}:m));
    await historyReview.waitFor({state:'detached',timeout:5000});
    assert.equal((await reviewer.request.get(f.base+historyPath)).status(),404);
    assert.match(csv,/"Days present","180","200"/);
