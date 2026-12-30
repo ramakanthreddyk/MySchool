@@ -34,6 +34,9 @@ North desktop and South 360px Chromium exercised a competing cancellation, 412 r
 
 ## Parent receipts across tabs
 
+- 5ef745a adds an opaque access_stamp per authorised child. It covers the current tenant, membership and relationship versions without exposing grant IDs. Compare on child-list refresh. A changed marker discards that child's fee selection and schedule notice before reopening anything. Clear markers when links disappear, access is denied or the portal closes.
+- North and South isolated browsers revoked and reissued a grant between successful list reads. Receipt access was denied during withdrawal, no fee calls replayed on reconnection, and explicit reopening succeeded. Live staging used browser-only interruptions and a simulated marker change. No staging grants were modified.
+
 - 0792f7b keeps per-child schedule markers during failed child-list reads without retaining visible balances. Retry must refresh authorised children before reopening receipts. Prune unlinked children on success and clear markers on denial or disposal. North and South isolated browsers verified a changed schedule on a closed sibling and a pending notice across interrupted child refreshes. Live mobile checks simulated two outages with a receipt open and switched back to the other child.
 
 - c85514c retains a schedule marker, count and review page per child within the current portal mount. Opening another sibling closes the receipt and fetches a fresh statement. Changes while away surface on return. Dismissal is per child and lasts until the schedule changes or the mount ends. Prune removed children, clear on denial and disposal. No amounts or receipts are cached in the marker.
@@ -210,6 +213,9 @@ Family results omit empty optional fields on the visible page. Loading older res
 - Signed local Chromium coverage uses North and South fixtures on desktop and phone. It includes correcting a charge, stale retry, partial payments, reductions and increases, stale amounts, credit and refund adjustments, reversing just one instalment, corrected payment, settlement, print checks and access revocation.
 
 ## Family history and opening balance receipts
+
+- 5ef745a distinguishes a saved history correction from an active fee. If the current charge is cancelled, show the original confirmation and explain that the charge is excluded from the amount due. The editor labels a cancelled charge explicitly. A replacement requires a separate confirmed correction. Do not imply a current payable amount when the charge was removed or its status is unavailable.
+- Both isolated school journeys dropped a committed correction response and cancelled the charge before verification. Checked the cancellation notice, parent statement, explicit replacement, subsequent payments, credits and preserved receipts on desktop and phone.
 
 - af9ac32 supersedes latest-only verification. After losing the response, request the expected revision with verifyRevision on the authorised history GET. The server checks current balance access, tenant, enrolment and signed-in author. It returns the original correction reference, amount and currency separately from the latest editor data. Confirm the matching attempt and show any newer balance. Never repeat the financial write.
 - North and South isolated Chromium desktop and phone tests included a second admin saving attendance and changing a partially paid INR 5.00 correction to INR 6.00 before verification. Verified one original POST, interrupted recovery, INR 4.25 credit on INR 10.25 paid, preserved receipts and no proof for another author or school.

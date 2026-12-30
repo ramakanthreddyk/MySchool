@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 5ef745a on Railway staging (366a4723-8a7f-4d97-8248-ba3ac7cddc02, 151 migrations verified, none pending) and Vercel staging (dpl_2Xtgdatr554wEny5GnUyvvk65vkf). Verified both served modules, dashboards and parent accounts. Isolated North and South browsers covered cancellation during correction verification and grant withdrawal and restoration during a child-list outage. See planning/brain/ROLE_FLOWS.md.
+
 - af9ac32 deployed to Railway staging (8d9d1e98-2eae-4db2-a0ff-5689e238435d, 151 migrations verified, none pending) and Vercel staging (dpl_24DdXt5QGivLqZtKxhuGVzE5Dwd6). All three served modules matched. Live dashboards and parent receipt switching passed. Two-admin corrections tested on isolated records because neither school has ended placements on staging.
 
 - 0792f7b released to Railway staging (d01f1d58-46a4-4c17-86e9-3c1b9c77c234, 151 migrations verified, zero pending) and Vercel staging (dpl_5hUADVgaW8LcYgyqi4UsoeN2sASM). Served modules matched. Both dashboards and parent accounts checked live with interrupted child-list refreshes. Financial writes and lost-response scenarios tested only in isolated North and South browser fixtures.
@@ -935,7 +937,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
-- Check correction verification when the charge is cancelled before recovery. Verify sibling fee notices when a link is withdrawn and later restored during an outage.
+- Check cancellation while a replacement confirmation is already open. Check renewed guardian access while attendance or results are open.
 - Investigate verification latency after idle with per-process resource measurements. Keep credential protection unchanged.
 
 - At the next authorised release, verify Railway migration-role grants and smoke-test receipts with the school accounts. The isolated restore excluded ownership and ACLs.
