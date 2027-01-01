@@ -1,4 +1,0 @@
-[deploy]
-startCommand = "node backend/start.mjs"
-healthcheckPath = "/health/ready"
-healthcheckTimeout = 300

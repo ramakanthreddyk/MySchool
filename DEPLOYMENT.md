@@ -5,10 +5,19 @@ Release from `origin/main`. Merge reviewed changes into main first. A GitHub mer
 | Component | Target | Configuration |
 | --- | --- | --- |
 | Browser app | Vercel project `myschool-staging`, root `.` | [vercel.json](vercel.json) runs [npm run build:vercel](scripts/build-vercel.mjs) |
-| API | Railway project `MySchool-staging`, environment `production`, service `myschool-api` | [railway.toml](railway.toml) starts `node backend/start.mjs` |
+| API | Railway project `MySchool-staging`, environment `production`, service `myschool-api` | [Railway IaC](.railway/railway.ts) starts `node backend/start.mjs` |
 | Data | `Postgres` in the same Railway project and environment | Separate runtime and migration credentials |
 
-The original `kind-strength` database is outside this deployment. Keep local development on its own `.env.runtime`. The separate [worker configuration](railway.worker.toml) is for a jobs service. The linked staging project showed only the API and Postgres on 21 December 2026.
+The original `kind-strength` database is outside this deployment. Keep local development on its own `.env.runtime`. The optional jobs service is not deployed. If provisioned separately, set its start command to `node backend/jobs/start.mjs`. Keep it separate from the API health check.
+
+## Railway API configuration
+
+Install development dependencies with `npm ci --include=dev` at the repository root. The TypeScript configuration is an API-only partial. It leaves Postgres, its volume and all service variables unmanaged. Keep the Railway Config File field empty. The API startup command runs migrations and verifies grants before readiness.
+
+1. Check `railway status` and `railway config migrate status` for MySchool-staging.
+2. Run `railway config plan --environment production --verbose`. Expect no drift for a normal code release. For infrastructure edits, review the plan for unintended changes before applying.
+3. For reviewed infrastructure changes only, run `railway config apply --environment production`. This may start a deployment. Verify the plan again and check which code revision is running before uploading code.
+4. Use the API deployment steps below for code releases. Check the new deployment logs for the migration count and test readiness through both the API and the frontend.
 
 ## Automatic deployment status
 
@@ -68,7 +77,6 @@ The API runs pending SQL migrations at startup under a PostgreSQL advisory lock.
 - Frontend regression — promote the previous working deployment in the same Vercel project, then check readiness through the frontend.
 - API regression — inspect the failed startup stage and migration history first. Redeploy the previous Railway release only if it supports the resulting schema. A code rollback does not undo database migrations. Use a reviewed forward fix for schema issues. Keep the database and volume intact.
 - Build failure — [package.json](package.json) requires Node 22.20 or later within 22.x. Vercel project settings reported 26.x on 21 December 2026. Check the actual build log for the effective version and build command before changing settings.
-- Railway configuration — the installed CLI warned that support for the current TOML configuration ends on 1 January 2027. Review the provider’s configuration migration before the next release. Preserve the API start command, readiness path and timeout.
 
 ## Repeatable staging checks
 

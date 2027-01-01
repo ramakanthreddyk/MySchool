@@ -46,6 +46,7 @@
     "@electric-sql/pglite": "0.5.9",
     "@playwright/test": "1.64.0",
     "ajv": "8.20.0",
-    "playwright-core": "1.64.0"
+    "playwright-core": "1.64.0",
+    "railway": "3.26.0"
   }
 }
