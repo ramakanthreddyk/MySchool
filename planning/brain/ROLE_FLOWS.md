@@ -2,6 +2,11 @@
 
 This map complements the feature inventory. Start here and check the changed files against the last verified revision before tracing a flow again. Keep this file free of credentials, student details and session data.
 
+## Staging deployment
+
+- Railway 656ec18 verified on the existing staging API. The API-only partial in .railway/railway.ts keeps service variables, Postgres and the volume outside its scope. Follow DEPLOYMENT.md for plan, apply and code release checks. API startup automatically migrates and checks grants before readiness. The optional jobs worker is separate.
+- Clean release verified 152 migrations, both readiness paths, and North and South mobile parent login, attendance, results, offline account changes and logout. A fresh isolated migration test also passed on repeat.
+
 ## Parent print verification
 
 - Staging 0287a39 verified in mobile Chromium. Existing North and South parent accounts reopened attendance and results after connectivity returned. A second tab went offline under North and recovered under South with only South’s child list. Both sign-outs cleared the family views. Release IDs are in STATUS.md.

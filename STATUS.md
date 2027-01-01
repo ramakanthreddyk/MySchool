@@ -49,7 +49,9 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
-- Released 0287a39 from main to staging. Railway 8ef7d7b3-06d0-4e96-93f8-229dd4f7098c applied one migration and verified 152. Vercel dpl_CoLtCwEQhbK4z29JynzRervYtmtg serves matching app, family portal, workspace, attendance and school operations assets. Both readiness endpoints returned 200. Live mobile Chromium passed North and South parent attendance and results reconnect, offline account switching and logout. Offline family views clear active requests and recheck identity before restoring history. North and South Chromium passed isolated account changes and interrupted loads, plus teacher register and student navigation checks. Includes guardian report revision migration 0152. Review Railway’s TOML deprecation warning before the next release.
+- Railway staging uses the API-only TypeScript configuration from 656ec18. Clean deployment d6a6c145-c793-41a5-b013-cccd0acfb408 succeeded without the legacy warning. Railway reported zero configuration drift and no services using the old format. The API startup log verified 152 migrations with zero pending. A fresh isolated PGlite database applied all 152 and a second run applied zero. API and Vercel readiness returned 200. Both North and South passed mobile parent reconnect and sign-out checks. See DEPLOYMENT.md for the release procedure.
+
+- Released 0287a39 from main to staging. Railway 8ef7d7b3-06d0-4e96-93f8-229dd4f7098c applied one migration and verified 152. Vercel dpl_CoLtCwEQhbK4z29JynzRervYtmtg serves matching app, family portal, workspace, attendance and school operations assets. Both readiness endpoints returned 200. Live mobile Chromium passed North and South parent attendance and results reconnect, offline account switching and logout. Offline family views clear active requests and recheck identity before restoring history. North and South Chromium passed isolated account changes and interrupted loads, plus teacher register and student navigation checks. Includes guardian report revision migration 0152.
 
 ### Pre-release notes since c2685fe
 
@@ -994,6 +996,8 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 </details>
 
 ## Next
+
+- Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
 - Check filter and page restoration on reconnect for long family histories and changes to permissions while offline.
 
