@@ -4,8 +4,14 @@ import {readSession} from './api/session-client.js';
 import {familyRoute,familyHomePath,familyAttendancePath,familyResultsPath} from './family-routing.js';
 import {dom as make,dataTable as table,pageHeader,emptyState,recordCard,pagination,tableRange,listActions,actionButton,printButton,receiptActions,statusBadge,printReport,dateRangeFeedback,offerRetry} from './ui.js';
 
+const historySnapshots=new WeakMap();
+/** Capture controls for the active route only. Never persist records or reuse pagination cursors. */
+export function captureFamilyHistory(workspace){
+ return historySnapshots.get(workspace.querySelector('.family-portal'))?.()??null;
+}
+
 /** Show only the children and authorised school records shared with this authenticated family. */
-export function mountFamilyPortal({root,client,tenantId,membershipId=null,permissions=new Set(),initialAttendanceStudentId=null,initialResultsStudentId=null,isCurrent,onSessionEnded}){
+export function mountFamilyPortal({root,historyView=null,client,tenantId,membershipId=null,permissions=new Set(),initialAttendanceStudentId=null,initialResultsStudentId=null,isCurrent,onSessionEnded}){
  let alive=true,revision=0,controller;
  let initialHistory={attendance:initialAttendanceStudentId,results:initialResultsStudentId};
  const current=n=>alive&&isCurrent()&&n===revision;
@@ -32,7 +38,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews({keepSchedules=false}={}){openReport=null;pendingReview=null;if(!keepSchedules){schedules.clear();links.clear();}pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews({keepSchedules=false}={}){openReport=null;pendingReview=null;if(!keepSchedules){pendingHistory=null;schedules.clear();links.clear();}pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -65,6 +71,16 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  }
  let retryChildren=false,printRevision=0;
  const filterReaders=new WeakMap(),historyReads=new WeakMap();
+ let pendingHistory=historyView;
+ /** Retain the original controls while the child list or its older pages are still loading. */
+ function snapshotHistory(){
+  const route=familyRoute(location.pathname);
+  if(!route?.studentId||route.tenantId!==tenantId||!membershipId)return null;
+  const box=document.getElementById('family-'+route.view+'-'+route.studentId);
+  const state=filterReaders.get(box)?.()??pendingHistory;
+  return state?.membershipId===membershipId&&state.path===location.pathname?state:null;
+ }
+ historySnapshots.set(root,snapshotHistory);
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
  let openReport=null,pendingReview=null;
  const reviewReaders=new WeakMap(),reportReads=new WeakMap();
@@ -82,9 +98,8 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   refresh.querySelector('span').textContent='Refresh children';
   refresh.removeAttribute('aria-describedby');refresh.classList.remove('ui-read-retry');
   const route=familyRoute(location.pathname),selected=route?.tenantId===tenantId?route:null;
-  // History controls stay local to this mount.
-  const previous=resume===true&&selected?.studentId?
-   filterReaders.get(document.getElementById('family-'+selected.view+'-'+selected.studentId))?.():null;
+  pendingHistory=(resume===true||initialHistory)?snapshotHistory():null;
+  const previous=pendingHistory;
   const saved=history.state?.familyNotices;
   const restore=membershipId&&saved?.membershipId===membershipId&&saved.tenantId===tenantId?saved.views:null;
   if(saved&&!restore)saveNotices(true);
@@ -150,6 +165,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
       changedAccess=true;
      }
      links.set(child.id,child.access_stamp);
+     const controls=previous?.stamp&&previous.stamp===child.access_stamp?previous:null;
      if(pendingFees.has(child.id)){
       const {paymentId,history,pageState,fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}=pendingFees.get(child.id);
       reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}));
@@ -159,14 +175,14 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     attendanceBox.id='family-attendance-'+child.id;attendanceOpen.setAttribute('aria-controls',attendanceBox.id);
     bindHistory(attendanceOpen,familyAttendancePath(tenantId,child.id),()=>attendanceHistory(child,attendanceOpen,attendanceBox,n));
     childCard.body.append(attendanceBox);
-      if(pendingAttendance===child.id){pendingAttendance=null;queueMicrotask(()=>{if(current(n))attendanceHistory(child,attendanceOpen,attendanceBox,n,previous);});}
+      if(pendingAttendance===child.id){pendingAttendance=null;queueMicrotask(()=>{if(current(n))attendanceHistory(child,attendanceOpen,attendanceBox,n,controls);});}
      }
      if(permissions.has('portal.results')){
     const resultsOpen=childCard.addAction({label:'View published results',iconName:'Exams'}),resultsBox=make('div');
     resultsBox.id='family-results-'+child.id;resultsOpen.setAttribute('aria-controls',resultsBox.id);
     bindHistory(resultsOpen,familyResultsPath(tenantId,child.id),()=>resultsHistory(child,resultsOpen,resultsBox,n));
     childCard.body.append(resultsBox);
-      if(pendingResults===child.id){pendingResults=null;queueMicrotask(()=>{if(current(n))resultsHistory(child,resultsOpen,resultsBox,n,previous);});}
+      if(pendingResults===child.id){pendingResults=null;queueMicrotask(()=>{if(current(n))resultsHistory(child,resultsOpen,resultsBox,n,controls);});}
       const reportOpen=childCard.addAction({label:'View child report',iconName:'Analysis'}),reportBox=make('section',null,{'aria-label':'Child report'});
       reportOpen.type='button';reportOpen.setAttribute('aria-expanded','false');
       reportBox.id='family-report-'+child.id;reportOpen.setAttribute('aria-controls',reportBox.id);
@@ -221,12 +237,13 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     list.prepend(picker);
    }
    if(pendingReview&&!openReport&&!accessMessage)accessMessage='Family access changed. Your correction review has closed.';
-   pendingReview=null;
+   pendingReview=null;pendingHistory=null;
    // Back can revisit a link from a different parent in this tab.
    if((pendingAttendance||pendingResults)&&selected?.studentId&&familyRoute(location.pathname)?.studentId===selected.studentId){
     history.replaceState(history.state,'',familyHomePath(tenantId));
    }
-   status.textContent=pendingAttendance||pendingResults?'That child is not available for your current family access.':count?count===1?'1 child shared with you.':count+' children shared with you.':'';
+   const missingHistory=cards.some(card=>card.id===(pendingAttendance||pendingResults));
+   status.textContent=pendingAttendance||pendingResults?(missingHistory?'You no longer have access to this history.':'That child is not available for your current family access.'):count?count===1?'1 child shared with you.':count+' children shared with you.':'';
    status.classList.toggle('ui-family-count',!pendingAttendance&&!pendingResults);
    if(!count)list.append(emptyState({title:'No children available',description:'Children will appear here when the school shares access with your account.'}));
    noticeBox.hidden=false;
@@ -1099,7 +1116,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   filters.append(dates.panel,reset,undo);
   let cursor=null,loading=false,currentPage=0;
   const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
-  filterReaders.set(box,()=>expanded()?{filter:choice.value,start:from.value,end:to.value,page:currentPage}:null);
+  const path=daily?familyAttendancePath(tenantId,child.id):familyResultsPath(tenantId,child.id);
+  filterReaders.set(box,()=>restore??(expanded()?{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
+   filter:choice.value,start:from.value,end:to.value,page:currentPage}:null));
   const dateKey=daily?'local_date':'assessed_on';
   const findDates=actionButton({label:'Search older dates',iconName:'Search',onClick:()=>page(Infinity,from.value).catch(failed)});
   let stop=false;
@@ -1172,7 +1191,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   /** Recheck the current view before applying an error from an older request. */
   function failed(error){
    if(error.status!==401&&!selected())return;
-   if(recordAccessLost(error,n))return;
+   if(recordAccessLost(restore&&error.status===422?{status:403}:error,n))return;
    if(coverage.isConnected){
     coverage.textContent='Older records could not be loaded. Your filters are kept. Try again.';
     older.disabled=false;return;
@@ -1181,7 +1200,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    setExpanded(button,false);
    const message=make('p',label+' could not be loaded.',{role:'alert'});
    const retry=actionButton({label:'Retry '+label.toLowerCase(),iconName:'Refresh',onClick:()=>{
-    if(selected())button.click();
+    if(selected())openHistory(child,button,box,n,{restore,fetchPage,title,tableName,columns,optionalColumns,formatRow,emptyTitle,emptyDescription,label});
    }});
    box.append(message,retry);offerRetry(retry,message);
   }
@@ -1193,10 +1212,11 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    try{
     // Commit a batch together so retrying a failed page cannot duplicate earlier rows.
     const batch=[],seen=new Set();let next=cursor;
+    const target=restore?.loaded||0;
     for(let i=0;i<maxPages;i++){
      if(next&&seen.has(next))throw Error('Repeated history cursor');
      seen.add(next);
-     const query={limit:until?100:pageSize,...(next?{cursor:next}:{})};
+     const query={limit:target?Math.min(100,target-batch.length):until?100:pageSize,...(next?{cursor:next}:{})};
      const result=await readSession(signal=>fetchPage(tenantId,child.id,query,{signal}),{
       signal:historySignal,current:()=>selected()&&!stop
      });
@@ -1205,8 +1225,20 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
      next=result.next_cursor;
      if(next&&(seen.has(next)||seenCursors.has(next)))throw Error('Repeated history cursor');
      batch.push(...result.items);
-     if(!next||stop||(until&&batch.at(-1)?.[dateKey]<until))break;
+     if(!next||stop||(target&&batch.length>=target)||(until&&batch.at(-1)?.[dateKey]<until))break;
+     if(target){
+      if(!result.items.length)throw Error('Empty history page with cursor');
+      box.firstChild.textContent='Restoring '+label.toLowerCase()+'… '+batch.length+' of '+target+' records checked';
+      continue;
+     }
      coverage.textContent='Loading older records… '+batch.length+' received';
+    }
+    if(restore&&batch.length>pageSize){
+     const fresh=await client.portalChildren(tenantId,{studentId:child.id,limit:1},{signal:historySignal});
+     if(!selected())return;
+     if(!fresh.items.some(item=>item.id===child.id&&item.access_stamp===restore.stamp)){
+      recordAccessLost({status:403},n);return;
+     }
     }
     for(const token of seen)seenCursors.add(token);
     for(const row of batch)rows.push(row);cursor=next;
@@ -1221,7 +1253,10 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     if(restore){
      from.value=restore.start;
      to.value=restore.end;
-     if(options.has(restore.filter))choice.value=restore.filter;
+     if(restore.filter&&!options.has(restore.filter)){
+      choice.append(make('option',daily?words(restore.filter):restore.filter,{value:restore.filter}));
+     }
+     choice.value=restore.filter;
      currentPage=restore.page;
      restore=null;
     }
@@ -1235,7 +1270,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     if(selected())box.removeAttribute('aria-busy');
    }
   }
-  try{await page();}catch(error){failed(error);}
+  try{await page(restore?.loaded?Infinity:1);}catch(error){failed(error);}
  }
  /** Use the daily attendance projection and its domain-specific table. */
  function attendanceHistory(child,button,box,n,previous){
@@ -1267,5 +1302,5 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
  refresh.addEventListener('click',()=>load(retryChildren,null,retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
- return()=>{alive=false;schedules.clear();links.clear();clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
+ return()=>{historySnapshots.delete(root);alive=false;schedules.clear();links.clear();clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }

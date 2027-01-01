@@ -1,3 +1,4 @@
+import {captureFamilyHistory} from './family-portal.js';
 import {canLeaveHistory} from './school-history.js';
 import {readSession} from './api/session-client.js';
 import {apiClient} from './api-client.js';
@@ -179,16 +180,16 @@ async function readConfig(signal){
 }
 // Only a failed family read may be retried automatically. Never replay credentials or writes.
 /** Keep a single recovery target, scoped to this navigation and session. */
-function entryFailure(error,current,message,resumeLogin){
+function entryFailure(error,current,message,resumeLogin,historyView){
  const reconnect=familyRoute(location.pathname)&&!resumeLogin&&!logoutKey&&
   (!navigator.onLine||error instanceof TypeError||error.name==='TimeoutError'||[408,502,503,504].includes(error.status));
  if(reconnect){
-  familyRecovery={current,url:location.href};
+  familyRecovery={current,url:location.href,historyView};
   message=navigator.onLine?'Could not verify family access. Try again to reopen this page.':'You’re offline. We’ll check family access when you reconnect.';
  }
  unavailable(message,resumeLogin);
 }
-async function session(current=++epoch,passwordLogin=false,entryConfig=null){
+async function session(current=++epoch,passwordLogin=false,entryConfig=null,historyView=null){
  if(signingOut||current!==epoch)return null;
  clearPrivate();
  if(logoutKey){showPendingLogout();return null;}
@@ -250,17 +251,17 @@ async function session(current=++epoch,passwordLogin=false,entryConfig=null){
   }
   if(!target&&!showPlatformOnboarding){setEntryCopy(true,memberships.length>0);accessHeading.textContent=memberships.length?'Choose an organisation':'No organisations available';}
   for(const m of memberships){const button=actionButton({label:m.tenant_name,className:'tenant-tile',ariaLabel:m.tenant_name});button.dataset.monogram=m.tenant_name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'S';if(target===m.tenant_id){button.classList.add('is-selected');button.setAttribute('aria-current','true');}button.addEventListener('click',async()=>{selectedTenantId=m.tenant_id;const next=++epoch;clearPrivate();await session(next);});tenants.append(button);}
-  if(target){const member=memberships.find(m=>m.tenant_id===target);if(member){workspaceCard.removeAttribute('aria-busy');accessHeading.textContent='School workspace';account.textContent='';renderOrganisationSwitcher(memberships,member);await workspace.showContext(member,current,initialContext,read);}else{selectedTenantId=null;selection.textContent='No current access to this organisation.';}}
+  if(target){const member=memberships.find(m=>m.tenant_id===target);if(member){workspaceCard.removeAttribute('aria-busy');accessHeading.textContent='School workspace';account.textContent='';renderOrganisationSwitcher(memberships,member);await workspace.showContext(member,current,initialContext,read,historyView);}else{selectedTenantId=null;selection.textContent='No current access to this organisation.';}}
   return{me,memberships};
  }catch(error){
   if(current!==epoch)return null;
   clearPrivate();
   if(error.status===401)showSignIn();
-  else{setEntryCopy(false);accessHeading.textContent='Your workspace';entryFailure(error,current,'Your account could not be loaded. Please try again shortly.',passwordLogin);}
+  else{setEntryCopy(false);accessHeading.textContent='Your workspace';entryFailure(error,current,'Your account could not be loaded. Please try again shortly.',passwordLogin,historyView);}
   return null;
  }
 }
-async function check(forceProbe=true,resumeLogin=false){
+async function check(forceProbe=true,resumeLogin=false,historyView=null){
  if(signingOut||peerSigningOut)return;const current=++epoch;
  const finish=beginActivity();
  workspaceCard.setAttribute('aria-busy','true');retry.disabled=true;retry.hidden=true;notice.hidden=true;clearPrivate();accessHeading.textContent='Your workspace';login.hidden=true;account.textContent='';
@@ -289,8 +290,8 @@ async function check(forceProbe=true,resumeLogin=false){
    passwordOnly=auth.password_only===true;authStatusLoaded=auth.enabled;localEnabled=auth.local_enabled===true;oidcEnabled=auth.oidc_enabled!==false;
    if(!auth.enabled){account.textContent='Sign-in is not available yet. Please contact your administrator.';return;}
   }else account.textContent='';
-  await session(current,resumeLogin,runtime);
- }catch(error){if(current===epoch){account.textContent='';entryFailure(error,current,undefined,resumeLogin);}}finally{finish();if(current===epoch){workspaceCard.removeAttribute('aria-busy');retry.disabled=false;}}
+  await session(current,resumeLogin,runtime,historyView);
+ }catch(error){if(current===epoch){account.textContent='';entryFailure(error,current,undefined,resumeLogin,historyView);}}finally{finish();if(current===epoch){workspaceCard.removeAttribute('aria-busy');retry.disabled=false;}}
 }
 /** Revalidate entry pages that do not have a school workspace to recheck on focus. */
 async function revalidateSession(){
@@ -341,7 +342,7 @@ retry.prepend(icon('Refresh'));
 retry.addEventListener('click',()=>{
  // After accepted credentials only refresh the session and its permissions. Initial startup still probes both services.
  const resume=retry.dataset.resumeLogin==='true';
- check(!resume,resume);
+ check(!resume,resume,familyRecovery?.historyView);
 });
 /** Dismiss account controls and restore keyboard focus to their trigger. */
 accountMenu.addEventListener('keydown',event=>{if(event.key==='Escape'&&accountMenu.open){accountMenu.open=false;accountLink.focus();}});
@@ -350,12 +351,13 @@ document.addEventListener('pointerdown',event=>{if(accountMenu.open&&!accountMen
 document.addEventListener('click',handleInternalNavigation);
 /** Drop in-flight family reads before another account can take over the browser. */
 function waitForConnection(){
+ const historyView=captureFamilyHistory(selection);
  const current=++epoch;
  clearPrivate();
  selectedTenantId=null;
  workspaceCard.removeAttribute('aria-busy');
  login.hidden=true;accessHeading.textContent='Your workspace';
- familyRecovery={current,url:location.href};
+ familyRecovery={current,url:location.href,historyView};
  unavailable('You’re offline. We’ll check your account when you reconnect.');
 }
 window.addEventListener('offline',()=>{
@@ -363,7 +365,7 @@ window.addEventListener('offline',()=>{
 });
 window.addEventListener('online',()=>{
  if(peerSigningOut){revalidateSession();return;}
- if(familyRecovery?.current===epoch&&familyRecovery.url===location.href&&!signingOut&&!logoutKey)check(false);
+ if(familyRecovery?.current===epoch&&familyRecovery.url===location.href&&!signingOut&&!logoutKey)check(false,false,familyRecovery.historyView);
 });
 window.addEventListener('pageshow',event=>{if(event.persisted)check();});
 window.addEventListener('popstate',()=>{clearNotifications();if(signingOut)return;if(peerSigningOut){forgetFamilyPage(true);revalidateSession();return;}if(logoutKey||!workspace.routeChanged())check(false);});

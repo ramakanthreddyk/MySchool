@@ -997,6 +997,41 @@ export async function runAcademicReleaseGate({campus='North'}={}){
    assert.equal(await familyResults.count(),1);
    assert.equal(await familyAttendance.count(),0);
   }
+  journey.stage('Parent','preserve a filtered older results page on reconnect and discard it after permission loss');
+  await child.getByRole('button',{name:'Load older results',exact:true}).click();
+  const resultsPage=child.getByLabel('Results page',{exact:true});
+  const subjectFilter=child.getByLabel('Subject',{exact:true});
+  await resultsPage.waitFor();
+  await subjectFilter.selectOption('Mathematics');
+  await child.getByLabel('Results from').fill('2000-01-01');
+  await resultsPage.selectOption('5');
+  const pageBefore=await familyResults.locator('tbody').innerText();
+  for(const revokeResults of [false,true]){
+   try{
+    await parent.context.setOffline(true);
+    await parent.page.getByText(/You’re offline/).waitFor();
+    assert.equal(await child.count(),0);
+    if(revokeResults)await f.admin(db=>db.query("DELETE FROM app.role_permissions WHERE role_id=$1 AND permission_id IN (SELECT id FROM app.permissions WHERE key='portal.results')",[data.parentRole]));
+   }finally{await parent.context.setOffline(false);}
+   if(!revokeResults){
+    await resultsPage.waitFor();
+    assert.equal(await resultsPage.inputValue(),'5');
+    assert.equal(await subjectFilter.inputValue(),'Mathematics');
+    assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
+    assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);
+   }
+  }
+  await parent.page.getByText('You no longer have access to this history.').waitFor();
+  assert.equal(await familyResults.count(),0);
+  assert.equal(await resultsPage.count(),0);
+  assert.equal(await subjectFilter.count(),0);
+  assert.ok(!parent.page.url().includes(student.id));
+  await child.getByRole('button',{name:'View attendance history'}).click();
+  await familyAttendance.waitFor();
+  await f.admin(db=>db.query("INSERT INTO app.role_permissions(tenant_id,role_id,permission_id,effect) SELECT $1,$2,id,'allow' FROM app.permissions WHERE key='portal.results'",[tenantA,data.parentRole]));
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await child.getByRole('button',{name:'View published results'}).waitFor();
+  assert.equal(await familyResults.count(),0);
   journey.stage('School Admin and Parent','revoke the relationship and verify the previous Family link is denied');
   await admin.page.goto(relationship.url);
   const revoke=admin.page.getByRole('form',{name:'Revoke Parent–Student relationship',exact:true});

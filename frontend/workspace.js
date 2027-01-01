@@ -125,7 +125,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
  }
 
  /** Render views allowed by the member's current access context. */
- function renderContext(member,context){clearNotifications();
+ function renderContext(member,context,historyView=null){clearNotifications();
   onRoleContext(member,context);
   releaseCheck();activeContext={memberId:member.tenant_id,snapshot:accessSignature(context)};activeMember=member;activeContextData=context;++contextRevision;
   const client=getClient();
@@ -430,7 +430,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
     portalRoot.setAttribute('aria-label','Family portal');
     portalRoot.className='family-portal';
     main.append(portalRoot);
-    disposePortal=mountFamilyPortal({root:portalRoot,membershipId:context.membership_id,client,tenantId:member.tenant_id,permissions:new Set(context.permission_keys),initialAttendanceStudentId:family?.view==='attendance'?family.studentId:null,initialResultsStudentId:family?.view==='results'?family.studentId:null,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')});
+    disposePortal=mountFamilyPortal({root:portalRoot,historyView,membershipId:context.membership_id,client,tenantId:member.tenant_id,permissions:new Set(context.permission_keys),initialAttendanceStudentId:family?.view==='attendance'?family.studentId:null,initialResultsStudentId:family?.view==='results'?family.studentId:null,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')});
    }else{
     main.append(emptyState({title:familyProjectionReleased?'Family access unavailable':'Family temporarily unavailable',description:familyProjectionReleased?'This account does not currently have Family access in '+member.tenant_name+'. Check the signed-in username and organisation shown above.':'Family is temporarily unavailable. Please try again shortly.',level:4,action:{label:'Check family access',onClick:onAccessLost}}));
    }
@@ -604,10 +604,10 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
  }
 
  /** Load access context and mount its corresponding workspace. */
- async function showContext(member,current,initialContext=null,read=fn=>fn()){
+ async function showContext(member,current,initialContext=null,read=fn=>fn(),historyView=null){
   const client=getClient();
    try{
-    const context=initialContext||await read(signal=>client.accessContext(member.tenant_id,{signal}));if(current!==getEpoch())return;renderContext(member,context);
+    const context=initialContext||await read(signal=>client.accessContext(member.tenant_id,{signal}));if(current!==getEpoch())return;renderContext(member,context,historyView);
     syncSetup(member,context,current);
    }catch(error){
     if(current!==getEpoch())return;

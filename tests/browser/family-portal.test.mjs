@@ -16,7 +16,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
   for(const [label,viewport] of [['desktop',{width:1280,height:900}],['phone',{width:360,height:800}]]){
    const page=await browser.newPage({viewport});await page.goto(origin+'/');
    await page.evaluate(async()=>{
-    const {mountFamilyPortal}=await import('/family-portal.js');const root=document.createElement('section');root.id='family-test';document.body.append(root);
+    const {mountFamilyPortal}=await import('/family-portal.js');const root=document.createElement('section');root.id='family-test';root.classList.add('family-portal');document.body.append(root);
     window.familyMode='success';window.childReads=0;
     /** Offer one more page so the same visible control covers cursor handling and access expiry. */
     const history=(first,second)=>async(_tenant,_child,{cursor,limit})=>{
@@ -68,7 +68,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      return{items:[cursor?second:first],next_cursor:cursor?null:'second-page'};
     };
     const result={assessed_on:'2026-10-01',subject:'Mathematics',title:'Class 6 Quarterly Exam',max_mark:'100.00',mark:null,absent:false,grade_label:'A1',remark:null,published_at:'2026-10-02T09:00:00.000Z'};
-    window.mountTestFamily=membershipId=>mountFamilyPortal({root,membershipId,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;window.endCount=(window.endCount||0)+1;},client:{
+    window.mountTestFamily=(membershipId,historyView)=>mountFamilyPortal({root,membershipId,historyView,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;window.endCount=(window.endCount||0)+1;},client:{
      portalNotices:async(_,query)=>{
       if(window.familyMode!=='siblings')return{items:[]};
       if(!query.studentId)return{items:[{title:'Class trip',body:'Bring lunch',student_id:'child-South'},{title:'Former child',body:'Stale notice',student_id:'removed'}]};
@@ -240,8 +240,25 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     assert.equal(await historyTable.locator('tbody tr').count(),count);
     await page.getByRole('button',{name:'Reset '+domain.toLowerCase()+' filters'}).click();
     await page.getByRole('button',{name:'Load older '+domain.toLowerCase()}).click();
+    const filterName=domain==='Attendance'?'Attendance status':'Subject';
+    const filterValue=domain==='Attendance'?'present':'Mathematics';
+    await page.getByLabel(filterName,{exact:true}).selectOption(filterValue);
+    await page.getByLabel(domain+' from').fill('2017-01-01');
     const pageNumber=page.getByLabel('Go to page for '+domain,{exact:true});
     await pageNumber.fill('156');await pageNumber.press('Enter');
+    assert.equal(await historyTable.locator('tbody tr').count(),1);
+    await page.evaluate(async()=>{
+     const {captureFamilyHistory}=await import('/family-portal.js');
+     const controls=captureFamilyHistory(document);
+     window.disposeFamily();
+     window.failHistory=2;
+     window.disposeFamily=window.mountTestFamily('first',controls);
+    });
+    await page.getByRole('button',{name:'Retry '+domain.toLowerCase(),exact:true}).click();
+    await pageNumber.waitFor();
+    assert.equal(await pageNumber.inputValue(),'156');
+    assert.equal(await page.getByLabel(filterName,{exact:true}).inputValue(),filterValue);
+    assert.equal(await page.getByLabel(domain+' from').inputValue(),'2017-01-01');
     assert.equal(await historyTable.locator('tbody tr').count(),1);
    }
    await page.evaluate(()=>{window.holdReport=true;window.failReport=true;});
@@ -263,6 +280,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.equal(await report.locator('tbody tr').count(),1);
    await page.evaluate(()=>{window.print=()=>{
     const exams=document.querySelectorAll('[data-print-scope] tbody tr');
+    window.printStats=window.verifyStats;window.verifyStats=null;
     window.completeReport=exams.length===3101&&Array.from(exams).every((row,index)=>row.cells[2].textContent==='Archived exam '+index);
     window.dispatchEvent(new Event('afterprint'));
    };});
@@ -296,12 +314,12 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    await page.evaluate(()=>{window.verifyStats={calls:0,pending:0,peak:0,fail:false};});
    await report.getByRole('button',{name:'Retry verification and print'}).click();
    await page.waitForFunction(()=>window.completeReport===true);
-   assert.deepEqual(await page.evaluate(()=>window.verifyStats),{calls:32,pending:0,peak:3,fail:false});
+   assert.deepEqual(await page.evaluate(()=>window.printStats),{calls:32,pending:0,peak:3,fail:false});
    assert.equal(await page.locator('.family-print-sheet').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.getByRole('button',{name:'View child report'}).click();
    await print.waitFor();
-   await page.evaluate(()=>{window.reportDenied=true;window.verifyStats.fail=true;window.completeReport=false;});
+   await page.evaluate(()=>{window.reportDenied=true;window.verifyStats={calls:0,pending:0,peak:0,fail:true};window.completeReport=false;});
    await print.click();
    await page.getByText('Your family access changed. Your linked children have been refreshed.').waitFor();
    assert.equal(await page.evaluate(()=>window.completeReport),false);
