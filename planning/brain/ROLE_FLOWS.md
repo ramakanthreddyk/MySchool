@@ -4,6 +4,8 @@ This map complements the feature inventory. Start here and check the changed fil
 
 ## Parent print verification
 
+- Staging 0287a39 verified in mobile Chromium. Existing North and South parent accounts reopened attendance and results after connectivity returned. A second tab went offline under North and recovered under South with only South’s child list. Both sign-outs cleared the family views. Release IDs are in STATUS.md.
+
 - On offline events the family workspace cancels in-flight requests and clears private views. Reconnect checks the current session before opening the active route. A replaced membership returns to My children. North and South Chromium tests disconnect a background tab during an account switch and interrupt child and result reads. Next check filtered older pages and revoked permissions on reconnect.
 
 - Family history navigation cancels superseded account requests. A failed family read can keep one in-memory recovery target for its URL and session epoch. Going online rechecks access before rendering. A newer navigation or session clears that target. Manual retry remains available. Never replay credentials or writes.

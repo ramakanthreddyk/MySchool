@@ -49,7 +49,7 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
-- Staging release candidate from main. Offline family views clear active requests and recheck identity before restoring history. North and South Chromium passed isolated account changes and interrupted loads, plus teacher register and student navigation checks. Includes guardian report revision migration 0152.
+- Released 0287a39 from main to staging. Railway 8ef7d7b3-06d0-4e96-93f8-229dd4f7098c applied one migration and verified 152. Vercel dpl_CoLtCwEQhbK4z29JynzRervYtmtg serves matching app, family portal, workspace, attendance and school operations assets. Both readiness endpoints returned 200. Live mobile Chromium passed North and South parent attendance and results reconnect, offline account switching and logout. Offline family views clear active requests and recheck identity before restoring history. North and South Chromium passed isolated account changes and interrupted loads, plus teacher register and student navigation checks. Includes guardian report revision migration 0152. Review Railway’s TOML deprecation warning before the next release.
 
 ### Pre-release notes since c2685fe
 
