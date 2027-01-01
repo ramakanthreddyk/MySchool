@@ -9,9 +9,12 @@ This map complements the feature inventory. Start here and check the changed fil
 
 ## Parent print verification
 
+- Staging 2cfe9ff keeps the active attendance or results controls in memory on disconnect. Match the parent membership, route and child access stamp. Fetch the previous record range again in batches of up to 100, validate the link after long reads and clamp the page to available matches. Never save rows or reuse cursors. Lost permissions close the affected history. Restoring permission does not reopen it.
+- Desktop and phone fixtures restored page 156 of 3,101 attendance and results records after failed reads and retry. Connected North and South tests matched page 6 and removed results permission offline while attendance remained accessible. Live staging tested populated filters in both schools, empty South histories, account switching and logout. Next check backdated changes and shrinking pages during recovery.
+
 - Staging 0287a39 verified in mobile Chromium. Existing North and South parent accounts reopened attendance and results after connectivity returned. A second tab went offline under North and recovered under South with only South’s child list. Both sign-outs cleared the family views. Release IDs are in STATUS.md.
 
-- On offline events the family workspace cancels in-flight requests and clears private views. Reconnect checks the current session before opening the active route. A replaced membership returns to My children. North and South Chromium tests disconnect a background tab during an account switch and interrupt child and result reads. Next check filtered older pages and revoked permissions on reconnect.
+- On offline events the family workspace cancels in-flight requests and clears private views. Reconnect checks the current session before opening the active route. A replaced membership returns to My children. North and South Chromium tests disconnect a background tab during an account switch and interrupt child and result reads.
 
 - Family history navigation cancels superseded account requests. A failed family read can keep one in-memory recovery target for its URL and session epoch. Going online rechecks access before rendering. A newer navigation or session clears that target. Manual retry remains available. Never replay credentials or writes.
 - Local North and South Chromium journeys go offline for Back, Forward and Back, then verify recovery to attendance. A rapid Forward, Back and Forward holds identity and access reads, verifies their cancellation and checks that results remain visible.
