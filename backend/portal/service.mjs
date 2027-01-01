@@ -17,6 +17,23 @@ async function historical(c,tenant,school,student,field){
  const years=rows.filter(r=>field==='marks'?r.value?.length:r.value).map(({value,...year})=>({...year,archive:{[field]:value}}));
  return years.length?{historical:years}:{};
 }
+/** Resolve the same current class for the linked child list and the final print check. */
+async function placements(c,tenant,page){
+ return page.length?(await c.query(`SELECT permitted.id,s.name AS school_name,placement.class_name,placement.section_name,placement.placement_id
+   FROM jsonb_to_recordset($2::jsonb) AS permitted(id uuid,school_id uuid)
+   JOIN app.schools s ON s.tenant_id=$1 AND s.id=permitted.school_id
+   LEFT JOIN LATERAL (
+    SELECT g.name AS class_name,x.name AS section_name,e.id AS placement_id
+    FROM app.enrolments e
+    JOIN app.academic_years y ON y.tenant_id=e.tenant_id AND y.id=e.academic_year_id AND y.school_id=e.school_id
+    JOIN app.sections x ON x.tenant_id=e.tenant_id AND x.id=e.section_id AND x.academic_year_id=e.academic_year_id
+    JOIN app.grades g ON g.tenant_id=e.tenant_id AND g.id=x.grade_id AND g.school_id=e.school_id
+    WHERE e.tenant_id=$1 AND e.student_id=permitted.id AND e.school_id=permitted.school_id
+     AND e.status='active' AND e.effective_from<=(now() AT TIME ZONE s.calendar_timezone)::date
+     AND (e.effective_to IS NULL OR e.effective_to>=(now() AT TIME ZONE s.calendar_timezone)::date)
+    ORDER BY e.effective_from DESC,e.id DESC LIMIT 1
+   ) placement ON true`,[tenant,JSON.stringify(page.map(({id,school_id})=>({id,school_id})))] )).rows:[];
+}
 export function guardianPortalService({tx}){return{async children({tenant,token,studentId=null,limit=50,cursor=null}){
  return tx(tenant,async c=>{
   const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1::uuid,$2::uuid)',[tenant,state.who.membership_id]);
@@ -37,20 +54,7 @@ export function guardianPortalService({tx}){return{async children({tenant,token,
   if(cursor){try{const decoded=JSON.parse(Buffer.from(cursor,'base64url').toString('utf8'));if(Object.keys(decoded).length!==2||decoded.f!==fingerprint||!unique.some(r=>r.id===decoded.id))throw Error();after=decoded.id;}catch{throw new AuthError('VALIDATION_FAILED',422);}}
   const remaining=unique.filter(r=>!after||r.id>after),page=remaining.slice(0,limit);
   // Enrich only children already cleared by the guardian source and school-scoped permission check.
-  const details=page.length?(await c.query(`SELECT permitted.id,s.name AS school_name,placement.class_name,placement.section_name
-   FROM jsonb_to_recordset($2::jsonb) AS permitted(id uuid,school_id uuid)
-   JOIN app.schools s ON s.tenant_id=$1 AND s.id=permitted.school_id
-   LEFT JOIN LATERAL (
-    SELECT g.name AS class_name,x.name AS section_name
-    FROM app.enrolments e
-    JOIN app.academic_years y ON y.tenant_id=e.tenant_id AND y.id=e.academic_year_id AND y.school_id=e.school_id
-    JOIN app.sections x ON x.tenant_id=e.tenant_id AND x.id=e.section_id AND x.academic_year_id=e.academic_year_id
-    JOIN app.grades g ON g.tenant_id=e.tenant_id AND g.id=x.grade_id AND g.school_id=e.school_id
-    WHERE e.tenant_id=$1 AND e.student_id=permitted.id AND e.school_id=permitted.school_id
-     AND e.status='active' AND e.effective_from<=(now() AT TIME ZONE s.calendar_timezone)::date
-     AND (e.effective_to IS NULL OR e.effective_to>=(now() AT TIME ZONE s.calendar_timezone)::date)
-    ORDER BY e.effective_from DESC,e.id DESC LIMIT 1
-   ) placement ON true`,[tenant,JSON.stringify(page.map(({id,school_id})=>({id,school_id})))] )).rows:[];
+  const details=await placements(c,tenant,page);
   const byChild=new Map(details.map(row=>[row.id,row]));
   // A child can be re-linked while the browser is offline. Do not expose grant identifiers.
   const links=new Map();
@@ -84,7 +88,7 @@ export function guardianPortalService({tx}){return{async children({tenant,token,
   });
  },
  /** Published assessment marks/grades only; every page rechecks the current academic purpose. */
- async results({tenant,token,studentId,limit=50,cursor=null}){
+ async results({tenant,token,studentId,limit=50,cursor=null,reportVersion=false}){
   return tx(tenant,async c=>{
    const state=await setupAuthority(c,token,tenant);await c.query('SELECT app.lock_activation_authority($1::uuid,$2::uuid)',[tenant,state.who.membership_id]);
    if(state.who.organisation_status!=='active')denied();
@@ -100,8 +104,33 @@ export function guardianPortalService({tx}){return{async children({tenant,token,
    }catch{throw new AuthError('VALIDATION_FAILED',422);}}
    const rows=(await c.query('SELECT app.guardian_portal_results_page($1::uuid,$2::uuid,$3::uuid,$4::date,$5::uuid,$6::integer) AS page',[tenant,state.who.membership_id,studentId,beforeDate,beforeItem,limit])).rows[0]?.page;
    if(!rows)denied();
+   // Only after the guardian projection authorises this child. Corrections increment the
+   // individual result version, so edits to classmates do not invalidate this report.
+   const archive=!cursor?await historical(c,tenant,school,studentId,'marks'):{};
+   if(reportVersion&&!cursor){
+    // A report includes the current child identity. Never use an academic grant alone
+    // to infer attendance history or class details.
+    const allowed=permission=>authorize(state.bindings,{permission,resource:{tenant_id:tenant,school_id:school},capability:'students.students.view',grants:state.grants,authLevel:state.who.auth_level,relationship:true,workflow:true,policy:true,operationReady:true});
+    if(!profileAllows(state.bindings,['portal.children'])||!allowed('portal.children'))denied();
+    const [placement]=await placements(c,tenant,[source[0]]);
+    if(!placement)denied();
+    let attendance=null;
+    if(allowed('portal.attendance')){
+     const check=await c.query('SELECT app.guardian_portal_attendance_page($1::uuid,$2::uuid,$3::uuid,NULL,NULL,1) IS NOT NULL AS permitted',[tenant,state.who.membership_id,studentId]);
+     if(check.rows[0].permitted)attendance=await historical(c,tenant,school,studentId,'attendance');
+    }
+    const revision=await c.query('SELECT app.guardian_report_revision($1::uuid,$2::uuid,$3::uuid) AS token',[tenant,state.who.membership_id,studentId]);
+    if(!revision.rows[0]?.token)denied();
+    archive.report_version=hash(canonical({published:revision.rows[0].token,placement,name:source[0].display_name,
+     marks:archive.historical||[],attendance})).toString('hex');
+   }
    const page=rows.slice(0,limit),last=page.at(-1);
-   return{...(!cursor?await historical(c,tenant,school,studentId,'marks'):{}),items:page.map(({id,subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})=>({subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})),next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,date:last.assessed_on,id:last.id})).toString('base64url'):null};
+   // Scope stable comparison keys to this family. Never expose internal assessment IDs.
+   const items=page.map(({id,subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})=>({
+    result_key:hash(canonical(['family-result',tenant,state.who.membership_id,school,studentId,id])).toString('hex'),
+    subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at
+   }));
+   return{...archive,items,next_cursor:rows.length>limit?Buffer.from(JSON.stringify({f:fingerprint,date:last.assessed_on,id:last.id})).toString('base64url'):null};
   });
  },
  // Generated by GitHub Copilot - Oct-23-2026

@@ -75,7 +75,7 @@ export async function studentJourney(c,who,{token,tenant,id:studentId}){
   ORDER BY g.progression_sequence NULLS LAST,y.starts_on,e.effective_from,e.id`,[tenant,studentId])).rows;
  const permitted=enrolments.map(e=>({...e,
   attendance_available:may(state,tenant,'attendance_sessions','list',e.school_id),
-  academics_available:may(state,tenant,'assessments','list',e.school_id)
+  academics_available:may(state,tenant,'assessments','list',e.school_id)&&may(state,tenant,'assessments','view',e.school_id)
  })).filter(e=>e.attendance_available||e.academics_available);
  const bindings=new Map();
  for(const school of new Set(permitted.map(e=>e.school_id)))bindings.set(school,hasSchoolAcademicAuthority(state,tenant,state.who.user_id,school)?null:await activeTeacherBinding(c,tenant,state.who.membership_id,school));
@@ -88,7 +88,7 @@ export async function studentJourney(c,who,{token,tenant,id:studentId}){
   if(assigned)scoped.push(e);
  }
  if(!scoped.length){
-  const attendanceAvailable=may(state,tenant,'attendance_sessions','list',student.school_id),academicsAvailable=may(state,tenant,'assessments','list',student.school_id);
+  const attendanceAvailable=may(state,tenant,'attendance_sessions','list',student.school_id),academicsAvailable=may(state,tenant,'assessments','list',student.school_id)&&may(state,tenant,'assessments','view',student.school_id);
   // Distinguish an authorized student with no placement history from a denied or unassigned record.
   if(enrolments.length||!attendanceAvailable&&!academicsAvailable)throw new AuthError('NOT_FOUND',404);
   return{student_id:student.id,display_name:student.display_name,attendance_available:attendanceAvailable,academics_available:academicsAvailable,
@@ -107,7 +107,7 @@ export async function studentJourney(c,who,{token,tenant,id:studentId}){
    FROM app.assessment_results r JOIN app.assessments a ON a.tenant_id=r.tenant_id AND a.id=r.assessment_id
    WHERE r.tenant_id=$1 AND r.student_id=$2 AND r.enrolment_id=ANY($3::uuid[]) AND a.status='published'
     AND (a.school_id=ANY($4::uuid[]) OR EXISTS(SELECT 1 FROM app.teacher_assignments t WHERE t.tenant_id=a.tenant_id AND t.staff_binding_id=ANY($5::uuid[])
-     AND t.school_id=a.school_id AND t.academic_year_id=a.academic_year_id AND t.section_id=a.section_id AND (a.subject_id IS NULL OR t.subject_id=a.subject_id)
+     AND t.school_id=a.school_id AND t.academic_year_id=a.academic_year_id AND t.section_id=a.section_id AND t.subject_id=a.subject_id
      AND t.status='active' AND t.starts_on<=a.assessed_on AND (t.ends_on IS NULL OR t.ends_on>=a.assessed_on)))
    ORDER BY a.assessed_on,a.id`,[tenant,studentId,assessmentIds,fullSchools,teacherBindings])
  ]);
@@ -130,7 +130,8 @@ export async function studentJourney(c,who,{token,tenant,id:studentId}){
   ORDER BY enrolment_id,revision DESC`,[tenant,past])).rows.map(r=>[r.enrolment_id,r]):[]);
  const years=scoped.map(e=>{const rows=e.academics_available?resultsByEnrolment.get(e.id)??[]:[];
   const archive=archives.get(e.id);
-  const marks=e.academics_available?archive?.marks:null,attendanceTotals=e.attendance_available?archive?.attendance:null;
+  // Imported summaries have no subject IDs to match against teacher assignments.
+  const marks=e.academics_available&&!bindings.get(e.school_id)?archive?.marks:null,attendanceTotals=e.attendance_available?archive?.attendance:null;
   return{...(marks?.length||attendanceTotals?{archive:{marks:marks||[],attendance:attendanceTotals||null}}:{}),enrolment_id:e.id,school_id:e.school_id,academic_year_id:e.academic_year_id,section_id:e.section_id,effective_from:e.effective_from,effective_to:e.effective_to,academic_year_label:e.academic_year_label,grade_name:e.grade_name,section_name:e.section_name,status:e.status,
    attendance_available:e.attendance_available,academics_available:e.academics_available,
    attendance:e.attendance_available?attendanceSummary(countsByEnrolment.get(e.id)??{}):null,subjects:bySubject(rows),class_tests:classTests(rows),results:reportResults(rows)};});

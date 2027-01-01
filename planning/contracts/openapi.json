@@ -180448,6 +180448,17 @@
               "type": "string",
               "maxLength": 1000
             }
+          },
+          {
+            "name": "reportVersion",
+            "in": "query",
+            "description": "Request the published results revision on the first report page only.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1
+              ]
+            }
           }
         ],
         "responses": {
@@ -180475,6 +180486,11 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "report_version": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$",
+                      "description": "Opaque revision of the linked child’s current placement, authorised historical records and published results across all pages."
                     }
                   }
                 }
@@ -209844,6 +209860,24 @@
           },
           {
             "name": "sectionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "nextIncomplete",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locate",
             "in": "query",
             "required": false,
             "schema": {
@@ -262143,6 +262177,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
+          "result_key",
           "subject",
           "title",
           "assessed_on",
@@ -262154,6 +262189,11 @@
           "published_at"
         ],
         "properties": {
+          "result_key": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Stable result identifier scoped to the guardian and child."
+          },
           "subject": {
             "type": "string"
           },
@@ -311319,6 +311359,18 @@
             "format": "date-time"
           },
           "result_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "roster_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "missing_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "list_position": {
             "type": "integer",
             "minimum": 0
           },

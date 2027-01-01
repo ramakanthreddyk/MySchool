@@ -49,6 +49,66 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Staging release candidate from main. Offline family views clear active requests and recheck identity before restoring history. North and South Chromium passed isolated account changes and interrupted loads, plus teacher register and student navigation checks. Includes guardian report revision migration 0152.
+
+### Pre-release notes since c2685fe
+
+- Local and unreleased. Family history cancels superseded account reads and rechecks the latest failed page on reconnect. Both schools passed offline and rapid navigation scenarios in Chromium. Desktop and phone login checks also passed.
+
+- Local and unreleased. Family Back and Forward now recheck session and membership. Old entries from another parent open My children. A tab that missed sign-out completion can recover after a different parent signs in. North and South connected Chromium tests and the desktop and phone login suites passed.
+
+- Local and unreleased. Parent session changes cancel background access checks and clear the current family route and pending return destination. Eight isolated checks passed including two-parent switching in North and South, desktop and phone login, and family regressions.
+
+- Local and unreleased. Repeat manual update clicks share one pending report check. Navigation and print cancel superseded checks. Session expiry clears all sibling views and prevents a focus refresh from reviving the expired portal. Both campuses passed connected Chromium checks.
+
+- Local and unreleased. Switching children or closing a report cancels outstanding report reads. Late child-specific replies cannot clear another report. North and South connected checks and desktop and phone sibling scenarios passed in Chromium.
+
+- Local and unreleased. Recovered parent reports recheck the guardian link before resuming interrupted reads and before displaying comparisons. Six local checks passed including North and South in Chromium.
+
+- Local and unreleased. Repeated interruptions during parent correction review now handle withdrawn selections and changed guardian links. Both campuses passed isolated Chromium checks. Missing results were simulated in the browser because published assessments are immutable.
+
+- Local and unreleased. Parents can resume filtered corrections after a child-list connection failure. Backdated publications move the selection to its new page. North and South passed local browser checks.
+
+- Local and unreleased. Parents can browse the latest batch of corrections separately from earlier ones. Returning to the tab rechecks the report and keeps the selected correction when access is unchanged. Role changes reset the review. North and South passed the connected Chromium checks.
+
+- Local and unreleased. Parent correction review follows the selected result across backdated publications and keeps earlier corrections available. A report update check runs on correction navigation or by request. Six isolated checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. A guardian-scoped result key distinguishes published assessments even with identical titles and timestamps. Parents can move between corrected rows on the same page or across pages. Six isolated checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Refreshed parent reports open the first corrected result page. Resume rechecks the version, handles repeated changes and clears unavailable attendance without discarding authorised marks. Five isolated checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Parent print verification now tracks current placement and authorised historical records as well as published marks. Switching siblings closes the previous preview. Interrupted refreshes retain the review notice after resuming. Five isolated checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Migration 0152 adds the guardian report revision for published results. Apply the migration and runtime grants before releasing the API, then the frontend. North and South stopped stale printing after an older mark changed. Six isolated checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Parent report verification compares up to three pages concurrently. Retry keeps the preview and starts a fresh check. Revocation clears private content even during a stalled request. Four local Chromium scenarios passed, including North and South. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Published reports after a section transfer now exclude unpublished marks from individual staff progress reports. Teacher journeys require assessment view and matching subject scope. Parent printing checks all result pages again. See planning/brain/ROLE_FLOWS.md for isolated North and South coverage.
+
+- Local and unreleased. Repeated marks conflicts retain the confirmed count and let teachers combine scores and remarks. North and South retained the assessment-date enrolment after a later section transfer. All six isolated Chromium journeys passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Marks recovery excludes students transferred out on the assessment date. It hides stale rows after interrupted partial-save comparison and reports confirmed results if access changes. Six local Chromium journeys passed. See planning/brain/ROLE_FLOWS.md.
+
+- Large marks registers (local, unreleased). Partial saves exclude confirmed results from recovery. Teachers can retry comparison and return to a filtered page after reviewing conflicts. Six local Chromium scenarios passed, including 231 students each for North and South.
+
+- Large attendance registers (local, unreleased). Teachers can review off-page conflicts and return to the same filtered page. Recovery skips confirmed batches. Six local Chromium scenarios passed, including 231-student North and South registers.
+
+- Local and unreleased. Concurrent attendance saves retain eligible changes and compare status with late minutes. A submitted register stays read-only. All six isolated Chromium journeys passed, including independent teacher sessions for North and South. See planning/brain/ROLE_FLOWS.md.
+
+- Local and unreleased. Marks conflict review preserves eligible entries, merges separate score and remark changes, and asks teachers to resolve conflicting edits before explicitly saving. Six Chromium scenarios passed including two independent teacher sessions per school. See planning/brain/ROLE_FLOWS.md.
+
+- Unreleased local work. Assessment suggestions refresh on tap, and Back locates the current assessment after reordering. Six isolated browser journeys including North and South teacher fixtures and ten backend tests passed. OpenAPI parsing and client regeneration passed.
+
+- Local and unreleased. Assessment lists now count eligible missing marks and find the next incomplete assessment across pages. Backend, UI and generated contract must ship together. No schema migration. Six isolated browser scenarios and ten backend checks passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local, unreleased class navigation. Daily attendance and draft assessments offer named destinations and restore list context. North and South read-only previews and four isolated Chromium journeys passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local daily workflow changes, unreleased. Attendance and results share a long-roster toolbar. Clear search preserves active student filters. Read-only North and South QA previews and isolated 32-student and registry tests passed. See planning/brain/ROLE_FLOWS.md.
+
+- Local UX work since c2685fe, unreleased. Shared dashboard and family shortcuts, compact metrics, wide-screen class and daily work panels, and searchable class lists. Verified in Chromium with local assets against North and South QA data for all three roles. Four dashboard and family tests passed. See planning/brain/ROLE_FLOWS.md.
+
+### Earlier staging releases
+
 - 5ef745a on Railway staging (366a4723-8a7f-4d97-8248-ba3ac7cddc02, 151 migrations verified, none pending) and Vercel staging (dpl_2Xtgdatr554wEny5GnUyvvk65vkf). Verified both served modules, dashboards and parent accounts. Isolated North and South browsers covered cancellation during correction verification and grant withdrawal and restoration during a child-list outage. See planning/brain/ROLE_FLOWS.md.
 
 - af9ac32 deployed to Railway staging (8d9d1e98-2eae-4db2-a0ff-5689e238435d, 151 migrations verified, none pending) and Vercel staging (dpl_24DdXt5QGivLqZtKxhuGVzE5Dwd6). All three served modules matched. Live dashboards and parent receipt switching passed. Two-admin corrections tested on isolated records because neither school has ended placements on staging.
@@ -934,6 +994,8 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 </details>
 
 ## Next
+
+- Check filter and page restoration on reconnect for long family histories and changes to permissions while offline.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 

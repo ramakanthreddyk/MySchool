@@ -30,7 +30,7 @@ module.exports=function({api,catalogue,ui}){
  S.Phase1AttendanceCorrectInput=obj({entry_id:uuid,expected_code:{enum:codes},new_code:{enum:codes},reason:str(1000)});
 
  S.Phase1Assessment=obj({id:uuid,version,school_id:uuid,academic_year_id:uuid,academic_year_label:str(200),section_id:uuid,section_name:str(200),subject_name:str(120),title:str(200),assessed_on:date,max_mark:dec,status:{enum:['draft','reviewed','published']},reviewed_at:nts,published_at:nts,updated_at:ts,
-  result_count:count,
+  result_count:count,roster_count:count,missing_count:count,list_position:count,
   roster:{type:'array',maxItems:500,items:obj({student_id:uuid,display_name:str(200),result:{oneOf:[{type:'null'},obj({id:uuid,mark:ndec,absent:flag,grade_label:nstr(20),remark:nstr(500),version})]}})},
   corrections:{type:'array',maxItems:1000,items:obj({id:uuid,result_id:uuid,previous_mark:ndec,previous_absent:flag,previous_grade_label:nstr(20),new_mark:ndec,new_absent:flag,new_grade_label:nstr(20),reason:str(1000),created_at:ts})},
   allowed_actions:actions(['edit','enter-results','review','publish','correct'])},['id','version','school_id','section_id','subject_name','title','assessed_on','max_mark','status']);
@@ -140,8 +140,8 @@ module.exports=function({api,catalogue,ui}){
   ['fee_payments_recover','fee_payments','post','fee-payments/commands/recover','record','Phase1PaymentRecoveryInput','Phase1PaymentRecoveryResult'],
   ['fee_payments_reverse','fee_payments','post','fee-payments/{id}/commands/reverse','reverse','Phase1ReasonInput','Phase1Payment']
  ];
- const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status','from','to'],fee_items:['schoolId','status','category','offset'],fee_assignments:['schoolId','academicYearId','status','offset'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to','offset','receiptNumber']};
- const querySchema={schoolId:uuid,sectionId:uuid,studentId:uuid,academicYearId:uuid,from:date,to:date,offset:{type:'integer',minimum:0,maximum:9999999},receiptNumber:str(40),status:{type:'string',maxLength:20},category:{enum:categories},outstanding:{enum:['true','false']},cursor:{type:'string',minLength:1,maxLength:1000}};
+ const queries={attendance_sessions:['schoolId','sectionId','from','to'],assessments:['schoolId','sectionId','status','from','to','nextIncomplete','locate'],fee_items:['schoolId','status','category','offset'],fee_assignments:['schoolId','academicYearId','status','offset'],student_charges:['schoolId','studentId','outstanding','category','cursor'],fee_payments:['schoolId','studentId','from','to','offset','receiptNumber']};
+ const querySchema={nextIncomplete:uuid,locate:uuid,schoolId:uuid,sectionId:uuid,studentId:uuid,academicYearId:uuid,from:date,to:date,offset:{type:'integer',minimum:0,maximum:9999999},receiptNumber:str(40),status:{type:'string',maxLength:20},category:{enum:categories},outstanding:{enum:['true','false']},cursor:{type:'string',minLength:1,maxLength:1000}};
  // Generic attendance create/edit/lock/cancel stay catalogued but unreleased; Phase 1 replaces the released ones.
  const attendanceScreen=ui.screens.find(s=>s.id==='F06.attendance_sessions');
  for(const [id,table,method,suffix,action,request,response]of specs){

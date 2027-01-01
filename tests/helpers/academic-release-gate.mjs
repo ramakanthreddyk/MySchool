@@ -16,7 +16,7 @@ import {academicBrowserJourney,academicCommand,browserWrite,connectAcademicParen
 import {openFixtureSchool} from './school-operations-browser.mjs';
 
 /** Drive the same labelled Student through registration, Teacher work and approved Family reads. */
-export async function runAcademicReleaseGate(){
+export async function runAcademicReleaseGate({campus='North'}={}){
  const origin='http://127.0.0.1:'+await freePort(),f=await localFixture({webOrigin:origin,oidc:true,mfaAcrValues:['fixture:mfa']});let web,browser,journey;
  const studentName='Academic E2E Student',rosterControl='Academic E2E Roster Control',examTitle='Academic E2E Mathematics';
  try{
@@ -83,7 +83,7 @@ export async function runAcademicReleaseGate(){
    await db.query("INSERT INTO app.entitlement_grants(tenant_id,subscription_item_id,capability_id,effective_from,state,limits,entitlement_version) SELECT $1,$2,id,clock_timestamp()-interval '1 day','active',$3,1 FROM app.capability_definitions WHERE key=ANY($4)",[tenantA,seed.item,{schema_version:1,kind:'manifest',entries:[]},capabilityKeys]);
    const otherAssessment=(await db.query(`INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,subject_id,subject_name,title,assessed_on,max_mark)
     VALUES($1,$2,$3,$4,$5,'Mathematics','7-B restricted exam',current_date,100) RETURNING id`,[tenantA,seed.school,seed.year,sectionB,mathematics])).rows[0].id;
-  return{sectionA,sectionB,secondStudent,peer,mathematics,english,teacherBinding,replacementBinding,otherAssessment};
+  return{sectionA,sectionB,parentRole,secondStudent,peer,mathematics,english,teacherBinding,replacementBinding,otherAssessment};
   });
   web=spawn(process.execPath,['frontend/server.mjs'],{env:{...process.env,WEB_PORT:new URL(origin).port,WEB_HOST:'127.0.0.1',BACKEND_URL:f.base},stdio:['ignore','pipe','pipe']});await waitForWeb(web,origin,f.base);
   browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',headless:true});
@@ -329,6 +329,31 @@ export async function runAcademicReleaseGate(){
   assert.equal(completed.length,2);
   const publishedStudent=completed.find(row=>row.student_id===student.id);
   assert.deepEqual({...publishedStudent,mark:String(publishedStudent?.mark)},{status:'published',mark:'17.00',student_id:student.id,enrolment_id:enrolment.id});
+  const assessmentUrl=f.base+api+'/assessments/';
+  assert.equal((await teacher.context.request.get(assessmentUrl+assessment.id)).status(),200);
+  const prior=await f.admin(async db=>{
+   const placement=(await db.query(`INSERT INTO app.enrolments(tenant_id,student_id,school_id,programme_id,academic_year_id,section_id,effective_from,effective_to,billable,status)
+    VALUES ($1,$2,$3,$4,$5,$6,current_date-10,current_date-1,false,'ended') RETURNING id`,[tenantA,student.id,seed.school,seed.programme,seed.year,data.sectionB])).rows[0];
+   const ids=[];
+   for(const [title,days] of [['Earlier class exam',1],['Late publication',2],['Whole class review',0]]){
+    const id=(await db.query(`INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,subject_id,subject_name,title,assessed_on,max_mark,last_entered_by_user_id)
+     VALUES ($1,$2,$3,$4,$5,$9,$6,current_date-$7::int,20,$8) RETURNING id`,[tenantA,seed.school,seed.year,days?data.sectionB:data.sectionA,days?data.mathematics:null,title,days,f.user,days?'Mathematics':'Whole class'])).rows[0].id;
+    await db.query(`INSERT INTO app.assessment_results(tenant_id,assessment_id,student_id,enrolment_id,mark,entered_by_user_id,entered_at)
+     VALUES ($1,$2,$3,$4,13,$5,now())`,[tenantA,id,student.id,days?placement.id:enrolment.id,f.user]);
+    await db.query("UPDATE app.assessments SET status='reviewed',reviewed_by_user_id=$2,reviewed_at=now() WHERE id=$1",[id,seed.reviewer]);
+    ids.push(id);
+   }
+   return ids;
+  });
+  const publishPrior=id=>f.admin(db=>db.query("UPDATE app.assessments SET status='published',published_by_user_id=$2,published_at=now() WHERE id=$1",[id,seed.reviewer]));
+  await publishPrior(prior[0]);
+  await publishPrior(prior[2]);
+  assert.equal((await teacher.context.request.get(assessmentUrl+prior[2])).status(),404);
+  assert.equal((await teacher.context.request.get(assessmentUrl+prior[0])).status(),404);
+  const teacherHistory=await teacher.context.request.get(f.base+api+'/student-journeys/'+student.id);
+  assert.equal(teacherHistory.status(),200);
+  const history=await teacherHistory.json();
+  assert.deepEqual(history.years.flatMap(year=>year.results.map(result=>result.title)),[examTitle]);
   journey.stage('School Admin','show the published result in the dated teacher report');
   const replacementStart=await f.admin(async db=>{
    const outgoing=(await db.query(`UPDATE app.teacher_assignments SET status='ended',ends_on=current_date,version=version+1
@@ -347,6 +372,8 @@ export async function runAcademicReleaseGate(){
   assert.equal(await replacementRow.getByRole('cell').nth(3).innerText(),'0');
   const assignedTeacherRow=subjectReport.getByRole('row').filter({hasText:'Synthetic 6-A teacher'}).filter({hasText:'Mathematics'});
   const reportCells=assignedTeacherRow.getByRole('cell');assert.equal(await reportCells.nth(3).innerText(),'2');assert.equal(await reportCells.nth(4).innerText(),'2');assert.equal(await reportCells.nth(6).innerText(),'92.5%');
+  assert.equal((await teacher.context.request.get(assessmentUrl+assessment.id)).status(),404);
+  await f.admin(db=>db.query('UPDATE app.schools SET name=$2 WHERE id=$1',[seed.school,campus]));
   journey.stage('Parent','refresh and see the submitted attendance and published mark for the linked child');
   await parent.page.reload();
   const child=parent.page.getByRole('article',{name:studentName,exact:true});
@@ -357,6 +384,8 @@ export async function runAcademicReleaseGate(){
   const familyResults=child.getByRole('table',{name:'Published results for '+studentName,exact:true});
   await familyResults.getByRole('row').filter({hasText:examTitle}).getByText('17.00 / 20.00',{exact:true}).waitFor();
   assert.equal(await familyResults.locator('thead th').count(),4);
+  await familyResults.getByText('Earlier class exam').waitFor();
+  assert.equal(await familyResults.getByText('Late publication').count(),0);
   await parent.page.route(url=>url.pathname.endsWith('/portal/notices')&&url.searchParams.has('studentId'),route=>route.abort('failed'),{times:1});
   await child.getByRole('button',{name:'View school notices'}).click();
   await child.getByRole('button',{name:'Retry notices'}).press('Enter',{timeout:6000});
@@ -388,16 +417,611 @@ export async function runAcademicReleaseGate(){
     assert.equal(overflow,null,`${session.name} at ${viewport.width}px overflows: ${JSON.stringify(overflow)}`);
    }
   }
+  journey.stage('Parent','verify prior marks and recheck publication before printing');
+  // Put the corrected result beyond page one without changing the newest results.
+  const oldest=await f.admin(async db=>{
+   const exams=(await db.query(`INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,subject_id,subject_name,title,assessed_on,max_mark,last_entered_by_user_id)
+    SELECT $1,$2,$3,$4,$5,'Mathematics',CASE WHEN n=100 THEN 'History item 100' ELSE 'Matching exam' END,current_date-(CASE WHEN n=100 THEN 4 ELSE 3 END),20,$6
+    FROM generate_series(1,100) n RETURNING id,title`,[tenantA,seed.school,seed.year,data.sectionB,data.mathematics,f.user])).rows;
+   const ids=exams.map(exam=>exam.id);
+   await db.query(`INSERT INTO app.assessment_results(tenant_id,assessment_id,student_id,enrolment_id,mark,entered_by_user_id,entered_at)
+    SELECT $1,a.id,$2,e.id,11,$3,now() FROM app.assessments a JOIN app.enrolments e ON e.section_id=a.section_id AND e.tenant_id=a.tenant_id
+    WHERE a.id=ANY($4::uuid[]) AND e.student_id=$2`,[tenantA,student.id,f.user,ids]);
+   await db.query("UPDATE app.assessments SET status='reviewed',reviewed_by_user_id=$2,reviewed_at=now() WHERE id=ANY($1::uuid[])",[ids,seed.reviewer]);
+   await db.query("UPDATE app.assessments SET status='published',published_by_user_id=$2,published_at=now() WHERE id=ANY($1::uuid[])",[ids,seed.reviewer]);
+   return exams.find(exam=>exam.title==='History item 100').id;
+  });
+  await child.getByRole('button',{name:'View child report'}).click();
+  const report=child.getByRole('region',{name:'Child report'}),print=report.getByRole('button',{name:'Print or save as PDF'});
+  await report.getByText('Earlier class exam').waitFor();
+  await report.getByText(new RegExp(campus+'.*Current class')).waitFor();
+  assert.equal(await report.getByText('Late publication').count(),0);
+  await parent.page.evaluate(()=>{window.print=()=>{window.printed=document.querySelector('[data-print-scope]').textContent;window.dispatchEvent(new Event('afterprint'));};});
+  await publishPrior(prior[1]);
+  await print.click();
+  await report.getByText(/Review the updated report/).waitFor();
+  assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  const resultsRoute=url=>url.pathname.endsWith('/portal/results')&&url.searchParams.get('limit')==='100';
+  const target=await (await admin.context.request.get(assessmentUrl+oldest)).json();
+  const reportHead=url=>resultsRoute(url)&&url.searchParams.has('reportVersion');
+  const baseline=await (await parent.context.request.get(f.base+api+'/portal/results?studentId='+student.id+'&limit=100&reportVersion=1')).json();
+  assert.match(baseline.report_version,/^[a-f0-9]{64}$/);
+  let resumeHead;
+  const blocked=new Promise(resolve=>{resumeHead=resolve;});
+  await parent.page.route(reportHead,async route=>{await blocked;await route.continue();},{times:1});
+  const verifiedOlder=parent.page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/portal/results')&&new URL(response.url()).searchParams.has('cursor'));
+  const checkingHead=parent.page.waitForRequest(request=>reportHead(new URL(request.url())));
+  try{
+   await print.click();
+   assert.equal((await verifiedOlder).status(),200);
+   await checkingHead;
+   const correction=await academicCommand(admin,{...commandTarget,path:api+'/assessments/'+oldest+'/commands/correct',version:target.version,
+    data:{result_id:target.roster.find(row=>row.student_id===student.id).result.id,absent:false,mark:'19',reason:'Correct historical mark during verification'}});
+   assert.equal(correction.status(),200);
+   await parent.page.route(url=>resultsRoute(url)&&url.searchParams.has('cursor'),route=>route.abort('failed'),{times:1});
+  }finally{resumeHead();}
+  await report.getByText(/Report changed. Loading stopped after 100 results/).waitFor();
+  assert.equal(await print.count(),0);
+  await report.getByRole('button',{name:'Resume report'}).click();
+  await report.getByText(/Review the updated report/).waitFor();
+  assert.equal(await report.getByLabel('Report page').inputValue(),'100');
+  await report.getByText('19.00 / 20.00',{exact:true}).waitFor();
+  assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  const latest=await (await parent.context.request.get(f.base+api+'/portal/results?studentId='+student.id+'&limit=100&reportVersion=1')).json();
+  assert.deepEqual(latest.items,baseline.items);
+  assert.equal(latest.next_cursor,baseline.next_cursor);
+  assert.notEqual(latest.report_version,baseline.report_version);
+  journey.stage('Parent','recheck class and archived history after the earlier verification reads');
+  for(const change of ['class','attendance','marks']){
+   let finish;
+   const gate=new Promise(resolve=>{finish=resolve;});
+   await parent.page.route(reportHead,async route=>{await gate;await route.continue();},{times:1});
+   const pending=parent.page.waitForRequest(request=>reportHead(new URL(request.url())));
+   try{
+    await print.click();await pending;
+    if(change==='class')await f.admin(db=>db.query("UPDATE app.grades SET name='6-Updated' WHERE id=(SELECT grade_id FROM app.sections WHERE id=$1)",[data.sectionA]));
+    else await f.admin(db=>db.query(`INSERT INTO app.school_history(tenant_id,enrolment_id,revision,actor_id,snapshot)
+      SELECT tenant_id,id,$2,$3,$4 FROM app.enrolments WHERE student_id=$1 AND status='ended'`,
+      [student.id,change==='attendance'?1:2,f.user,{attendance:{present:9,held:10},marks:change==='marks'?[{subject:'Earlier science',score:18,maximum:20}]:[]}]));
+   }finally{finish();}
+   await report.getByText(/Review the updated report/).waitFor();
+   await report.getByText(/Current class.*6-Updated/).waitFor();
+   if(change!=='class')await report.getByRole('table',{name:'Historical attendance'}).getByText('90.0%').waitFor();
+   if(change==='marks')await report.getByText('Earlier science').waitFor();
+   assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  }
+  journey.stage('Parent','resume a corrected report after another correction and attendance access changes');
+  /** Use the current version so both corrections reach the published assessment. */
+  async function correctPublished(value,id=oldest){
+   const current=await (await admin.context.request.get(assessmentUrl+id)).json();
+   const update=await academicCommand(admin,{...commandTarget,path:api+'/assessments/'+id+'/commands/correct',version:current.version,
+    data:{result_id:current.roster.find(row=>row.student_id===student.id).result.id,absent:false,mark:String(value),reason:'Rechecked historical assessment'}});
+   assert.equal(update.status(),200);
+  }
+  const attendanceTable=report.getByRole('table',{name:'Historical attendance'});
+  for(const restore of [false,true]){
+   await correctPublished(restore?15:16);
+   let reads=0;
+   await parent.page.route(url=>resultsRoute(url)&&url.searchParams.has('cursor'),route=>++reads===2?route.abort('failed'):route.continue(),{times:2});
+   await print.click();
+   await report.getByText(/Report changed. Loading stopped after 100 results/).waitFor();
+   await correctPublished(restore?18:14);
+   if(restore)await f.admin(db=>db.query("INSERT INTO app.role_permissions(tenant_id,role_id,permission_id,effect) SELECT $1,$2,id,'allow' FROM app.permissions WHERE key='portal.attendance'",[tenantA,data.parentRole]));
+   else await f.admin(db=>db.query("DELETE FROM app.role_permissions WHERE role_id=$1 AND permission_id IN (SELECT id FROM app.permissions WHERE key='portal.attendance')",[data.parentRole]));
+   await report.getByRole('button',{name:'Resume report'}).click();
+   await report.getByText(/Updated result on page 6/).waitFor();
+   assert.equal(await report.getByLabel('Report page').inputValue(),'100');
+   await report.getByText((restore?'18':'14')+'.00 / 20.00',{exact:true}).waitFor();
+   assert.equal(await attendanceTable.count(),restore?1:0);
+   if(!restore){
+    await report.getByText(/Attendance is unavailable/).waitFor();
+    assert.equal(await familyAttendance.count(),0);
+   }
+   assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  }
+  journey.stage('Parent','review corrections with identical assessment details across multiple pages');
+  const matching=await f.admin(db=>db.query("SELECT id,published_at FROM app.assessments WHERE school_id=$1 AND title='Matching exam' ORDER BY id DESC",[seed.school]));
+  assert.equal(matching.rowCount,99);
+  assert.equal(new Set(matching.rows.map(row=>String(row.published_at))).size,1);
+  const matchingRows=baseline.items.filter(item=>item.title==='Matching exam');
+  assert.equal(new Set(matchingRows.map(row=>row.result_key)).size,matchingRows.length);
+  for(const [index,value] of [[0,7],[1,8],[53,9],[98,10]])await correctPublished(value,matching.rows[index].id);
+  await print.click();
+  const changes=report.getByRole('group',{name:'Corrected results'});
+  const nextChange=changes.getByRole('button',{name:'Next correction'});
+  const backChange=changes.getByRole('button',{name:'Previous correction'});
+  const selectedRow=report.locator('tr[aria-current=true]');
+  await changes.getByText('Correction 5 of 5 · Page 6').waitFor();
+  const latestChange=report.getByRole('button',{name:'Go to new correction'});
+  await latestChange.click();
+  await changes.getByText('Correction 1 of 5 · Page 1').waitFor();
+  assert.ok(await backChange.isDisabled());
+  await changes.getByRole('button',{name:/Show correction 1 of 5/}).click();
+  for(const [index,offset] of [0,0,40,100].entries()){
+   if(index)await nextChange.click();
+   assert.equal(await report.getByLabel('Report page').inputValue(),String(offset));
+   assert.equal(await selectedRow.locator('td').nth(3).innerText(),(7+index)+'.00 / 20.00');
+   assert.ok(await selectedRow.evaluate(row=>row===document.activeElement));
+   await parent.page.waitForFunction(()=>{
+    const mark=document.querySelector('.report-corrected[aria-current=true] td:nth-child(4)');
+    if(!mark)return false;
+    const rect=mark.getBoundingClientRect();
+    return rect.top>=0&&rect.bottom<=innerHeight&&mark.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
+   },null,{timeout:4000});
+  }
+  await nextChange.click();
+  assert.ok(await nextChange.isDisabled());
+  await backChange.click();
+  await report.getByLabel('Report page').selectOption('20');
+  await changes.getByRole('button',{name:'Return to correction'}).click();
+  await backChange.click();
+  assert.equal(await selectedRow.locator('td').nth(3).innerText(),'9.00 / 20.00');
+  assert.ok(await parent.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  journey.stage('Parent','keep a selected correction when a new change and backdated publications reorder the report');
+  const checkUpdates=report.getByRole('button',{name:'Check for updates'});
+  await correctPublished(6,matching.rows[20].id);
+  /** Shift page boundaries without modifying any of the existing grades. */
+  async function publishBackdated(start,end){
+   await f.admin(async db=>{
+    const inserted=await db.query(`INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,subject_id,subject_name,title,assessed_on,max_mark,last_entered_by_user_id)
+     SELECT $1,$2,$3,$4,$5,'Mathematics','Backdated result '||n,current_date-2,20,$6 FROM generate_series($7::integer,$8::integer) n RETURNING id`,
+     [tenantA,seed.school,seed.year,data.sectionB,data.mathematics,f.user,start,end]);
+    const ids=inserted.rows.map(item=>item.id);
+    await db.query(`INSERT INTO app.assessment_results(tenant_id,assessment_id,student_id,enrolment_id,mark,entered_by_user_id,entered_at)
+     SELECT $1,a.id,$2,e.id,12,$3,now() FROM app.assessments a JOIN app.enrolments e ON e.section_id=a.section_id AND e.tenant_id=a.tenant_id
+     WHERE a.id=ANY($4::uuid[]) AND e.student_id=$2`,[tenantA,student.id,f.user,ids]);
+    await db.query("UPDATE app.assessments SET status='reviewed',reviewed_by_user_id=$2,reviewed_at=now() WHERE id=ANY($1::uuid[])",[ids,seed.reviewer]);
+    await db.query("UPDATE app.assessments SET status='published',published_by_user_id=$2,published_at=now() WHERE id=ANY($1::uuid[])",[ids,seed.reviewer]);
+   });
+  }
+  await publishBackdated(1,3);
+  await checkUpdates.click();
+  await changes.getByText('Correction 4 of 6 · Page 4').waitFor();
+  assert.equal(await report.getByLabel('Report page').inputValue(),'60');
+  assert.ok(await selectedRow.evaluate(row=>row===document.activeElement));
+  assert.equal(await selectedRow.locator('td').nth(3).innerText(),'9.00 / 20.00');
+  await latestChange.click();
+  assert.equal(await selectedRow.locator('td').nth(3).innerText(),'6.00 / 20.00');
+  await correctPublished(5,matching.rows[53].id);
+  await nextChange.click();
+  await selectedRow.getByText('5.00 / 20.00',{exact:true}).waitFor();
+  await changes.getByText('Correction 4 of 6 · Page 4').waitFor();
+  await checkUpdates.click();
+  await report.getByText('Report is up to date.').waitFor();
+  journey.stage('Parent','review a new batch separately and recheck permissions on tab return');
+  await correctPublished(4,matching.rows[10].id);
+  await correctPublished(3,matching.rows[75].id);
+  await checkUpdates.click();
+  const scope=report.getByLabel('Show corrections');
+  await scope.locator('option').filter({hasText:'New corrections (2)'}).waitFor({state:'attached'});
+  await scope.selectOption('new');
+  assert.ok(await backChange.isDisabled());
+  await nextChange.click();
+  assert.ok(await nextChange.isDisabled());
+  await selectedRow.getByText('3.00 / 20.00',{exact:true}).waitFor();
+  const otherTab=await parent.page.context().newPage();
+  const reportPage=report.getByLabel('Report page');
+  const newOffset=Number(await reportPage.inputValue());
+  await otherTab.bringToFront();
+  const childrenRoute=url=>url.pathname.endsWith('/portal/children');
+  await parent.page.route(childrenRoute,route=>route.abort('failed'),{times:2});
+  await parent.page.bringToFront();
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  const retryChildren=parent.page.getByRole('button',{name:'Retry loading children'});
+  await retryChildren.waitFor();
+  assert.equal(await report.count(),0);
+  await parent.page.getByText(/Retry to resume your correction review/).waitFor();
+  await publishBackdated(4,23);
+  await retryChildren.click();
+  await changes.getByText(/Correction 2 of 2/).waitFor();
+  assert.equal(Number(await reportPage.inputValue()),newOffset+20);
+  assert.ok(await nextChange.isDisabled());
+  assert.equal(await scope.inputValue(),'new');
+  await selectedRow.getByText('3.00 / 20.00',{exact:true}).waitFor();
+  assert.equal(await attendanceTable.count(),1);
+  await scope.selectOption('earlier');
+  await changes.getByText(/Correction 1 of 6/).waitFor();
+  await nextChange.click();
+  await changes.getByText(/Correction 2 of 6/).waitFor();
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await changes.getByText(/Correction 2 of 6/).waitFor();
+  assert.equal(await scope.inputValue(),'earlier');
+  const earlierOffset=Number(await reportPage.inputValue());
+  await report.getByText('Report access checked.',{exact:false}).waitFor();
+  await publishBackdated(24,43);
+  await checkUpdates.click();
+  await parent.page.waitForFunction(offset=>Number(document.querySelector('select[aria-label="Report page"]')?.value)===offset,earlierOffset+20);
+  assert.equal(await scope.inputValue(),'earlier');
+  await changes.getByText(/Correction 2 of 6/).waitFor();
+  await selectedRow.getByText('8.00 / 20.00',{exact:true}).waitFor();
+  await otherTab.close();
+  assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  await parent.page.route(resultsRoute,route=>route.abort('failed'),{times:1});
+  await print.click();
+  await report.getByText(/Could not verify this report/).waitFor();
+  assert.equal(await parent.page.evaluate(()=>window.printed),undefined);
+  await report.getByRole('button',{name:'Retry verification and print'}).click();
+  await parent.page.waitForFunction(()=>window.printed);
+  const printed=await parent.page.evaluate(()=>window.printed);
+  for(const title of ['Earlier class exam','Late publication','Whole class review',examTitle])assert.equal(printed.split(title).length,2);
+  assert.ok(printed.includes('18.00 / 20.00'));
+  assert.equal(printed.split('Matching exam').length,100);
+  assert.equal(printed.split('Backdated result ').length,44);
+  assert.ok(printed.includes('5.00 / 20.00'));
+  assert.ok(!printed.includes('Selected correction'));
+  for(const updated of ['6-Updated','Earlier science','90.0%'])assert.ok(printed.includes(updated));
+  assert.match(printed,/13.00 \/ 20.00/);
+  assert.equal(await parent.page.locator('.family-print-sheet').count(),0);
+  await child.getByRole('button',{name:'View child report'}).click();
+  await print.waitFor();
+  await correctPublished(2,matching.rows[75].id);
+  await checkUpdates.click();
+  await selectedRow.getByText("2.00 / 20.00",{exact:true}).waitFor();
+  journey.stage('Parent','recover a filtered review after repeated failures and withdrawn results');
+  /** Exhaust the automatic retry twice before permitting recovery. */
+  async function interruptReview(){
+   await parent.page.route(childrenRoute,route=>route.abort('failed'),{times:4});
+   await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await retryChildren.waitFor();
+   await retryChildren.click();
+   await parent.page.getByText(/Retry to resume your correction review/).waitFor();
+   assert.equal(await report.count(),0);
+  }
+  await correctPublished(15,matching.rows[10].id);
+  await correctPublished(16,matching.rows[20].id);
+  await checkUpdates.click();
+  await scope.selectOption('new');
+  await selectedRow.getByText('15.00 / 20.00',{exact:true}).waitFor();
+  // Published assessments are immutable. Simulate a changed family projection only.
+  const withdrawn=new Set();
+  const omitWithdrawn=async route=>{
+   const response=await route.fetch();
+   const data=await response.json();
+   data.items=data.items.filter(row=>!withdrawn.has(row.result_key));
+   await route.fulfill({response,json:data});
+  };
+  await parent.page.route(resultsRoute,omitWithdrawn);
+  for(const [index,score] of [[10,16],[20,2],[75,null]]){
+   await interruptReview();
+   withdrawn.add(matchingRows[index].result_key);
+   await retryChildren.click();
+   await report.getByText(/The selected result is no longer available/).waitFor();
+   if(score){
+    await selectedRow.getByText(score+'.00 / 20.00',{exact:true}).waitFor();
+    if(index===10)assert.equal(await scope.inputValue(),'new');
+    else await report.getByText(/Showing all remaining corrections/).waitFor();
+   }else{
+    await report.getByText(/No corrections remain/).waitFor();
+    assert.equal(await changes.count(),0);
+    assert.equal(await selectedRow.count(),0);
+   }
+  }
+  await parent.page.unroute(resultsRoute,omitWithdrawn);
+  await correctPublished(17,matching.rows[53].id);
+  await checkUpdates.click();
+  await selectedRow.getByText('17.00 / 20.00',{exact:true}).waitFor();
+  await changes.getByText(/Correction 1 of 1/).waitFor();
+  journey.stage('Parent','discard the pending review when the guardian link changes before retry');
+  await interruptReview();
+  await f.admin(db=>db.query('UPDATE app.guardian_links SET effective_to=$2::date+30,version=version+1 WHERE id=$1',[relationship.link.id,seed.today]));
+  await retryChildren.click();
+  await parent.page.getByText(/Your correction review has closed/).waitFor();
+  assert.equal(await print.count(),0);
+  assert.equal(await report.locator('table').count(),0);
+  await child.getByRole('button',{name:'View child report'}).click();
+  await print.waitFor();
+  assert.equal(await changes.count(),0);
+  await correctPublished(19,matching.rows[53].id);
+  await checkUpdates.click();
+  await selectedRow.getByText('19.00 / 20.00',{exact:true}).waitFor();
+  journey.stage('Parent','interrupt comparison and recheck the guardian link before showing corrected results');
+  const finalLink=url=>childrenRoute(url)&&url.searchParams.get('studentId')===student.id;
+  const resumeComparison=report.getByRole('button',{name:'Resume report'});
+  await interruptReview();
+  await parent.page.route(finalLink,route=>route.abort('failed'),{times:2});
+  await retryChildren.click();
+  const blockedReview=report.getByText(/Could not confirm family access/);
+  await blockedReview.waitFor();
+  assert.equal(await print.count(),0);
+  assert.equal(await report.locator('table').count(),0);
+  await resumeComparison.click();
+  await blockedReview.waitFor();
+  assert.equal(await print.count(),0);
+  await correctPublished(14,matching.rows[53].id);
+  await resumeComparison.click();
+  await selectedRow.getByText('14.00 / 20.00',{exact:true}).waitFor();
+  await changes.getByText(/Correction 1 of 1/).waitFor();
+  await interruptReview();
+  // The final comparison response was authorised before the guardian record changed.
+  let headReads=0;
+  const changeDuringRead=async route=>{
+   if(++headReads===1)return route.continue();
+   const response=await route.fetch();
+   await f.admin(db=>db.query('UPDATE app.guardian_links SET effective_to=$2::date+31,version=version+1 WHERE id=$1',[relationship.link.id,seed.today]));
+   await route.fulfill({response});
+  };
+  await parent.page.route(reportHead,changeDuringRead,{times:2});
+  await retryChildren.click();
+  await parent.page.getByText(/Your report has closed/).waitFor();
+  assert.equal(headReads,2);
+  assert.equal(await print.count(),0);
+  assert.equal(await report.locator('table').count(),0);
+  await child.getByRole('button',{name:'View child report'}).click();
+  await print.waitFor();
+  assert.equal(await changes.count(),0);
+  await correctPublished(13,matching.rows[53].id);
+  await checkUpdates.click();
+  await selectedRow.getByText('13.00 / 20.00',{exact:true}).waitFor();
+  journey.stage('Parent','reject a partial report when the guardian link changes before resume');
+  await interruptReview();
+  const olderPage=url=>resultsRoute(url)&&url.searchParams.has('cursor');
+  await parent.page.route(olderPage,route=>route.abort('failed'),{times:1});
+  await retryChildren.click();
+  await report.getByText(/Loading stopped after 100 results/).waitFor();
+  assert.equal(await print.count(),0);
+  await f.admin(db=>db.query('UPDATE app.guardian_links SET effective_to=$2::date+32,version=version+1 WHERE id=$1',[relationship.link.id,seed.today]));
+  await resumeComparison.click();
+  await parent.page.getByText(/Your report has closed/).waitFor();
+  assert.equal(await report.locator('table').count(),0);
+  assert.equal(await print.count(),0);
+  await child.getByRole('button',{name:'View child report'}).click();
+  await print.waitFor();
+  assert.equal(await changes.count(),0);
+  await correctPublished(12,matching.rows[53].id);
+  await checkUpdates.click();
+  await selectedRow.getByText('12.00 / 20.00',{exact:true}).waitFor();
+  journey.stage('Parent','share one version read across rapid repeat update clicks');
+  const updateRoute=url=>url.pathname.endsWith('/portal/results')&&url.searchParams.get('limit')==='1';
+  let updateCount=0,releaseUpdate;
+  const updateGate=new Promise(resolve=>{releaseUpdate=resolve;});
+  const countUpdates=async route=>{updateCount++;await updateGate;await route.continue();};
+  await parent.page.route(updateRoute,countUpdates);
+  const checking=parent.page.waitForRequest(request=>updateRoute(new URL(request.url())));
+  try{
+   await checkUpdates.evaluate(button=>{for(let i=0;i<12;i++)button.click();});
+   await checking;
+   await report.getByText('Checking for updates…').waitFor();
+   assert.equal(await checkUpdates.getAttribute('aria-busy'),'true');
+  }finally{releaseUpdate();}
+  await report.getByText('Report is up to date.').waitFor();
+  assert.equal(updateCount,1);
+  assert.equal(await checkUpdates.getAttribute('aria-busy'),null);
+  await parent.page.unroute(updateRoute,countUpdates);
+  journey.stage('Parent','close and reopen while the final link check is delayed');
+  for(const deny of [false,true]){
+   let unblock,finished;
+   const gate=new Promise(resolve=>{unblock=resolve;});
+   const completed=new Promise(resolve=>{finished=resolve;});
+   await parent.page.route(finalLink,async route=>{
+    try{
+     const response=await route.fetch();
+     await gate;
+     await route.fulfill(deny?{status:403,json:{error:{code:'FORBIDDEN'}}}:{response});
+    }finally{finished();}
+   },{times:1});
+   const started=parent.page.waitForRequest(request=>finalLink(new URL(request.url())));
+   try{
+    await correctPublished(deny?11:10,matching.rows[53].id);
+    await checkUpdates.click();
+    await started;
+    assert.equal(await print.count(),0);
+    await child.getByRole('button',{name:'Hide child report'}).click();
+    assert.equal(await report.locator('table').count(),0);
+    await child.getByRole('button',{name:'View child report'}).click();
+    await print.waitFor();
+   }finally{unblock();}
+   await completed;
+   assert.ok(await print.isVisible());
+   assert.equal(await changes.count(),0);
+   await checkUpdates.click();
+   await report.getByText('Report is up to date.').waitFor();
+  }
+  await correctPublished(12,matching.rows[53].id);
+  await checkUpdates.click();
+  await selectedRow.getByText('12.00 / 20.00',{exact:true}).waitFor();
+  await f.admin(db=>db.query("DELETE FROM app.role_permissions WHERE role_id=$1 AND permission_id IN (SELECT id FROM app.permissions WHERE key='portal.attendance')",[data.parentRole]));
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await parent.page.waitForFunction(()=>document.body.innerText.includes('View child report')&&!document.body.innerText.includes('View attendance history'));
+  await child.getByRole('button',{name:'View child report'}).click();
+  await print.waitFor();
+  assert.equal(await attendanceTable.count(),0);
+  assert.equal(await scope.count(),0);
+  await f.admin(db=>db.query("DELETE FROM app.role_permissions WHERE role_id=$1 AND permission_id IN (SELECT id FROM app.permissions WHERE key='portal.results')",[data.parentRole]));
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await parent.page.waitForFunction(()=>document.body.innerText.includes('Academic E2E Student')&&!document.body.innerText.includes('View child report'));
+  await child.waitFor();
+  assert.equal(await print.count(),0);
+  assert.equal(await report.locator('table').count(),0);
+  await f.admin(db=>db.query("INSERT INTO app.role_permissions(tenant_id,role_id,permission_id,effect) SELECT $1,$2,id,'allow' FROM app.permissions WHERE key='portal.results'",[tenantA,data.parentRole]));
+  await f.admin(db=>db.query("INSERT INTO app.role_permissions(tenant_id,role_id,permission_id,effect) SELECT $1,$2,id,'allow' FROM app.permissions WHERE key='portal.attendance'",[tenantA,data.parentRole]));
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await child.getByRole('button',{name:'View attendance history'}).waitFor();
+  journey.stage('Parent','switch accounts in another tab during a background family refresh');
+  const peerTab=await parent.context.newPage();
+  peerTab.setDefaultTimeout(15000);
+  await peerTab.goto(origin);
+  await peerTab.getByRole('heading',{name:studentName,exact:true}).waitFor();
+  /** Sign out using the normal account menu and wait for the original tab to clear. */
+  async function signOutPeer(){
+   await peerTab.locator('#account-link').click();
+   await peerTab.getByRole('button',{name:'Sign out',exact:true}).click();
+   for(const tab of [peerTab,parent.page])await tab.getByRole('form',{name:'Username and password sign-in',exact:true}).waitFor();
+   assert.equal(await parent.page.getByRole('heading',{name:'My children',exact:true}).count(),0);
+  }
+  // A suspended browser can miss every cross-tab message. Exercise navigation without focus.
+  const silentTab=await parent.context.newPage();
+  silentTab.setDefaultTimeout(15000);
+  await silentTab.addInitScript(()=>{window.BroadcastChannel=undefined;});
+  await silentTab.goto(origin);
+  await silentTab.getByRole('heading',{name:studentName,exact:true}).waitFor();
+  for(const tab of [silentTab,parent.page]){
+   await tab.getByRole('button',{name:'View attendance history',exact:true}).click();
+   await tab.waitForURL(url=>url.pathname.endsWith('/attendance'));
+  }
+  await silentTab.getByRole('button',{name:'View published results',exact:true}).click();
+  await silentTab.waitForURL(url=>url.pathname.endsWith('/results'));
+  await child.getByRole('button',{name:'View published results'}).click();
+  await parent.page.waitForURL(url=>url.pathname.includes(student.id));
+  // Make only the background tab offline. The other tab must still reach the login service.
+  const network=await parent.context.newCDPSession(silentTab);
+  await network.send('Network.enable');
+  const conditions={latency:0,downloadThroughput:-1,uploadThroughput:-1};
+  await network.send('Network.emulateNetworkConditions',{...conditions,offline:true});
+  await silentTab.getByText(/You’re offline/).waitFor();
+  assert.equal(await silentTab.getByRole('heading',{name:studentName,exact:true}).count(),0);
+  let releaseReads;
+  const stalled=new Promise(resolve=>{releaseReads=resolve;});
+  const accessRoute=url=>url.pathname.endsWith('/access-context');
+  const heldRead=async route=>{
+   const response=await route.fetch();
+   await stalled;
+   await route.fulfill({response});
+  };
+  const waitingReads=[];
+  for(const match of [childrenRoute,accessRoute]){
+   await parent.page.route(match,heldRead,{times:1});
+   waitingReads.push(parent.page.waitForRequest(request=>match(new URL(request.url()))));
+  }
+  try{
+   await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await Promise.all(waitingReads);
+   await signOutPeer();
+   assert.ok(!parent.page.url().includes(student.id));
+   assert.equal(await parent.page.evaluate(()=>!!history.state?.familyNotices),false);
+   await connectAcademicParent({origin,admin,parent:{page:peerTab},school:seed.school,student:data.secondStudent,today:seed.today,suffix:'2'});
+   await parent.page.getByRole('heading',{name:'Unlinked academic control',exact:true}).waitFor();
+  }finally{releaseReads();}
+  await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await parent.page.getByRole('heading',{name:'Unlinked academic control',exact:true}).waitFor();
+  assert.equal(await child.count(),0);
+  assert.equal((await parent.context.request.get(f.base+api+'/portal/results?studentId='+student.id)).status(),404);
+  await network.send('Network.emulateNetworkConditions',{...conditions,offline:false});
+  await silentTab.getByRole('heading',{name:'Unlinked academic control',exact:true}).waitFor();
+  assert.ok(!silentTab.url().includes(student.id));
+  assert.equal(await silentTab.getByRole('heading',{name:studentName,exact:true}).count(),0);
+  await network.detach();
+  journey.stage('Parent','revisit earlier family entries after an account change with and without sign-out messages');
+  for(const tab of [parent.page,silentTab]){
+   for(const direction of ['goBack','goForward']){
+    const verified=tab.waitForResponse(response=>childrenRoute(new URL(response.url()))&&response.status()===200);
+    await tab[direction]();
+    await verified;
+    await tab.getByRole('heading',{name:'Unlinked academic control',exact:true}).waitFor();
+    assert.equal(await tab.getByRole('heading',{name:studentName,exact:true}).count(),0);
+    assert.equal(await tab.getByRole('button',{name:/Hide (attendance history|published results)/}).count(),0);
+    assert.ok(!tab.url().includes(student.id));
+    assert.ok(!await tab.evaluate(id=>JSON.stringify(history.state||{}).includes(id),student.id));
+   }
+  }
+  journey.stage('Parent','recover when only the beginning of sign-out reached a suspended tab');
+  const stillSignedIn=silentTab.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/me')&&response.status()===200);
+  await silentTab.evaluate(()=>{
+   window.dispatchEvent(new StorageEvent('storage',{key:'myschool.sessionChanged',newValue:'signing-out'}));
+   window.dispatchEvent(new Event('focus'));
+  });
+  await stillSignedIn;
+  await silentTab.getByText(/Signing out in another tab/).waitFor();
+  assert.equal(await silentTab.getByRole('heading',{name:'My children',exact:true}).count(),0);
+  await signOutPeer();
+  await relationship.signBackIn(peerTab);
+  await child.waitFor();
+  await silentTab.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await silentTab.getByRole('heading',{name:studentName,exact:true}).waitFor();
+  assert.equal(await silentTab.getByText('Unlinked academic control',{exact:true}).count(),0);
+  await silentTab.close();
+  assert.equal(await parent.page.getByText('Unlinked academic control',{exact:true}).count(),0);
+  await peerTab.close();
+  journey.stage('Parent','recover only the latest history entry after offline navigation');
+  await child.getByRole('button',{name:'View attendance history',exact:true}).click();
+  await familyAttendance.waitFor();
+  await child.getByRole('button',{name:'View published results',exact:true}).click();
+  await familyResults.waitFor();
+  try{
+   await parent.context.setOffline(true);
+   await parent.page.waitForFunction(()=>!navigator.onLine);
+   for(const direction of ['goBack','goForward','goBack']){
+    await parent.page[direction]();
+    await parent.page.getByText(/You’re offline/).waitFor();
+    assert.equal(await child.count(),0);
+    assert.ok(await parent.page.locator('#retry').isEnabled());
+   }
+  }finally{await parent.context.setOffline(false);}
+  await familyAttendance.waitFor();
+  assert.equal(await familyResults.count(),0);
+  assert.ok(parent.page.url().endsWith('/attendance'));
+  journey.stage('Parent','cancel superseded account reads during rapid Forward, Back and Forward');
+  const accountRoute=url=>url.pathname.endsWith('/me');
+  let releaseHistory;
+  const heldHistory=new Promise(resolve=>{releaseHistory=resolve;});
+  const holdAccount=async route=>{
+   await heldHistory;
+   await route.fulfill({status:401,json:{code:'UNAUTHENTICATED'}});
+  };
+  const cancelled=[];
+  try{
+   for(const [direction,match] of [['goForward',accountRoute],['goBack',accessRoute]]){
+    await parent.page.route(match,holdAccount,{times:1});
+    const started=parent.page.waitForRequest(request=>match(new URL(request.url())));
+    await parent.page[direction]();
+    const pending=await started;
+    cancelled.push(parent.page.waitForEvent('requestfailed',{predicate:request=>request===pending}));
+    assert.equal(await child.count(),0);
+   }
+   await parent.page.goForward();
+   await familyResults.waitFor();
+   await Promise.all(cancelled);
+  }finally{releaseHistory();}
+  assert.ok(parent.page.url().endsWith('/results'));
+  assert.equal(await familyAttendance.count(),0);
+  await familyResults.getByText('Earlier class exam').waitFor();
+  assert.equal(await parent.page.locator('#service-notice').isVisible(),false);
+  journey.stage('Parent','reconnect during child lookup and results history without stale data');
+  for(const match of [childrenRoute,url=>url.pathname.endsWith('/portal/results')]){
+   let releaseRead;
+   const gate=new Promise(resolve=>{releaseRead=resolve;});
+   await parent.page.route(match,async route=>{
+    const response=await route.fetch();
+    await gate;
+    await route.fulfill({response});
+   },{times:1});
+   const pending=parent.page.waitForRequest(request=>match(new URL(request.url())));
+   await parent.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await pending;
+   try{
+    await parent.context.setOffline(true);
+    await parent.page.getByText(/You’re offline/).waitFor();
+    assert.equal(await child.count(),0);
+   }finally{await parent.context.setOffline(false);releaseRead();}
+   await familyResults.getByText('Earlier class exam').waitFor();
+   assert.equal(await familyResults.count(),1);
+   assert.equal(await familyAttendance.count(),0);
+  }
   journey.stage('School Admin and Parent','revoke the relationship and verify the previous Family link is denied');
   await admin.page.goto(relationship.url);
   const revoke=admin.page.getByRole('form',{name:'Revoke Parent–Student relationship',exact:true});
   await revoke.getByLabel('Reason for revocation',{exact:true}).fill('Academic release gate relationship finished');
   await revoke.getByRole('checkbox').check();
-  await browserWrite(admin.page,revoke.getByRole('button',{name:'Revoke relationship',exact:true}),api+'/guardian-links/'+relationship.link.id+'/admin-relationship/commands/revoke',200);
+  await child.getByRole('button',{name:'View child report'}).click();
+  await print.waitFor();
+  await parent.page.evaluate(()=>{window.printed=null;});
+  let release;
+  const hold=new Promise(resolve=>{release=resolve;});
+  await parent.page.route(resultsRoute,async route=>{await hold;await route.continue();},{times:1});
+  const waiting=parent.page.waitForRequest(request=>resultsRoute(new URL(request.url())));
+  try{
+   await print.click();
+   await waiting;
+   await browserWrite(admin.page,revoke.getByRole('button',{name:'Revoke relationship',exact:true}),api+'/guardian-links/'+relationship.link.id+'/admin-relationship/commands/revoke',200);
+  }finally{release();}
+  await parent.page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
+  assert.equal(await parent.page.evaluate(()=>window.printed),null);
+  assert.equal(await report.count(),0);
   await parent.page.reload();
+  assert.equal((await parent.context.request.get(f.base+api+'/portal/results?studentId='+student.id)).status(),404);
   await parent.page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
   assert.equal(await parent.page.getByRole('heading',{name:studentName,exact:true}).count(),0);
   assert.deepEqual(journey.errors,[]);
- }catch(error){if(journey)throw await journey.fail(error);throw error;
+ }catch(error){if(journey){const failure=await journey.fail(error);failure.message=error.message+' '+failure.message;throw failure;}throw error;
  }finally{await journey?.close();await browser?.close();if(web){web.kill();await new Promise(r=>web.exitCode!==null?r():web.once('exit',r));}await f.close();}
 }

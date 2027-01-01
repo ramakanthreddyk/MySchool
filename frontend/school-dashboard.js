@@ -65,6 +65,7 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
    groups.get(gradeName).push(section);
   }
   const grid=make('div',null,{class:'dashboard-grade-grid'});
+  const entries=[];
   for(const [gradeName,gradeSections] of [...groups].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}))){
    const card=make('section',null,{class:'dashboard-grade-card','aria-label':gradeName});
    const cardHead=make('div',null,{class:'dashboard-grade-card-header'});
@@ -81,9 +82,28 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
     item.append(copy);
     if(enrolments){const count=new Set(enrolments.filter(enrolment=>enrolment.status==='active'&&enrolment.section_id===section.id).map(enrolment=>enrolment.student_id)).size;item.append(make('span',countLabel(count,'student','students'),{class:'dashboard-grade-students'}));}
     if(sessions){const sectionSessions=sessions.filter(session=>session.section_id===section.id),rate=attendanceRate({data:sectionSessions});item.append(make('span',rate?.roster?attendanceLabel(rate)+' attended ('+rate.present+'/'+rate.roster+')':attendanceLabel(rate),{class:'dashboard-grade-attendance'}));}
+    entries.push({item,card,label:(gradeName+' '+sectionLabel(sectionName)).toLowerCase()});
     list.append(item);
    }
    card.append(list);grid.append(card);
+  }
+  if(entries.length>4){
+   const search=make('input',null,{type:'search',placeholder:'Find a class or section','aria-label':'Find a class or section'});
+   const count=make('span','',{role:'status'});
+   const filters=make('div',null,{class:'dashboard-class-search'});
+   filters.append(search,count);
+   search.addEventListener('input',()=>{
+    const words=search.value.trim().toLowerCase().split(/\s+/);
+    const visible=new Set();
+    let matches=0;
+    for(const {item,card,label} of entries){
+     item.hidden=!words.every(word=>label.includes(word));
+     if(!item.hidden){visible.add(card);matches++;}
+    }
+    for(const card of grid.children)card.hidden=!visible.has(card);
+    count.textContent=!search.value.trim()?'':matches?countLabel(matches,'section','sections'):'No matching sections';
+   });
+   classSection.append(filters);
   }
   classSection.append(grid);
   const missing=[];
@@ -104,15 +124,16 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   
   const header=make('div',null,{class:'dashboard-section-header'});
   const headerTitle=make('h2','Quick actions',{id:'dashboard-quick-title',class:'dashboard-section-title'});
-  const headerSubtitle=make('p','Common tasks and operations',{class:'dashboard-section-subtitle'});
-  header.append(headerTitle,headerSubtitle);
+  header.append(headerTitle);
   quickActions.append(header);
   
-  const links=make('div',null,{class:'dashboard-action-list','aria-label':'Available school actions'}),schoolId=row.school.id;
+  const links=make('div',null,{class:'dashboard-action-list ui-task-grid','aria-label':'Available school actions'}),schoolId=row.school.id;
   /** Add one icon-led quick action without changing its permission or destination. */
   const addAction=(label,href,iconName,primary=false)=>{
    const action=make('a',null,{href,class:primary?'btn--primary':'btn--secondary'});
-   action.append(icon(iconName),make('span',label));links.append(action);
+   action.append(icon(iconName),make('span',label));
+   if(primary)links.insertBefore(action,links.querySelector('.btn--secondary'));
+   else links.append(action);
   };
   const studentPath=setupPath('students',tenantId,{schoolId});
   if(studentPath&&setupAllowed(context,'students','create',{school_id:schoolId},true)){
@@ -140,14 +161,30 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
   const classesPath=setupPath('grades',tenantId,{schoolId});
   if(classesPath&&setupAllowed(context,'grades','list',{school_id:schoolId}))addAction('Manage classes',classesPath,'Classes');
   if(hasScopedPermission(context,'fee_items.list',schoolId)||hasScopedPermission(context,'student_charges.list',schoolId))addAction('Review fees',workspacePath(tenantId,{view:'staff',schoolId,panel:'fees'}),'Fees');
-  if(['list','view'].every(action=>hasScopedPermission(context,'student_charges.'+action,schoolId)))addAction('Outstanding fees',workspacePath(tenantId,{view:'staff',schoolId,panel:'fees'})+'#balances','Payments');
-  if(hasScopedPermission(context,'fee_payments.list',schoolId)||hasScopedPermission(context,'fee_payments.record',schoolId))addAction('Record payment',workspacePath(tenantId,{view:'staff',schoolId,panel:'payments'}),'Payments');
+  if(['list','view'].every(action=>hasScopedPermission(context,'student_charges.'+action,schoolId)))addAction('Outstanding fees',workspacePath(tenantId,{view:'staff',schoolId,panel:'fees'})+'#balances','Fees');
+  if(hasScopedPermission(context,'fee_payments.list',schoolId)||hasScopedPermission(context,'fee_payments.record',schoolId))addAction('Record payment',workspacePath(tenantId,{view:'staff',schoolId,panel:'payments'}),'Payments',true);
   const staffPath=workspacePath(tenantId,{view:'users',schoolId});
   if(staffPath&&(context.bindings||[]).some(b=>(b.scope_kind==='organisation'||b.scope_kind==='school'&&b.school_id===schoolId)&&['role_bindings.view','tenant_memberships.create'].some(key=>b.permission_keys.includes(key)))){
     addAction('Manage staff',staffPath,'Staff');
   }
   if(!links.childElementCount){quickActions.hidden=true;return;}
   quickActions.append(links);
+  if(links.childElementCount>4){
+   links.id='dashboard-task-links';
+   const more=make('button',null,{type:'button',class:'ui-action dashboard-more','aria-controls':links.id});
+   const expand=open=>{
+    more.setAttribute('aria-expanded',String(open));
+    more.textContent=open?'Show fewer actions':'Show '+(links.childElementCount-4)+' more actions';
+    links.classList.toggle('is-compact',!open);
+   };
+   expand(false);
+   more.addEventListener('click',()=>{
+    const open=more.getAttribute('aria-expanded')==='false';
+    expand(open);
+    if(open)links.children[4].focus();
+   });
+   quickActions.append(more);
+  }
  }
 
  /** Render operational lists that the selected role can already read. */
@@ -279,8 +316,8 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
     const limited=ready.length!==all.length;
     const schoolCount=countLabel(all.length,'school','schools');
     const scope=selectedSchoolId?selected[0].name:personal?schoolCount+' where you teach':all.length+' visible school'+(all.length===1?'':'s');
-    const coverage=submitted+' of '+classes+(projected.some(item=>item.truncated)?'+':'')+' classes submitted';
-    const description=attendanceMetric?(denominator?numerator+' of '+denominator+' attended · ':'')+coverage+(limited?' · Partial school data':''):limited?'Partial data: counts '+ready.length+' of '+all.length+' schools; others are restricted or unavailable':scope;
+    const coverage=submitted+' of '+classes+(projected.some(item=>item.truncated)?'+':'')+(classes===1&&!projected.some(item=>item.truncated)?' class':' classes')+' submitted';
+    const description=attendanceMetric?(denominator?numerator+' of '+denominator+' attended · ':'')+coverage+(limited?' · Partial school data':''):limited?'Partial data: counts '+ready.length+' of '+all.length+' schools; others are restricted or unavailable':selectedSchoolId?'':scope;
     metrics.append(metricCard({title,value:attendanceMetric?attendanceLabel({present:numerator,roster:denominator,registered,submitted}):total.toLocaleString()+(projected.some(item=>item.truncated)?'+':''),description,iconName,tone}));
    }
    renderSchools(rows);
@@ -294,7 +331,7 @@ export function mountSchoolDashboard({root,client,tenantId,initialSchoolId=null,
    errors||=rows.some(row=>row.sections.state==='ready'&&row.grades.state==='error');
    denied||=rows.some(row=>row.sections.state==='ready'&&row.grades.state==='denied');
    if(errors){status.textContent=denied?'Some data could not be loaded; other sections are hidden by your current access.':'Some data could not be loaded. Available results are shown.';status.classList.add('is-error');retry.hidden=false;}
-   else if(denied){status.textContent=selectedSchoolId&&overviewEmpty.childElementCount?'':selectedSchoolId?'Some figures are hidden because your role does not include them.':'Some figures include only schools you can access.';status.classList.add('is-partial');}
+   else if(denied){status.textContent=selectedSchoolId?'':'Some figures include only schools you can access.';status.classList.add('is-partial');}
    else status.textContent='';
   }catch(error){
    if(!requests.isCurrent(stamp)||error.name==='AbortError')return;

@@ -16,7 +16,7 @@ import {freePort,waitForWeb} from '../helpers/web-fixture.mjs';
 import {openFixtureSchool} from '../helpers/school-operations-browser.mjs';
 import {runAcademicReleaseGate} from '../helpers/academic-release-gate.mjs';
 
-test('Connected academic release gate shares one Student across Platform, School Admin, Teacher and Parent',{timeout:240000},runAcademicReleaseGate);
+for(const campus of ['North','South'])test('Connected academic release gate for '+campus+' after transfer',{timeout:240000},()=>runAcademicReleaseGate({campus}));
 
 test('School operations browser journey: attendance, reviewed results, fees, receipt and reversal on desktop/phone',async()=>{
  const origin='http://127.0.0.1:'+await freePort(),f=await fixture({webOrigin:origin,mfaAcrValues:['fixture:mfa']});let web,browser;
@@ -417,6 +417,10 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
     VALUES ($1,$2,$3,$4,12,$5,now())`,[tenantA,previousAssessment,seed.student,previousPlacement,f.user]);
    await db.query("UPDATE app.assessments SET status='reviewed',reviewed_by_user_id=$3,reviewed_at=now() WHERE tenant_id=$1 AND id=$2",[tenantA,previousAssessment,seed.reviewer]);
    await db.query("UPDATE app.assessments SET status='published',published_by_user_id=$3,published_at=now() WHERE tenant_id=$1 AND id=$2",[tenantA,previousAssessment,seed.reviewer]);
+   const draftExam=(await db.query(`INSERT INTO app.assessments(tenant_id,school_id,academic_year_id,section_id,title,assessed_on,max_mark,last_entered_by_user_id)
+    VALUES ($1,$2,$3,$4,'Unpublished before transfer',current_date-15,20,$5) RETURNING id`,[tenantA,seed.school,seed.year,secondSection,f.user])).rows[0].id;
+   await db.query(`INSERT INTO app.assessment_results(tenant_id,assessment_id,student_id,enrolment_id,mark,entered_by_user_id,entered_at)
+    VALUES ($1,$2,$3,$4,9,$5,now())`,[tenantA,draftExam,seed.student,previousPlacement,f.user]);
    await db.query(`WITH generated AS (
     INSERT INTO app.students(id,tenant_id,school_id,local_reference,legal_name,status)
     SELECT ('30000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,$1,$2,'RPT-'||lpad(n::text,4,'0'),'Report Student '||lpad(n::text,4,'0'),'active'
@@ -462,6 +466,10 @@ test('School operations browser journey: attendance, reviewed results, fees, rec
   try{await progressTable.getByText('Unit test 1',{exact:true}).waitFor({timeout:7000});}catch(error){throw new Error('Progress report did not include published assessment: '+await reportBox.innerText()+'; status: '+await staff.root.getByRole('status').innerText(),{cause:error});}
   await progressTable.getByText('B',{exact:true}).waitFor();
   await progressTable.getByText('Assessment before transfer',{exact:true}).waitFor();
+  assert.equal(await progressTable.getByText('Unpublished before transfer').count(),0);
+  await staff.page.emulateMedia({media:'print'});
+  assert.ok(await progressTable.getByText('Assessment before transfer').isVisible());
+  await staff.page.emulateMedia({media:'screen'});
   const journeyUrl=f.base+'/api/v1/tenants/'+tenantA+'/student-journeys/'+seed.student;
   await staff.page.route(journeyUrl,async route=>{
    const response=await route.fetch();

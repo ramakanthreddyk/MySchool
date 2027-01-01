@@ -58,6 +58,7 @@ export async function grantSchoolDataAccess(client,q){
  await client.query('GRANT EXECUTE ON FUNCTION app.guardian_portal_children_source(uuid,uuid,uuid) TO '+q);
  await client.query('GRANT EXECUTE ON FUNCTION app.guardian_portal_attendance_page(uuid,uuid,uuid,date,uuid,integer) TO '+q);
  await client.query('GRANT EXECUTE ON FUNCTION app.guardian_portal_results_page(uuid,uuid,uuid,date,uuid,integer) TO '+q);
+ await client.query('GRANT EXECUTE ON FUNCTION app.guardian_report_revision(uuid,uuid,uuid) TO '+q);
  await client.query('REVOKE EXECUTE ON FUNCTION app.guardian_portal_child_overview(uuid,uuid,uuid) FROM '+q);
  await client.query('GRANT INSERT (tenant_id,school_id,label,starts_on,ends_on,status), UPDATE (label,starts_on,ends_on,updated_at,version) ON app.academic_years TO '+q);
  await client.query('GRANT INSERT (tenant_id,academic_year_id,name,sequence,starts_on,ends_on,status), UPDATE (name,sequence,starts_on,ends_on,status,updated_at,version) ON app.terms TO '+q);

@@ -1182,6 +1182,13 @@ body.workspace-open .dashboard-metric .ui-card-value{font-size:clamp(1.5rem,2.2v
 .student-snapshot span{font-size:.85rem;color:var(--ui-muted)}
 .student-snapshot strong{font-size:1.25rem}
 
+.report-corrections.ui-list-actions{position:sticky;top:var(--workspace-header-height,0px);z-index:2;background:var(--ui-surface,#fff);padding:8px;justify-content:center;border:1px solid var(--ui-border);border-radius:10px}
+.report-change-label{display:block;color:var(--ui-accent);font-size:.875rem}
+.ui-table .report-corrected[aria-current=true]{outline:2px solid var(--ui-accent);outline-offset:-2px;scroll-margin-block:8rem}
+@media(max-width:600px){
+ .report-corrections.ui-list-actions>.ui-action{flex:1 1 40%;min-height:44px}
+ .report-corrections>[role=status],.report-corrections.ui-list-actions>.ui-action[aria-label^="Show correction"]{order:-1;flex-basis:100%;text-align:center}
+}
 .family-print-sheet{display:none}
 @media print{
  body.printing-report:has(.family-print-sheet[data-print-scope]) :has(.family-print-sheet[data-print-scope]){display:contents!important}
@@ -1363,3 +1370,89 @@ body.workspace-open #setup .setup-editor{width:100%;max-width:none}
  #setup .school-history .history-mark{grid-template-columns:repeat(2,minmax(0,1fr))}
  #setup .history-mark>:is(label:first-child,button){grid-column:1/-1}
 }
+
+/* Shared shortcuts for school workspaces and child records. */
+.workspace-main .ui-task-grid.ui-task-grid{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;
+}
+.workspace-main .ui-task-grid:is(.dashboard-action-list,.ui-record-actions)>:is(a,.ui-action){
+ display:flex;align-items:center;justify-content:flex-start;gap:8px;text-align:left;
+ min-width:0;min-height:46px;padding:9px 12px;white-space:normal;line-height:1.3;
+}
+.ui-task-grid>.ui-action>.ui-icon,.dashboard-action-list.ui-task-grid .ui-icon{flex:none;color:var(--ui-accent)}
+.dashboard-action-list.ui-task-grid a:first-child.btn--primary{background:var(--ui-accent);border-color:var(--ui-accent);color:white}
+.dashboard-action-list.ui-task-grid a:first-child.btn--primary:hover{background:var(--ui-accent-hover)}
+.dashboard-action-list.ui-task-grid a:first-child.btn--primary .ui-icon{color:inherit}
+.dashboard-quick-actions .dashboard-more{display:none}
+.dashboard-class-search{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.dashboard-class-search input{width:min(100%,22rem);min-height:44px}
+.dashboard-grade-grid [hidden]{display:none}
+@media(max-width:680px){
+ .workspace-main .ui-task-grid.ui-task-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .workspace-main .ui-task-grid:is(.dashboard-action-list,.ui-record-actions)>:is(a,.ui-action){padding:9px;gap:6px;font-size:.82rem}
+ .workspace-main .dashboard-action-list.ui-task-grid.is-compact>a:nth-child(n+5){display:none}
+ .dashboard-quick-actions .dashboard-more{display:flex;width:100%;margin:8px 0 0;justify-content:center;min-height:44px;color:var(--ui-accent)}
+ .workspace-main .dashboard-container>.dashboard-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .workspace-main .dashboard-metrics>.dashboard-metric{padding:12px;grid-template-columns:26px 1fr;gap:6px;align-items:center;align-content:start}
+ .dashboard-metrics .dashboard-metric-icon{grid-row:1;width:26px;height:26px;border-radius:8px}
+ .dashboard-metrics .dashboard-metric-icon .ui-icon{width:16px;height:16px}
+ .dashboard-metrics .dashboard-metric .ui-card-title{margin:0}
+ body.workspace-open .dashboard-metrics .dashboard-metric .ui-card-value{grid-column:1/-1;font-size:1.25rem}
+ .dashboard-metrics .dashboard-metric .ui-card-description{grid-column:1/-1;margin:0;color:#526278}
+}
+@media(min-width:1100px){
+ .workspace-main .dashboard-container:has(>.dashboard-metrics>:nth-child(4)):has(>.dashboard-class-section:not([hidden])):has(>.dashboard-detail-panels:not(:empty)){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;align-items:start;
+ }
+ .dashboard-container:has(>.dashboard-metrics>:nth-child(4)):has(>.dashboard-detail-panels:not(:empty))>.dashboard-class-section:not([hidden]){grid-column:1}
+ .dashboard-container:has(>.dashboard-metrics>:nth-child(4)):has(>.dashboard-detail-panels:not(:empty))>.dashboard-class-section:not([hidden])~.dashboard-detail-panels{grid-column:2}
+ .dashboard-container .dashboard-work-section{padding:22px;border:1px solid #e3e1ee;border-radius:16px;background:white}
+}
+
+/* Long rosters keep progress and explicit save together. Release the bar for short viewports. */
+.workspace-main .ui-roster-actions.ui-list-actions{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 0;
+ background:var(--ui-surface);border-top:1px solid var(--ui-border);
+ padding:10px 0 max(10px,env(safe-area-inset-bottom));
+}
+.workspace-main .ui-roster-actions>p{flex:1 1 15rem;margin:0;font-size:.84rem;font-variant-numeric:tabular-nums}
+.workspace-main .ui-roster-actions>.ui-action{min-height:44px;margin:0}
+@media screen and (min-height:540px){
+ .workspace-main .ui-roster-actions.ui-list-actions{position:sticky;bottom:0;z-index:3;box-shadow:0 -5px 12px #202f420a}
+ .workspace-main form:has(>.ui-roster-actions) :is(input,select,textarea,button){scroll-margin-bottom:9rem}
+}
+@media(max-width:680px){
+ .workspace-main .ui-roster-actions>p{flex-basis:100%}
+ .workspace-main .ui-roster-actions>.ui-action{flex:1 1 0;min-width:0;padding:8px;font-size:.82rem;white-space:normal}
+ .workspace-main .ui-roster-actions .ui-icon{display:none}
+ .workspace-main .ui-filter-actions{flex-wrap:wrap}
+}
+
+.workspace-main .ui-class-navigation{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px;min-width:0
+}
+.workspace-main .ui-class-navigation>button{
+ margin:0;max-width:100%;min-height:44px;white-space:normal;text-align:start
+}
+.ui-class-navigation .ui-icon{flex-shrink:0}
+.ui-class-navigation span{overflow-wrap:anywhere}
+@media(max-width:680px){
+ .workspace-main .ui-class-navigation>button{flex:1 1 9rem;padding:9px}
+ .workspace-main .ui-class-navigation>button:last-child:not(:first-child):has(.ui-icon--arrowright){flex-basis:100%}
+}
+
+.assessment-progress{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.assessment-progress strong{padding:3px 8px;border-radius:8px;color:#884509;background:#fff2db;font-size:.82rem}
+.workspace-main .assessment-list-table .ui-action{min-height:44px;white-space:normal}
+@media(max-width:680px){
+ .workspace-main .assessment-list-table .ui-action{width:100%;justify-content:center}
+ .workspace-main .assessment-list-table td:first-child{white-space:normal;overflow-wrap:anywhere}
+}
+
+.marks-review{margin:12px 0;padding:14px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:12px;overflow-wrap:anywhere}
+.marks-review:focus{outline:2px solid var(--ui-accent);outline-offset:2px}
+.marks-review p,.marks-review h5{margin:6px 0}
+.marks-choice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px;margin-top:10px;border-top:1px solid var(--ui-border)}
+.marks-choice span{flex:1 1 12rem;min-width:0;white-space:pre-wrap}
+.marks-choice>.ui-action{min-height:44px;margin:0}
+@media(max-width:680px){.marks-choice>.ui-action{width:100%}}

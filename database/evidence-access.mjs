@@ -23,6 +23,7 @@ export async function grantEvidence(c,role){
  await c.query('REVOKE EXECUTE ON FUNCTION app.guardian_portal_child_overview(uuid,uuid,uuid) FROM '+q);
  await c.query('GRANT EXECUTE ON FUNCTION app.guardian_portal_attendance_page(uuid,uuid,uuid,date,uuid,integer) TO '+q);
  await c.query('GRANT EXECUTE ON FUNCTION app.guardian_portal_results_page(uuid,uuid,uuid,date,uuid,integer) TO '+q);
+ await c.query('GRANT EXECUTE ON FUNCTION app.guardian_report_revision(uuid,uuid,uuid) TO '+q);
  await c.query('GRANT EXECUTE ON FUNCTION app.guardian_purpose_context_source(uuid,uuid) TO '+q);
  await c.query('GRANT EXECUTE ON FUNCTION app.lock_invitation_issuer(uuid,uuid,bytea) TO '+q);
  await c.query('GRANT SELECT (id,version,security_version,display_name,status) ON app.users TO '+q);

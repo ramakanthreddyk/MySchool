@@ -1338,7 +1338,7 @@ export function mountSetup({root,client,tenantId,context,initialSchoolId=null,is
      content.append(tabs.element);
      content.append(element('p',selectedSchool?`Manage guardian details here and control their student relationships for ${selectedSchool.name}.`:'Create or edit guardian records here. Select a school to manage student relationships.',{class:'note'}));
     }
-    if(table==='students')content.append(element('p','Prospect means the Student is added but not enrolled. Approve and apply an enrolment to make the Student Active automatically.',{class:'student-status-help','role':'note'}));
+    if(table==='students')content.append(element('p','Prospects become active when you approve and apply their enrolment.',{class:'student-status-help','role':'note'}));
     const placeholder=table==='students'?'Search name or roll / student number':table==='enrolments'
      ?setupAllowed(context,'students','list',{school_id:parent},true)?'Search student name, number or status':'Search status'
      :'Search '+names[table].toLowerCase();

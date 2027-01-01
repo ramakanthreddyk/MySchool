@@ -112,8 +112,8 @@ export async function registerAcademicStudent({origin,admin,reviewer,school,year
 }
 
 /** Create the guardian and its local login through normal Admin screens, then approve the exact link. */
-export async function connectAcademicParent({origin,admin,parent,school,student,today}){
- const page=admin.page,api=`/api/v1/tenants/${tenantA}`,guardianName='Academic E2E Parent';
+export async function connectAcademicParent({origin,admin,parent,school,student,today,suffix=''}){
+ const page=admin.page,api=`/api/v1/tenants/${tenantA}`,guardianName='Academic E2E Parent'+suffix;
  const guardians=setupPath('guardians',tenantA);
  await page.goto(origin+guardians+'/new?school='+school);
  const create=page.getByRole('form',{name:'Create guardian',exact:true});
@@ -121,7 +121,7 @@ export async function connectAcademicParent({origin,admin,parent,school,student,
  const guardian=await browserWrite(page,create.getByRole('button',{name:'Save',exact:true}),api+'/guardians');
  await page.goto(origin+guardians+'/'+guardian.id+'?school='+school);
  const issue=page.getByRole('form',{name:'Create Parent login',exact:true});
- const username='academic.e2e.parent',temporary='Academic-'+crypto.randomBytes(20).toString('hex');
+ const username='academic.e2e.parent'+suffix,temporary='Academic-'+crypto.randomBytes(20).toString('hex');
  await issue.getByRole('combobox').selectOption(school);
  await issue.getByLabel('Parent username',{exact:true}).fill(username);
  await issue.getByLabel('Temporary password',{exact:true}).fill(temporary);
@@ -142,8 +142,8 @@ export async function connectAcademicParent({origin,admin,parent,school,student,
  assert.equal(approval.student_id,student);
  assert.equal(approval.parent_membership_id,issued.membership_id);
  await page.getByText('Confirmed by an Organisation Admin. Parent access is active.',{exact:true}).waitFor();
- await signInIssuedParent(parent.page,origin,username,temporary);
- return {link,approval,url:origin+links+'/'+link.id};
+ const signBackIn=await signInIssuedParent(parent.page,origin,username,temporary);
+ return {link,approval,signBackIn,url:origin+links+'/'+link.id};
 }
 
 /** Complete the locally issued account's required first sign-in without sharing its Admin session. */
@@ -159,4 +159,12 @@ export async function signInIssuedParent(page,origin,username,temporaryPassword)
  await replace.getByLabel('Confirm new password',{exact:true}).fill(next);
  await replace.getByRole('button',{name:'Save new password',exact:true}).click();
  await page.getByRole('heading',{name:'My children',exact:true}).waitFor();
+ /** Reuse the fixture login in another tab without exposing the password in diagnostics. */
+ return async function signBackIn(tab){
+  const form=tab.getByRole('form',{name:'Username and password sign-in',exact:true});
+  await form.getByLabel('Username',{exact:true}).fill(username);
+  await form.getByLabel('Password',{exact:true}).fill(next);
+  await form.getByRole('button',{name:'Sign in with password',exact:true}).click();
+  await tab.getByRole('heading',{name:'My children',exact:true}).waitFor();
+ };
 }

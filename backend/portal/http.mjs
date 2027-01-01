@@ -13,7 +13,7 @@ const ALLOWED_KEYS=new Set(['studentId','limit','cursor']);
 function portalQuery(search,kind){
  const params=new URLSearchParams(search);
  const invalid=()=>new AuthError('VALIDATION_FAILED',422);
- for(const key of new Set(params.keys())){if((!ALLOWED_KEYS.has(key)&&!(kind==='notices'&&key==='purpose'))||params.getAll(key).length!==1)throw invalid();}
+ for(const key of new Set(params.keys())){if((!ALLOWED_KEYS.has(key)&&!(kind==='notices'&&key==='purpose')&&!(kind==='results'&&key==='reportVersion'))||params.getAll(key).length!==1)throw invalid();}
  const studentId=params.get('studentId');
  if(studentId!==null&&!UUID.test(studentId))throw invalid();
  if(REQUIRES_STUDENT.has(kind)&&studentId===null)throw invalid();
@@ -22,9 +22,11 @@ function portalQuery(search,kind){
  if(limitText!==null&&(!/^[1-9]\d{0,2}$/.test(limitText)||Number(limitText)>100))throw invalid();
  const cursor=params.get('cursor');
  if(cursor!==null&&(cursor===''||cursor.length>512))throw invalid();
+ const versioned=params.has('reportVersion');
+ if(versioned&&(params.get('reportVersion')!=='1'||cursor))throw invalid();
  const purpose=params.get('purpose');
  if(purpose!==null&&!['academic','transaction'].includes(purpose))throw invalid();
- return{studentId,...(purpose?{purpose}:{}),limit:limitText===null?50:Number(limitText),cursor};
+ return{studentId,...(versioned?{reportVersion:true}:{}),...(purpose?{purpose}:{}),limit:limitText===null?50:Number(limitText),cursor};
 }
 
 /**

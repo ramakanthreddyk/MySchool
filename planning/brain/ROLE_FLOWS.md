@@ -1,6 +1,130 @@
 # MySchool role journeys and UX checks
 
-Reviewed against local changes on 7d8f842. This map complements the feature inventory. Start here and check the changed files against the last verified revision before tracing a flow again. Keep this file free of credentials, student details and session data.
+This map complements the feature inventory. Start here and check the changed files against the last verified revision before tracing a flow again. Keep this file free of credentials, student details and session data.
+
+## Parent print verification
+
+- On offline events the family workspace cancels in-flight requests and clears private views. Reconnect checks the current session before opening the active route. A replaced membership returns to My children. North and South Chromium tests disconnect a background tab during an account switch and interrupt child and result reads. Next check filtered older pages and revoked permissions on reconnect.
+
+- Family history navigation cancels superseded account requests. A failed family read can keep one in-memory recovery target for its URL and session epoch. Going online rechecks access before rendering. A newer navigation or session clears that target. Manual retry remains available. Never replay credentials or writes.
+- Local North and South Chromium journeys go offline for Back, Forward and Back, then verify recovery to attendance. A rapid Forward, Back and Forward holds identity and access reads, verifies their cancellation and checks that results remain visible.
+
+- Family Back and Forward recheck the session before mounting. History records the family membership, and a different membership resets the old child route and notice filters to My children. The marker only controls restoration. The server authorises reads. If only the sign-out start reached a tab, focus checks the current identity. Keep the previous account hidden while it is still signed in or verification fails.
+- North and South connected Chromium tests traverse attendance and result history after switching parents. Compare a normal tab with one that receives no session broadcasts, then simulate only the sign-out start and verify recovery on focus.
+
+- On workspace session expiry or a replacement session notification, discard the current family page, notice state and pending return route. Workspace teardown aborts background access reads. Epoch checks still guard replies from the superseded account.
+- In both North and South, hold the first parent’s child list and access check, sign out in another tab, sign in as a different isolated parent, release the responses and verify only the second child is visible. The first child’s results return 404. Switch back through normal password login.
+
+- Repeat manual update clicks share a pending version request. Navigating corrections or starting print supersedes that check and clears its busy announcement. Only the current request can reset a newer check. A late 401 during a sibling switch ends the portal session and prevents focus reloads until a new mount.
+- North and South Chromium checks issue 12 clicks during a held version read and expect one request. Desktop and phone fixtures simulate a late 401 in opposite sibling directions and interrupt a manual check with print verification.
+
+- Closing a report or switching siblings invalidates its request token, drops the saved comparison reader and cancels the report’s own requests. Ignore late child-specific approvals and denials for superseded reads. Session expiry still applies to the current portal session.
+- North and South connected Chromium tests delay the final child lookup across close and reopen. Desktop and phone sibling fixtures deliver late replies even after cancellation, covering picker and direct switching plus late denials from update and print checks.
+
+- Recovered reports use a child-specific permission check before resuming partial reads and after comparison reads, before rendering grades or print controls. Require the same nonempty access stamp. A changed link closes the report and refreshes the family list. A connection failure keeps the report hidden and offers Resume report.
+- Local North and South Chromium checks cover two failed access checks followed by an updated score, a link version change while the final results response is in flight, and a changed link after interruption at 100 results.
+
+- After repeated child-list failures, resume only with a matching nonempty child access stamp. A changed link closes the review. A missing result clears its correction badge and announces the change. Select the next surviving neighbour in the filter, then the preceding one. If the filter empties, show all remaining corrections or remove navigation when none remain.
+- North and South connected Chromium tests exhaust two rounds of child-list reads before each retry. Browser responses simulate withdrawn keys without changing published records. The isolated database changes the guardian link end date and version while the same child remains visible.
+
+- On tab return, a failed automatic child-list retry leaves the report hidden. Retry loading children keeps the comparison in memory and reopens only after matching the child and access stamp. Fresh report reads determine what can be displayed. Missing or changed access closes the review. If the selected correction disappears, prefer a remaining correction in the active group.
+- Connected North and South Chromium tests interrupt both child-list reads, publish 20 backdated records before manual retry in New, then publish 20 more while reviewing Earlier. Check the selected score, page shift, group position and complete print output.
+
+- In an open child report, Show corrections offers All, New and Earlier when both groups exist. New means the latest batch of changed existing results detected during this review. Previous and Next stay in the chosen group. A new batch returns to All and keeps the selected key when possible. Unrelated refreshes preserve the batch. Printing includes the full verified report.
+- On tab return, clear the preview and use fresh authorised reads. Comparison values remain in memory within the same mount and child access stamp only. A role change resets the workspace. Reopen to see permitted data. Never restore the review across accounts or from browser storage.
+- North and South Chromium checks in tests/helpers/academic-release-gate.mjs cover two new corrections alongside six earlier ones, tab switching with explicit focus events, attendance removal, results removal and restoration.
+
+- Retain corrected keys and selected result only within the open child report. Check for updates manually or when navigating corrections. A changed version reloads authorised pages, merges changed keys in report order and restores the same selected row, page and keyboard focus. Repeated edits do not duplicate a row. Go to new correction opens the first other correction in the latest changes. Newly published marks alone do not count as corrections. Closing the report resets the review.
+- North and South isolated Chromium journeys added a correction and three backdated publications while reviewing identically titled marks. The selected result moved from page 3 to page 4 and remained selected. A subsequent edit changed its score without duplicating it. The simulated print included the updated score and all three publications. Desktop and mobile fixtures checked delayed update responses while navigating between pages 145 and 156. No periodic polling or live deployment.
+
+- Match published results by result_key, derived from the tenant, guardian membership, school, child and assessment. The opaque key stays stable as scores and positions change. Release the API before the UI. No additional migration beyond 0152 is required.
+- Compare the last preview with refreshed results. Show the first correction and mark each changed row. Previous and Next move between corrections, including on the same page. The position button focuses the selected row. Manual paging offers Return to correction. The temporary print table omits review controls and labels.
+- Isolated North and South Chromium journeys tested four corrected scores among 99 exams with identical metadata. Checked pages 1, 3 and 6, row focus, visible scores, returning from a manual page change and printed contents. Desktop and mobile fixtures checked corrections on pages 145 and 156 of a 3,101-result report. The OpenAPI parser and client generation checks passed.
+
+- Recheck the report version and first cursor before resuming. Recheck the version after a multi-page resume or refresh. Rebuild once on a change, then offer Resume if changes continue. Discard invalidated cursors. Never offer a partial report for printing.
+- Show the first changed score, grade, absence or remark on its 20-row page. Keep the preview page for unrelated changes. An attendance-only denial removes historical attendance and closes the child's open daily history while preserving authorised marks.
+- Both isolated school journeys in tests/helpers/academic-release-gate.mjs interrupted the refresh at 100 of 104 results. A second correction and permission withdrawal or restoration while paused led to the latest score on page 6. The simulated print contained the final corrected score and restored attendance. Desktop and mobile checks in tests/browser/family-portal.test.mjs navigated to page 145 of 156 after an older correction and retained it after a connection failure.
+
+- The API combines migration 0152’s published result token with the current placement ID, display labels, archived marks and authorised historical attendance. Check the attendance permission and purpose separately, even when no historical days were present in the original preview. The placement ID is internal. No additional migration is needed.
+- Jumping to a sibling or selecting another child’s card closes the old report and invalidates late responses. If a correction triggers a refresh that stops midway, Resume report restores the review notice. Invalidated cursors clear private views. A partial preview cannot print.
+- Local Chromium tests in both school fixtures interrupted the corrected preview at 100 results, resumed and verified the changed score. During final verification each fixture changed the grade name and added historical attendance and marks in separate steps. Every change blocked printing. The updated simulated print included all changes. The class test used a grade rename because active section renames are restricted. Desktop and mobile sibling tests used simulated linked children with the same name and delayed replies.
+
+- Migration 0152 provides app.guardian_report_revision for the current guardian and child. It rechecks academic access and derives an opaque revision from the published result IDs and individual versions in the authorised school. Corrections must increment the result version. Only first-page report requests use reportVersion=1. Ordinary browsing keeps its existing response.
+- Compare the preview revision with the last server read before print. Missing revisions stop printing. A mismatch rebuilds the preview for review. This covers published assessment results through the final check. The API now combines this revision with historical records and current identity. Changes after the last read cannot withdraw a print dialog.
+- Both isolated Chromium school journeys corrected the oldest mark from 11 to 19 out of 20 via the admin command after verifying the older page of 104 results. The latest 100 results and cursor stayed identical. The first print was blocked and the refreshed print contained the correction. Restricted-role history, generated client, family overview and 3,101-result browser checks also passed.
+- The purpose contract generator now leaves unrelated receipt profiles intact. Rebuilding them here had removed teaching assignment definitions. Regeneration preserved the existing payload registry and matched the updated API schema.
+
+- Cache only cursor boundaries alongside the existing in-memory preview. Check older results in groups of three, comparing each group with the corresponding preview slices. Check the newest page, child identity and any included attendance history last. A changed page rebuilds the preview for review. Separate requests do not provide a single database snapshot.
+- Connection failures preserve the preview page. Retry checks all pages from scratch. Denied access and invalidated cursors clear private views immediately, even when another request failed or stalled. Never print a partially verified report.
+- Desktop and phone simulations cover 3,101 results in 32 result reads with a peak of three concurrent reads. Verification failed mid-history and retried from preview page 156. A separate denial test held a request open alongside a failure. Both isolated North and South journeys aborted a print request and retried, then revoked the guardian relationship via the admin UI while a results request was paused. No native print dialog or deployment.
+
+## Published results after transfers
+
+- Individual staff progress reports request published assessments only and confirm the detail status. The student journey requires list and view for marks. Assignment-scoped teachers need the same subject, class and date as assessment detail. Imported mark summaries lack subject IDs, so only school-wide academic readers see them in staff journeys.
+- A linked parent sees published marks from earlier and current sections in the same school. Label the current class explicitly. Before printing, re-read all result pages and compare the identity, results and included history. If anything changes, show the updated preview for review. A denied request clears private data. The extra reads scale with history length.
+- Local Chromium coverage in tests/helpers/academic-release-gate.mjs uses independent North and South fixtures with an ended placement and current placement. Checks teacher denial for prior class, whole-class exam and ended assignment, parent access to earlier marks, late publication before print, exactly one copy per result and guardian revocation. The browser captures the print scope and simulates afterprint. Staff print media is checked separately in school-operations.test.mjs. No native OS print dialog, live data or inter-school transfers tested.
+
+## Large marks registers
+
+- On a second conflict, compare with the latest saved values and retain the count of earlier confirmed results. Offer mixed choices only when both score and remark conflict. Grade, numeric mark and absence stay together. North kept the local score and newer saved remark. South kept the newer saved score and local remark. Both returned to filtered page 2 and retained the 200 confirmed results outside every retry.
+- The assessment date determines eligibility. Both Chromium fixtures ended the old placement on the exam date and created an active placement in another section the following day during review. Reopening the earlier register showed the selected result. A database assertion verified a single result linked to the original enrolment. The next exam in the original section excluded that student. These are draft assessments with fixture-driven transfers, not a published report or admin transfer UI test.
+
+- Reconcile only against the latest authorised roster for the assessment date. Show a count for removed students. Hide the old form if comparison fails after a partial save. A denied request clears private details and reports confirmed results. If the comparison permits viewing only, render the current read-only roster and discard pending edits.
+- Permission exam in both isolated schools starts with 229 students. North loses edit permission before the second write. South moves another student out of the section, triggering a rejected batch, then loses edit permission before the comparison read. Both stop after two requests with exactly 200 database results and no editable form. Fixture changes use the isolated database and do not exercise the admin transfer screen.
+
+- Default to student name and admission number order. Search, sort, page size and page belong to one assessment in memory while the assessment screen stays open. A full reload clears them. Review restored edits can temporarily reveal a hidden student. Return to previous view or save to restore the filtered page.
+- Remove confirmed student IDs from the pending draft before sending each later batch. If comparison fails after partial success, keep the stale form locked and use Check latest marks to retry the read. Resolve competing scores individually and retain independent remarks. Show saved and unsaved counts across pages.
+- Isolated Chromium tests in tests/browser/attendance-ten-students.test.mjs cover North at 320 px and South at 390 px. Two teacher sessions edited a 231-student exam. After 200 confirmed writes, a peer changed one confirmed and two pending marks. One pending student also transferred out of the section. Keeping one score and accepting the other sent 29 remaining results. Verified a grade-only result, absence, peer note and page 2 after reopening. North interrupted the comparison read. South lost the final response and retried with identical results and request key.
+
+## Large attendance registers
+
+- Keep search, order, page size and page per register in memory within the school attendance screen. Review restored edits can temporarily reveal hidden students. Return to previous view or save to restore the original list. Reopening from classes and submitting keep the view. A full reload clears it.
+- Remove each confirmed batch from the recovery draft before advancing. A colleague may subsequently edit those students. Compare only pending edits with the latest roster and count unsaved changes across all pages.
+- Chromium regression in tests/browser/attendance-ten-students.test.mjs covers isolated North and South fixtures at 320 and 390 px with a second teacher session. Of 231 entries, 200 saved before a conflict. A peer changed one confirmed and two pending entries. Keeping one pending edit and accepting the other left 30 writes. South also retried a lost response with the same request key. Both checked the first visible student on filtered page 2 after review, save, reopening and submission.
+
+## Concurrent attendance edits
+
+- Rejected saves fetch the latest authorised register. Match edits by roster item and student, keep unrelated changes, and review conflicting status and minutes together. Marks and attendance share the editChoice component. Submit remains disabled until outstanding changes are resolved and saved.
+- Retry after an interrupted comparison reads the register again. Drafts are held only in the open tab. If someone submits first, pending edits do not overwrite the official register. The read-only table includes late minutes.
+- Six isolated browser journeys passed. North at 320px and South at 390px used independent desktop teacher sessions for partial saves, interrupted comparison, seven versus twelve minutes late, both conflict choices and submission during editing. No deployment or live school data changes.
+
+## Two teachers entering results
+
+- On a rejected results save, compare submitted edits by student ID with the original and freshly authorised rosters. Mark, grade and absence form one decision. Remarks can merge independently. Keep my edit and Use saved edit resolve one conflict at a time. Review restored edits jumps to the first changed row. Saving again is explicit and uses the refreshed version.
+- Only restore edits for current roster members with entry permission. Removed students are reported by count. Access denial clears the view. Drafts stay in the open tab only. Interrupted comparison leaves the original entries available. After a confirmed save, Refresh saved results retries the read only.
+- All six isolated Chromium journeys passed. North at 320px and South at 390px each used an independent desktop teacher session. Coverage included a second save during review, zero marks, concurrent comments, interrupted comparisons, a roster withdrawal with another edit preserved and access withdrawal. South also interrupted the read after confirmation. No live school edits or release.
+
+## Concurrent assessment changes
+
+- Next class rechecks the open assessment’s teaching assignment and repeats the scoped missing-marks lookup on tap. If a different assessment is suggested, the teacher stays on the current screen and chooses whether to open it. Check again refreshes an empty queue. Suggestion feedback is separate from save status.
+- On Back, the locate query ranks the current filtered list and returns the page containing the assessment. If it no longer matches, the list uses the previous page and clamps it to the available range. The query returns only authorised rows.
+- Isolated North and South mobile Chromium tests changed placement dates, simulated another staff member completing the suggested assessment, verified focus after a move from page one to three under Results entered, and ended the teacher assignment. Revoked access cleared the private view. All six browser journeys and ten backend tests passed. No deployment or live data edits.
+
+## Finding missing marks across pages
+
+- Status → Missing marks filters the whole school or teacher assignment scope. Counts use distinct students with active or ended placements covering the assessment date, excluding merged students. Zero marks, grades and absences count as recorded. Empty rosters and published assessments are excluded from the unfinished queue.
+- The nextIncomplete query takes the current assessment ID and uses the active search, status and sort. It prefers a different section, wraps to the start and falls back to another assessment in the same section. It returns one destination and its one-based list position. Open missing marks and Next class focus the first blank across student pages. Back restores the destination page. Review and publication remain explicit.
+- Local Chromium fixtures for North and South at 320 and 390px each used 28 assessments. Teachers saved a zero, skipped completed rows to page three, returned there, filtered and finished the final missing mark. Six browser scenarios and ten backend checks passed, plus OpenAPI parsing and regenerated client types. Separate read-only previews with the existing North and South teacher and admin accounts verified the list, detail and return paths at 320, 390 and 1280px against the unchanged staging API. The new backend was tested locally only.
+
+## Moving between classes
+
+- The shared classNavigation component places Back and a named destination together. On phones the next class has its own row. No automatic submissions, reviews or publication. Save before switching. Back retains the discard confirmation.
+- Daily attendance follows the filtered and sorted class list across pages. Continue reopens an open register. Start explicitly creates the next daily register. Submitted and locked registers and classes without students or registers are skipped. Register history stays separate. The daily date is reused only within the same day. Search, sort and page settings use listMemory scoped to the membership, school and permissions.
+- Marks now use the cross-page lookup above. Back returns focus to the row if available. Failed next-class reads leave the previous assessment available for retry.
+- North and South admin and teacher read-only Chromium previews checked attendance search after reload, register history, assessment sort on return and layout at 320, 390 and 1280px. Four isolated scenarios passed, including a two-class fixture with a 32-student roster, unsaved edit guards, interrupted assessment loading, retry and submission. No staging data writes or release.
+
+## Daily roster work and student lookup
+
+- Attendance already selects a sole eligible class. Assessment creation selects a teacher’s sole assigned class and eligible subject. Keep register creation and saving explicit.
+- Above ten students, rosterActions in ui.js groups progress, Continue and the original Save action. It stays at the bottom of the viewport while scrolling the form, returning to document flow below 540px height. Continue reuses the existing validation and next-unmarked logic. No change to submission or approval rules.
+- Clear search beside Clear filters removes an applied query while retaining class, academic year, status and sort. Escape in the search field also restores the scoped list. Clear filters resets the full scope.
+- Browser checks used local assets and North and South QA accounts for attendance and assessment lists, and both reset paths on class-scoped student lists at phone and desktop widths. No QA data edits. Isolated tests exercised 10 and 32 students, rotation, cross-page marks, attendance submission and student profile navigation. The inner academic tab is Report summary. The outer profile tab is Overview.
+
+## Dashboard and family shortcuts (local, after c2685fe)
+
+- School and teacher dashboards place allowed daily tasks first. At 680px or narrower, show four shortcuts, then expand and focus the fifth. Keep all authorised actions visible on desktop. Class overview and Today share a row on wide admin dashboards.
+- Above four active sections, search by class and section together. Clearing search restores the scoped list. Search uses loaded records only. Family cards use the same two-column mobile layout and retain the existing accessible action names.
+- Chromium preview with local assets and existing North and South QA accounts covered admin, teacher and parent at 320, 390 and 1280px. Choose the organisation before waiting for teacher shortcuts. Checked mobile expansion and collapse, four automated dashboard and family tests, and a separate 120-section synthetic search including zero matches and reset. No deployment.
 
 ## Migration rehearsal through 0148
 

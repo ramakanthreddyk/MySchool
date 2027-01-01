@@ -67,7 +67,7 @@ export function workspaceSetupAvailable(context,schools,schoolId=null){
 /** Own workspace rendering and dispose mounted private views when access changes. */
 export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient,getEpoch,onSessionEnded,onAccessLost,onOpenAccount,isFamilyPortalEnabled=()=>false,onRoleContext=()=>{}}){
  let disposeMenu=null,disposeSetup=null,disposeClaim=null,disposePortal=null,employeeDisposers=[],activeContext=null,activeMember=null,activeContextData=null,contextRevision=0,checkRevision=0;
- let canLeaveOperations=null,activeLocation=null;
+ let canLeaveOperations=null,activeLocation=null,accessRead=null;
  const phase1Keys=['attendance_sessions.list','assessments.list','teaching_assignments.list','timetable_slots.list','fee_items.list','fee_assignments.list','student_charges.list','fee_payments.list','fee_payments.record'];
  /** One icon per workspace menu label so the desktop and mobile menus stay identical. */
  const navIcon=label=>({Overview:'Dashboard','School setup':'Settings','School tools':'Staff','Assessments & results':'Exams','Parents & guardians':'Guardians'})[label]||label;
@@ -88,6 +88,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
  let returnPoint;
  /** Only a successful check of the unchanged view may return focus to private controls. */
  function releaseCheck(restore=false){
+  accessRead?.abort();accessRead=null;
   const point=returnPoint;
   returnPoint=null;
   const canResume=restore&&point?.url===location.href&&
@@ -160,7 +161,13 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
   const uniqueSchools=[...new Map((context.schools||[]).filter(s=>s&&schoolIdPattern.test(s.id||'')&&typeof s.name==='string'&&s.name.trim()).map(s=>[s.id,s])).values()];
   const visibleSchools=uniqueSchools;
   const route=workspaceRoute(location.pathname);
-  const family=familyRoute(location.pathname);
+  let family=familyRoute(location.pathname);
+  // Back and Forward may revisit entries written by a previous guardian on this device.
+  const owner=history.state?.familyMembership??history.state?.familyNotices?.membershipId;
+  if(family&&owner&&owner!==context.membership_id){
+   history.replaceState({},'',`/tenants/${member.tenant_id}/family`);
+   family=familyRoute(location.pathname);
+  }
   let setupTarget=setupRoute(location.pathname);
   // Old school shortcuts must retain their school without requesting a forbidden school record.
   if(setupTarget?.tenantId===member.tenant_id&&setupTarget.table==='schools'&&setupTarget.id&&!setupAllowed(context,'schools','view',{school_id:setupTarget.id})){
@@ -395,7 +402,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
   document.body.classList.remove('sidebar-drawer-open');
   // One header pattern for every workspace page: breadcrumb, title and an optional single-line subtitle.
   const pageTitles={attendance:['Attendance','Take and review daily class registers.'],assessments:['Exams & results','Enter marks, review them and publish results to families.'],schedule:['Timetable','Lessons, teaching assignments and weekly workload.'],fees:['Fees','Define the school fee structure, assign charges and follow each Student’s balance.'],payments:['Payments','Record partial payments, print statements and issue receipts.'],analysis:['Reports','Attendance, results and Student activity for this school.']};
-  const pageTitle=currentView==='user-access'?['User access','']:currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Staff directory','Create staff logins, assign roles and manage school access.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Attendance, published results and school notices for your children.']:['Your schools',''];
+  const pageTitle=currentView==='user-access'?['User access','']:currentView==='setup'?[activeItem?.label||'School setup','']:currentView==='staff'&&route?.schoolId&&pageTitles[currentPanel||'']?pageTitles[currentPanel]:currentView==='dashboard'?['Dashboard',dashboardSchool?'Today at '+dashboardSchool.name+'.':'Your schools at a glance.']:currentView==='users'?['Staff directory','Create staff logins, assign roles and manage school access.']:currentView==='staff'?['School tools',route?.schoolId?'Readiness checks and every school work area.':'Choose a school to open its tools.']:currentView==='family'?['Family','Fees, attendance, results, reports and school notices.']:['Your schools',''];
   if(currentView!=='family'){
    const breadcrumb=document.createElement('nav');breadcrumb.className='workspace-breadcrumbs';breadcrumb.setAttribute('aria-label','Breadcrumb');
    const crumbs=document.createElement('ol');
@@ -418,6 +425,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
    disposePortal=mountSchoolDashboard({root:dashboardRoot,client,tenantId:member.tenant_id,initialSchoolId:dashboardSchool?.id,schools:visibleSchools,context,isCurrent:()=>stamp===getEpoch(),onSessionEnded:()=>sessionEnded(stamp,'Your session ended. Sign in again.')});
   }else if(currentView==='family'){
     if(familyAvailable){
+    history.replaceState({...history.state,familyMembership:context.membership_id},'',location.href);
     const portalRoot=document.createElement('section'),stamp=getEpoch();
     portalRoot.setAttribute('aria-label','Family portal');
     portalRoot.className='family-portal';
@@ -616,6 +624,8 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
    if(restore&&location.href!==restore)history.pushState(activeLocation?.state||{},'',restore);
    return true;
   }
+  // Never remount family history with cached permissions after a missed session broadcast.
+  if(familyRoute(location.pathname)||root.querySelector('.family-portal'))return false;
   const current=getEpoch();
   renderContext(activeMember,activeContextData);
   syncSetup(activeMember,activeContextData,current);
@@ -626,6 +636,8 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
  async function revalidate(retry){
   if(!activeContext)return false;
   const current=activeContext,revision=contextRevision,stamp=getEpoch(),check=++checkRevision;
+  accessRead?.abort();
+  accessRead=new AbortController();
   const valid=()=>stamp===getEpoch()&&revision===contextRevision&&check===checkRevision;
   // Keep the original position across retries, without copying any form data.
   if(!root.hidden){
@@ -640,7 +652,7 @@ export function createWorkspace({passwordOnly=()=>false,root,setupRoot,getClient
   root.before(checkPanel);
   try{
    const fresh=await readSession(signal=>getClient().accessContext(current.memberId,{signal}),{
-    current:valid,onRetry:()=>{checkStatus.textContent='Connection interrupted. Checking access again…';}
+    signal:accessRead.signal,current:valid,onRetry:()=>{checkStatus.textContent='Connection interrupted. Checking access again…';}
    });
    if(!valid())return true;
    if(accessSignature(fresh)!==current.snapshot)accessLost(stamp);else releaseCheck(true);

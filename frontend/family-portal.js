@@ -24,7 +24,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   if(![401,403,404].includes(error.status))return false;
   clearAccessViews();
   status.textContent=error.status===401?'Your session ended. Sign in again.':'Your family access changed. Contact the school if you need help.';
-  if(error.status===401)onSessionEnded();
+  if(error.status===401){alive=false;refresh.disabled=true;onSessionEnded();}
   return true;
  }
  const heading=pageHeader({title:'My children',level:3}),status=make('p',null,{role:'status','aria-live':'polite'}),list=make('div',null,{class:'ui-family-list'}),refresh=actionButton({label:'Refresh children',iconName:'Refresh'});
@@ -32,7 +32,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  const toolbar=make('div',null,{class:'ui-family-toolbar'});
  refresh.type='button';toolbar.append(heading,refresh);root.append(toolbar,status,list,noticeBox);
  /** Cancel pending private reads before clearing a view whose family access was denied. */
- function clearAccessViews({keepSchedules=false}={}){if(!keepSchedules){schedules.clear();links.clear();}pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
+ function clearAccessViews({keepSchedules=false}={}){openReport=null;pendingReview=null;if(!keepSchedules){schedules.clear();links.clear();}pendingFees.clear();feeViews.clear();saveNotices(true);noticeViews.delete(noticeBox);++revision;controller?.abort();list.replaceChildren();noticeBox.replaceChildren();status.classList.remove('ui-family-count');refresh.disabled=false;root.removeAttribute('aria-busy');}
  /** Keep each child's visible action in sync with its own accessible state. */
  function setExpanded(button,open){
   button.setAttribute('aria-expanded',String(open));
@@ -66,12 +66,23 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  let retryChildren=false,printRevision=0;
  const filterReaders=new WeakMap(),historyReads=new WeakMap();
  /** Refresh the shared children before reading notices so denied access cannot leave notices behind. */
- async function load(resume=false,accessMessage=null){
+ let openReport=null,pendingReview=null;
+ const reviewReaders=new WeakMap(),reportReads=new WeakMap();
+ /** Invalidate first, even if the client ignores cancellation and replies later. */
+ function closeReport(button,box){
+  requests.delete(box);reviewReaders.delete(box);
+  reportReads.get(box)?.abort();reportReads.delete(box);
+  setExpanded(button,false);box.removeAttribute('aria-busy');box.replaceChildren();
+ }
+ async function load(resume=false,accessMessage=null,returning=false){
+  if(!alive||!isCurrent())return;
+  pendingReview=returning?(reviewReaders.get(openReport?.box)?.()??pendingReview):null;
+  openReport=null;
   retryChildren=false;
   refresh.querySelector('span').textContent='Refresh children';
   refresh.removeAttribute('aria-describedby');refresh.classList.remove('ui-read-retry');
   const route=familyRoute(location.pathname),selected=route?.tenantId===tenantId?route:null;
-  // Carry only controls across a focus refresh, never records or a persisted child selection.
+  // History controls stay local to this mount.
   const previous=resume===true&&selected?.studentId?
    filterReaders.get(document.getElementById('family-'+selected.view+'-'+selected.studentId))?.():null;
   const saved=history.state?.familyNotices;
@@ -79,6 +90,15 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   if(saved&&!restore)saveNotices(true);
   if(restore?.all)noticeViews.set(noticeBox,restore.all);
   const reopen=[];
+
+  /** Remove the previous child's preview and invalidate all of its outstanding reads. */
+  function switchChild(id){
+   if(openReport&&openReport.id!==id){
+    const {button,box}=openReport;
+    closeReport(button,box);
+    openReport=null;
+   }
+  }
   // Carry selections only within this mount. Recheck child access before reading fresh balances.
   // A second focus event can supersede the child lookup before the panel remounts.
   // Keep only the selection, never the old DOM, until the latest lookup succeeds.
@@ -113,13 +133,14 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     for(const child of result.items){
      const childCard=recordCard({title:child.display_name||'Child'}),card=childCard.element;
      card.setAttribute('aria-label','My Child: '+(child.display_name||'Child'));
+     card.addEventListener('click',()=>switchChild(child.id),true);
      const placement=make('dl',null,{class:'ui-family-placement'});
      for(const [label,value] of [['School',child.school_name||'Not available'],['Class',child.class_name||'Not assigned'],['Section',child.section_name||'Not assigned']]){
       const item=make('div');item.append(make('dt',label),make('dd',value));placement.append(item);
      }
      // Keep the actions above long histories so parents can always find the other view.
-     const actions=card.querySelector('.ui-record-actions');card.insertBefore(placement,childCard.body);card.insertBefore(actions,childCard.body);
-     const feesOpen=childCard.addAction({label:'View fees and payments'}),feesBox=make('div');
+     const actions=card.querySelector('.ui-record-actions');actions.classList.add('ui-task-grid');card.insertBefore(placement,childCard.body);card.insertBefore(actions,childCard.body);
+     const feesOpen=childCard.addAction({label:'View fees and payments',iconName:'Fees'}),feesBox=make('div');
      feesOpen.type='button';feesOpen.setAttribute('aria-expanded','false');
      feesBox.id='family-fees-'+child.id;feesOpen.setAttribute('aria-controls',feesBox.id);
      feesOpen.addEventListener('click',()=>feeStatement(child,feesOpen,feesBox,n,false,null,[],null,schedules.get(child.id)));childCard.body.append(feesBox);
@@ -134,24 +155,32 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
       reopen.push(()=>feeStatement(child,feesOpen,feesBox,n,false,paymentId,history,pageState,{fromPicker,restorePrint,chargePage,chargeCount,schedule,reviewPage}));
      }
      if(permissions.has('portal.attendance')){
-    const attendanceOpen=childCard.addAction({label:'View attendance history'}),attendanceBox=make('div');
+    const attendanceOpen=childCard.addAction({label:'View attendance history',iconName:'Attendance'}),attendanceBox=make('div');
     attendanceBox.id='family-attendance-'+child.id;attendanceOpen.setAttribute('aria-controls',attendanceBox.id);
     bindHistory(attendanceOpen,familyAttendancePath(tenantId,child.id),()=>attendanceHistory(child,attendanceOpen,attendanceBox,n));
     childCard.body.append(attendanceBox);
       if(pendingAttendance===child.id){pendingAttendance=null;queueMicrotask(()=>{if(current(n))attendanceHistory(child,attendanceOpen,attendanceBox,n,previous);});}
      }
      if(permissions.has('portal.results')){
-    const resultsOpen=childCard.addAction({label:'View published results'}),resultsBox=make('div');
+    const resultsOpen=childCard.addAction({label:'View published results',iconName:'Exams'}),resultsBox=make('div');
     resultsBox.id='family-results-'+child.id;resultsOpen.setAttribute('aria-controls',resultsBox.id);
     bindHistory(resultsOpen,familyResultsPath(tenantId,child.id),()=>resultsHistory(child,resultsOpen,resultsBox,n));
     childCard.body.append(resultsBox);
       if(pendingResults===child.id){pendingResults=null;queueMicrotask(()=>{if(current(n))resultsHistory(child,resultsOpen,resultsBox,n,previous);});}
-      const reportOpen=childCard.addAction({label:'View child report'}),reportBox=make('section',null,{'aria-label':'Child report'});
+      const reportOpen=childCard.addAction({label:'View child report',iconName:'Analysis'}),reportBox=make('section',null,{'aria-label':'Child report'});
       reportOpen.type='button';reportOpen.setAttribute('aria-expanded','false');
       reportBox.id='family-report-'+child.id;reportOpen.setAttribute('aria-controls',reportBox.id);
-      reportOpen.addEventListener('click',()=>childReport(child,reportOpen,reportBox,n));childCard.body.append(reportBox);
+      reportOpen.addEventListener('click',()=>{
+       openReport=reportOpen.getAttribute('aria-expanded')==='true'?null:{id:child.id,button:reportOpen,box:reportBox};
+       childReport(child,reportOpen,reportBox,n);
+      });childCard.body.append(reportBox);
+      if(pendingReview?.id===child.id&&pendingReview.stamp&&pendingReview.stamp===child.access_stamp){
+       const review=pendingReview;
+       openReport={id:child.id,button:reportOpen,box:reportBox};
+       reopen.push(()=>childReport(child,reportOpen,reportBox,n,review));
+      }
      }
-     const noticesOpen=childCard.addAction({label:'View school notices'}),noticesBox=make('div');
+     const noticesOpen=childCard.addAction({label:'View school notices',iconName:'Schools'}),noticesBox=make('div');
      noticesOpen.type='button';noticesOpen.setAttribute('aria-expanded','false');
      noticesBox.id='family-notices-'+child.id;noticesOpen.setAttribute('aria-controls',noticesBox.id);
      noticesOpen.addEventListener('click',()=>childNotices(child,noticesOpen,noticesBox,n));childCard.body.append(noticesBox);
@@ -184,12 +213,15 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
     jump.addEventListener('change',()=>{
      if(!jump.value||!current(n))return;
      const {card,id}=cards[Number(jump.value)];
+     switchChild(id);
      ++printRevision;
      for(const [other,view] of feeViews)if(other!==id)view.close();
      jump.value='';card.focus({preventScroll:true});card.scrollIntoView({block:'start'});
     });
     list.prepend(picker);
    }
+   if(pendingReview&&!openReport&&!accessMessage)accessMessage='Family access changed. Your correction review has closed.';
+   pendingReview=null;
    // Back can revisit a link from a different parent in this tab.
    if((pendingAttendance||pendingResults)&&selected?.studentId&&familyRoute(location.pathname)?.studentId===selected.studentId){
     history.replaceState(history.state,'',familyHomePath(tenantId));
@@ -215,15 +247,17 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    else saveNotices(true);
   }catch(error){
    if(accessLost(error,n))return;
-   // Retain only in-memory navigation identifiers, never a statement or receipt.
+   // Only a connection failure may carry the review through a manual retry.
+   const retryReview=error instanceof TypeError||error.name==='TimeoutError'||[408,502,503,504].includes(error.status)?pendingReview:null;
    const retrySelections=[...pendingFees];
    // No denial occurred. Keep comparison markers for closed siblings until fresh links prune them.
    clearAccessViews({keepSchedules:true});
+   pendingReview=retryReview;
    for(const [id,{paymentId,history,restorePrint,chargePage,chargeCount,schedule,reviewPage}] of retrySelections){
     pendingFees.set(id,{paymentId,history,restorePrint,chargePage,chargeCount,schedule,reviewPage});
    }
    retryChildren=true;
-   status.textContent='Your children could not be loaded. Please try again.';
+   status.textContent='Your children could not be loaded. Please try again.'+(pendingReview?' Retry to resume your correction review.':'');
    refresh.querySelector('span').textContent='Retry loading children';
    const stamp=revision;
    controller=new AbortController();
@@ -233,50 +267,192 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   }finally{if(current(n)){refresh.disabled=false;root.removeAttribute('aria-busy');}}
  }
  /** Build a printable report from the current linked-child projection and each separately authorised history. */
- async function childReport(child,button,box,n){
+ async function childReport(child,button,box,n,review=null){
   if(button.getAttribute('aria-expanded')==='true'){
-   requests.delete(box);setExpanded(button,false);box.removeAttribute('aria-busy');box.replaceChildren();return;
+   closeReport(button,box);return;
   }
+  const cancel=new AbortController();
+  reportReads.set(box,cancel);
+  const signal=AbortSignal.any([controller.signal,cancel.signal]);
   const selected=beginPanelRead(box,n);
   setExpanded(button,true);
-  const rows=[],seen=new Set(),progress=make('p',null,{role:'status'});
-  let linked,historicalMarks=[],historicalDays=[],cursor=null,paused=false,loading=false;
+  const pages=[],seen=new Set(),progress=make('p',null,{role:'status'});
+  let rows=[],linked,reportVersion,reviewPending=false,historicalMarks=[],historicalDays=[],cursor=null,paused=false,loading=false;
+  let previousRows=null,previewOffset=0,attendanceDenied=false,corrections=[];
+  let selectedKey=null,latestChanges=[],checkSequence=0,printing=false;
+  let group=review?.group??'all',latestKeys=new Set(review?.latest);
+  const reviewedKeys=new Set(review?.keys);
+  if(review){
+   selectedKey=review.selectedKey;previousRows=review.before;reviewPending=true;
+  }
+  // Comparison only, in this mount. Never render saved marks or put them in browser history.
+  reviewReaders.set(box,()=>selectedKey&&!printing?{
+   id:child.id,version:reportVersion,stamp:child.access_stamp,selectedKey,group,latest:[...latestKeys],keys:[...reviewedKeys],
+   before:previousRows??rows.map(({result_key,mark,grade_label,absent,remark})=>({result_key,mark,grade_label,absent,remark}))
+  }:null);
+  /** A changed report needs a fresh cursor chain, even after an interrupted comparison. */
+  function resetPages(){
+   pages.length=0;seen.clear();rows=[];cursor=null;historicalDays=[];historicalMarks=[];reportVersion=null;
+  }
+  /** Attendance has separate permissions from marks. Remove its open history immediately on denial. */
+  async function readAttendance(signal){
+   if(!permissions.has('portal.attendance'))return null;
+   try{
+    const data=await client.portalAttendance(tenantId,child.id,{limit:1},{signal});
+    if(selected())attendanceDenied=false;
+    return data;
+   }catch(error){
+    if(![403,404].includes(error.status))throw error;
+    if(selected()){
+     attendanceDenied=true;
+     const toggle=root.querySelector('[aria-controls="family-attendance-'+child.id+'"]');
+     if(toggle?.getAttribute('aria-expanded')==='true')toggle.click();
+    }
+    return null;
+   }
+  }
+  /** Match only existing records. New publications may shift every subsequent row. */
+  function correctedIndexes(){
+   if(!previousRows)return [];
+   const before=new Map(previousRows.filter(row=>row.result_key).map(row=>[row.result_key,row]));
+   const changed=[];
+   rows.forEach((row,index)=>{
+    const old=before.get(row.result_key);
+    if(old&&(old.mark!==row.mark||old.grade_label!==row.grade_label||old.absent!==row.absent||old.remark!==row.remark)){
+     reviewedKeys.add(row.result_key);latestChanges.push(index);
+    }
+    if(reviewedKeys.has(row.result_key))changed.push(index);
+   });
+   // Reappearing publications must not inherit a withdrawn correction badge.
+   reviewedKeys.clear();
+   for(const index of changed)reviewedKeys.add(rows[index].result_key);
+   return changed;
+  }
   const pause=actionButton({label:'Pause report',onClick:()=>{paused=true;pause.disabled=true;}});
   const resume=actionButton({label:'Resume report',onClick:loadReport});
   box.replaceChildren(progress,pause,resume);
+  let interrupted=false,checkingLink=false;
+  /** Never compare a saved review against results from a replacement guardian link. */
+  async function sameGuardian(signal){
+   checkingLink=true;
+   const fresh=await client.portalChildren(tenantId,{studentId:child.id,limit:1},{signal});
+   if(!selected())return false;
+   const match=fresh.items.find(item=>item.id===child.id);
+   if(!child.access_stamp||match?.access_stamp!==child.access_stamp){
+    recordAccessLost({status:403},n,'Family access changed. Your report has closed. Check your linked children.');
+    return false;
+   }
+   checkingLink=false;
+   return true;
+  }
   /** A partial download must never be offered as a complete printable record. */
   async function loadReport(){
    if(loading||!selected())return;
    loading=true;paused=false;pause.disabled=false;pause.hidden=false;resume.hidden=true;
    box.setAttribute('aria-busy','true');progress.textContent='Preparing report…';
    try{
-    const overview=await client.portalChildOverview(tenantId,child.id,{signal:controller.signal});
-    if(!selected())return;
-    linked=overview.child;
-    if(permissions.has('portal.attendance')){
-     try{
-      historicalDays=(await client.portalAttendance(tenantId,child.id,{limit:1},{signal:controller.signal})).historical||[];
-     }catch(error){
-      if(![403,404].includes(error.status))throw error;
-      historicalDays=[];
+    const resumed=!!cursor||interrupted;
+    if(resumed&&!await sameGuardian(signal))return;
+    interrupted=false;
+    // Restart once if the report changes mid-read. Never loop indefinitely on a busy class.
+    for(let pass=0;pass<2;pass++){
+     const overview=await client.portalChildOverview(tenantId,child.id,{signal});
+     if(!selected())return;
+     linked=overview.child;
+     historicalDays=(await readAttendance(signal))?.historical||[];
+     if(!selected())return;
+     if(cursor){
+      const head=await client.portalResults(tenantId,child.id,{limit:100,reportVersion:1},{signal});
+      if(!selected())return;
+      if(!head.report_version)throw Error('Missing report version');
+      if(reportVersion!==head.report_version||pages[0].next!==head.next_cursor){
+       reviewPending=true;resetPages();continue;
+      }
      }
-     if(!selected())return;
+     do{
+      const result=await client.portalResults(tenantId,child.id,{limit:100,...(cursor?{cursor}:{reportVersion:1})},{signal});
+      if(!selected())return;
+      if(result.next_cursor&&seen.has(result.next_cursor))throw Error('Repeated report cursor');
+      if(result.next_cursor)seen.add(result.next_cursor);
+      if(!cursor){
+       if(!result.report_version)throw Error('Missing report version');
+       reportVersion=result.report_version;historicalMarks=result.historical||[];
+      }
+      pages.push({cursor,start:rows.length,count:result.items.length,next:result.next_cursor});
+      rows.push(...result.items);cursor=result.next_cursor;
+      progress.textContent=rows.length+' results loaded…';
+      if(paused&&cursor){progress.textContent='Paused after '+rows.length+' results.';return;}
+     }while(cursor);
+     if((resumed||reviewPending)&&pages.length>1){
+      const head=await client.portalResults(tenantId,child.id,{limit:100,reportVersion:1},{signal});
+      if(!selected())return;
+      if(!head.report_version)throw Error('Missing report version');
+      if(reportVersion!==head.report_version){
+       reviewPending=true;resetPages();continue;
+      }
+     }
+     if((resumed||reviewPending)&&!await sameGuardian(signal))return;
+     latestChanges=[];
+     corrections=correctedIndexes();
+     const originalGroup=group;
+     if(latestChanges.length)group='all';
+     else latestChanges=corrections.filter(index=>latestKeys.has(rows[index].result_key));
+     latestKeys=new Set(latestChanges.map(index=>rows[index].result_key));
+     if(!latestChanges.length||latestChanges.length===corrections.length)group='all';
+     const retained=corrections.find(index=>rows[index].result_key===selectedKey);
+     const withdrawn=!!selectedKey&&retained===undefined;
+     let corrected=retained??latestChanges[0]??corrections[0];
+     if(withdrawn){
+      // Prefer the next surviving neighbour, then the previous one, in the same filter.
+      const oldPosition=previousRows.findIndex(row=>row.result_key===selectedKey);
+      const candidates=new Map(corrections.filter(index=>group==='all'||(group==='new')===latestKeys.has(rows[index].result_key))
+       .map(index=>[rows[index].result_key,index]));
+      const next=previousRows.slice(oldPosition+1).find(row=>candidates.has(row.result_key));
+      const neighbour=next??previousRows.slice(0,oldPosition).reverse().find(row=>candidates.has(row.result_key));
+      corrected=candidates.get(neighbour?.result_key)??corrected;
+     }
+     selectedKey=rows[corrected]?.result_key??null;
+     previousRows=null;
+     if(corrected>=0)previewOffset=Math.floor(corrected/20)*20;
+     previewOffset=Math.min(previewOffset,Math.floor(Math.max(0,rows.length-1)/20)*20);
+     renderReport();
+     if(reviewPending){
+      reviewPending=false;
+      const unchanged=review&&review.version===reportVersion;
+      review=null;
+      const notice=make('p',unchanged?'Report access checked.':'Report details changed. Review the updated report before printing.',{role:'status',tabindex:'-1',class:'report-updated'});
+      if(withdrawn){
+       notice.textContent='The selected result is no longer available.';
+       if(!corrections.length)notice.textContent+=' No corrections remain.';
+       else{
+        if(originalGroup!=='all'&&group==='all')notice.textContent+=' Showing all remaining corrections.';
+        notice.textContent+=' Another correction is selected on page '+(previewOffset/20+1)+'.';
+       }
+      }else if(corrections.length===1)notice.textContent+=' Updated result on page '+(previewOffset/20+1)+' for '+rows[corrected].title+'.';
+      if(corrections.length>1)notice.textContent+=' '+corrections.length+' corrected results.';
+      if(retained!==undefined)notice.textContent+=' Your selection is on page '+(previewOffset/20+1)+'.';
+      box.prepend(notice);
+      const retainedRow=retained===undefined?null:box.querySelector('.report-corrected[aria-current=true]');
+      if(retainedRow)focusCorrection(retainedRow);
+      else notice.focus();
+     }
+     return;
     }
-    do{
-     const result=await client.portalResults(tenantId,child.id,{limit:100,...(cursor?{cursor}:{})},{signal:controller.signal});
-     if(!selected())return;
-     if(result.next_cursor&&seen.has(result.next_cursor))throw Error('Repeated report cursor');
-     if(result.next_cursor)seen.add(result.next_cursor);
-     if(!cursor)historicalMarks=result.historical||[];
-     rows.push(...result.items);cursor=result.next_cursor;
-     progress.textContent=rows.length+' results loaded…';
-     if(paused&&cursor){progress.textContent='Paused after '+rows.length+' results.';return;}
-    }while(cursor);
-    renderReport();
+    progress.textContent='The report changed again. Resume to load the latest results.';
    }catch(error){
     if(error.status!==401&&!selected())return;
+    interrupted=true;
+    if(error.status===422&&cursor&&!checkingLink){
+     resetPages();reviewPending=true;
+     progress.textContent='Report access changed. Resume to check the latest records.';return;
+    }
     if(recordAccessLost(error,n))return;
-    progress.textContent='Loading stopped after '+rows.length+' results. Resume to retry or close the report to start over.';
+    if(!cursor)resetPages();
+    if(checkingLink){
+     progress.textContent='Could not confirm family access. Resume to check again before viewing the report.';
+     return;
+    }
+    progress.textContent=(reviewPending?'Report changed. ':'')+'Loading stopped after '+rows.length+' results. Resume to retry or close the report to start over.';
    }finally{
     loading=false;
     if(selected()){pause.hidden=true;resume.hidden=false;box.removeAttribute('aria-busy');}
@@ -288,32 +464,111 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    return table('Published results for '+linked.display_name,['Date','Subject','Assessment','Mark',...(showGrade?['Grade']:[])],
     items.map(row=>[row.assessed_on,row.subject,row.title,row.absent?'Absent':row.mark==null?'—':row.mark+' / '+row.max_mark,...(showGrade?[row.grade_label||'—']:[])]),{mobileCards:preview});
   }
-  /** Recheck the child and each included history before printing the loaded report. */
+  /** Keep only one small group in memory. A failed connection must never mask a denial. */
+  async function verifyGroup(requests){
+   let interrupted;
+   const answers=await Promise.all(requests.map(async request=>{
+    try{return await request;}
+    catch(error){
+     // Clear private data immediately, even if another request is still stalled.
+     if([401,403,404,422].includes(error.status))throw error;
+     interrupted=error;
+    }
+   }));
+   if(interrupted)throw interrupted;
+   return answers;
+  }
+  /** Preserve the review notice through an interruption or a manual pause. */
+  async function refreshPreview(){
+   ++checkSequence;reviewPending=true;
+   previousRows=rows;resetPages();
+   box.replaceChildren(progress,pause,resume);
+   await loadReport();
+  }
+  let updateRead=null;
+  /** Superseding a check must also retire its busy state and announcement. */
+  function stopUpdate(){
+   if(!updateRead)return;
+   const {request,control,status}=updateRead;
+   updateRead=null;
+   ++checkSequence;request.abort();
+   control.removeAttribute('aria-busy');
+   status.textContent='';
+  }
+  /** Check the report version without interrupting navigation or a newer print request. */
+  async function checkUpdates(control,status,manual=false){
+   if(loading||printing||!selected())return;
+   if(manual&&updateRead?.manual)return;
+   stopUpdate();
+   const sequence=++checkSequence,request=new AbortController();
+   updateRead={request,control,status,manual};
+   control.setAttribute('aria-busy','true');
+   if(manual)status.textContent='Checking for updates…';
+   try{
+    const head=await client.portalResults(tenantId,child.id,{limit:1,reportVersion:1},{signal:AbortSignal.any([signal,request.signal])});
+    if(!selected()||sequence!==checkSequence||!control.isConnected)return;
+    if(!head.report_version)throw Error('Missing report version');
+    if(head.report_version!==reportVersion)return await refreshPreview();
+    status.textContent=manual?'Report is up to date.':'';
+   }catch(error){
+    if(error.status!==401&&(!selected()||sequence!==checkSequence||!control.isConnected))return;
+    if(recordAccessLost(error,n))return;
+    status.textContent='Could not check for updates. Try again.';
+   }finally{
+    if(updateRead?.request===request){
+     control.removeAttribute('aria-busy');
+     updateRead=null;
+    }
+   }
+  }
+  /** Verify the exact page boundaries and values from the preview, including older corrections. */
   async function printAll(event){
    const print=event.currentTarget;
-   if(!selected()||print.disabled)return;
-   const attempt=++printRevision,{signal}=controller;
+   if(!selected()||print.disabled||printing)return;
+   stopUpdate();++checkSequence;printing=true;
+   const attempt=++printRevision;
+   const active=()=>selected()&&attempt===printRevision;
    box.querySelector('.report-check')?.remove();
+   box.querySelector('.report-updated')?.remove();
    const message=make('p','Checking report access…',{role:'status',class:'report-check'});
    print.disabled=true;print.after(message);
+   const fetchPage=page=>client.portalResults(tenantId,child.id,{limit:100,...(page.cursor?{cursor:page.cursor}:{reportVersion:1})},{signal});
+   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+   const matches=(page,result)=>page.next===result.next_cursor&&same(rows.slice(page.start,page.start+page.count),result.items);
    try{
-    const [overview]=await Promise.all([
+    // Check the first page last, so a new publication during a long verification is detected.
+    for(let i=1;i<pages.length;i+=3){
+     const group=pages.slice(i,i+3);
+     message.textContent='Checking results · '+(i-1)+' of '+pages.length+' pages checked';
+     const results=await verifyGroup(group.map(fetchPage));
+     if(!active())return;
+     if(!group.every((page,index)=>matches(page,results[index])))return await refreshPreview();
+    }
+    message.textContent='Checking latest results and access…';
+    const [overview,attendance]=await verifyGroup([
      client.portalChildOverview(tenantId,child.id,{signal}),
-     client.portalResults(tenantId,child.id,{limit:1},{signal}),
-     historicalDays.length?client.portalAttendance(tenantId,child.id,{limit:1},{signal}):null
+     readAttendance(signal)
     ]);
-    if(!selected()||attempt!==printRevision)return;
-    linked=overview.child;
+    if(!active())return;
+    // Make the complete published-results revision the last read before opening print.
+    const first=await fetchPage(pages[0]);
+    if(!active())return;
+    if(!first.report_version)throw Error('Missing report version');
+    if(first.report_version!==reportVersion||!same(linked,overview.child)||!matches(pages[0],first)||!same(first.historical||[],historicalMarks)||
+       !same(attendance?.historical||[],historicalDays))return await refreshPreview();
     printSheet();
    }catch(error){
-    if(error.status!==401&&(!selected()||attempt!==printRevision))return;
-    if(recordAccessLost(error,n))return;
-    message.textContent='Could not verify or print this report. Please try again.';
+    if(error.status!==401&&!active())return;
+    // A changed guardian scope can invalidate an existing results cursor.
+    if(recordAccessLost(error.status===422?{status:403}:error,n)||!active())return;
+    message.textContent='Could not verify this report. Check your connection and retry.';
     message.setAttribute('role','alert');
+    print.querySelector('span').textContent='Retry verification and print';
    }finally{
+    printing=false;
     if(message.getAttribute('role')==='status')message.remove();
     print.disabled=false;
-    if(selected()&&attempt===printRevision&&document.activeElement===document.body)print.focus();
+    if(active()&&document.activeElement===document.body)print.focus();
    }
   }
   /** Only materialize the full table for the print dialog and discard it on cancellation too. */
@@ -330,38 +585,110 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
    try{printReport(sheet);}catch(error){cleanup();throw error;}
   }
   /** Use the current school and class returned by the linked-child endpoint. */
-  function identity(){return [linked.school_name,linked.class_name,linked.section_name&&'Section '+linked.section_name].filter(Boolean).join(' · ');}
+  function identity(){
+   const current=[linked.class_name,linked.section_name&&'Section '+linked.section_name].filter(Boolean).join(' · ');
+   return [linked.school_name,current&&'Current class · '+current].filter(Boolean).join(' · ');
+  }
+  /** Bring the selected result back into view without triggering another update check. */
+  function focusCorrection(row){
+   row.focus({preventScroll:true});
+   row.scrollIntoView({block:'center'});
+  }
   /** Keep only one screen page in the DOM even for a multi-year report. */
   function renderReport(){
    box.replaceChildren(pageHeader({title:'Report for '+linked.display_name,description:identity(),level:5}));
+   if(attendanceDenied)box.append(make('p','Attendance is unavailable. This report includes results only.',{role:'status'}));
    const prior=[...historicalDays,...historicalMarks];
    if(prior.length)box.append(archivedReport(prior,'',true));
-   if(!rows.length&&prior.length){box.append(printButton('Print or save as PDF',printAll));return;}
+   const updateStatus=make('span',null,{role:'status'});
+   const check=actionButton({label:'Check for updates',iconName:'Refresh',onClick:()=>checkUpdates(check,updateStatus,true)});
+   const actions=listActions('Report actions',check,updateStatus);
+   if(rows.length||prior.length)actions.prepend(printButton('Print or save as PDF',printAll));
+   box.append(actions);
+   if(!rows.length&&prior.length)return;
    if(!rows.length){box.append(emptyState({title:'No published results',description:'A report will show results after the school publishes them.',level:5}));return;}
    const preview=make('div'),jump=make('select',null,{'aria-label':'Report page'});
-   box.append(make('p',rows.length+' published results · Printing includes every page.'),printButton('Print or save as PDF',printAll));
-   if(rows.length>2000){
-    const controls=make('div'),pages=Math.ceil(rows.length/20);
-    /** Navigate the preview only. Printing retains the full result set. */
-    function show(page){
-     const offset=(page-1)*20;
-     const pager=pagination({label:'Report',page,pages,onPage:show,hasPrevious:page>1,hasNext:page<pages,
-      onPrevious:()=>show(page-1),onNext:()=>show(page+1)});
-     controls.replaceChildren(pager);
-     preview.replaceChildren(resultTable(rows.slice(offset,offset+20),true));
-     if(controls.isConnected){
-      const position=pager.querySelector('.ui-pagination-status');
-      position.tabIndex=-1;position.focus();
-     }
+   box.append(make('p',rows.length+' published results · Printing includes every page.'));
+   const controls=make('div'),pageCount=Math.ceil(rows.length/20);
+   const latest=new Set(latestChanges);
+   const groups={all:corrections,new:latestChanges,earlier:corrections.filter(index=>!latest.has(index))};
+   let visible=groups[group];
+   let selectedChange=Math.max(0,visible.findIndex(index=>rows[index].result_key===selectedKey));
+   if(groups.new.length&&groups.earlier.length){
+    const filter=make('select',null,{'aria-label':'Show corrections'});
+    for(const [value,label] of [['all','All'],['new','New'],['earlier','Earlier']]){
+     filter.append(make('option',label+' corrections ('+groups[value].length+')',{value}));
     }
-    show(1);box.append(controls,preview);return;
+    filter.value=group;
+    filter.addEventListener('change',()=>{
+     group=filter.value;visible=groups[group];
+     visit(Math.max(0,visible.findIndex(index=>rows[index].result_key===selectedKey)));
+    });
+    box.append(filter);
+    const recent=latestChanges.find(index=>rows[index].result_key!==selectedKey);
+    if(recent!==undefined&&group==='all'){
+     const shortcut=actionButton({label:'Go to new correction',iconName:'ArrowRight',onClick:()=>visit(corrections.indexOf(recent))});
+     actions.append(shortcut);
+     filter.addEventListener('change',()=>shortcut.remove(),{once:true});
+    }
    }
-   if(rows.length>20){
+   const position=make('span',null,{role:'status','aria-live':'polite'});
+   const locate=actionButton({label:'Show correction',onClick:()=>visit(selectedChange)});
+   const previous=actionButton({label:'Previous correction',iconName:'ArrowLeft',onClick:()=>visit(selectedChange-1)});
+   const next=actionButton({label:'Next correction',iconName:'ArrowRight',onClick:()=>visit(selectedChange+1)});
+   const bar=listActions('Corrected results',previous,position,next);
+   bar.classList.add('report-corrections');
+   if(corrections.length)box.append(bar);
+   if(rows.length>20&&rows.length<=2000){
     for(let i=0;i<rows.length;i+=20)jump.append(make('option','Page '+(i/20+1)+' · '+rows[i].assessed_on,{value:String(i)}));
-    jump.addEventListener('change',()=>preview.replaceChildren(resultTable(rows.slice(Number(jump.value),Number(jump.value)+20),true)));
-    box.append(jump);
+    jump.addEventListener('change',()=>show(Number(jump.value)/20+1));
+    controls.append(jump);
    }
-   preview.append(resultTable(rows.slice(0,20),true));box.append(preview);
+   /** Keep the selected correction reachable after manual page navigation. */
+   function visit(index){
+    selectedChange=index;
+    const target=visible[index];
+    selectedKey=rows[target].result_key;
+    show(Math.floor(target/20)+1);
+    const row=preview.querySelector('tbody').rows[target%20];
+    focusCorrection(row);
+    checkUpdates(check,updateStatus);
+   }
+   /** Both pager sizes and the correction controls share the same visible slice. */
+   function show(page,focusPager=false){
+    previewOffset=(page-1)*20;
+    if(rows.length>2000){
+     const pager=pagination({label:'Report',page,pages:pageCount,onPage:value=>show(value,true),hasPrevious:page>1,hasNext:page<pageCount,
+      onPrevious:()=>show(page-1,true),onNext:()=>show(page+1,true)});
+     controls.replaceChildren(pager);
+     if(focusPager){
+      const label=pager.querySelector('.ui-pagination-status');
+      label.tabIndex=-1;label.focus();
+     }
+    }else jump.value=String(previewOffset);
+    const results=resultTable(rows.slice(previewOffset,previewOffset+20),true);
+    preview.replaceChildren(results);
+    if(!visible.length)return;
+    const target=visible[selectedChange],targetPage=Math.floor(target/20)+1;
+    previous.disabled=selectedChange===0;next.disabled=selectedChange===visible.length-1;
+    position.textContent='Correction '+(selectedChange+1)+' of '+visible.length+' · Page '+targetPage;
+    if(targetPage!==page||visible.length===1){
+     const back=actionButton({label:targetPage===page?'Show correction':'Return to correction',onClick:()=>visit(selectedChange)});
+     bar.replaceChildren(position,back);
+    }else{
+     locate.querySelector('span').textContent=position.textContent;
+     locate.setAttribute('aria-label','Show '+position.textContent.toLowerCase());
+     bar.replaceChildren(previous,locate,next);
+    }
+    for(const index of visible){
+     if(index<previewOffset||index>=previewOffset+20)continue;
+     const row=results.tBodies[0].rows[index-previewOffset];
+     row.tabIndex=-1;row.classList.add('report-corrected');
+     if(index===target)row.setAttribute('aria-current','true');
+     row.cells[2].replaceChildren(make('span',rows[index].title),make('strong',index===target?'Selected correction':latest.has(index)?'New correction':'Corrected',{class:'report-change-label'}));
+    }
+   }
+   show(1+previewOffset/20);box.append(controls,preview);
   }
   await loadReport();
  }
@@ -928,7 +1255,7 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
   });
  }
  let visibilityTimer;
- const onFocus=()=>{clearTimeout(visibilityTimer);if(alive&&isCurrent())load(true);};
+ const onFocus=()=>{clearTimeout(visibilityTimer);if(alive&&isCurrent())load(true,null,true);};
  // Switching tabs can restore visibility without sending focus. Coalesce the usual pair.
  const onVisibility=()=>{
   clearTimeout(visibilityTimer);
@@ -936,9 +1263,9 @@ export function mountFamilyPortal({root,client,tenantId,membershipId=null,permis
  };
  document.addEventListener('visibilitychange',onVisibility);
  // A guardian link can change without a change in workspace permissions.
- const afterPreview=()=>{if(root.querySelector('.family-fee-receipt[data-print-scope],.family-print-sheet[data-print-scope]'))onFocus();};
+ const afterPreview=()=>{if(root.querySelector('.family-fee-receipt[data-print-scope],.family-print-sheet[data-print-scope]')){clearTimeout(visibilityTimer);load(true);}};
  window.addEventListener('afterprint',afterPreview);
  const onRoute=()=>{if(alive&&isCurrent())load();};
- refresh.addEventListener('click',()=>load(retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
+ refresh.addEventListener('click',()=>load(retryChildren,null,retryChildren));window.addEventListener('focus',onFocus);window.addEventListener('popstate',onRoute);load();
  return()=>{alive=false;schedules.clear();links.clear();clearTimeout(visibilityTimer);document.removeEventListener('visibilitychange',onVisibility);++revision;controller?.abort();window.removeEventListener('afterprint',afterPreview);window.removeEventListener('focus',onFocus);window.removeEventListener('popstate',onRoute);root.replaceChildren();root.removeAttribute('aria-busy');};
 }

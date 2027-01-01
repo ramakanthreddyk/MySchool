@@ -266,6 +266,7 @@ export function searchableTable(caption,headers,rows,options={}){
  const wrap=dom('div',null,{class:'table-tools'});
  const table=dataTable(caption,headers,rows,options);
  const body=table.tBodies[0],rowElements=[...body.rows],texts=new Map(rowElements.map(row=>[row,row.textContent.toLowerCase()]));
+ const sourceIndex=options.onListChange&&new Map(rowElements.map((row,i)=>[row,i]));
  const total=rowElements.length,noMatch=dom('tr',null,{hidden:true,class:'table-no-match-row'});
  const simple=options.simpleOnSinglePage&&total<=TABLE_PAGE_SIZE;
  noMatch.append(dom('td','No rows match this search.',{colspan:headers.length,class:'table-no-match'}));
@@ -273,6 +274,7 @@ export function searchableTable(caption,headers,rows,options={}){
  const label=`Search loaded ${caption.split(' · ',1)[0].toLowerCase()}`;
  const input=dom('input',null,{type:'search',maxlength:100,placeholder:label,'aria-label':label,autocomplete:'off'});
  const saved=options.state||{};input.value=saved.query||'';
+ let reviewOrigin=null,returnButton;
  const count=dom('p',null,{class:'table-count',role:'status','aria-live':'polite'});
  const bar=dom('div',null,{class:'table-bar',hidden:simple});
  bar.append(dom('label',null,{class:'table-search'}),count);
@@ -349,7 +351,10 @@ export function searchableTable(caption,headers,rows,options={}){
   if(targetRow)page=Math.floor(matches.indexOf(targetRow)/pageSize)+1;
   const pages=Math.max(1,Math.ceil(matches.length/pageSize));
   page=Math.min(Math.max(page,1),pages);
-  Object.assign(saved,{query:input.value,page,pageSize,sortIndex,sortDirection});
+  // A temporary review jump must not replace the caller's saved list position.
+  if(reviewOrigin&&!targetRow){reviewOrigin=null;returnButton.hidden=true;}
+  if(!reviewOrigin)Object.assign(saved,{query:input.value,page,pageSize,sortIndex,sortDirection});
+  options.onListChange?.(saved,matches.map(row=>sourceIndex.get(row)));
   const start=(page-1)*pageSize,visible=new Set(matches.slice(start,start+pageSize));
   // Restore the loaded order when a user clears the sort.
   for(const row of matches)body.append(row);
@@ -370,6 +375,20 @@ export function searchableTable(caption,headers,rows,options={}){
   if(!row?.hidden||!texts.has(row))return;
   if(!texts.get(row).includes(input.value.trim().toLowerCase()))input.value='';
   apply(row);
+ };
+ /** Visit an off-page edit without losing the teacher's search and page on the next save. */
+ wrap.reviewRow=function(control){
+  if(!control.closest('tr')?.hidden)return;
+  if(!returnButton){
+   returnButton=actionButton({label:'Return to previous view',iconName:'ArrowLeft',onClick:()=>{
+    input.value=reviewOrigin.query;page=reviewOrigin.page;
+    apply();input.focus();
+   }});
+   bar.prepend(returnButton);
+  }
+  reviewOrigin??={query:input.value,page};
+  returnButton.hidden=false;
+  wrap.revealRow(control);
  };
  // In editable rosters Enter in search must never submit a partially filled form.
  if(options.entrySelector){
@@ -492,6 +511,29 @@ export function actionButton({label,onClick,className='',variant='secondary',cur
  return button;
 }
 
+/** Pair each version with its own touch target for attendance and results review. */
+export function editChoice(label,text,onClick){
+ const choice=dom('div',null,{class:'marks-choice'});
+ choice.append(dom('span',text),actionButton({label,onClick}));
+ return choice;
+}
+
+/** Keep the return action and the named destination together on small screens. */
+export function classNavigation(back,label,onNext){
+ const bar=dom('div',null,{class:'ui-class-navigation'});
+ bar.append(back);
+ if(label)bar.append(actionButton({label,iconName:'ArrowRight',onClick:onNext}));
+ return bar;
+}
+
+/** Keep the original submit control and progress announcement in one roster toolbar. */
+export function rosterActions(label,progress,resume,save){
+ const bar=listActions(label,resume,save);
+ bar.classList.add('ui-roster-actions');
+ bar.prepend(progress);
+ return bar;
+}
+
 /** Group list shortcuts without changing their event handlers or tab order. */
 export function listActions(label,...buttons){
  const group=dom('div',null,{class:'ui-list-actions',role:'group','aria-label':label});
@@ -591,6 +633,7 @@ export function listMemory(scope){
   for(const [field,initial] of Object.entries(defaults)){
    const value=memory.views?.[name]?.[field];
    if(typeof initial==='string'&&typeof value==='string'&&value.length<=100)values[field]=value;
+   if(field==='sortIndex'&&Number.isSafeInteger(value)&&value>=-1)values[field]=value;
    if(field==='pageSize'&&TABLE_PAGE_SIZES.includes(value))values[field]=value;
    if(field==='page'&&Number.isSafeInteger(value)&&value>0)values[field]=value;
   }
@@ -728,6 +771,19 @@ export function recordFilterToolbar({label='Filter records',placeholder='Search 
  let busy=false;
  const refreshClear=()=>{clear.hidden=!(search.value||select.value||query||status||additional.some(item=>item.key!=='page_size'&&item.key!=='order'&&item.control.value));};
  search.addEventListener('input',refreshClear);
+ // Clear only a submitted query, retaining class, year, status and sort.
+ if(query&&!searchDisabled){
+  const resetQuery=()=>{
+   if(busy)return;
+   search.value='';search.focus();form.requestSubmit();
+  };
+  const reset=actionButton({label:'Clear search',iconName:'Close',variant:'quiet',onClick:resetQuery});
+  if(status||additional.some(({key,control})=>!['page_size','order'].includes(key)&&control.value))actions.insertBefore(reset,clear);
+  search.addEventListener('keydown',event=>{
+   if(event.key!=='Escape'||event.isComposing)return;
+   event.preventDefault();event.stopPropagation();resetQuery();
+  });
+ }
  // A status change applies at once; typed search still waits for Enter or Search.
  select.addEventListener('change',()=>{refreshClear();if(!busy)form.requestSubmit();});
  refreshClear();

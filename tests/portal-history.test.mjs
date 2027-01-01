@@ -21,5 +21,9 @@ test('Family attendance and results history execute through canonical section sc
   const context={tenant:tenantA,token,studentId:seed.student_id,limit:50};
   assert.deepEqual(await owner.portal.attendance(context),{items:[],next_cursor:null});
   assert.deepEqual(await owner.portal.results(context),{items:[],next_cursor:null});
+  const report=await owner.portal.results({...context,reportVersion:true});
+  assert.match(report.report_version,/^[a-f0-9]{64}$/);
+  assert.equal((await owner.portal.results({...context,reportVersion:true})).report_version,report.report_version);
+  await assert.rejects(owner.portal.results({...context,studentId:crypto.randomUUID(),reportVersion:true}),{status:404});
  }finally{await f.close();}
 });

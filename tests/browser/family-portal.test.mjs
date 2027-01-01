@@ -20,8 +20,28 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     window.familyMode='success';window.childReads=0;
     /** Offer one more page so the same visible control covers cursor handling and access expiry. */
     const history=(first,second)=>async(_tenant,_child,{cursor,limit})=>{
+     if(window.familyMode==='siblings'&&!first.code){
+      if(window.holdSibling===_child){
+       const status=await new Promise(resolve=>{window.finishSibling=resolve;});
+       if(status)throw{status};
+      }
+      return{items:[{...first,title:_child+' exam'}],next_cursor:null,report_version:'revision-'+_child+(window.siblingRevision||0)};
+     }
      if(first.code&&window.holdAttendance)await new Promise(resolve=>{window.finishAttendance=resolve;});
-     if(window.reportDenied&&!first.code&&limit===1)throw{status:404};
+     if(!first.code&&limit===1&&window.delayUpdate){
+      window.delayUpdate=false;
+      await new Promise(resolve=>{window.completeOldCheck=resolve;});
+      return{items:[],next_cursor:null,report_version:'outdated'};
+     }
+     if(!first.code&&limit===100&&window.verifyStats){
+      const stats=window.verifyStats;
+      stats.calls++;stats.peak=Math.max(stats.peak,++stats.pending);
+      if(Number(cursor)===1000&&window.reportDenied)await new Promise(resolve=>{window.finishStalledCheck=resolve;});
+      await new Promise(resolve=>setTimeout(resolve,5));
+      stats.pending--;
+      if(Number(cursor)===1200&&stats.fail)throw{status:503};
+      if(Number(cursor)===1100&&window.reportDenied)throw{status:innerWidth>500?403:422};
+     }
      if(window.failHistory>0){window.failHistory--;throw {status:503};}
      if(window.familyMode==='archive'){
       const offset=Number(cursor||0);
@@ -30,9 +50,9 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
       const items=Array.from({length:Math.min(limit,3101-offset)},(_,i)=>{
        const n=offset+i,day=!first.code&&Math.abs(n-2850)<=1?2850:n;
        const date=new Date(Date.UTC(2026,9,1-day)).toISOString().slice(0,10);
-       return first.code?{local_date:date,code:'present'}:{...first,title:'Archived exam '+n,assessed_on:date};
+       return first.code?{local_date:date,code:'present'}:{...first,result_key:'archive-'+n,title:'Archived exam '+n,assessed_on:date,...(window.correction&&n===2890?{mark:'88.00'}:window.correction&&n===3100?{mark:'95.00'}:{})};
       });
-      return{items,next_cursor:offset+limit<3101?String(offset+limit):null};
+      return{items,report_version:window.correction?'archive-v2':'archive-v1',next_cursor:offset+limit<3101?String(offset+limit):null};
      }
      if(cursor&&window.familyMode==='history-denied')throw{status:403};
      if(window.familyMode==='long'){
@@ -48,14 +68,20 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      return{items:[cursor?second:first],next_cursor:cursor?null:'second-page'};
     };
     const result={assessed_on:'2026-10-01',subject:'Mathematics',title:'Class 6 Quarterly Exam',max_mark:'100.00',mark:null,absent:false,grade_label:'A1',remark:null,published_at:'2026-10-02T09:00:00.000Z'};
-    window.mountTestFamily=membershipId=>mountFamilyPortal({root,membershipId,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;},client:{
+    window.mountTestFamily=membershipId=>mountFamilyPortal({root,membershipId,tenantId:'10000000-0000-0000-0000-000000000001',permissions:new Set(['portal.attendance','portal.results']),isCurrent:()=>true,onSessionEnded:()=>{window.familyEnded=true;window.endCount=(window.endCount||0)+1;},client:{
      portalNotices:async(_,query)=>{
       if(window.familyMode!=='siblings')return{items:[]};
       if(!query.studentId)return{items:[{title:'Class trip',body:'Bring lunch',student_id:'child-South'},{title:'Former child',body:'Stale notice',student_id:'removed'}]};
       const offset=Number(query.cursor||0);
       return{items:Array.from({length:Math.min(50,105-offset)},(_,i)=>({title:query.studentId+' '+(offset+i),body:query.purpose||'All'})),next_cursor:offset<100?String(offset+50):null};
      },
-     portalChildren:async()=>{if(++window.childReads===1)throw{status:503};if(window.familyMode==='siblings')return{items:['North','South'].map(s=>({id:'child-'+s,display_name:'LongName'.repeat(12),school_name:s})),next_cursor:null};if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'20000000-0000-0000-0000-000000000001',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
+     portalChildren:async(_,query,{signal})=>{
+      if(query.studentId&&query.studentId===window.delayedChild){
+       window.linkSignal=signal;
+       const denial=await new Promise(resolve=>{window.releaseLink=resolve;});
+       if(denial)throw{status:denial};
+      }
+      if(++window.childReads===1)throw{status:503};if(window.familyMode==='siblings')return{items:['North','South'].map(s=>({id:'child-'+s,access_stamp:'stamp-'+s,display_name:'LongName'.repeat(12),school_name:s})),next_cursor:null};if(window.familyMode==='denied')throw{status:403};if(window.familyMode==='expired')throw{status:401};if(window.familyMode==='empty')return{items:[],next_cursor:null};return{items:[{id:'20000000-0000-0000-0000-000000000001',access_stamp:'synthetic-link',display_name:'Synthetic family child',school_id:'synthetic-school'}],next_cursor:null};},
      feeStatement:async(_,id)=>{
       if(window.delayStatement)await new Promise(resolve=>{window.finishStatement=resolve;});
       return{currency_totals:[],charges:[],payments:[id,id+'-2'].map(key=>({id:key,receipt_number:key,amount:'10.00',currency:'USD',status:'recorded',received_on:'2026-10-01'}))};
@@ -240,18 +266,48 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     window.completeReport=exams.length===3101&&Array.from(exams).every((row,index)=>row.cells[2].textContent==='Archived exam '+index);
     window.dispatchEvent(new Event('afterprint'));
    };});
+   await page.evaluate(()=>{window.correction=true;});
    await print.click();
+   await report.getByText(/Correction 1 of 2 · Page 145/).waitFor();
+   await page.evaluate(()=>{window.delayUpdate=true;});
+   await report.getByRole('button',{name:'Next correction'}).click();
+   await page.waitForFunction(()=>!!window.completeOldCheck);
+   await report.getByText('95.00 / 100.00',{exact:true}).waitFor();
+   await report.getByRole('button',{name:'Previous correction'}).click();
+   await report.getByText('Archived exam 2890',{exact:true}).waitFor();
+   await report.getByText('88.00 / 100.00',{exact:true}).waitFor();
+   const currentCorrection=await report.locator('tr[aria-current=true]').elementHandle();
+   await page.evaluate(()=>window.completeOldCheck());
+   assert.ok(await currentCorrection.evaluate(row=>row.isConnected&&row===document.activeElement));
+   assert.equal(await page.evaluate(()=>!!window.completeReport),false);
+   await page.evaluate(()=>{window.delayUpdate=true;window.completeOldCheck=null;});
+   const manualUpdate=report.getByRole('button',{name:'Check for updates'});
+   await manualUpdate.click();
+   await page.waitForFunction(()=>!!window.completeOldCheck);
+   await report.getByText('Checking for updates…').waitFor();
+   await page.evaluate(()=>{window.verifyStats={calls:0,pending:0,peak:0,fail:true};});
+   await print.click();
+   await report.getByText(/Could not verify this report/).waitFor();
+   await page.evaluate(()=>window.completeOldCheck());
+   assert.equal(await report.getByText('Checking for updates…').count(),0);
+   assert.equal(await manualUpdate.getAttribute('aria-busy'),null);
+   assert.equal(await page.locator('.family-print-sheet').count(),0);
+   assert.ok(await report.getByText('Archived exam 2890',{exact:true}).isVisible());
+   await page.evaluate(()=>{window.verifyStats={calls:0,pending:0,peak:0,fail:false};});
+   await report.getByRole('button',{name:'Retry verification and print'}).click();
    await page.waitForFunction(()=>window.completeReport===true);
+   assert.deepEqual(await page.evaluate(()=>window.verifyStats),{calls:32,pending:0,peak:3,fail:false});
    assert.equal(await page.locator('.family-print-sheet').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.getByRole('button',{name:'View child report'}).click();
    await print.waitFor();
-   await page.evaluate(()=>{window.reportDenied=true;window.completeReport=false;});
+   await page.evaluate(()=>{window.reportDenied=true;window.verifyStats.fail=true;window.completeReport=false;});
    await print.click();
    await page.getByText('Your family access changed. Your linked children have been refreshed.').waitFor();
    assert.equal(await page.evaluate(()=>window.completeReport),false);
    assert.equal(await report.locator('table').count(),0);
-   await page.evaluate(()=>{window.reportDenied=false;});
+   await page.evaluate(()=>{window.finishStalledCheck();window.reportDenied=false;});
+   assert.equal(await page.evaluate(()=>window.completeReport),false);
    await attendanceToggle.click();
    await page.evaluate(()=>{window.familyMode='history-denied';});
    await attendanceNext.click();
@@ -280,6 +336,47 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.ok(await jump.evaluate(el=>el===document.activeElement));
    await jump.selectOption({label:'North · '+'LongName'.repeat(12)});
    assert.ok(await page.evaluate(()=>document.activeElement.innerText.includes('North')));
+   const reportToggle=school=>page.locator('[aria-controls="family-report-child-'+school+'"]');
+   await page.evaluate(()=>{window.siblingPrints=0;window.print=()=>{window.siblingPrints++;};});
+   for(const [from,to,viaPicker,operation,denial] of [['North','South',true,print,0],['South','North',false,print,403],['North','South',false,page.getByRole('button',{name:'Check for updates'}),404]]){
+    await reportToggle(from).click();
+    await page.getByText('child-'+from+' exam',{exact:true}).waitFor();
+    await page.evaluate(id=>{window.holdSibling=id;window.finishSibling=null;},'child-'+from);
+    await operation.click();await page.waitForFunction(()=>!!window.finishSibling);
+    if(viaPicker)await jump.selectOption({label:to+' · '+'LongName'.repeat(12)});
+    await reportToggle(to).click();
+    await page.getByText('child-'+to+' exam',{exact:true}).waitFor();
+    await page.evaluate(code=>{window.holdSibling=null;window.finishSibling(code);},denial);
+    assert.ok(await page.getByText('child-'+to+' exam',{exact:true}).isVisible());
+    assert.equal(await page.getByText('child-'+from+' exam',{exact:true}).count(),0);
+    assert.equal(await page.evaluate(()=>window.siblingPrints),0);
+    await reportToggle(to).click();
+   }
+   for(const [from,to,denial] of [['North','South',403],['South','North',0],['North',null,404],['South',null,0]]){
+    await reportToggle(from).click();
+    await page.getByText('child-'+from+' exam',{exact:true}).waitFor();
+    await page.evaluate(id=>{
+     window.delayedChild=id;window.releaseLink=null;
+     window.siblingRevision=(window.siblingRevision||0)+1;
+    },'child-'+from);
+    await page.getByRole('button',{name:'Check for updates'}).click();
+    await page.waitForFunction(()=>!!window.releaseLink);
+    assert.equal(await print.count(),0);
+    if(to){
+     if(denial)await jump.selectOption({label:to+' · '+'LongName'.repeat(12)});
+     await reportToggle(to).click();
+     await page.getByText('child-'+to+' exam',{exact:true}).waitFor();
+    }else await reportToggle(from).click();
+    assert.ok(await page.evaluate(()=>window.linkSignal.aborted));
+    await page.evaluate(code=>{window.delayedChild=null;window.releaseLink(code);},denial);
+    assert.equal(await reportToggle(from).getAttribute('aria-expanded'),'false');
+    assert.equal(await page.getByText('child-'+from+' exam',{exact:true}).count(),0);
+    assert.equal(await print.count(),to?1:0);
+    if(to){
+     assert.ok(await page.getByText('child-'+to+' exam',{exact:true}).isVisible());
+     await reportToggle(to).click();
+    }
+   }
    const fees=school=>page.locator('[aria-controls="family-fees-child-'+school+'"]');
    const view=school=>page.getByRole('button',{name:'View receipt child-'+school,exact:true});
    await page.evaluate(()=>{window.delayStatement=true;});
@@ -363,6 +460,26 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
    assert.equal(await page.getByRole('button',{name:'Hide school notices'}).count(),0);
    assert.equal(await page.getByLabel('Notice type').inputValue(),'');
    assert.equal(await page.evaluate(()=>JSON.stringify(history.state).includes('first')),false);
+   // A session denial applies across siblings, even after the first request was cancelled.
+   const from=label==='phone'?'South':'North',to=from==='North'?'South':'North';
+   await reportToggle(from).click();
+   await page.getByText('child-'+from+' exam',{exact:true}).waitFor();
+   await page.evaluate(id=>{window.holdSibling=id;window.finishSibling=null;},'child-'+from);
+   await report.getByRole('button',{name:'Check for updates'}).click();
+   await page.waitForFunction(()=>!!window.finishSibling);
+   await reportToggle(to).click();
+   await page.getByText('child-'+to+' exam',{exact:true}).waitFor();
+   await page.evaluate(()=>{window.holdSibling=null;window.finishSibling(401);});
+   await page.getByText('Your session ended. Sign in again.',{exact:true}).waitFor();
+   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   assert.equal(await report.count(),0);
+   assert.equal(await jump.count(),0);
+   assert.equal(await page.evaluate(()=>window.endCount),1);
+   await page.evaluate(()=>{
+    window.disposeFamily();window.familyEnded=false;
+    window.disposeFamily=window.mountTestFamily('third');
+   });
+   await trip.waitFor();
    await page.evaluate(()=>{window.familyMode='empty';document.dispatchEvent(new Event('visibilitychange'));});await page.getByRole('heading',{name:'No children available',exact:true}).waitFor();
    assert.equal(await jump.count(),0);
    await page.screenshot({path:`planning/brain/ui-audit-2026-10-28/family-empty-${label}.png`,fullPage:true});

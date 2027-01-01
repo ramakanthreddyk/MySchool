@@ -19,19 +19,27 @@ async function load(c,tenant,assessmentId,lock=false){
 /** Staff projection of an assessment header; reviewer/publisher identities are reduced to flags. */
 function out(row){return{id:row.id,version:row.version,school_id:row.school_id,academic_year_id:row.academic_year_id,academic_year_label:row.academic_year_label,section_id:row.section_id,section_name:row.section_name,class_label:row.grade_name?`${row.grade_name} / Section ${row.section_name}`:`Section ${row.section_name}`,
  subject_id:row.subject_id,subject_name:row.subject_name,assessment_scope:row.subject_id?'subject':'class',title:row.title,assessed_on:row.assessed_on,max_mark:String(row.max_mark),status:row.status,reviewed_at:row.reviewed_at,published_at:row.published_at,updated_at:row.updated_at};}
-/** Students placed in the assessment section on the assessment date (the expected result roster). */
-async function roster(c,tenant,a){
- return (await q(c,`SELECT DISTINCT ON (e.student_id) e.student_id,e.id AS enrolment_id,coalesce(st.preferred_name,st.legal_name) AS display_name,st.local_reference
-  FROM app.enrolments e JOIN app.students st ON st.tenant_id=e.tenant_id AND st.id=e.student_id
-  WHERE e.tenant_id=$1 AND e.section_id=$2 AND e.status IN ('active','ended') AND e.effective_from<=$3::date AND (e.effective_to IS NULL OR e.effective_to>=$3::date) AND st.merged_into_id IS NULL
-  ORDER BY e.student_id,e.effective_from DESC`,[tenant,a.section_id,a.assessed_on])).rows;
+// The detail roster and the list use the same historical placement rules.
+const eligibleStudents=`FROM app.enrolments e JOIN app.students st ON st.tenant_id=e.tenant_id AND st.id=e.student_id
+ WHERE e.tenant_id=a.tenant_id AND e.section_id=a.section_id AND e.status IN ('active','ended')
+ AND e.effective_from<=a.assessed_on AND (e.effective_to IS NULL OR e.effective_to>=a.assessed_on) AND st.merged_into_id IS NULL`;
+const missingStudent=`NOT EXISTS (SELECT 1 FROM app.assessment_results r
+ WHERE r.tenant_id=a.tenant_id AND r.assessment_id=a.id AND r.student_id=e.student_id)`;
+const unfinished=`a.status<>'published' AND EXISTS (SELECT 1 ${eligibleStudents} AND ${missingStudent})`;
+
+/** Select the latest eligible placement for each student on the assessment date. */
+async function roster(c,tenant,assessment){
+ return (await q(c,`SELECT DISTINCT ON (e.student_id) e.student_id,e.id AS enrolment_id,coalesce(e.preferred_name,e.legal_name) AS display_name,e.local_reference
+  FROM (VALUES ($1::uuid,$2::uuid,$3::date)) a(tenant_id,section_id,assessed_on)
+  CROSS JOIN LATERAL (SELECT e.id,e.student_id,e.effective_from,st.preferred_name,st.legal_name,st.local_reference ${eligibleStudents}) e
+  ORDER BY e.student_id,e.effective_from DESC`,[tenant,assessment.section_id,assessment.assessed_on])).rows;
 }
 
 /** List assessments for one school with optional section/status filters. */
 export async function assessmentList(c,who,{token,tenant,query}){
  const state=await begin(c,token,tenant);
- if([...query.keys()].some(k=>!['schoolId','sectionId','status','limit','q','offset','sort','order','from','to'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
- const school=id(query.get('schoolId')),section=id(query.get('sectionId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['draft','reviewed','published']):null,limit=listLimit(query.get('limit')??undefined);
+ if([...query.keys()].some(k=>!['schoolId','sectionId','status','limit','q','offset','sort','order','from','to','nextIncomplete','locate'].includes(k)))throw new AuthError('VALIDATION_FAILED',422);
+ const school=id(query.get('schoolId')),section=id(query.get('sectionId')??undefined,{optional:true}),status=query.has('status')?oneOf(query.get('status'),['draft','reviewed','published','incomplete']):null,limit=listLimit(query.get('limit')??undefined);
  const search=(query.get('q')||'').trim(),offsetValue=query.get('offset')||'0',sort=query.get('sort')||'date',order=query.get('order')||'desc';
  const from=day(query.get('from')??undefined,{optional:true}),to=day(query.get('to')??undefined,{optional:true});
  if(from&&to&&from>to)throw new AuthError('VALIDATION_FAILED',422);
@@ -47,12 +55,48 @@ export async function assessmentList(c,who,{token,tenant,query}){
     AND t.starts_on<=a.assessed_on AND (t.ends_on IS NULL OR t.ends_on>=a.assessed_on)))
    AND ($7='' OR position(lower($7) in lower(concat_ws(' ',a.title,a.subject_name,g.name,x.name,y.label)))>0) AND $5::integer>0
    AND ($8::date IS NULL OR a.assessed_on>=$8) AND ($9::date IS NULL OR a.assessed_on<=$9)`;
- const values=[tenant,school,section,status,limit,teacherBinding,search,from,to];
- const rows=(await q(c,`SELECT a.*,x.name AS section_name,g.name AS grade_name,y.label AS academic_year_label,
-   (SELECT count(*) FROM app.assessment_results r WHERE r.tenant_id=a.tenant_id AND r.assessment_id=a.id)::int AS result_count
-  ${base} ORDER BY ${columns[sort]} ${order.toUpperCase()} NULLS LAST,a.id ASC LIMIT $5 OFFSET $10`,[...values,offset])).rows;
- const total=(await q(c,`SELECT count(*)::int AS count ${base}`,values)).rows[0].count;
- return{data:rows.map(r=>({...out(r),result_count:r.result_count})),total,allowed_actions:{create:may(state,tenant,TABLE,'create',school)}};
+ const anchor=id(query.get('nextIncomplete')??undefined,{optional:true});
+ const locate=id(query.get('locate')??undefined,{optional:true});
+ if(anchor&&locate)throw new AuthError('VALIDATION_FAILED',422);
+ // Recheck the open assessment even when its status no longer matches the filter.
+ if(anchor){
+  const source=await load(c,tenant,anchor);
+  if(source.school_id!==school||!may(state,tenant,TABLE,'enter-results',school))throw new AuthError('NOT_FOUND',404);
+  await requireTeacherAssignment(c,state,{tenant,school,academicYear:source.academic_year_id,section:source.section_id,subject:source.subject_id,date:source.assessed_on,write:false});
+ }
+ const values=[tenant,school,section,status==='incomplete'?null:status,limit,teacherBinding,search,from,to];
+ const filtered=base+(status==='incomplete'?' AND '+unfinished:'');
+ const direction=order.toUpperCase();
+ const resultCount='(SELECT count(*) FROM app.assessment_results r WHERE r.tenant_id=a.tenant_id AND r.assessment_id=a.id)::int';
+ const projection=`a.*,x.name AS section_name,g.name AS grade_name,y.label AS academic_year_label,${resultCount} AS result_count`;
+ // Rank before choosing the next class so Back lands on the right page even under a custom sort.
+ const rankedOrder=sort==='results'?resultCount:columns[sort];
+ const ranked=`WITH ranked AS (
+    SELECT a.id,a.tenant_id,a.section_id,a.assessed_on,a.status,
+     row_number() OVER(ORDER BY ${rankedOrder} ${direction} NULLS LAST,a.id) AS position
+    ${filtered}
+   )`;
+ // Rank identifiers only. Fetch labels and counts for the selected page or destination.
+ const selected=anchor?`${ranked}, origin AS (SELECT a.section_id ${base} AND a.id=$10::uuid)
+   SELECT a.id,a.position FROM ranked a WHERE a.id<>$10::uuid AND ${unfinished}
+   ORDER BY (a.section_id=(SELECT section_id FROM origin)),
+    (a.position<=coalesce((SELECT position FROM ranked WHERE id=$10::uuid),0)),a.position LIMIT 1`:
+   `${ranked} SELECT id,position FROM ranked ORDER BY position LIMIT $5
+    OFFSET coalesce((SELECT ((position-1)/$5)*$5 FROM ranked WHERE id=$10::uuid),$11::bigint)`;
+ const page=anchor||locate?`SELECT ${projection},chosen.position
+   FROM (${selected}) chosen JOIN app.assessments a ON a.id=chosen.id AND a.tenant_id=$1
+   JOIN app.sections x ON x.tenant_id=a.tenant_id AND x.id=a.section_id
+   JOIN app.grades g ON g.tenant_id=x.tenant_id AND g.id=x.grade_id
+   JOIN app.academic_years y ON y.tenant_id=a.tenant_id AND y.id=a.academic_year_id`:
+   `SELECT ${projection} ${filtered} ORDER BY ${columns[sort]} ${direction} NULLS LAST,a.id ASC LIMIT $5 OFFSET $10`;
+ const rows=(await q(c,`SELECT a.*,progress.* FROM (${page}) a CROSS JOIN LATERAL (
+    SELECT count(DISTINCT e.student_id)::int AS roster_count,
+     (count(DISTINCT e.student_id) FILTER (WHERE ${missingStudent}))::int AS missing_count
+    ${eligibleStudents}
+   ) progress ${anchor||locate?'ORDER BY a.position':''}`,[...values,...(locate?[locate,offset]:[anchor||offset])])).rows;
+ const total=anchor?rows.length:(await q(c,`SELECT count(*)::int AS count ${filtered}`,values)).rows[0].count;
+ return{data:rows.map(r=>({...out(r),result_count:r.result_count,roster_count:r.roster_count,missing_count:r.missing_count,
+  ...(anchor||locate?{list_position:Number(r.position)}:{})})),total,allowed_actions:{create:may(state,tenant,TABLE,'create',school)}};
 }
 
 /** Read one assessment with its roster, results, correction history and allowed actions. */

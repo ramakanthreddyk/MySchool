@@ -187,7 +187,7 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    assert.match(progress,/64%/);assert.match(progress,/82%/);
    await filters.getByLabel('Academic year',{exact:true}).selectOption(classFilters.years['2024-2025 '+label]);
    assert.match(await results.innerText(),/64(?:\.00)? \/ 100(?:\.00)?/);assert.doesNotMatch(await results.innerText(),/82\.00/);
-   await report.getByRole('tab',{name:'Overview',exact:true}).click();await report.getByText('View class history',{exact:true}).click();
+   await report.getByRole('tab',{name:'Report summary',exact:true}).click();await report.getByText('View class history',{exact:true}).click();
    assert.equal(await report.getByRole('table',{name:'Academic years and classes',exact:true}).locator('tbody tr').count(),1);
    assert.equal(await filters.getByLabel('Class',{exact:true}).locator('option').evaluateAll(options=>options.map(o=>o.value)).then(ids=>ids.includes(classFilters.sections['7-A current '+label])),false);
    await filters.getByLabel('Subject',{exact:true}).selectOption('Mathematics');
@@ -226,6 +226,17 @@ test('Desktop/phone student registry: safe lost-response retry, conflict, routes
    await setStudentFilter('Class / section',classFilters.sections['7-A current '+label]);
    await page.reload();
    await page.getByRole('button',{name:'View Edited student '+label,exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Class / section',{exact:true}).inputValue(),classFilters.sections['7-A current '+label]);
+   assert.equal(await page.getByLabel('Academic year',{exact:true}).inputValue(),classFilters.years['2026-2027 '+label]);
+   // A failed lookup should not require selecting the year and class again.
+   const lookup=page.getByLabel('Search records',{exact:true});
+   await lookup.fill('no-match');
+   await lookup.press('Enter');
+   const resetLookup=page.getByRole('button',{name:'Clear search',exact:true});
+   await resetLookup.waitFor();
+   if(viewport.width<680)await resetLookup.click();else await lookup.press('Escape');
+   await page.getByRole('button',{name:'View Edited student '+label,exact:true}).waitFor();
+   assert.equal(await lookup.inputValue(),'');
    assert.equal(await page.getByLabel('Class / section',{exact:true}).inputValue(),classFilters.sections['7-A current '+label]);
    assert.equal(await page.getByLabel('Academic year',{exact:true}).inputValue(),classFilters.years['2026-2027 '+label]);
    await setStudentFilter('Academic year',classFilters.years['2024-2025 '+label]);
