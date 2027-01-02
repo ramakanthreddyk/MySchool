@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 918dc4e (Vercel dpl_7p3s1SnnZi2bN67iyscWZXakTexj) shipped explicit parent page and date recovery. All six targeted checks passed, including North and South page 3 after reset and undo. Both staging mobile accounts passed simulated partial and full withdrawal checks. No API or database changes.
+
 - 059f736 (Vercel dpl_J5AXB7bKn8MCqBN3aPu7NptyoJQm) deployed stable duplicate subject choices and recovery after temporary branch withdrawal. Six targeted tests passed, including North and South page 8 recovery. Staging mobile checks used both QA parent accounts with simulated changes. Frontend only.
 
 - b0c08c6 shipped guardian-scoped subject keys and results recovery to Railway 8c1bdb87 and Vercel dpl_F3NbrWeij2EoL1HKe53M9tZMiq9y. Startup verified 153 migrations. Six targeted checks passed. Both schools passed staging mobile checks with browser-only simulated new marks and reused names.
@@ -1011,7 +1013,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check manual page changes while split results are unavailable and switching filters during partial recovery.
+- Check a chosen page becoming unavailable repeatedly and date shortcuts spanning school years while offline.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
