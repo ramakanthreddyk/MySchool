@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- f240719 (Railway 22375658, Vercel dpl_8AgPy6qkJQKpJcEGZzW5dzNz3Y7s) deployed parent date shortcuts and repeated page recovery. Railway verified 153 migrations with none pending. Both staging schools passed mobile tests. No schema changes.
+
 - 918dc4e (Vercel dpl_7p3s1SnnZi2bN67iyscWZXakTexj) shipped explicit parent page and date recovery. All six targeted checks passed, including North and South page 3 after reset and undo. Both staging mobile accounts passed simulated partial and full withdrawal checks. No API or database changes.
 
 - 059f736 (Vercel dpl_J5AXB7bKn8MCqBN3aPu7NptyoJQm) deployed stable duplicate subject choices and recovery after temporary branch withdrawal. Six targeted tests passed, including North and South page 8 recovery. Staging mobile checks used both QA parent accounts with simulated changes. Frontend only.
@@ -1013,7 +1015,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check a chosen page becoming unavailable repeatedly and date shortcuts spanning school years while offline.
+- Check changes to school year dates during recovery and archived-only history filters.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
