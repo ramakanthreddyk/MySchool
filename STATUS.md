@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- b0c08c6 shipped guardian-scoped subject keys and results recovery to Railway 8c1bdb87 and Vercel dpl_F3NbrWeij2EoL1HKe53M9tZMiq9y. Startup verified 153 migrations. Six targeted checks passed. Both schools passed staging mobile checks with browser-only simulated new marks and reused names.
+
 - daa1231 (Vercel dpl_7z3y8PArwTxy9UpLEmzfMdSJ7BBD) shipped combined parent results after partial renames and splits. Six targeted checks passed, including North and South returning to page 7 after narrowing to Algebra. Staging mobile browsers simulated splits on both accounts. No API or database changes.
 
 - Parent subject recovery shipped in 80d618c on Vercel dpl_GH2VPi5VgBWSMKgajUQVBRetxWsa. Six targeted checks passed. North and South staging browser tests simulated withdrawal and rename in responses only. Both readiness checks returned 200. No backend changes.
@@ -1007,7 +1009,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check subject splits followed by new publications and unrelated subjects reusing a label.
+- Check same-name subject ordering changes after pagination and temporary removal of an entire split branch.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
