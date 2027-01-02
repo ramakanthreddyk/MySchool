@@ -262189,6 +262189,11 @@
           "published_at"
         ],
         "properties": {
+          "subject_key": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Stable subject identifier scoped to the guardian and child."
+          },
           "result_key": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$",

@@ -126,7 +126,8 @@ export function guardianPortalService({tx}){return{async children({tenant,token,
    }
    const page=rows.slice(0,limit),last=page.at(-1);
    // Scope stable comparison keys to this family. Never expose internal assessment IDs.
-   const items=page.map(({id,subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})=>({
+   const items=page.map(({id,subject_id,subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at})=>({
+    ...(subject_id?{subject_key:hash(canonical(['family-subject',tenant,state.who.membership_id,school,studentId,subject_id])).toString('hex')}:{}),
     result_key:hash(canonical(['family-result',tenant,state.who.membership_id,school,studentId,id])).toString('hex'),
     subject,title,assessed_on,max_mark,mark,absent,grade_label,remark,published_at
    }));

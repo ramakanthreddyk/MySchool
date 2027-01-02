@@ -1118,19 +1118,34 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
   const path=daily?familyAttendancePath(tenantId,child.id):familyResultsPath(tenantId,child.id);
   let pageKeys=[],missingSubject=null,renameNotice='',group=null;
-  /** A split follows known results only. Never include unrelated marks sharing a new label. */
+  const subjects=new Map(),values=new Map();
+  /** Give same-name subjects distinct options without displaying identifiers. */
+  function subjectValue(row){
+   if(!row.subject)return '';
+   const key=JSON.stringify([row.subject,row.subject_key]);
+   if(!values.has(key)){
+    let value=row.subject;
+    for(let n=2;subjects.has(value);n++)value=row.subject+' ('+n+')';
+    subjects.set(value,row);values.set(key,value);
+   }
+   return values.get(key);
+  }
+  /** Follow both historical result keys and known subject identities. */
+  function inGroup(row){return group.ids.has(historyKey(row))||group.identities.has(row.subject_key);}
+  /** Keep the saved view distinct from a single subject. */
   function grouped(){return group&&choice.value===group.value;}
   /** Retain opaque keys across loaded pages so changes outside the visible page are detected. */
   function subjectKeys(){
    if(daily||!choice.value)return [];
-   if(grouped())return group.keys;
-   return rows.filter(row=>row.subject===choice.value).map(historyKey).filter(Boolean);
+   if(grouped())return [...new Set([...group.ids,...rows.filter(inGroup).map(historyKey).filter(Boolean)])];
+   return rows.filter(row=>subjectValue(row)===choice.value).map(historyKey).filter(Boolean);
   }
   // Keep the old position through repeated interruptions until the parent changes a filter.
   for(const event of ['input','change'])filters.addEventListener(event,()=>{missingSubject=null;renameNotice='';},true);
   /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
   function historyKey(row){return daily?row?.local_date:row?.result_key;}
   filterReaders.set(box,()=>restore??(expanded()?missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
+   identities:grouped()?[...group.identities]:[subjects.get(choice.value)?.subject_key].filter(Boolean),
    filter:grouped()?group.original:choice.value,subjectKeys:subjectKeys(),split:Boolean(grouped()),start:from.value,end:to.value,page:currentPage,pageKeys,
    boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
   const dateKey=daily?'local_date':'assessed_on';
@@ -1160,7 +1175,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    if(!dates.check()){output.replaceChildren();return;}
    const visible=rows.filter(row=>{
     const date=daily?row.local_date:row.assessed_on;
-    return (!choice.value||(grouped()?group.ids.has(historyKey(row)):(daily?row.code:row.subject)===choice.value))&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);
+    return (!choice.value||(grouped()?inGroup(row):(daily?row.code:subjectValue(row))===choice.value))&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);
    });
    // Follow the first surviving row on the old page, even if its page number changed.
    let found=false;
@@ -1182,9 +1197,9 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    const values=chunk.map(row=>{const cells=formatRow(row);return indexes.map(i=>cells[i]);});
    output.replaceChildren(summary,chunk.length?table(tableName+(child.display_name||'your child'),indexes.map(i=>columns[i]),values):
     make('p',!dateCovered()?'No matches yet. Load older records or change the filters.':'No records match these filters.'));
-   if(grouped())summary.textContent+=' · Previously selected results only. Choose a subject to see all its results.';
+   if(grouped())summary.textContent+=' · Previously selected subjects, including new marks where the subject is confirmed.';
    else if(renameNotice)summary.textContent+=' · '+renameNotice;
-   if(!daily&&!grouped()&&choice.value&&!rows.some(row=>row.subject===choice.value)){
+   if(!daily&&!grouped()&&choice.value&&!rows.some(row=>subjectValue(row)===choice.value)){
     summary.textContent+=' · '+choice.value+' is unavailable in the loaded results.';
     output.append(actionButton({label:'Show all subjects',onClick:()=>{
      choice.value='';choice.dispatchEvent(new Event('change',{bubbles:true}));choice.focus();
@@ -1326,20 +1341,34 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     if(!rows.length&&!cursor&&!keepFilters)restore=null;
     if(history.length&&!rows.length&&!cursor&&!keepFilters)return;
     if(!rows.length&&!cursor&&!keepFilters){box.append(emptyState({title:emptyTitle,description:emptyDescription,level:5}));return;}
-    const previous=choice.value,options=new Set(rows.map(row=>daily?row.code:row.subject).filter(Boolean));
+    const previous=choice.value,options=new Set(rows.map(row=>daily?row.code:subjectValue(row)).filter(Boolean));
     choice.replaceChildren(make('option',daily?'All statuses':'All subjects',{value:''}));
-    for(const value of [...options].sort())choice.append(make('option',daily?words(value):value,{value}));
+    const repeated=new Set([...subjects].filter(([value,row])=>value!==row.subject).map(([,row])=>row.subject));
+    for(const value of [...options].sort()){
+     const row=subjects.get(value);
+     const caption=daily?words(value):repeated.has(row?.subject)?value+' · '+row.title+' · '+row.assessed_on:value;
+     choice.append(make('option',caption,{value}));
+    }
     choice.value=previous;
     let retainedFilter=recovering?.filter||previous;
     missingSubject=null;
     if(!daily&&retainedFilter&&recovering){
      const keys=recovering.subjectKeys?.length?recovering.subjectKeys:recovering.pageKeys;
      const ids=new Set(keys);
-     const surviving=rows.filter(row=>ids.has(historyKey(row)));
-     const names=new Set(surviving.map(row=>row.subject).filter(Boolean));
+     const identities=new Set(recovering.identities);
+     const matched=rows.filter(row=>ids.has(historyKey(row)));
+     for(const row of matched)if(row.subject_key)identities.add(row.subject_key);
+     const labels=new Set(matched.map(item=>item.subject));
+     const surviving=rows.filter(row=>ids.has(historyKey(row))||
+      (identities.has(row.subject_key)&&(recovering.split||!matched.length||labels.has(row.subject))));
+     const names=new Set(surviving.map(subjectValue).filter(Boolean));
      const [name]=names;
-     if(names.size>1||(recovering.split&&name&&surviving.length<ids.size)||(name&&name!==retainedFilter&&options.has(retainedFilter))){
-      group={original:retainedFilter,keys,ids,value:'Previously selected: '+[...names].sort().join(' + ')};
+     if(names.size>1||(recovering.split&&name&&matched.length<ids.size)){
+      group={original:retainedFilter,identities,ids,value:'Previously selected: '+[...names].sort().join(' + ')};
+     }else if(!name&&identities.size&&options.has(retainedFilter)){
+      missingSubject=recovering;
+      retainedFilter+=' (unavailable)';
+      while(options.has(retainedFilter))retainedFilter+=' (saved)';
      }else if(name&&name!==retainedFilter){
       renameNotice=retainedFilter+' is now listed as '+name+'.';
       retainedFilter=name;

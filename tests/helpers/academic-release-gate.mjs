@@ -1032,11 +1032,16 @@ export async function runAcademicReleaseGate({campus='North'}={}){
     assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);
     // Simulate changing published labels and temporary withdrawal without mutating snapshots.
     const published=url=>url.pathname.endsWith('/portal/results');
-    for(const name of [null,null,'Applied Mathematics','partial','split','split','Mathematics']){
+    for(const name of [null,null,'Applied Mathematics','partial','split','split','published','Mathematics']){
+     if(name==='published')await publishBackdated(64,83);
+     const split=name==='split'||name==='published';
      const change=async route=>{
       const response=await route.fetch(),json=await response.json();
+      const math=json.items.find(row=>row.subject==='Mathematics');
+      if(math){assert.match(math.subject_key,/^[a-f0-9]{64}$/);assert.ok(!('subject_id' in math));}
       json.items=name?json.items.map((row,i)=>row.subject==='Mathematics'?{...row,
-       subject:name==='partial'?(i%2?'Algebra':'Mathematics'):name==='split'?(i%2?'Algebra':'Geometry'):name}:row):[];
+       subject:name==='partial'?(i%2?'Algebra':'Mathematics'):split?(i%2?'Algebra':'Geometry'):name}:row):[];
+      if(name==='published'&&math&&!json.next_cursor)json.items.push({...math,subject:'Algebra',title:'Unrelated course',result_key:'z'.repeat(64),subject_key:'a'.repeat(64)});
       if(!name)json.next_cursor=null;
       await route.fulfill({response,json});
      };
@@ -1046,15 +1051,22 @@ export async function runAcademicReleaseGate({campus='North'}={}){
      await parent.context.setOffline(false);
      if(name){
       await resultsPage.waitFor();
-      assert.equal(await resultsPage.inputValue(),'6');
-      const expected=name==='partial'?'Previously selected: Algebra + Mathematics':name==='split'?'Previously selected: Algebra + Geometry':name;
+      const index=['published','Mathematics'].includes(name)?'7':'6';
+      assert.equal(await resultsPage.inputValue(),index);
+      if(name==='published'){
+       assert.equal(await subjectFilter.locator('option[value="Algebra (2)"]').count(),1);
+       await subjectFilter.selectOption('Algebra (2)');
+       await familyResults.getByText('Unrelated course').waitFor();
+       await subjectFilter.selectOption('Previously selected: Algebra + Geometry');
+      }
+      const expected=name==='partial'?'Previously selected: Algebra + Mathematics':split?'Previously selected: Algebra + Geometry':name;
       assert.equal(await subjectFilter.inputValue(),expected);
       if(expected!==name){
-       await child.getByText(/Previously selected results only/).waitFor();
+       await child.getByText(/Previously selected subjects/).waitFor();
        await subjectFilter.selectOption('Algebra');
        assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
        await subjectFilter.selectOption(expected);
-       assert.equal(await resultsPage.inputValue(),'6');
+       assert.equal(await resultsPage.inputValue(),index);
       }
      }else{
       await child.getByRole('button',{name:'Show all subjects'}).waitFor();
