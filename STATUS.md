@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- 5a2a16a (Railway ee035de3, Vercel dpl_EaFikN97VSvW69i4UYDJ6DhpfxJi) shipped academic year withdrawal and rename recovery with stable archived mark keys. All six focused checks passed. North and South staging mobile tests simulated withdrawals and insertions. Railway verified all 153 migrations, none pending.
+
 - 6025dac (Railway cf89a0ef, Vercel dpl_7RdLVjwYNG3coMJh3QT6RRH1eGyZ) shipped corrected academic-year shortcuts and archived family history filters. Six targeted checks and North and South staging mobile simulations passed. Railway verified all 153 migrations with none pending.
 
 - f240719 (Railway 22375658, Vercel dpl_8AgPy6qkJQKpJcEGZzW5dzNz3Y7s) deployed parent date shortcuts and repeated page recovery. Railway verified 153 migrations with none pending. Both staging schools passed mobile tests. No schema changes.
@@ -1017,7 +1019,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check a withdrawn academic year returning under another label and inserted archived grades moving between pages.
+- Check archived subject corrections and deletion of all original visible marks during recovery.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
