@@ -1117,13 +1117,21 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   let cursor=null,loading=false,currentPage=0;
   const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
   const path=daily?familyAttendancePath(tenantId,child.id):familyResultsPath(tenantId,child.id);
-  let pageKeys=[],missingSubject=null,renameNotice='';
+  let pageKeys=[],missingSubject=null,renameNotice='',group=null;
+  /** A split follows known results only. Never include unrelated marks sharing a new label. */
+  function grouped(){return group&&choice.value===group.value;}
+  /** Retain opaque keys across loaded pages so changes outside the visible page are detected. */
+  function subjectKeys(){
+   if(daily||!choice.value)return [];
+   if(grouped())return group.keys;
+   return rows.filter(row=>row.subject===choice.value).map(historyKey).filter(Boolean);
+  }
   // Keep the old position through repeated interruptions until the parent changes a filter.
   for(const event of ['input','change'])filters.addEventListener(event,()=>{missingSubject=null;renameNotice='';},true);
   /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
   function historyKey(row){return daily?row?.local_date:row?.result_key;}
   filterReaders.set(box,()=>restore??(expanded()?missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
-   filter:choice.value,start:from.value,end:to.value,page:currentPage,pageKeys,
+   filter:grouped()?group.original:choice.value,subjectKeys:subjectKeys(),split:Boolean(grouped()),start:from.value,end:to.value,page:currentPage,pageKeys,
    boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
   const dateKey=daily?'local_date':'assessed_on';
   const findDates=actionButton({label:'Search older dates',iconName:'Search',onClick:()=>page(Infinity,from.value).catch(failed)});
@@ -1152,7 +1160,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    if(!dates.check()){output.replaceChildren();return;}
    const visible=rows.filter(row=>{
     const date=daily?row.local_date:row.assessed_on;
-    return (!choice.value||(daily?row.code:row.subject)===choice.value)&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);
+    return (!choice.value||(grouped()?group.ids.has(historyKey(row)):(daily?row.code:row.subject)===choice.value))&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);
    });
    // Follow the first surviving row on the old page, even if its page number changed.
    let found=false;
@@ -1165,6 +1173,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    const summary=make('p',visible.length+' of '+rows.length+' loaded · '+visible.filter(row=>daily?row.code==='absent':row.absent).length+' absent',{role:'status'});
    const start=index*20,chunk=visible.slice(start,start+20);
    pageKeys=chunk.map(historyKey).filter(Boolean);
+   if(grouped())group.position={page:index,pageKeys,start:from.value,end:to.value};
    if(recover?.pageKeys.length&&chunk.length&&(!found||recover.page!==index)){
     summary.textContent+=(found?' · Your records moved to page ':' · Previous records unavailable. Showing page ')+(index+1)+'.';
    }
@@ -1173,8 +1182,9 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    const values=chunk.map(row=>{const cells=formatRow(row);return indexes.map(i=>cells[i]);});
    output.replaceChildren(summary,chunk.length?table(tableName+(child.display_name||'your child'),indexes.map(i=>columns[i]),values):
     make('p',!dateCovered()?'No matches yet. Load older records or change the filters.':'No records match these filters.'));
-   if(renameNotice)summary.textContent+=' · '+renameNotice;
-   if(!daily&&choice.value&&!rows.some(row=>row.subject===choice.value)){
+   if(grouped())summary.textContent+=' · Previously selected results only. Choose a subject to see all its results.';
+   else if(renameNotice)summary.textContent+=' · '+renameNotice;
+   if(!daily&&!grouped()&&choice.value&&!rows.some(row=>row.subject===choice.value)){
     summary.textContent+=' · '+choice.value+' is unavailable in the loaded results.';
     output.append(actionButton({label:'Show all subjects',onClick:()=>{
      choice.value='';choice.dispatchEvent(new Event('change',{bubbles:true}));choice.focus();
@@ -1212,7 +1222,12 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     }
    }
   }
-  filters.addEventListener('change',()=>{prior=null;undo.hidden=true;renderRows();});
+  filters.addEventListener('change',event=>{
+   prior=null;undo.hidden=true;
+   const saved=event.target===choice&&grouped()&&group.position;
+   if(saved&&saved.start===from.value&&saved.end===to.value)renderRows(saved.page,false,saved);
+   else renderRows();
+  });
   /** Recheck the current view before applying an error from an older request. */
   function failed(error){
    if(error.status!==401&&!selected())return;
@@ -1317,17 +1332,28 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     choice.value=previous;
     let retainedFilter=recovering?.filter||previous;
     missingSubject=null;
-    if(!daily&&retainedFilter&&!options.has(retainedFilter)){
-     const anchors=new Set(recovering?.pageKeys);
-     const names=new Set(rows.filter(row=>anchors.has(historyKey(row))).map(row=>row.subject));
-     if(names.size===1&&[...names][0]){
-      const [name]=names;
+    if(!daily&&retainedFilter&&recovering){
+     const keys=recovering.subjectKeys?.length?recovering.subjectKeys:recovering.pageKeys;
+     const ids=new Set(keys);
+     const surviving=rows.filter(row=>ids.has(historyKey(row)));
+     const names=new Set(surviving.map(row=>row.subject).filter(Boolean));
+     const [name]=names;
+     if(names.size>1||(recovering.split&&name&&surviving.length<ids.size)||(name&&name!==retainedFilter&&options.has(retainedFilter))){
+      group={original:retainedFilter,keys,ids,value:'Previously selected: '+[...names].sort().join(' + ')};
+     }else if(name&&name!==retainedFilter){
       renameNotice=retainedFilter+' is now listed as '+name+'.';
       retainedFilter=name;
-     }else if(recovering){
+     }else if(!name&&!options.has(retainedFilter)){
       missingSubject=recovering;
       renameNotice='';
      }
+    }
+    if(group){
+     const active=recovering||previous===group.value;
+     while(options.has(group.value))group.value+=' (saved)';
+     options.add(group.value);
+     choice.append(make('option',group.value,{value:group.value}));
+     if(active)retainedFilter=group.value;
     }
     if(retainedFilter&&!options.has(retainedFilter)){
      choice.append(make('option',daily?words(retainedFilter):retainedFilter,{value:retainedFilter}));

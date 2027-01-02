@@ -1032,10 +1032,11 @@ export async function runAcademicReleaseGate({campus='North'}={}){
     assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);
     // Simulate changing published labels and temporary withdrawal without mutating snapshots.
     const published=url=>url.pathname.endsWith('/portal/results');
-    for(const name of [null,null,'Applied Mathematics','Mathematics']){
+    for(const name of [null,null,'Applied Mathematics','partial','split','split','Mathematics']){
      const change=async route=>{
       const response=await route.fetch(),json=await response.json();
-      json.items=name?json.items.map(row=>row.subject==='Mathematics'?{...row,subject:name}:row):[];
+      json.items=name?json.items.map((row,i)=>row.subject==='Mathematics'?{...row,
+       subject:name==='partial'?(i%2?'Algebra':'Mathematics'):name==='split'?(i%2?'Algebra':'Geometry'):name}:row):[];
       if(!name)json.next_cursor=null;
       await route.fulfill({response,json});
      };
@@ -1046,7 +1047,15 @@ export async function runAcademicReleaseGate({campus='North'}={}){
      if(name){
       await resultsPage.waitFor();
       assert.equal(await resultsPage.inputValue(),'6');
-      assert.equal(await subjectFilter.inputValue(),name);
+      const expected=name==='partial'?'Previously selected: Algebra + Mathematics':name==='split'?'Previously selected: Algebra + Geometry':name;
+      assert.equal(await subjectFilter.inputValue(),expected);
+      if(expected!==name){
+       await child.getByText(/Previously selected results only/).waitFor();
+       await subjectFilter.selectOption('Algebra');
+       assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
+       await subjectFilter.selectOption(expected);
+       assert.equal(await resultsPage.inputValue(),'6');
+      }
      }else{
       await child.getByRole('button',{name:'Show all subjects'}).waitFor();
       assert.equal(await subjectFilter.inputValue(),'Mathematics');
