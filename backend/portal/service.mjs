@@ -9,16 +9,23 @@ function yearKey(tenant,school,student,id){
 }
 /** Project one purpose only after its portal page has verified the current child link and grant. */
 async function historical(c,tenant,school,student,field){
- const rows=(await c.query(`SELECT y.id,y.label AS academic_year_label,g.name AS grade_name,x.name AS section_name,h.value
+ const rows=(await c.query(`SELECT e.id AS placement,y.id,y.label AS academic_year_label,g.name AS grade_name,x.name AS section_name,h.value,h.mark_ids
   FROM app.enrolments e
   JOIN app.academic_years y ON y.tenant_id=e.tenant_id AND y.id=e.academic_year_id AND y.school_id=e.school_id
   JOIN app.sections x ON x.tenant_id=e.tenant_id AND x.id=e.section_id AND x.academic_year_id=y.id
   JOIN app.grades g ON g.tenant_id=e.tenant_id AND g.id=x.grade_id AND g.school_id=e.school_id
-  JOIN LATERAL (SELECT snapshot->($4::text) AS value FROM app.school_history
+  JOIN LATERAL (SELECT snapshot->($4::text) AS value,CASE WHEN $4::text='marks' THEN snapshot->'mark_ids' END AS mark_ids FROM app.school_history
    WHERE tenant_id=e.tenant_id AND enrolment_id=e.id ORDER BY revision DESC LIMIT 1) h ON true
   WHERE e.tenant_id=$1 AND e.school_id=$2 AND e.student_id=$3 AND e.status='ended'
   ORDER BY e.effective_to DESC,e.id`,[tenant,school,student,field])).rows;
- const years=rows.filter(r=>field==='marks'?r.value?.length:r.value).map(({id,value,...year})=>({...year,year_key:yearKey(tenant,school,student,id),archive:{[field]:value}}));
+ const years=rows.filter(r=>field==='marks'?r.value?.length:r.value).map(({id,placement,mark_ids,value,...year})=>{
+  // Legacy snapshots use the same initial IDs as the school history editor.
+  const records=field!=='marks'?value:value.map((mark,i)=>{
+   const identity=mark_ids?.[i]??placement.slice(0,-3)+i.toString(16).padStart(3,'0');
+   return {...mark,mark_key:hash(canonical(['family-archive',tenant,school,student,placement,identity])).toString('hex')};
+  });
+  return {...year,year_key:yearKey(tenant,school,student,id),archive:{[field]:records}};
+ });
  return years.length?{historical:years}:{};
 }
 /** Only expose the linked child's school dates after the purpose-specific page is authorised. */

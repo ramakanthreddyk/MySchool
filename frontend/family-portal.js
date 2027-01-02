@@ -1077,7 +1077,10 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   box.replaceChildren(make('p','Loading '+label.toLowerCase()+'…',{role:'status'}));
   let history=[],academicYears=[],yearKey=restore?.yearKey||'',yearNotice='';
   const archivePanel=make('div');
-  let archivePage=restore?.archivePage||0;
+  let archivePage=restore?.archivePage||0,archiveKeys=restore?.archiveKeys||[];
+  let yearLabel=restore?.yearLabel||'',withdrawn=null;
+  /** Preserve the original selection while a year is missing, unless the parent edits it. */
+  function clearArchivePosition(){archivePage=0;archiveKeys=[];withdrawn=null;}
   const pageSize=50,rows=[],seenCursors=new Set();
   const daily=label==='Attendance',filterLabel=daily?'Attendance status':'Subject';
   const choice=make('select',null,{'aria-label':filterLabel});
@@ -1091,17 +1094,17 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   let prior=null;
   const undo=actionButton({label:'Undo '+label.toLowerCase()+' reset',iconName:'Undo',variant:'quiet',onClick:()=>{
    if(!prior)return;
-   yearKey=prior.yearKey;archivePage=prior.archivePage;choice.value=prior.choice;from.value=prior.from;to.value=prior.to;
+   yearKey=prior.yearKey;yearLabel=prior.yearLabel;yearNotice=prior.yearNotice;withdrawn=prior.withdrawn;archiveKeys=prior.archiveKeys;archivePage=prior.archivePage;choice.value=prior.choice;from.value=prior.from;to.value=prior.to;
    const saved=prior;missingSubject=saved.missingSubject;prior=null;undo.hidden=true;
    renderRows(saved.index,false,saved.position);reset.focus();
   }});
   undo.hidden=true;
   const reset=actionButton({label:'Reset '+label.toLowerCase()+' filters',onClick:()=>{
    if(choice.value||from.value||to.value||currentPage){
-    prior={yearKey,archivePage,choice:choice.value,from:from.value,to:to.value,index:currentPage,missingSubject,position:grouped()?group.position:null};
+    prior={yearKey,yearLabel,yearNotice,withdrawn,archiveKeys,archivePage,choice:choice.value,from:from.value,to:to.value,index:currentPage,missingSubject,position:grouped()?group.position:null};
     undo.hidden=false;
    }
-   yearKey='';yearNotice='';archivePage=0;missingSubject=null;renameNotice='';choice.value=from.value=to.value='';renderRows();
+   yearKey='';yearLabel='';yearNotice='';clearArchivePosition();missingSubject=null;renameNotice='';choice.value=from.value=to.value='';renderRows();
   }});
   // Use school calendar dates directly. A shortcut never assumes that an entire year is loaded.
   const year=make('select',null,{'aria-label':label+' calendar year'});
@@ -1109,7 +1112,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   yearField.append(year);
   year.addEventListener('change',()=>{
    const range=academicYears.find(y=>year.value===y.starts_on+'/'+y.ends_on);
-   yearKey=range?.year_key||'';
+   yearKey=range?.year_key||'';yearLabel=range?.label||'';
    from.value=range?.starts_on??(year.value?year.value+'-01-01':'');
    to.value=range?.ends_on??(year.value?year.value+'-12-31':'');
   });
@@ -1149,20 +1152,20 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   }
   /** Date edits reset pagination but must not discard an unavailable subject's identity. */
   function dateEdited(event){
-   if(event?.target!==year)yearKey='';
-   yearNotice='';archivePage=0;
+   if(event?.target!==year){yearKey='';yearLabel='';}
+   yearNotice='';clearArchivePosition();
    prior=null;undo.hidden=true;
-   if(missingSubject)missingSubject={...missingSubject,yearKey,archivePage,start:from.value,end:to.value,page:0,pageKeys:[],preferred:0};
+   if(missingSubject)missingSubject={...missingSubject,yearKey,yearLabel,archiveKeys,archivePage,start:from.value,end:to.value,page:0,pageKeys:[],preferred:0};
    if(grouped()&&group.partial){group.preferred=0;group.position=null;pageKeys=[];currentPage=0;}
   }
   for(const event of ['input','change']){
-   choice.addEventListener(event,()=>{archivePage=0;missingSubject=null;renameNotice='';});
+   choice.addEventListener(event,()=>{clearArchivePosition();missingSubject=null;renameNotice='';});
    for(const field of [from,to,year])field.addEventListener(event,dateEdited);
   }
   /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
   function historyKey(row){return daily?row?.local_date:row?.result_key;}
-  filterReaders.set(box,()=>restore??(expanded()?missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:Math.max(rows.length,pendingDepth),
-   yearKey,archivePage,preferred:grouped()?group.preferred:pendingPage,subjectOptions:[...values],subjectLabels:grouped()?group.labels:[choice.value],
+  filterReaders.set(box,()=>restore??(expanded()?withdrawn??missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:Math.max(rows.length,pendingDepth),
+   yearKey,yearLabel,archiveKeys,archivePage,preferred:grouped()?group.preferred:pendingPage,subjectOptions:[...values],subjectLabels:grouped()?group.labels:[choice.value],
    identities:grouped()?[...group.identities]:[subjects.get(choice.value)?.subject_key].filter(Boolean),
    filter:grouped()?group.original:choice.value,subjectKeys:subjectKeys(),split:Boolean(grouped()),start:from.value,end:to.value,page:currentPage,pageKeys,
    boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
@@ -1203,14 +1206,25 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    if(!records.length){
     archivePanel.append(make('p','No historical records match these filters.',{class:'note'}));return;
    }
-   const pages=Math.ceil(records.length/20),index=Math.min(archivePage,pages-1);
+   const pages=Math.ceil(records.length/20);
+   const keys=records.map(record=>record.archive.marks?.[0]?.mark_key);
+   const positions=new Map(keys.map((key,i)=>[key,i]));
+   const anchor=archiveKeys.find(key=>positions.has(key));
+   if(anchor){
+    const moved=Math.floor(positions.get(anchor)/20);
+    if(moved!==archivePage)archivePanel.append(make('p','Your historical marks moved to page '+(moved+1)+'.',{role:'status'}));
+    archivePage=moved;
+   }
+   const index=Math.min(archivePage,pages-1);
+   if(!archiveKeys.length)archiveKeys=keys.slice(index*20,index*20+20).filter(Boolean);
    if(from.value||to.value||choice.value)archivePanel.append(make('p',daily?
     'Historical attendance shows whole-year totals for overlapping school years. Status filters apply to daily entries only.':
     'Historical marks match by subject name and overlapping school year. Individual dates are unavailable.',{class:'note'}));
    if(pages>1){
     /** Keep archive navigation independent from dated records. */
     const move=page=>{
-     archivePage=page-1;if(missingSubject)missingSubject.archivePage=archivePage;renderArchive();
+     archivePage=page-1;archiveKeys=[];renderArchive();
+     if(missingSubject)missingSubject={...missingSubject,archivePage,archiveKeys};
      const status=archivePanel.querySelector('.ui-pagination-status');
      status.tabIndex=-1;status.focus();
     };
@@ -1228,6 +1242,11 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    year.value=academic?academic.starts_on+'/'+academic.ends_on:from.value===startYear+'-01-01'&&to.value===startYear+'-12-31'?startYear:'';
    if(!year.value&&(from.value||to.value))year.value='custom';
    if(!dates.check()){archivePanel.replaceChildren();output.replaceChildren();return;}
+   if(yearKey&&!academicYears.some(y=>y.year_key===yearKey)){
+    year.value='unavailable';archivePanel.replaceChildren();
+    output.replaceChildren(make('p','School year unavailable. Your selection is saved. Choose another year or all dates to view records.',{role:'status'}));
+    return;
+   }
    renderArchive();
    if(history.length&&!rows.length&&!cursor&&!missingSubject){
     output.replaceChildren(...(yearNotice?[make('p',yearNotice,{role:'status'})]:[]));return;
@@ -1475,14 +1494,19 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
      to.value=corrected?.ends_on??restore.end;
      if(corrected&&(from.value!==restore.start||to.value!==restore.end)){
       yearNotice='School year dates updated to '+from.value+' – '+to.value+'.';
-     }else if(yearKey&&!corrected)yearNotice='School year unavailable. Your previous dates are shown.';
+     }
+     if(corrected){
+      if(yearLabel&&yearLabel!==corrected.label)yearNotice='School year renamed from '+yearLabel+' to '+corrected.label+'. '+yearNotice;
+      yearLabel=corrected.label;
+     }else if(yearKey)withdrawn=restore;
      currentPage=restore.page;
      restore=null;
     }
     const years=[...new Set(rows.map(row=>row[dateKey]?.slice(0,4)).filter(Boolean))].sort().reverse();
-    year.setAttribute('aria-label',label+(academicYears.length?' date shortcuts':' calendar year'));
+    year.setAttribute('aria-label',label+(academicYears.length||yearKey?' date shortcuts':' calendar year'));
     const academicOptions=academicYears.map(y=>make('option','Academic year '+y.label+' · '+y.starts_on+' – '+y.ends_on,{value:y.starts_on+'/'+y.ends_on}));
     year.replaceChildren(make('option','All dates',{value:''}),make('option','Custom dates',{value:'custom',disabled:true,hidden:true}),...academicOptions,...years.map(y=>make('option','Calendar year '+y,{value:y})));
+    if(withdrawn)year.append(make('option',(yearLabel||'Selected year')+' (unavailable)',{value:'unavailable',disabled:true}));
     yearField.hidden=!academicOptions.length&&years.length<2&&!from.value&&!to.value;
     box.append(filters,coverage,findDates,older,cancel);
     box.append(output,archivePanel);renderRows(currentPage,false,recovering);

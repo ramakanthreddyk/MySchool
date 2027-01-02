@@ -1108,13 +1108,19 @@ export async function runAcademicReleaseGate({campus='North'}={}){
     journey.stage('Parent','follow corrected academic dates in archived marks without overwriting custom dates');
     const archiveTable=child.getByRole('table',{name:'Historical marks'});
     const archivePages=child.getByRole('navigation',{name:'Historical results pages'});
-    for(const day of ['01','02','03']){
+    for(const day of ['01','missing','missing','02','03']){
      const simulate=async route=>{
       const response=await route.fetch(),json=await response.json();
       assert.match(json.academic_years[0].year_key,/^[a-f0-9]{64}$/);
+      for(const item of json.historical||[])for(const mark of item.archive.marks){
+       assert.match(mark.mark_key,/^[a-f0-9]{64}$/);assert.ok(!('id' in mark));
+      }
       json.items=[];json.next_cursor=null;
       json.academic_years=['2024','2023'].map((y,i)=>({year_key:String(i).repeat(64),label:y,starts_on:y+'-09-'+day,ends_on:(Number(y)+1)+'-06-30'}));
-      json.historical=json.academic_years.map(y=>({year_key:y.year_key,academic_year_label:y.label,grade_name:'Grade 5',section_name:'A',archive:{marks:Array.from({length:24},(_,i)=>({subject:i===23?'Art':'Science',score:i+1,maximum:30}))}}));
+      if(day==='missing')json.academic_years=[{label:'2024',year_key:'9'.repeat(64),starts_on:'2024-09-01',ends_on:'2025-06-30'}];
+      else if(day!=='01')json.academic_years[0].label='New term';
+      json.historical=json.academic_years.map(y=>({year_key:y.year_key,academic_year_label:y.label,grade_name:'Grade 5',section_name:'A',archive:{marks:Array.from({length:24},(_,i)=>({mark_key:y.year_key+'-'+i,subject:i===23?'Art':'Science',score:i+1,maximum:30}))}}));
+      if(day==='02'||day==='03')json.historical[0].archive.marks.unshift(...Array.from({length:20},(_,i)=>({mark_key:'inserted-'+i,subject:'Science',score:30,maximum:30})));
       await route.fulfill({response,json});
      };
      await parent.context.setOffline(true);
@@ -1127,18 +1133,24 @@ export async function runAcademicReleaseGate({campus='North'}={}){
       await shortcuts.selectOption('2024-09-01/2025-06-30');
       await archivePages.getByRole('button',{name:'Next',exact:true}).click();
      }
-     if(day!=='03'){
-      await archivePages.getByText('Page 2 of 2').waitFor();
+     if(day==='missing'){
+      await child.getByText(/School year unavailable/).waitFor();
+      assert.equal(await archiveTable.count(),0);
+      assert.equal(await shortcuts.inputValue(),'unavailable');
+     }else if(day!=='03'){
+      await archivePages.getByText(day==='01'?'Page 2 of 2':'Page 3 of 3').waitFor();
+      await archiveTable.getByText('21 / 30',{exact:true}).waitFor();
       assert.equal(await archiveTable.locator('tbody tr').count(),3);
       assert.equal(await child.getByLabel('Results from').inputValue(),'2024-09-'+day);
       if(day==='02'){
+       await child.getByText(/School year renamed from 2024 to New term/).waitFor();
        await child.getByText(/School year dates updated/).waitFor();
        await child.getByLabel('Results from').fill('2024-10-01');
       }
      }else{
       assert.equal(await subjectFilter.inputValue(),'Science');
       assert.equal(await child.getByLabel('Results from').inputValue(),'2024-10-01');
-      await archivePages.getByText('Page 1 of 2').waitFor();
+      await archivePages.getByText('Page 1 of 3').waitFor();
      }
      await parent.page.unroute(published,simulate);
     }
