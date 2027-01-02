@@ -1117,8 +1117,12 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   let cursor=null,loading=false,currentPage=0;
   const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
   const path=daily?familyAttendancePath(tenantId,child.id):familyResultsPath(tenantId,child.id);
+  let pageKeys=[];
+  /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
+  function historyKey(row){return daily?row?.local_date:row?.result_key;}
   filterReaders.set(box,()=>restore??(expanded()?{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
-   filter:choice.value,start:from.value,end:to.value,page:currentPage}:null));
+   filter:choice.value,start:from.value,end:to.value,page:currentPage,pageKeys,
+   boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
   const dateKey=daily?'local_date':'assessed_on';
   const findDates=actionButton({label:'Search older dates',iconName:'Search',onClick:()=>page(Infinity,from.value).catch(failed)});
   let stop=false;
@@ -1137,7 +1141,8 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     'All records for these dates are loaded.':'Older records are available. Filters cover loaded records only.';
   }
   /** Bound the rendered table even when a parent needs several years of history. */
-  function renderRows(index=0,focusPager=false){
+  function renderRows(index=0,focusPager=false,recover=null){
+   pageKeys=[];
    currentPage=index;updateCoverage();
    const startYear=from.value.slice(0,4);
    year.value=from.value===startYear+'-01-01'&&to.value===startYear+'-12-31'?startYear:'';
@@ -1147,9 +1152,20 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     const date=daily?row.local_date:row.assessed_on;
     return (!choice.value||(daily?row.code:row.subject)===choice.value)&&(!from.value||date>=from.value)&&(!to.value||date<=to.value);
    });
+   // Follow the first surviving row on the old page, even if its page number changed.
+   let found=false;
+   if(recover?.pageKeys.length){
+    const positions=new Map(visible.map((row,i)=>[historyKey(row),i]));
+    const key=recover.pageKeys.find(key=>positions.has(key));
+    if(key){index=Math.floor(positions.get(key)/20);found=true;}
+   }
    currentPage=index=Math.min(index,Math.max(0,Math.ceil(visible.length/20)-1));
    const summary=make('p',visible.length+' of '+rows.length+' loaded · '+visible.filter(row=>daily?row.code==='absent':row.absent).length+' absent',{role:'status'});
    const start=index*20,chunk=visible.slice(start,start+20);
+   pageKeys=chunk.map(historyKey).filter(Boolean);
+   if(recover?.pageKeys.length&&chunk.length&&(!found||recover.page!==index)){
+    summary.textContent+=(found?' · Your records moved to page ':' · Previous records unavailable. Showing page ')+(index+1)+'.';
+   }
    // Keep optional assessment fields only when this page has values to show.
    const indexes=columns.map((_,i)=>i).filter(i=>!optionalColumns[i]||chunk.some(row=>String(row[optionalColumns[i]]??'').trim()));
    const values=chunk.map(row=>{const cells=formatRow(row);return indexes.map(i=>cells[i]);});
@@ -1204,6 +1220,21 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    }});
    box.append(message,retry);offerRetry(retry,message);
   }
+  /** Attendance has no report revision. Compare earlier pages in small groups, newest last. */
+  async function unchangedPages(pages,batch){
+   for(let end=pages.length;end>0;end-=3){
+    if(!selected())return false;
+    const matches=await Promise.all(pages.slice(Math.max(0,end-3),end).map(async part=>{
+     const fresh=await readSession(signal=>fetchPage(tenantId,child.id,part.query,{signal}),{
+      signal:historySignal,current:selected
+     });
+     return fresh.next_cursor===part.next&&fresh.items.length===part.count&&
+      fresh.items.every((row,i)=>JSON.stringify(row)===JSON.stringify(batch[part.start+i]));
+    }));
+    if(matches.includes(false))return false;
+   }
+   return true;
+  }
   /** Request each page through the signed client so access is checked for every read. */
   async function page(maxPages=1,until=null){
    if(loading)return;
@@ -1212,23 +1243,45 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    try{
     // Commit a batch together so retrying a failed page cannot duplicate earlier rows.
     const batch=[],seen=new Set();let next=cursor;
-    const target=restore?.loaded||0;
+    const target=restore?.loaded||0,parts=[];
+    let boundaryFound=false,version=null,restarted=false;
     for(let i=0;i<maxPages;i++){
      if(next&&seen.has(next))throw Error('Repeated history cursor');
      seen.add(next);
-     const query={limit:target?Math.min(100,target-batch.length):until?100:pageSize,...(next?{cursor:next}:{})};
+     const limit=target?(batch.length<target?Math.min(100,target-batch.length):100):until?100:pageSize;
+     const query={limit,...(next?{cursor:next}:target>pageSize&&!daily?{reportVersion:1}:{})};
      const result=await readSession(signal=>fetchPage(tenantId,child.id,query,{signal}),{
       signal:historySignal,current:()=>selected()&&!stop
      });
      if(!selected())return;
-     if(!next)history=result.historical||[];
+     if(!next){history=result.historical||[];version=result.report_version;}
      next=result.next_cursor;
      if(next&&(seen.has(next)||seenCursors.has(next)))throw Error('Repeated history cursor');
+     if(target&&next)parts.push({query,next,count:result.items.length,start:batch.length});
      batch.push(...result.items);
-     if(!next||stop||(target&&batch.length>=target)||(until&&batch.at(-1)?.[dateKey]<until))break;
+     if(target&&restore.boundary)boundaryFound ||= result.items.some(row=>historyKey(row)===restore.boundary);
+     const covered=target&&!restore.complete&&batch.length>=target&&
+      (!restore.boundary||boundaryFound||batch.at(-1)?.[dateKey]<restore.oldest);
+     if(!next||stop||covered||(until&&batch.at(-1)?.[dateKey]<until)){
+      if(target&&seen.size>1){
+       let unchanged;
+       if(!daily&&version){
+        const head=await readSession(signal=>fetchPage(tenantId,child.id,{limit:1,reportVersion:1},{signal}),{
+         signal:historySignal,current:selected
+        });
+        unchanged=head.report_version===version;
+       }else unchanged=await unchangedPages(parts,batch);
+       if(!selected())return;
+       if(!unchanged){
+        if(restarted)throw Error('History changed during recovery');
+        restarted=true;batch.length=0;parts.length=0;seen.clear();next=null;boundaryFound=false;continue;
+       }
+      }
+      break;
+     }
      if(target){
       if(!result.items.length)throw Error('Empty history page with cursor');
-      box.firstChild.textContent='Restoring '+label.toLowerCase()+'… '+batch.length+' of '+target+' records checked';
+      box.firstChild.textContent='Restoring '+label.toLowerCase()+'… '+batch.length+' records checked';
       continue;
      }
      coverage.textContent='Loading older records… '+batch.length+' received';
@@ -1244,18 +1297,23 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     for(const row of batch)rows.push(row);cursor=next;
     box.replaceChildren(pageHeader({title,level:5}));
     if(history.length)box.append(archivedReport(history,'',true));
-    if(history.length&&!rows.length&&!cursor)return;
-    if(!rows.length&&!cursor){box.append(emptyState({title:emptyTitle,description:emptyDescription,level:5}));return;}
+    const recovering=restore;
+    const keepFilters=restore&&(restore.filter||restore.start||restore.end);
+    if(!rows.length&&!cursor&&!keepFilters)restore=null;
+    if(history.length&&!rows.length&&!cursor&&!keepFilters)return;
+    if(!rows.length&&!cursor&&!keepFilters){box.append(emptyState({title:emptyTitle,description:emptyDescription,level:5}));return;}
     const previous=choice.value,options=new Set(rows.map(row=>daily?row.code:row.subject).filter(Boolean));
     choice.replaceChildren(make('option',daily?'All statuses':'All subjects',{value:''}));
     for(const value of [...options].sort())choice.append(make('option',daily?words(value):value,{value}));
     choice.value=previous;
+    const retainedFilter=restore?.filter||previous;
+    if(retainedFilter&&!options.has(retainedFilter)){
+     choice.append(make('option',daily?words(retainedFilter):retainedFilter,{value:retainedFilter}));
+     choice.value=retainedFilter;
+    }
     if(restore){
      from.value=restore.start;
      to.value=restore.end;
-     if(restore.filter&&!options.has(restore.filter)){
-      choice.append(make('option',daily?words(restore.filter):restore.filter,{value:restore.filter}));
-     }
      choice.value=restore.filter;
      currentPage=restore.page;
      restore=null;
@@ -1264,7 +1322,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     year.replaceChildren(make('option','All dates',{value:''}),make('option','Custom dates',{value:'custom',disabled:true,hidden:true}),...years.map(y=>make('option',y,{value:y})));
     yearField.hidden=years.length<2;
     box.append(filters,coverage,findDates,older,cancel);
-    box.append(output);renderRows(currentPage);
+    box.append(output);renderRows(currentPage,false,recovering);
    }finally{
     loading=false;older.disabled=false;updateCoverage();
     if(selected())box.removeAttribute('aria-busy');

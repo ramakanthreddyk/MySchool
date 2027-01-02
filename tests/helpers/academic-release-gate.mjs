@@ -1006,6 +1006,15 @@ export async function runAcademicReleaseGate({campus='North'}={}){
   await child.getByLabel('Results from').fill('2000-01-01');
   await resultsPage.selectOption('5');
   const pageBefore=await familyResults.locator('tbody').innerText();
+  // Publish after page one has already been read to exercise comparison and restart.
+  const firstRange=url=>resultsRoute(url)&&url.searchParams.has('reportVersion');
+  let publications=0;
+  await parent.page.route(firstRange,async route=>{
+   const response=await route.fetch();
+   await publishBackdated(44,63);
+   publications++;
+   await route.fulfill({response});
+  },{times:1});
   for(const revokeResults of [false,true]){
    try{
     await parent.context.setOffline(true);
@@ -1015,7 +1024,9 @@ export async function runAcademicReleaseGate({campus='North'}={}){
    }finally{await parent.context.setOffline(false);}
    if(!revokeResults){
     await resultsPage.waitFor();
-    assert.equal(await resultsPage.inputValue(),'5');
+    assert.equal(publications,1);
+    assert.equal(await resultsPage.inputValue(),'6');
+    await child.getByText(/Your records moved to page 7/).waitFor();
     assert.equal(await subjectFilter.inputValue(),'Mathematics');
     assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
     assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);

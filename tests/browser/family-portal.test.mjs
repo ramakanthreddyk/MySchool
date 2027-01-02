@@ -47,12 +47,16 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
       const offset=Number(cursor||0);
       if(offset===1000&&window.holdReport)await new Promise(resolve=>{window.resumeReport=resolve;});
       if(offset===1200&&window.failReport){window.failReport=false;throw{status:503};}
-      const items=Array.from({length:Math.min(limit,3101-offset)},(_,i)=>{
-       const n=offset+i,day=!first.code&&Math.abs(n-2850)<=1?2850:n;
+      if(first.code&&offset===100&&window.insertDuringRead){
+       window.insertDuringRead=false;window.historySize=3121;window.historyShift=20;
+      }
+      const total=window.historySize??3101;
+      const items=Array.from({length:Math.min(limit,total-offset)},(_,i)=>{
+       const n=offset+i-(window.historyShift||0),day=!first.code&&Math.abs(n-2850)<=1?2850:n;
        const date=new Date(Date.UTC(2026,9,1-day)).toISOString().slice(0,10);
        return first.code?{local_date:date,code:'present'}:{...first,result_key:'archive-'+n,title:'Archived exam '+n,assessed_on:date,...(window.correction&&n===2890?{mark:'88.00'}:window.correction&&n===3100?{mark:'95.00'}:{})};
       });
-      return{items,report_version:window.correction?'archive-v2':'archive-v1',next_cursor:offset+limit<3101?String(offset+limit):null};
+      return{items,report_version:window.correction?'archive-v2':'archive-v1',next_cursor:offset+limit<total?String(offset+limit):null};
      }
      if(cursor&&window.familyMode==='history-denied')throw{status:403};
      if(window.familyMode==='long'){
@@ -260,6 +264,25 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     assert.equal(await page.getByLabel(filterName,{exact:true}).inputValue(),filterValue);
     assert.equal(await page.getByLabel(domain+' from').inputValue(),'2017-01-01');
     assert.equal(await historyTable.locator('tbody tr').count(),1);
+    const last=await historyTable.locator('tbody').innerText();
+    for(const [size,expected,remaining] of [[3121,157,1],[3077,154,17],[0,0,0]]){
+     await page.evaluate(({size,domain})=>{
+      window.insertDuringRead=size===3121&&domain==='Attendance';
+      window.historyShift=window.insertDuringRead?0:20;window.historySize=window.insertDuringRead?3101:size;window.dispatchEvent(new Event('focus'));
+     },{size,domain});
+     if(expected){
+      await pageNumber.waitFor();
+      assert.equal(await pageNumber.inputValue(),String(expected));
+      assert.equal(await historyTable.locator('tbody tr').count(),remaining);
+      if(size===3121)assert.equal(await historyTable.locator('tbody').innerText(),last);
+     }else{
+      await page.getByText('No records match these filters.').waitFor();
+      assert.equal(await historyTable.count(),0);
+     }
+     assert.equal(await page.getByLabel(filterName,{exact:true}).inputValue(),filterValue);
+     assert.equal(await page.getByLabel(domain+' from').inputValue(),'2017-01-01');
+    }
+    await page.evaluate(()=>{delete window.historySize;delete window.historyShift;});
    }
    await page.evaluate(()=>{window.holdReport=true;window.failReport=true;});
    await page.getByRole('button',{name:'View child report'}).click();
