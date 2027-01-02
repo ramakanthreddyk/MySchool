@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Parent subject recovery shipped in 80d618c on Vercel dpl_GH2VPi5VgBWSMKgajUQVBRetxWsa. Six targeted checks passed. North and South staging browser tests simulated withdrawal and rename in responses only. Both readiness checks returned 200. No backend changes.
+
 - Parent histories now follow surviving records after reconnect and retain filters when pages shrink. c33245d (Vercel dpl_2TZieKJC5cbhg72iWMZS2hc55WDP) shipped to MySchool staging on Vercel. All six targeted checks passed locally. Both parent accounts passed live filter recovery. Railway configuration was current and both readiness endpoints returned 200. No API or migration changes.
 
 - Frontend 2cfe9ff deployed to staging on Vercel as dpl_5RJo4on52KqF7aQ4ALkHnZgAxgZ8. All three changed assets matched main. Both readiness endpoints returned 200. No API or migration changes. Live North and South mobile parent checks restored attendance and results filters, including a separate South child with populated histories. Eight isolated checks passed, including long histories, retry and offline permission removal.
@@ -1003,7 +1005,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check reconnect when a subject filter is renamed or removed and then restored during a second interruption.
+- Check partial renames where the previous subject label still appears or multiple labels replace it.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
