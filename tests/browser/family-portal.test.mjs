@@ -282,6 +282,11 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
      assert.equal(await page.getByLabel(filterName,{exact:true}).inputValue(),filterValue);
      assert.equal(await page.getByLabel(domain+' from').inputValue(),'2017-01-01');
     }
+    if(domain==='Results'){
+     await page.getByRole('button',{name:'Show all subjects'}).click();
+     assert.equal(await page.getByLabel(filterName,{exact:true}).inputValue(),'');
+     assert.equal(await page.getByLabel('Results from').inputValue(),'2017-01-01');
+    }
     await page.evaluate(()=>{delete window.historySize;delete window.historyShift;});
    }
    await page.evaluate(()=>{window.holdReport=true;window.failReport=true;});

@@ -1098,7 +1098,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     prior={choice:choice.value,from:from.value,to:to.value,index:currentPage};
     undo.hidden=false;
    }
-   choice.value=from.value=to.value='';renderRows();
+   missingSubject=null;renameNotice='';choice.value=from.value=to.value='';renderRows();
   }});
   // Use school calendar dates directly. A shortcut never assumes that an entire year is loaded.
   const year=make('select',null,{'aria-label':label+' calendar year'});
@@ -1117,10 +1117,12 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   let cursor=null,loading=false,currentPage=0;
   const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
   const path=daily?familyAttendancePath(tenantId,child.id):familyResultsPath(tenantId,child.id);
-  let pageKeys=[];
+  let pageKeys=[],missingSubject=null,renameNotice='';
+  // Keep the old position through repeated interruptions until the parent changes a filter.
+  for(const event of ['input','change'])filters.addEventListener(event,()=>{missingSubject=null;renameNotice='';},true);
   /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
   function historyKey(row){return daily?row?.local_date:row?.result_key;}
-  filterReaders.set(box,()=>restore??(expanded()?{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
+  filterReaders.set(box,()=>restore??(expanded()?missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
    filter:choice.value,start:from.value,end:to.value,page:currentPage,pageKeys,
    boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
   const dateKey=daily?'local_date':'assessed_on';
@@ -1171,6 +1173,13 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    const values=chunk.map(row=>{const cells=formatRow(row);return indexes.map(i=>cells[i]);});
    output.replaceChildren(summary,chunk.length?table(tableName+(child.display_name||'your child'),indexes.map(i=>columns[i]),values):
     make('p',!dateCovered()?'No matches yet. Load older records or change the filters.':'No records match these filters.'));
+   if(renameNotice)summary.textContent+=' · '+renameNotice;
+   if(!daily&&choice.value&&!rows.some(row=>row.subject===choice.value)){
+    summary.textContent+=' · '+choice.value+' is unavailable in the loaded results.';
+    output.append(actionButton({label:'Show all subjects',onClick:()=>{
+     choice.value='';choice.dispatchEvent(new Event('change',{bubbles:true}));choice.focus();
+    }}));
+   }
    if(chunk.length>5){
     const actions=listActions(label+' shortcuts');
     if(start+chunk.length<visible.length)actions.append(actionButton({
@@ -1297,7 +1306,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     for(const row of batch)rows.push(row);cursor=next;
     box.replaceChildren(pageHeader({title,level:5}));
     if(history.length)box.append(archivedReport(history,'',true));
-    const recovering=restore;
+    const recovering=restore||missingSubject;
     const keepFilters=restore&&(restore.filter||restore.start||restore.end);
     if(!rows.length&&!cursor&&!keepFilters)restore=null;
     if(history.length&&!rows.length&&!cursor&&!keepFilters)return;
@@ -1306,15 +1315,28 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
     choice.replaceChildren(make('option',daily?'All statuses':'All subjects',{value:''}));
     for(const value of [...options].sort())choice.append(make('option',daily?words(value):value,{value}));
     choice.value=previous;
-    const retainedFilter=restore?.filter||previous;
+    let retainedFilter=recovering?.filter||previous;
+    missingSubject=null;
+    if(!daily&&retainedFilter&&!options.has(retainedFilter)){
+     const anchors=new Set(recovering?.pageKeys);
+     const names=new Set(rows.filter(row=>anchors.has(historyKey(row))).map(row=>row.subject));
+     if(names.size===1&&[...names][0]){
+      const [name]=names;
+      renameNotice=retainedFilter+' is now listed as '+name+'.';
+      retainedFilter=name;
+     }else if(recovering){
+      missingSubject=recovering;
+      renameNotice='';
+     }
+    }
     if(retainedFilter&&!options.has(retainedFilter)){
      choice.append(make('option',daily?words(retainedFilter):retainedFilter,{value:retainedFilter}));
      choice.value=retainedFilter;
     }
+    choice.value=retainedFilter;
     if(restore){
      from.value=restore.start;
      to.value=restore.end;
-     choice.value=restore.filter;
      currentPage=restore.page;
      restore=null;
     }

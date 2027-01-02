@@ -1030,6 +1030,31 @@ export async function runAcademicReleaseGate({campus='North'}={}){
     assert.equal(await subjectFilter.inputValue(),'Mathematics');
     assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
     assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);
+    // Simulate changing published labels and temporary withdrawal without mutating snapshots.
+    const published=url=>url.pathname.endsWith('/portal/results');
+    for(const name of [null,null,'Applied Mathematics','Mathematics']){
+     const change=async route=>{
+      const response=await route.fetch(),json=await response.json();
+      json.items=name?json.items.map(row=>row.subject==='Mathematics'?{...row,subject:name}:row):[];
+      if(!name)json.next_cursor=null;
+      await route.fulfill({response,json});
+     };
+     await parent.context.setOffline(true);
+     await parent.page.getByText(/You’re offline/).waitFor();
+     await parent.page.route(published,change);
+     await parent.context.setOffline(false);
+     if(name){
+      await resultsPage.waitFor();
+      assert.equal(await resultsPage.inputValue(),'6');
+      assert.equal(await subjectFilter.inputValue(),name);
+     }else{
+      await child.getByRole('button',{name:'Show all subjects'}).waitFor();
+      assert.equal(await subjectFilter.inputValue(),'Mathematics');
+      assert.equal(await familyResults.count(),0);
+     }
+     assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
+     await parent.page.unroute(published,change);
+    }
    }
   }
   await parent.page.getByText('You no longer have access to this history.').waitFor();
