@@ -1090,12 +1090,13 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   const undo=actionButton({label:'Undo '+label.toLowerCase()+' reset',iconName:'Undo',variant:'quiet',onClick:()=>{
    if(!prior)return;
    choice.value=prior.choice;from.value=prior.from;to.value=prior.to;
-   const index=prior.index;prior=null;undo.hidden=true;renderRows(index);reset.focus();
+   const saved=prior;missingSubject=saved.missingSubject;prior=null;undo.hidden=true;
+   renderRows(saved.index,false,saved.position);reset.focus();
   }});
   undo.hidden=true;
   const reset=actionButton({label:'Reset '+label.toLowerCase()+' filters',onClick:()=>{
    if(choice.value||from.value||to.value||currentPage){
-    prior={choice:choice.value,from:from.value,to:to.value,index:currentPage};
+    prior={choice:choice.value,from:from.value,to:to.value,index:currentPage,missingSubject,position:grouped()?group.position:null};
     undo.hidden=false;
    }
    missingSubject=null;renameNotice='';choice.value=from.value=to.value='';renderRows();
@@ -1111,7 +1112,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   filters.classList.add('family-history-filters');
   filters.insertBefore(yearField,from.parentElement);
   const dates=dateRangeFeedback(from,to,label.toLowerCase(),()=>{
-   prior=null;undo.hidden=true;renderRows();
+   dateEdited();renderRows();
   });
   filters.append(dates.panel,reset,undo);
   let cursor=null,loading=false,currentPage=0;
@@ -1142,12 +1143,20 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    if(grouped())return [...new Set([...group.ids,...rows.filter(inGroup).map(historyKey).filter(Boolean)])];
    return rows.filter(row=>subjectValue(row)===choice.value).map(historyKey).filter(Boolean);
   }
-  // Keep the old position through repeated interruptions until the parent changes a filter.
-  for(const event of ['input','change'])filters.addEventListener(event,()=>{missingSubject=null;renameNotice='';},true);
+  /** Date edits reset pagination but must not discard an unavailable subject's identity. */
+  function dateEdited(){
+   prior=null;undo.hidden=true;
+   if(missingSubject)missingSubject={...missingSubject,start:from.value,end:to.value,page:0,pageKeys:[],preferred:0};
+   if(grouped()&&group.partial){group.preferred=0;group.position=null;pageKeys=[];currentPage=0;}
+  }
+  for(const event of ['input','change']){
+   choice.addEventListener(event,()=>{missingSubject=null;renameNotice='';});
+   for(const field of [from,to,year])field.addEventListener(event,dateEdited);
+  }
   /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
   function historyKey(row){return daily?row?.local_date:row?.result_key;}
   filterReaders.set(box,()=>restore??(expanded()?missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
-   subjectOptions:[...values],subjectLabels:grouped()?group.labels:[choice.value],
+   preferred:grouped()?group.preferred:null,subjectOptions:[...values],subjectLabels:grouped()?group.labels:[choice.value],
    identities:grouped()?[...group.identities]:[subjects.get(choice.value)?.subject_key].filter(Boolean),
    filter:grouped()?group.original:choice.value,subjectKeys:subjectKeys(),split:Boolean(grouped()),start:from.value,end:to.value,page:currentPage,pageKeys,
    boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
@@ -1182,7 +1191,10 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    });
    // Follow the first surviving row on the old page, even if its page number changed.
    let found=false;
-   if(recover?.pageKeys.length){
+   // A manual choice during a withdrawal wins until the full selection returns.
+   const requested=grouped()&&group.partial&&focusPager?index:recover?.preferred;
+   if(Number.isInteger(requested))index=requested;
+   else if(recover?.pageKeys.length){
     const positions=new Map(visible.map((row,i)=>[historyKey(row),i]));
     const key=recover.pageKeys.find(key=>positions.has(key));
     if(key){index=Math.floor(positions.get(key)/20);found=true;}
@@ -1194,10 +1206,13 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    if(grouped()){
     // Do not replace the parent's anchor with an arbitrary fallback during a withdrawal.
     if(recover?.pageKeys.length&&group.partial)pageKeys=recover.pageKeys;
-    group.position={page:index,pageKeys,start:from.value,end:to.value};
+    group.preferred=group.partial?(requested??group.preferred):null;
+    group.position={page:index,pageKeys,start:from.value,end:to.value,preferred:group.preferred};
     if(group.partial)summary.textContent+=' · Some selected results are unavailable. Showing the remaining results.';
    }
-   if(recover?.pageKeys.length&&chunk.length&&(!found||recover.page!==index)){
+   if(Number.isInteger(requested)&&requested!==index&&chunk.length){
+    summary.textContent+=' · Page '+(requested+1)+' is unavailable. Showing page '+(index+1)+'.';
+   }else if(!Number.isInteger(requested)&&recover?.pageKeys.length&&chunk.length&&(!found||recover.page!==index)){
     summary.textContent+=(found?' · Your records moved to page ':' · Previous records unavailable. Showing page ')+(index+1)+'.';
    }
    // Keep optional assessment fields only when this page has values to show.

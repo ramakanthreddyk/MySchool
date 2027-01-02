@@ -1032,9 +1032,11 @@ export async function runAcademicReleaseGate({campus='North'}={}){
     assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);
     // Simulate changing published labels and temporary withdrawal without mutating snapshots.
     const published=url=>url.pathname.endsWith('/portal/results');
-    for(const name of [null,null,'Applied Mathematics','partial','split','split','published','reordered','missing','missing','returned','Mathematics']){
+    for(const name of [null,null,'Applied Mathematics','partial','split','split','published','reordered','missing','missing','returned','edit','repeat','restored','Mathematics']){
      if(name==='published')await publishBackdated(64,83);
-     const duplicate=['published','reordered','missing','returned'].includes(name);
+     const editing=['edit','repeat','restored','Mathematics'].includes(name);
+     const partial=['missing','edit','repeat'].includes(name);
+     const duplicate=['published','reordered','missing','returned','edit','repeat','restored'].includes(name);
      const split=name==='split'||duplicate;
      const change=async route=>{
       const response=await route.fetch(),json=await response.json();
@@ -1042,7 +1044,7 @@ export async function runAcademicReleaseGate({campus='North'}={}){
       if(math){assert.match(math.subject_key,/^[a-f0-9]{64}$/);assert.ok(!('subject_id' in math));}
       json.items=name?json.items.map((row,i)=>row.subject==='Mathematics'?{...row,
        subject:name==='partial'?(i%2?'Algebra':'Mathematics'):split?(i%2?'Algebra':'Geometry'):name}:row):[];
-      if(name==='missing')json.items=json.items.filter(row=>row.subject!=='Geometry');
+      if(partial)json.items=json.items.filter(row=>row.subject!=='Geometry');
       if(duplicate&&math&&(name==='published'?!json.next_cursor:!new URL(route.request().url()).searchParams.has('cursor')))json.items[name==='published'?'push':'unshift']({...math,subject:'Algebra',title:'Unrelated course',result_key:'z'.repeat(64),subject_key:'a'.repeat(64)});
       if(!name)json.next_cursor=null;
       await route.fulfill({response,json});
@@ -1053,9 +1055,17 @@ export async function runAcademicReleaseGate({campus='North'}={}){
      await parent.context.setOffline(false);
      if(name){
       await resultsPage.waitFor();
-      const index=duplicate||name==='Mathematics'?'7':'6';
+      if(partial)await child.getByText(/Some selected results are unavailable/).waitFor();
+      if(name==='edit'){
+       await child.getByLabel('Results from').fill('2001-01-01');
+       await child.getByLabel('Results to',{exact:true}).fill('2099-12-31');
+       await resultsPage.selectOption('2');
+       await child.getByRole('button',{name:'Reset results filters',exact:true}).click();
+       await child.getByRole('button',{name:'Undo results reset',exact:true}).click();
+      }
+      const index=editing?'2':duplicate?'7':'6';
       if(name!=='missing')assert.equal(await resultsPage.inputValue(),index);
-      else await child.getByText(/Some selected results are unavailable/).waitFor();
+      if(editing)assert.equal(await child.getByLabel('Results to',{exact:true}).inputValue(),'2099-12-31');
       if(duplicate){
        assert.equal(await subjectFilter.locator('option[value="Algebra (2)"]').count(),1);
        await subjectFilter.selectOption('Algebra (2)');
@@ -1067,7 +1077,7 @@ export async function runAcademicReleaseGate({campus='North'}={}){
       if(expected!==name){
        await child.getByText(/Previously selected subjects/).waitFor();
        await subjectFilter.selectOption('Algebra');
-       assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
+       assert.equal(await child.getByLabel('Results from').inputValue(),editing?'2001-01-01':'2000-01-01');
        await subjectFilter.selectOption(expected);
        if(name!=='missing')assert.equal(await resultsPage.inputValue(),index);
       }
@@ -1076,7 +1086,7 @@ export async function runAcademicReleaseGate({campus='North'}={}){
       assert.equal(await subjectFilter.inputValue(),'Mathematics');
       assert.equal(await familyResults.count(),0);
      }
-     assert.equal(await child.getByLabel('Results from').inputValue(),'2000-01-01');
+     assert.equal(await child.getByLabel('Results from').inputValue(),editing?'2001-01-01':'2000-01-01');
      await parent.page.unroute(published,change);
     }
    }
