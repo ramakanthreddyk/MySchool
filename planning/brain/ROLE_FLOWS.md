@@ -9,8 +9,11 @@ This map complements the feature inventory. Start here and check the changed fil
 
 ## Parent print verification
 
+- daa1231 (Vercel dpl_7z3y8PArwTxy9UpLEmzfMdSJ7BBD) supersedes the single-label fallback for splits. Remember opaque keys for the loaded selected subject in memory, separate from the 20 visible page keys. If labels diverge, Previously selected shows only those matching keys. Choosing a current subject includes its other results. Returning to the group with unchanged dates restores the page. No persistent storage or inferred membership for new marks.
+- Connected North and South browser checks preserved dates and page 7 through partial rename, repeated split, narrowing and return. Mobile staging checks used 45 browser-only results per school, with no published edits. Next check new publications and reused labels during splits.
+
 - 80d618c keeps the prior results page, keys and dates in memory while a selected subject is missing across reconnects. Show all subjects clears only the subject. If the old label disappears and surviving page keys agree on one new label, select it and announce the change. The API provides result keys, not subject IDs. Keep an existing label and avoid guessing between conflicting replacements.
-- North and South connected browser checks recovered page 7 through two withdrawals, rename and return before permission loss. Mobile staging checks used both real parent accounts with simulated response changes. Published snapshots and database rows were untouched. Next check partial renames and multiple replacement labels.
+- North and South connected browser checks recovered page 7 through two withdrawals, rename and return before permission loss. Mobile staging checks used both real parent accounts with simulated response changes. Published snapshots and database rows were untouched.
 
 - On reconnect, remember up to 20 visible attendance dates or result keys in memory within the same guardian access scope. Reload through the old boundary or end, follow the first surviving filtered record, and explain a page move. If none survive, clamp the previous page and keep filters editable even at zero matches.
 - Verify multi-page recovery with the report version or reread earlier pages in groups of three. Restart once on drift, then offer manual retry. This catches changes during loading but does not lock records against subsequent edits.

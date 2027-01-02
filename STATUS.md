@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- daa1231 (Vercel dpl_7z3y8PArwTxy9UpLEmzfMdSJ7BBD) shipped combined parent results after partial renames and splits. Six targeted checks passed, including North and South returning to page 7 after narrowing to Algebra. Staging mobile browsers simulated splits on both accounts. No API or database changes.
+
 - Parent subject recovery shipped in 80d618c on Vercel dpl_GH2VPi5VgBWSMKgajUQVBRetxWsa. Six targeted checks passed. North and South staging browser tests simulated withdrawal and rename in responses only. Both readiness checks returned 200. No backend changes.
 
 - Parent histories now follow surviving records after reconnect and retain filters when pages shrink. c33245d (Vercel dpl_2TZieKJC5cbhg72iWMZS2hc55WDP) shipped to MySchool staging on Vercel. All six targeted checks passed locally. Both parent accounts passed live filter recovery. Railway configuration was current and both readiness endpoints returned 200. No API or migration changes.
@@ -1005,7 +1007,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check partial renames where the previous subject label still appears or multiple labels replace it.
+- Check subject splits followed by new publications and unrelated subjects reusing a label.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
