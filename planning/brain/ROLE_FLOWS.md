@@ -9,8 +9,12 @@ This map complements the feature inventory. Start here and check the changed fil
 
 ## Parent print verification
 
+- On reconnect, remember up to 20 visible attendance dates or result keys in memory within the same guardian access scope. Reload through the old boundary or end, follow the first surviving filtered record, and explain a page move. If none survive, clamp the previous page and keep filters editable even at zero matches.
+- Verify multi-page recovery with the report version or reread earlier pages in groups of three. Restart once on drift, then offer manual retry. This catches changes during loading but does not lock records against subsequent edits.
+- c33245d (Vercel dpl_2TZieKJC5cbhg72iWMZS2hc55WDP) passed isolated North and South publication during recovery (page 6 to 7), plus desktop and phone histories growing from 3,101 to 3,121, shrinking to 3,077 and then zero. Staging used existing North and South accounts without changing school data. Next check renamed subject filters during repeated interruptions.
+
 - Staging 2cfe9ff keeps the active attendance or results controls in memory on disconnect. Match the parent membership, route and child access stamp. Fetch the previous record range again in batches of up to 100, validate the link after long reads and clamp the page to available matches. Never save rows or reuse cursors. Lost permissions close the affected history. Restoring permission does not reopen it.
-- Desktop and phone fixtures restored page 156 of 3,101 attendance and results records after failed reads and retry. Connected North and South tests matched page 6 and removed results permission offline while attendance remained accessible. Live staging tested populated filters in both schools, empty South histories, account switching and logout. Next check backdated changes and shrinking pages during recovery.
+- Desktop and phone fixtures restored page 156 of 3,101 attendance and results records after failed reads and retry. Connected North and South tests matched page 6 and removed results permission offline while attendance remained accessible. Live staging tested populated filters in both schools, empty South histories, account switching and logout.
 
 - Staging 0287a39 verified in mobile Chromium. Existing North and South parent accounts reopened attendance and results after connectivity returned. A second tab went offline under North and recovered under South with only South’s child list. Both sign-outs cleared the family views. Release IDs are in STATUS.md.
 

@@ -49,6 +49,8 @@ The existing [manual-preview.mjs](scripts/manual-preview.mjs) now implements thi
 
 ## Current
 
+- Parent histories now follow surviving records after reconnect and retain filters when pages shrink. c33245d (Vercel dpl_2TZieKJC5cbhg72iWMZS2hc55WDP) shipped to MySchool staging on Vercel. All six targeted checks passed locally. Both parent accounts passed live filter recovery. Railway configuration was current and both readiness endpoints returned 200. No API or migration changes.
+
 - Frontend 2cfe9ff deployed to staging on Vercel as dpl_5RJo4on52KqF7aQ4ALkHnZgAxgZ8. All three changed assets matched main. Both readiness endpoints returned 200. No API or migration changes. Live North and South mobile parent checks restored attendance and results filters, including a separate South child with populated histories. Eight isolated checks passed, including long histories, retry and offline permission removal.
 
 - Railway staging uses the API-only TypeScript configuration from 656ec18. Clean deployment d6a6c145-c793-41a5-b013-cccd0acfb408 succeeded without the legacy warning. Railway reported zero configuration drift and no services using the old format. The API startup log verified 152 migrations with zero pending. A fresh isolated PGlite database applied all 152 and a second run applied zero. API and Vercel readiness returned 200. Both North and South passed mobile parent reconnect and sign-out checks. See DEPLOYMENT.md for the release procedure.
@@ -1001,7 +1003,7 @@ Genuinely unfinished Organisation Admin manual tests (not repeated): student det
 
 - Before the next infrastructure change, run the scoped Railway plan in DEPLOYMENT.md. Keep the Config File path empty and verify the startup migration count after each API release.
 
-- Check page stability when new backdated records arrive during family history recovery and the previous last page shrinks.
+- Check reconnect when a subject filter is renamed or removed and then restored during a second interruption.
 
 - At the next authorised release, verify migration 0150 and runtime grants in the target environment before enabling draft outcome lookup.
 
