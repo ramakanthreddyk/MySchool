@@ -180125,6 +180125,10 @@
                           "ends_on": {
                             "type": "string",
                             "format": "date"
+                          },
+                          "year_key": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
                           }
                         }
                       }
@@ -180538,6 +180542,10 @@
                           "ends_on": {
                             "type": "string",
                             "format": "date"
+                          },
+                          "year_key": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
                           }
                         }
                       }

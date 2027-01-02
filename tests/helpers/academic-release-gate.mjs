@@ -1105,6 +1105,43 @@ export async function runAcademicReleaseGate({campus='North'}={}){
      assert.equal(await child.getByLabel('Results from').inputValue(),editing?'2001-01-01':'2000-01-01');
      await parent.page.unroute(published,change);
     }
+    journey.stage('Parent','follow corrected academic dates in archived marks without overwriting custom dates');
+    const archiveTable=child.getByRole('table',{name:'Historical marks'});
+    const archivePages=child.getByRole('navigation',{name:'Historical results pages'});
+    for(const day of ['01','02','03']){
+     const simulate=async route=>{
+      const response=await route.fetch(),json=await response.json();
+      assert.match(json.academic_years[0].year_key,/^[a-f0-9]{64}$/);
+      json.items=[];json.next_cursor=null;
+      json.academic_years=['2024','2023'].map((y,i)=>({year_key:String(i).repeat(64),label:y,starts_on:y+'-09-'+day,ends_on:(Number(y)+1)+'-06-30'}));
+      json.historical=json.academic_years.map(y=>({year_key:y.year_key,academic_year_label:y.label,grade_name:'Grade 5',section_name:'A',archive:{marks:Array.from({length:24},(_,i)=>({subject:i===23?'Art':'Science',score:i+1,maximum:30}))}}));
+      await route.fulfill({response,json});
+     };
+     await parent.context.setOffline(true);
+     await parent.page.getByText(/You’re offline/).waitFor();
+     await parent.page.route(published,simulate);
+     await parent.context.setOffline(false);
+     await subjectFilter.waitFor();
+     if(day==='01'){
+      await subjectFilter.selectOption('Science');
+      await shortcuts.selectOption('2024-09-01/2025-06-30');
+      await archivePages.getByRole('button',{name:'Next',exact:true}).click();
+     }
+     if(day!=='03'){
+      await archivePages.getByText('Page 2 of 2').waitFor();
+      assert.equal(await archiveTable.locator('tbody tr').count(),3);
+      assert.equal(await child.getByLabel('Results from').inputValue(),'2024-09-'+day);
+      if(day==='02'){
+       await child.getByText(/School year dates updated/).waitFor();
+       await child.getByLabel('Results from').fill('2024-10-01');
+      }
+     }else{
+      assert.equal(await subjectFilter.inputValue(),'Science');
+      assert.equal(await child.getByLabel('Results from').inputValue(),'2024-10-01');
+      await archivePages.getByText('Page 1 of 2').waitFor();
+     }
+     await parent.page.unroute(published,simulate);
+    }
    }
   }
   await parent.page.getByText('You no longer have access to this history.').waitFor();
