@@ -180103,6 +180103,31 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "academic_years": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "label",
+                          "starts_on",
+                          "ends_on"
+                        ],
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "starts_on": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "ends_on": {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -180491,6 +180516,31 @@
                       "type": "string",
                       "pattern": "^[a-f0-9]{64}$",
                       "description": "Opaque revision of the linked child’s current placement, authorised historical records and published results across all pages."
+                    },
+                    "academic_years": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "label",
+                          "starts_on",
+                          "ends_on"
+                        ],
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "starts_on": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "ends_on": {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        }
+                      }
                     }
                   }
                 }

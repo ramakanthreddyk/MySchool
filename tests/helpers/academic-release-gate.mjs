@@ -1002,6 +1002,13 @@ export async function runAcademicReleaseGate({campus='North'}={}){
   const resultsPage=child.getByLabel('Results page',{exact:true});
   const subjectFilter=child.getByLabel('Subject',{exact:true});
   await resultsPage.waitFor();
+  const shortcuts=child.getByLabel('Results date shortcuts',{exact:true});
+  await shortcuts.selectOption({index:2});
+  const [yearStart,yearEnd]=(await shortcuts.inputValue()).split('/');
+  assert.ok(yearStart&&yearEnd);
+  assert.equal(await child.getByLabel('Results from').inputValue(),yearStart);
+  assert.equal(await child.getByLabel('Results to',{exact:true}).inputValue(),yearEnd);
+  await shortcuts.selectOption('');
   await subjectFilter.selectOption('Mathematics');
   await child.getByLabel('Results from').fill('2000-01-01');
   await resultsPage.selectOption('5');
@@ -1032,11 +1039,11 @@ export async function runAcademicReleaseGate({campus='North'}={}){
     assert.equal(await familyResults.locator('tbody').innerText(),pageBefore);
     // Simulate changing published labels and temporary withdrawal without mutating snapshots.
     const published=url=>url.pathname.endsWith('/portal/results');
-    for(const name of [null,null,'Applied Mathematics','partial','split','split','published','reordered','missing','missing','returned','edit','repeat','restored','Mathematics']){
+    for(const name of [null,null,'Applied Mathematics','partial','split','split','published','reordered','missing','missing','returned','edit','repeat','short','shorter','restored','Mathematics']){
      if(name==='published')await publishBackdated(64,83);
-     const editing=['edit','repeat','restored','Mathematics'].includes(name);
-     const partial=['missing','edit','repeat'].includes(name);
-     const duplicate=['published','reordered','missing','returned','edit','repeat','restored'].includes(name);
+     const editing=['edit','repeat','short','shorter','restored','Mathematics'].includes(name);
+     const partial=['missing','edit','repeat','short','shorter'].includes(name);
+     const duplicate=['published','reordered','missing','returned','edit','repeat','short','shorter','restored'].includes(name);
      const split=name==='split'||duplicate;
      const change=async route=>{
       const response=await route.fetch(),json=await response.json();
@@ -1046,6 +1053,7 @@ export async function runAcademicReleaseGate({campus='North'}={}){
        subject:name==='partial'?(i%2?'Algebra':'Mathematics'):split?(i%2?'Algebra':'Geometry'):name}:row):[];
       if(partial)json.items=json.items.filter(row=>row.subject!=='Geometry');
       if(duplicate&&math&&(name==='published'?!json.next_cursor:!new URL(route.request().url()).searchParams.has('cursor')))json.items[name==='published'?'push':'unshift']({...math,subject:'Algebra',title:'Unrelated course',result_key:'z'.repeat(64),subject_key:'a'.repeat(64)});
+      if(name==='short'||name==='shorter'){json.items=json.items.slice(0,name==='short'?25:13);json.next_cursor=null;}
       if(!name)json.next_cursor=null;
       await route.fulfill({response,json});
      };
@@ -1054,6 +1062,14 @@ export async function runAcademicReleaseGate({campus='North'}={}){
      await parent.page.route(published,change);
      await parent.context.setOffline(false);
      if(name){
+      if(name==='short'||name==='shorter'){
+       const fallback=name==='short'?2:1;
+       await child.getByText('Page 3 is unavailable. Showing page '+fallback+'.').waitFor();
+       assert.equal(await child.getByLabel('Results from').inputValue(),'2001-01-01');
+       assert.equal(await subjectFilter.inputValue(),'Previously selected: Algebra + Geometry');
+       await parent.page.unroute(published,change);
+       continue;
+      }
       await resultsPage.waitFor();
       if(partial)await child.getByText(/Some selected results are unavailable/).waitFor();
       if(name==='edit'){

@@ -265,7 +265,7 @@ test('Family panel handles desktop/phone, access loss, session expiry and privat
     assert.equal(await page.getByLabel(domain+' from').inputValue(),'2017-01-01');
     assert.equal(await historyTable.locator('tbody tr').count(),1);
     const last=await historyTable.locator('tbody').innerText();
-    for(const [size,expected,remaining] of [[3121,157,1],[3077,154,17],[0,0,0]]){
+    for(const [size,expected,remaining] of [[3121,157,1],[3077,154,17],[3055,153,15],[3121,157,1],[0,0,0]]){
      await page.evaluate(({size,domain})=>{
       window.insertDuringRead=size===3121&&domain==='Attendance';
       window.historyShift=window.insertDuringRead?0:20;window.historySize=window.insertDuringRead?3101:size;window.dispatchEvent(new Event('focus'));
