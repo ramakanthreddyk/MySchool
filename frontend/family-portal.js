@@ -1118,16 +1118,18 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   const older=actionButton({label:'Load older '+label.toLowerCase(),onClick:()=>page(10).catch(failed)});
   const path=daily?familyAttendancePath(tenantId,child.id):familyResultsPath(tenantId,child.id);
   let pageKeys=[],missingSubject=null,renameNotice='',group=null;
-  const subjects=new Map(),values=new Map();
+  // Reserve the old option names even when one course temporarily has no results.
+  const subjects=new Map(),values=new Map(restore?.subjectOptions),reserved=new Set(values.values());
   /** Give same-name subjects distinct options without displaying identifiers. */
   function subjectValue(row){
    if(!row.subject)return '';
    const key=JSON.stringify([row.subject,row.subject_key]);
    if(!values.has(key)){
     let value=row.subject;
-    for(let n=2;subjects.has(value);n++)value=row.subject+' ('+n+')';
-    subjects.set(value,row);values.set(key,value);
+    for(let n=2;reserved.has(value);n++)value=row.subject+' ('+n+')';
+    reserved.add(value);values.set(key,value);
    }
+   if(!subjects.has(values.get(key)))subjects.set(values.get(key),row);
    return values.get(key);
   }
   /** Follow both historical result keys and known subject identities. */
@@ -1145,6 +1147,7 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
   /** Dates identify daily attendance. Published result keys distinguish same-day assessments. */
   function historyKey(row){return daily?row?.local_date:row?.result_key;}
   filterReaders.set(box,()=>restore??(expanded()?missingSubject??{path,membershipId,stamp:child.access_stamp,loaded:rows.length,
+   subjectOptions:[...values],subjectLabels:grouped()?group.labels:[choice.value],
    identities:grouped()?[...group.identities]:[subjects.get(choice.value)?.subject_key].filter(Boolean),
    filter:grouped()?group.original:choice.value,subjectKeys:subjectKeys(),split:Boolean(grouped()),start:from.value,end:to.value,page:currentPage,pageKeys,
    boundary:historyKey(rows.at(-1)),oldest:rows.at(-1)?.[dateKey],complete:!cursor&&rows.length>0}:null));
@@ -1188,7 +1191,12 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
    const summary=make('p',visible.length+' of '+rows.length+' loaded · '+visible.filter(row=>daily?row.code==='absent':row.absent).length+' absent',{role:'status'});
    const start=index*20,chunk=visible.slice(start,start+20);
    pageKeys=chunk.map(historyKey).filter(Boolean);
-   if(grouped())group.position={page:index,pageKeys,start:from.value,end:to.value};
+   if(grouped()){
+    // Do not replace the parent's anchor with an arbitrary fallback during a withdrawal.
+    if(recover?.pageKeys.length&&group.partial)pageKeys=recover.pageKeys;
+    group.position={page:index,pageKeys,start:from.value,end:to.value};
+    if(group.partial)summary.textContent+=' · Some selected results are unavailable. Showing the remaining results.';
+   }
    if(recover?.pageKeys.length&&chunk.length&&(!found||recover.page!==index)){
     summary.textContent+=(found?' · Your records moved to page ':' · Previous records unavailable. Showing page ')+(index+1)+'.';
    }
@@ -1359,12 +1367,16 @@ export function mountFamilyPortal({root,historyView=null,client,tenantId,members
      const matched=rows.filter(row=>ids.has(historyKey(row)));
      for(const row of matched)if(row.subject_key)identities.add(row.subject_key);
      const labels=new Set(matched.map(item=>item.subject));
+     const priorLabels=recovering.subjectLabels||[];
+     const knownLabels=new Set(recovering.subjectOptions?.map(([,value])=>value));
      const surviving=rows.filter(row=>ids.has(historyKey(row))||
-      (identities.has(row.subject_key)&&(recovering.split||!matched.length||labels.has(row.subject))));
+      (identities.has(row.subject_key)&&(recovering.split||(!matched.length&&!knownLabels.has(subjectValue(row)))||labels.has(row.subject)||priorLabels.includes(subjectValue(row)))));
      const names=new Set(surviving.map(subjectValue).filter(Boolean));
      const [name]=names;
      if(names.size>1||(recovering.split&&name&&matched.length<ids.size)){
-      group={original:retainedFilter,identities,ids,value:'Previously selected: '+[...names].sort().join(' + ')};
+      const partial=matched.length<ids.size;
+      const labels=partial&&recovering.split?[...new Set([...priorLabels,...names])]:[...names];
+      group={original:retainedFilter,identities,ids,partial,labels,value:'Previously selected: '+labels.sort().join(' + ')};
      }else if(!name&&identities.size&&options.has(retainedFilter)){
       missingSubject=recovering;
       retainedFilter+=' (unavailable)';
